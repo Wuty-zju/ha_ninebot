@@ -1278,7 +1278,7 @@
     },
     "ask": {
       "name": "询问 Ninebot Assistant",
-      "description": "通过已配置的 AI 任务查询本地资料，返回获准工具结果及其来源和质量。",
+      "description": "查询本地资料或追问行程比较，返回获准的结果、来源和质量。",
       "fields": {
         "question": {
           "name": "问题",
@@ -1286,7 +1286,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI 任务",
-          "description": "选择支持原生工具调用的已配置模型。"
+          "description": "选择支持原生工具调用的已配置模型。没有上一次行程选择时必填。"
         },
         "device_id": {
           "name": "车辆",
@@ -1295,6 +1295,10 @@
         "query_context": {
           "name": "上一次统计查询",
           "description": "传入上一次单日或月度统计返回的 query_context，即可继续追问。"
+        },
+        "selection_ref": {
+          "name": "上一次选择的行程",
+          "description": "传入上一次行程比较返回的 selection_ref，即可追问这组行程。"
         }
       }
     }
