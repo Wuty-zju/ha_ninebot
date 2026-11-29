@@ -11,6 +11,7 @@ from uuid import uuid4
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.importlib import async_import_module
 
 from .assistant_access import (
@@ -32,6 +33,7 @@ ASSISTANT_OPTIONS = frozenset(
     {CONF_ASSISTANT_ACCESS, CONF_ASSISTANT, CONF_ASSISTANT_VEHICLES, CONF_ASSISTANT_TASKS}
 )
 API_ID = "ninebot"
+POLICY_CHANGED = "ninebot_assistant_policy_changed"
 DATA_KEY = f"{DOMAIN}_assistant"
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,6 +84,7 @@ def async_sync_task_policy(hass: HomeAssistant, entry: "NinebotConfigEntry") -> 
     runtime.assistant_policy_options = snapshot
     if previous is not None and previous != snapshot:
         runtime.assistant_policy_revision += 1
+        async_dispatcher_send(hass, POLICY_CHANGED, entry.entry_id)
     before = previous.durable_task_vehicles if previous is not None else frozenset()
     after = snapshot.durable_task_vehicles
     # Starting after a withdrawal gets a new grant, even before queued listeners run.

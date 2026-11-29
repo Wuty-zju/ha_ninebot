@@ -22,6 +22,7 @@ from .services import assert_query_scope, check_user_history_access, iso
 from .travel_statistics import energy_statistics
 
 VIEWS = "ninebot_assistant_ride_views"
+SELECTIONS = "ninebot_assistant_ride_selections"
 VIEW_LIFETIME = 600
 MAX_VIEWS = 64
 METRICS = {"energy_wh": "Wh", "energy_intensity_wh_per_km": "Wh/km"}
@@ -109,8 +110,9 @@ def _current(scope: AssistantScope, hass: HomeAssistant) -> bool:
     return True
 
 
-def _store_view(hass: HomeAssistant, view: RideView) -> str:
-    views: dict[str, RideView] = hass.data.setdefault(VIEWS, {})
+def store_ride_view(hass: HomeAssistant, bucket: str, view: RideView) -> str:
+    """Keep scalar selections and map links in separate bounded namespaces."""
+    views: dict[str, RideView] = hass.data.setdefault(bucket, {})
     now = monotonic()
     for key in tuple(views):
         if views[key].expires <= now:
@@ -119,7 +121,27 @@ def _store_view(hass: HomeAssistant, view: RideView) -> str:
         del views[next(iter(views))]
     token = uuid4().hex
     views[token] = view
-    return f"/ninebot-archive?view={token}"
+    return token
+
+
+def current_ride_selection(hass: HomeAssistant, context: Context, token: str) -> RideView:
+    selection = hass.data.get(SELECTIONS, {}).get(token)
+    if not isinstance(selection, RideView) or (
+        selection.user_id != context.user_id or selection.expires <= monotonic()
+    ):
+        raise Unauthorized(context=context)
+    return selection
+
+
+async def async_ride_selection(hass: HomeAssistant, context: Context, token: str) -> RideView:
+    """Check the entire original grant set, including vehicles dropped in later questions."""
+    selection = current_ride_selection(hass, context, token)
+    try:
+        await async_check_ride_scopes(hass, context, selection.scopes, track=False)
+    except (HomeAssistantError, AssistantError) as err:
+        hass.data.get(SELECTIONS, {}).pop(token, None)
+        raise Unauthorized(context=context) from err
+    return current_ride_selection(hass, context, token)
 
 
 async def async_validate_ride_view(
@@ -132,7 +154,7 @@ async def async_validate_ride_view(
         view is None
         or context.user_id != view.user_id
         or view.expires <= monotonic()
-        or devices != {scope.vehicle_ref for scope in view.scopes}
+        or devices != {ride["device_id"] for ride in view.rides}
     ):
         raise Unauthorized(context=context)
     try:
@@ -178,6 +200,9 @@ async def async_compare_rides(
     scopes: dict[str, AssistantScope],
     labels: dict[str, str],
     selections: list[dict[str, str]],
+    *,
+    selection_ref: str | None = None,
+    expires: float | None = None,
 ) -> AssistantView:
     selected_scopes = tuple(scopes.values())
     rows = []
@@ -211,12 +236,16 @@ async def async_compare_rides(
     energy = (
         numeric(sum(row["energy_wh"] for row in rows)) if counts["energy_wh"] == total else None
     )
-    intensity = None
-    if counts["energy_intensity_wh_per_km"] == total:
-        distance_km = sum(row["distance_m"] for row in rows) / 1000
-        intensity = energy_statistics(distance_km, energy, basis="selected_rides")[
-            "energy_intensity_wh_per_km"
-        ]
+    positions = [
+        i for i, row in enumerate(rows, 1) if row["energy_intensity_wh_per_km"] is not None
+    ]
+    paired = [rows[i - 1] for i in positions]
+    paired_km = sum(row["distance_m"] for row in paired) / 1000 if paired else None
+    paired_wh = numeric(sum(row["energy_wh"] for row in paired)) if paired else None
+    paired_intensity = energy_statistics(paired_km, paired_wh, basis="selected_rides")[
+        "energy_intensity_wh_per_km"
+    ]
+    intensity = paired_intensity if len(paired) == total else None
     lowest = {}
     for key, count in counts.items():
         minimum = min(row[key] for row in rows) if count == total else None
@@ -225,6 +254,8 @@ async def async_compare_rides(
             if minimum is not None
             else []
         )
+    assert context.user_id is not None
+    deadline = monotonic() + VIEW_LIFETIME if expires is None else expires
     link = None
     try:
         await async_check_ride_scopes(hass, context, selected_scopes, track=True)
@@ -232,11 +263,18 @@ async def async_compare_rides(
         # Scalar consent is independent of tracker access. Recheck it before disclosing results.
         await async_check_ride_scopes(hass, context, selected_scopes, track=False)
     else:
-        assert context.user_id is not None
-        link = _store_view(
+        map_token = store_ride_view(
             hass,
+            VIEWS,
+            RideView(context.user_id, deadline, selected_scopes, tuple(deepcopy(rows))),
+        )
+        link = f"/ninebot-archive?view={map_token}"
+    if selection_ref is None:
+        selection_ref = store_ride_view(
+            hass,
+            SELECTIONS,
             RideView(
-                context.user_id, monotonic() + VIEW_LIFETIME, selected_scopes, tuple(deepcopy(rows))
+                context.user_id, deadline, selected_scopes, tuple(dict(s) for s in selections)
             ),
         )
     return AssistantView(
@@ -245,6 +283,13 @@ async def async_compare_rides(
             "units": METRICS,
             "lowest_ride_positions": lowest,
             "combined": {"energy_wh": energy, "energy_intensity_wh_per_km": intensity},
+            "known_subset": {
+                "positions": positions,
+                "energy_wh": paired_wh,
+                "distance_km": paired_km,
+                "energy_intensity_wh_per_km": paired_intensity,
+            },
+            "selection_ref": selection_ref,
             "map_url": link,
         },
         quality={"selected": total, "known": counts},

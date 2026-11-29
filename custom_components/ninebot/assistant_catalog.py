@@ -281,10 +281,20 @@ QUERY_SPECS = (
         "Compare selected recorded rides",
         "Compare two to five specific locally recorded rides, in the requested order. Copy "
         "vehicle_ref, query_month and ride_id from discovery or the user's explicit selection. "
-        "If the selection is ambiguous ask which rides. Report total energy in Wh and average "
+        "For a follow-up use the last selection_ref alone, or add exclude_position (one-based "
+        "in the last displayed list). Do not combine a reference with rides. If the selection "
+        "is ambiguous ask which rides. Report total energy in Wh and average "
         "energy per distance in Wh/km separately, including ties and missing coverage. "
         "Use data.map_url verbatim as a clickable Markdown link when available. No GPS or cloud.",
-        vol.Schema({vol.Required("rides"): ride_selections}),
+        vol.Schema(
+            {
+                vol.Optional("rides"): ride_selections,
+                vol.Optional("selection_ref"): cursor_value,
+                vol.Optional("exclude_position"): partial(
+                    bounded_integer, maximum=MAX_COMPARED_RIDES
+                ),
+            }
+        ),
         operation=Operation.TRIPS,
         read_only=True,
         idempotent=False,
