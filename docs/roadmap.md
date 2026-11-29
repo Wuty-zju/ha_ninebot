@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.18 preview** | Compare selected rides by Wh and Wh/km, open their authorized map, receive a ride receipt and create a monthly postcard. [Assistant](assistant.md#compare-saved-rides) · [Ride archive](history.md#ride-keepsakes) |
+| **v2.2.19 preview** | Ask about the selected map routes, exclude a numbered ride and compare energy over the known distance. [Map questions](assistant.md#ask-map-selection) · [Ride archive](history.md#ride-keepsakes) |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.18 预览版**将助手的行程比较、同图回放、骑后小票和收藏月报接入现有档案。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.19 预览版**支持在地图上对当前行程提问，按序号排除一趟后重新计算。[地图提问](assistant_zh.md#ask-map-selection)
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

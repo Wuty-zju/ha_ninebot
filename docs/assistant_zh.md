@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-**2.2.18 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+**2.2.19 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -15,6 +15,16 @@
 例如，第一趟 1.2 km、90 Wh，第二趟 2.4 km、120 Wh。第一趟总电量用得少，第二趟每公里更省电（50 对 75 Wh/km）。两趟合计 210 Wh，除以 3.6 km 得到 58.3 Wh/km。有行程缺能耗会显示覆盖数，合计留空。实测 0 Wh 参与统计，零里程没有每公里能耗。
 
 点击回答中的地图链接，即可回放刚才选中的行程。链接对原 HA 用户有效十分钟，打开时逐车核对档案、定位与位置读取权限。只有标量读取权限时仍可比较数字。轨迹坐标留在地图端。[回放操作](history_zh.md#ride-keepsakes)
+
+<a id="ask-map-selection"></a>
+
+## 在地图上问这几趟
+
+1. 在 Ninebot 仪表盘地图卡片或侧栏 **Ninebot Ride Archive** 选择 2–5 趟行程，点**问这几趟**。结果按地图选择顺序编号，跨车行程也使用同一份清单。
+2. 输入“去掉第二趟呢”。回答会按原顺序列出剩余行程，并重新编号供下次追问。原地图选择可用于重新比较。
+3. 看清平均能耗的统计范围。假设三趟分别为 1.2 km／90 Wh、2.4 km／120 Wh、0.7 km／耗电缺失。去掉第二趟还剩 1.9 km，两趟合计的平均能耗未知。有耗电记录的 1 趟为 1.2 km、**75 Wh/km**。若从原选择去掉第三趟，则两趟共 3.6 km，平均 **58.3 Wh/km**。
+
+地图直接读取本地档案，配置对话模型前也可使用。自动化可将结果里的 `selection_ref` 和 `question` 一起传给 `ninebot.ask`。选择自首次查询起最多保留十分钟。每次追问都会重新核对原用户对最初所选各车的权限，包括已从比较中去掉的车辆。撤回授权后，地图会清除当前回答。
 
 ## 开启方式
 
@@ -110,7 +120,7 @@ response_variable: next_answer
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
 | `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `limit`、`cursor` | 按时间降序返回与日期范围重叠的一页行程。最多 31 天，默认每页 10 趟，上限 20 趟。 |
-| `compare_recorded_trips` | 2–5 趟，按顺序提供 `vehicle_ref`、`query_month`、`ride_id` | 逐趟 Wh、Wh/km、加权结果和各项覆盖数。所有所选车辆均允许回放时附地图链接。 |
+| `compare_recorded_trips` | 初次传入 2–5 个有序 `rides`，各含 `vehicle_ref`、`query_month`、`ride_id`。追问传 `selection_ref`，可用从 1 起算的 `exclude_position` 排除一趟 | 逐趟 Wh 和 Wh/km、加权结果，以及参与计算的行程序号和里程。回放链接另行核对定位权限。 |
 | `get_trip_detail` | 车辆、`ride_id`、`query_month` | 本地已保存的详情标量。使用行程列表给出的原始标识和 `YYYYMM` 月份。 |
 | `get_sync_health` | 车辆 | 已保存的不同车次、详情及简化轨迹数量、计划进度和请求节奏。 |
 | `search_help` | `query`，可选 `language`、`include_procedures` | 有版本和出处的公开帮助，可按需附带匹配的操作清单。 |

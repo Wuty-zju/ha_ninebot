@@ -16,7 +16,7 @@
 
 把九号车辆接入 Home Assistant，查看实时车况，长期保存行程，并将数据用于日常自动化。每个账号分别管理车辆、授权和本地 SQLite 档案。
 
-**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.18](CHANGELOG.md#2218) 可询问[哪趟总耗电更少、哪趟每公里更省电](docs/assistant_zh.md#compare-saved-rides)，点开回答就能在一张地图上回放，还支持[骑后小票、手动收藏和骑行月报](docs/history_zh.md#ride-keepsakes)。
+**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.19](CHANGELOG.md#2219) 可在地图上[问这几趟](docs/assistant_zh.md#ask-map-selection)，按序号去掉一趟，再看剩余行程的平均能耗和统计范围。[骑后小票与骑行月报](docs/history_zh.md#ride-keepsakes)
 
 ## 可以做什么
 

@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.18 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.19 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -15,6 +15,16 @@ Ask “Compare my Monday and Friday commutes. Which used less electricity? Which
 A 1.2 km ride using 90 Wh consumes less energy in total than a 2.4 km ride using 120 Wh. The second ride is more efficient at 50 Wh/km versus 75 Wh/km. Together they use 210 Wh over 3.6 km, or 58.3 Wh/km. Missing energy gives a coverage count and an unknown combined result. A measured zero counts; a zero-length ride has no Wh/km.
 
 Choose the map link in the answer to replay that exact selection in Home Assistant. The link lasts ten minutes and is bound to the requesting HA user. Opening it requires current archive, tracker and location access on every selected vehicle. The text comparison can work with scalar access alone. Coordinates stay in the map client. [Using the replay controls](history.md#ride-keepsakes)
+
+<a id="ask-map-selection"></a>
+
+## Ask about rides already on the map
+
+1. On the Ninebot dashboard card or in **Ninebot Ride Archive**, select two to five rides, then choose **Ask about these rides**. The numbered list follows the map selection order, including rides on different vehicles.
+2. Enter “What if we drop the second ride?” The answer lists the remaining rides in order and numbers them again for the next question. The original map selection stays available for a new comparison.
+3. Read the coverage next to the numbers. Suppose the three rides are 1.2 km at 90 Wh, 2.4 km at 120 Wh and 0.7 km with no energy reading. Removing ride 2 leaves 1.9 km. Average energy for those two rides is unknown. The one measured ride covers 1.2 km at **75 Wh/km**. Removing ride 3 from the original selection gives **58.3 Wh/km** across 3.6 km.
+
+The map reads scalar values directly from the local archive. These questions work without configuring a conversation model. Automations can send the returned `selection_ref` and a `question` to `ninebot.ask`. The reference is valid for up to ten minutes from the initial selection. Every follow-up checks the original user's current access to all participating vehicles, including a vehicle removed from the comparison. The map clears the answer when access is withdrawn.
 
 ## Enable it
 
@@ -110,7 +120,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
 | `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `limit`, `cursor` | A descending page of rides overlapping up to 31 days. Default 10, maximum 20 per page. |
-| `compare_recorded_trips` | Two to five ordered `vehicle_ref`, `query_month`, `ride_id` selections | Per-ride Wh and Wh/km, weighted totals and metric coverage. A map link is supplied when every selected vehicle allows replay. |
+| `compare_recorded_trips` | Two to five ordered `rides` with `vehicle_ref`, `query_month`, `ride_id`; for follow-ups, `selection_ref` and an optional one-based `exclude_position` | Per-ride Wh and Wh/km, weighted results, measured positions and their distance. A separate map link requires replay access. |
 | `get_trip_detail` | Vehicle, `ride_id`, `query_month` | Locally saved scalar detail. Use the exact ID and `YYYYMM` month returned by the ride list. |
 | `get_sync_health` | Vehicle | Distinct saved rides, verified/simplified details, plan progress and request pacing. |
 | `search_help` | `query`, optional `language`, `include_procedures` | Versioned public help and, if requested, matching task checklists. |
