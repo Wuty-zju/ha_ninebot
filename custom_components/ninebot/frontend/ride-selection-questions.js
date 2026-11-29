@@ -7,7 +7,7 @@ const COPY = {
   zh: {
     title: '所选行程问答', ask: '问这几趟', askAgain: '重新问地图所选行程',
     mapSelection: '地图所选行程', current: '本轮行程 · 追问按以下编号', mapRoute: '地图 {n} 号',
-    total: '总耗电', weighted: '加权能耗', coverage: '有值 {known}/{total}',
+    total: '总耗电', average: '平均能耗', unknown: '未知', coverage: '有值 {known}/{total}',
     subtotal: '已知小计（第 {positions} 趟）', follow: '追问这组行程',
     example: '去掉第二趟呢？', send: '追问', map: '在地图打开本轮行程',
     busy: '正在读取已保存的行程…', ready: '本轮结果已更新。',
@@ -17,7 +17,7 @@ const COPY = {
   en: {
     title: 'Questions about selected rides', ask: 'Ask about these rides', askAgain: 'Ask again about the map selection',
     mapSelection: 'Selected map rides', current: 'Current rides · Use these numbers in follow-up questions', mapRoute: 'Map route {n}',
-    total: 'Total energy', weighted: 'Weighted energy intensity', coverage: '{known}/{total} known',
+    total: 'Total energy', average: 'Average energy per distance', unknown: 'Unknown', coverage: '{known}/{total} known',
     subtotal: 'Known subtotal (rides {positions})', follow: 'Follow up about these rides',
     example: 'What if we drop the second ride?', send: 'Send follow-up', map: 'Open these rides on the map',
     busy: 'Reading saved rides…', ready: 'Results updated.',
@@ -204,8 +204,10 @@ export class RideSelectionQuestions {
     this.element.hidden = !this.hass;
     const { copy, result, locale, timeZone } = this;
     const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
+    const average = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
     const date = new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'medium', timeStyle: 'medium' });
-    const metric = (value, unit) => Number.isFinite(value) ? `${number.format(value)} ${unit}` : '—';
+    const metric = (value, unit, missing = '—') => Number.isFinite(value) ?
+      `${(unit === 'Wh/km' ? average : number).format(value)} ${unit}` : missing;
     this.title.textContent = copy.title;
     this.scope.textContent = result ? copy.current : copy.mapSelection;
     this.rides.replaceChildren(...(result?.routes ?? this.routes).map(({ ride, slot }) => {
@@ -231,11 +233,11 @@ export class RideSelectionQuestions {
         this.summary.append(row);
       };
       for (const [key, label, unit] of [['energy_wh', copy.total, 'Wh'],
-        ['energy_intensity_wh_per_km', copy.weighted, 'Wh/km']]) {
+        ['energy_intensity_wh_per_km', copy.average, 'Wh/km']]) {
         const known = result.known?.[key];
         const coverage = copy.coverage.replace('{known}', Number.isInteger(known) ? number.format(known) : '—')
           .replace('{total}', number.format(result.routes.length));
-        add(`${label} · ${metric(result.combined?.[key], unit)} · ${coverage}`);
+        add(`${label} · ${metric(result.combined?.[key], unit, copy.unknown)} · ${coverage}`);
       }
       const subtotal = result.subtotal;
       if (subtotal?.positions?.length && subtotal.positions.length < result.routes.length) {

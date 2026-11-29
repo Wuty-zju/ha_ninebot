@@ -109,7 +109,10 @@ async function check(browser, origin, isArchive) {
       type: 'ninebot/ask_ride_selection',
       rides: initialIds.map(id => ({ vehicle_ref: device, query_month: '202609', ride_id: id })),
     }]);
-    assert.match(await form.locator('[data-summary]').innerText(), isArchive ? /2\/3 known/ : /有值 2\/3/);
+    const summary = await form.locator('[data-summary]').innerText();
+    assert.match(summary, isArchive ? /Total energy · Unknown · 2\/3 known/ : /总耗电 · 未知 · 有值 2\/3/);
+    assert.match(summary, isArchive ? /Average energy per distance · Unknown · 2\/3 known/ : /平均能耗 · 未知 · 有值 2\/3/);
+    assert.match(summary, /210 Wh · 58\.3 Wh\/km/);
     assert.equal(await input.evaluate(node => node.getRootNode().activeElement === node), true);
     await input.fill('unsupported');
     await input.press('Enter');
@@ -171,6 +174,25 @@ async function check(browser, origin, isArchive) {
   }
 }
 
+async function checkSingleMap(browser, origin) {
+  const page = await browser.newPage();
+  try {
+    const view = 'a'.repeat(32);
+    await page.goto(origin + '/archive-test?single-view&endpoints&view=' + view);
+    await page.waitForFunction(() => window.fixture?.subscriptions.length);
+    assert.equal(await page.locator('#workspace').isVisible(), false);
+    await page.evaluate(() => fixture.baseline());
+    await page.locator('.leaflet-container').waitFor();
+    await page.waitForFunction(() => fixture.requests.some(({ message }) => message.validate_only));
+    assert.deepEqual(await page.locator('#rides .ride strong').allTextContents(), ['Synthetic B']);
+    assert.equal(await page.locator('td.current').nth(2).innerText(), '120 Wh');
+    await page.evaluate(() => fixture.close('denied'));
+    assert.equal(await page.locator('#workspace').isVisible(), false);
+  } finally {
+    await page.close();
+  }
+}
+
 const require = createRequire(import.meta.url);
 const { chromium } = require(join(process.env.BROWSER_TEST_DEPS, 'node_modules/playwright'));
 const { server, origin } = await serveReplay();
@@ -179,11 +201,12 @@ try {
   browser = await chromium.launch();
   await check(browser, origin, false);
   await check(browser, origin, true);
+  await checkSingleMap(browser, origin);
   const offline = await browser.newPage();
   await offline.goto(origin + '/replay/');
   await offline.locator('#rides .ride').first().waitFor();
   assert.equal(await offline.locator('.ride-questions').count(), 0);
-  console.log('Ride questions passed on the dashboard and archive: local endpoint statistics, numbering, focus, revocation, and stale responses.');
+  console.log('Ride questions passed on both maps, including coverage, follow-ups, and single-ride links.');
 } finally {
   try { await browser?.close(); }
   finally { await new Promise(resolve => server.close(resolve)); }

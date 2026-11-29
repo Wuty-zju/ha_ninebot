@@ -47,7 +47,7 @@ export class LinkedRideView {
         [kind]: value };
       const { rides } = await this.hass.callWS(message);
       if (this.closed) return;
-      if (!Array.isArray(rides) || (kind === 'view' ? rides.length < 2 || rides.length > 5 : rides.length !== 1) ||
+      if (!Array.isArray(rides) || (kind === 'view' ? rides.length < 1 || rides.length > 5 : rides.length !== 1) ||
           rides.some(r => !r || typeof r.device_id !== 'string' || !r.device_id ||
             typeof r.ride_id !== 'string' || !r.ride_id || !/^20\d\d(0[1-9]|1[0-2])$/.test(r.query_month))) {
         this.fail();
