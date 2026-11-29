@@ -380,7 +380,7 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
         not _local_archive(evidence)
         or evidence.get("selection_basis") != "selected_recorded_rides"
         or not isinstance(rides, list)
-        or not 2 <= len(rides) <= 5
+        or not 1 <= len(rides) <= 5
     ):
         return ""
     sections = []
@@ -404,11 +404,17 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
     combined = _object(data.get("combined"))
     lines = []
     lowest = _object(data.get("lowest_ride_positions"))
+    known_positions = []
     for key, label, unit in (
         ("energy_wh", "total energy", "Wh"),
         ("energy_intensity_wh_per_km", "average energy per distance", "Wh/km"),
     ):
-        known = sum(numeric(_object(ride).get(key)) is not None for ride in rides)
+        measured = [
+            p for p, ride in enumerate(rides, 1) if numeric(_object(ride).get(key)) is not None
+        ]
+        known = len(measured)
+        if key == "energy_intensity_wh_per_km":
+            known_positions = measured
         positions = lowest.get(key)
         if (
             known == len(rides)
@@ -424,9 +430,23 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
             )
         else:
             lines.append(f"Lowest {label}: unknown ({known}/{len(rides)} rides measured).")
-        value = numeric(combined.get(key))
+        value = numeric(combined.get(key)) if known == len(rides) else None
         result = f"{value:.6g} {unit}" if value is not None else f"unknown ({unit})"
         lines.append(f"Combined {label}: {result} ({known}/{len(rides)} rides).")
+    subset = _object(data.get("known_subset"))
+    if subset.get("positions") == known_positions and len(known_positions) < len(rides):
+        distance = numeric(subset.get("distance_km"))
+        energy = numeric(subset.get("energy_wh"))
+        intensity = numeric(subset.get("energy_intensity_wh_per_km"))
+        if not known_positions:
+            lines.append("No selected rides have both recorded energy and positive distance.")
+        elif distance is not None and distance > 0 and energy is not None and intensity is not None:
+            order = ", ".join(str(position) for position in known_positions)
+            lines.append(
+                f"Known subset ({len(known_positions)}/{len(rides)} selected, "
+                f"ride positions {order}) used {energy:.6g} Wh over {distance:.6g} km "
+                f"({intensity:.6g} Wh/km, weighted by distance)."
+            )
     link = data.get("map_url")
     sections += ["", *lines, "Source: local ride archive."]
     if isinstance(link, str) and re.fullmatch(r"/ninebot-archive\?view=[0-9a-f]{32}", link):

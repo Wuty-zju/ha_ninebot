@@ -1278,7 +1278,7 @@
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "Ask about local data or follow up on a ride comparison. Returns authorized results with their sources and quality.",
       "fields": {
         "question": {
           "name": "Question",
@@ -1286,7 +1286,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1295,6 +1295,10 @@
         "query_context": {
           "name": "คำถามสถิติก่อนหน้า",
           "description": "ส่งค่า query_context จากสถิติรายวันหรือรายเดือนก่อนหน้า"
+        },
+        "selection_ref": {
+          "name": "Previous ride selection",
+          "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
         }
       }
     }

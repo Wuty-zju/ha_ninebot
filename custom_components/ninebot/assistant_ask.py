@@ -39,6 +39,7 @@ from .assistant_queries import (
     period_dates,
     vehicle_selection_step,
 )
+from .assistant_ride_question import RIDE_QUESTION_HINT, ride_question_arguments
 from .assistant_views import METRIC_UNITS
 from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
@@ -46,9 +47,12 @@ from .recorded_actions import business_date
 from .ride_comparison import async_check_ride_scopes
 
 ACTION = "ask"
+COMPARE_RIDES = "compare_recorded_trips"
+COMPARE_TOOL = f"ninebot__{COMPARE_RIDES}"
 MAX_TOOL_CALLS = MAX_RECEIPTS
 MAX_SECONDS = 180
 MAX_RESPONSE_BYTES = 32 * 1024
+SELECTION_REF = re.compile(r"[0-9a-f]{32}\Z")
 
 
 def question(value: object) -> str:
@@ -115,13 +119,26 @@ QUERY_CONTEXT = vol.Any(
 )
 
 
+def _validate_ask_input(value: dict[str, Any]) -> dict[str, Any]:
+    if "selection_ref" in value:
+        if "query_context" in value:
+            raise vol.Invalid("Use either selection_ref or query_context")
+    elif "ai_task_entity_id" not in value:
+        raise vol.Invalid("An AI task entity is required without a ride selection")
+    return value
+
+
 SCHEMA = vol.Schema(
-    {
-        vol.Required("question"): question,
-        vol.Required("ai_task_entity_id"): vol.Match(r"^ai_task\.[a-z0-9_]+$"),
-        vol.Optional("device_id"): vol.All(str, vol.Length(min=1, max=128)),
-        vol.Optional("query_context"): QUERY_CONTEXT,
-    }
+    vol.All(
+        {
+            vol.Required("question"): question,
+            vol.Optional("ai_task_entity_id"): vol.Match(r"^ai_task\.[a-z0-9_]+$"),
+            vol.Optional("device_id"): vol.All(str, vol.Length(min=1, max=128)),
+            vol.Optional("query_context"): QUERY_CONTEXT,
+            vol.Optional("selection_ref"): vol.Match(SELECTION_REF),
+        },
+        _validate_ask_input,
+    )
 )
 
 
@@ -223,6 +240,29 @@ class EvidenceTurn:
         )
         return self.response()
 
+    async def async_compare_selection(self, selection_ref: str) -> dict[str, Any]:
+        """Read the previous ride selection with the current caller and device pin."""
+        try:
+            arguments = ride_question_arguments(selection_ref, self.call.data["question"])
+        except vol.Invalid:
+            await async_require_admin(self.hass, self.call.context)
+            response = failed("invalid_arguments")
+            response["answer"] = {
+                "contract": CONTRACT,
+                "text": RIDE_QUESTION_HINT,
+                "request_ids": [],
+            }
+            return response
+        payload, error = await async_query(
+            self.hass, COMPARE_RIDES, arguments, self.call.context, _selected_vehicle=self.selected
+        )
+        if error:
+            return failed(payload["error"]["code"])
+        self.results.append(
+            {"tool": COMPARE_TOOL, "arguments": arguments, "result": payload, "error": False}
+        )
+        return self.response()
+
     async def async_call(
         self,
         tool: Any,
@@ -254,7 +294,7 @@ class EvidenceTurn:
                 raise TurnStopped
             if tool_input.tool_args["vehicle_ref"] != expected:
                 self.deny()
-        if tool_input.tool_name == "ninebot__compare_recorded_trips":
+        if tool_input.tool_name == COMPARE_TOOL:
             if self.selected is not None:
                 items = BOUND_RIDES(tool_input.tool_args.get("rides"))
                 tool_input = replace(
@@ -266,7 +306,7 @@ class EvidenceTurn:
                 if target not in self.scopes:
                     self.deny()
                 # Keep the original turn's generation and revision through final answer delivery.
-                scope = replace(self.scopes[target], operation="compare_recorded_trips")
+                scope = replace(self.scopes[target], operation=COMPARE_RIDES)
                 scope.assert_current(self.hass)
                 self.trip_scopes[target] = scope
         result = await tool.async_call(self.hass, tool_input, context)
@@ -385,6 +425,16 @@ class EvidenceTurn:
         ]
         if contexts and contexts[0] and all(item == contexts[0] for item in contexts):
             response["query_context"] = contexts[0]
+        ride_refs = {
+            reference
+            for row in self.results
+            if row["tool"] == COMPARE_TOOL
+            and not row["error"]
+            and isinstance(reference := row["result"].get("data", {}).get("selection_ref"), str)
+            and SELECTION_REF.fullmatch(reference)
+        }
+        if len(ride_refs) == 1:
+            response["selection_ref"] = ride_refs.pop()
         if (
             len(json.dumps(response, ensure_ascii=False, allow_nan=False).encode())
             > MAX_RESPONSE_BYTES
@@ -444,12 +494,19 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
             self.bound_vehicle = (
                 turn.selected if len(parameters) != len(spec.parameters.schema) else None
             )
-            if spec.key == "compare_recorded_trips" and turn.selected is not None:
-                self.parameters = vol.Schema({vol.Required("rides"): BOUND_RIDES})
+            if spec.key == COMPARE_RIDES:
+                validate_rides = BOUND_RIDES if turn.selected is not None else ride_selections
+                self.parameters = vol.Schema({vol.Required("rides"): validate_rides})
+                vehicle_instruction = (
+                    "Use rides of the selected vehicle. "
+                    if turn.selected is not None
+                    else "Include each ride's exact vehicle_ref. "
+                )
                 self.description = (
-                    "Compare two to five recorded rides of the selected vehicle. Use each "
-                    "ride_id and query_month exactly as listed. Compare Wh and Wh/km separately; "
-                    "use the returned map_url for a clickable map link."
+                    "Compare two to five recorded rides in order. "
+                    + vehicle_instruction
+                    + "Use each ride_id and query_month exactly as listed. Compare Wh and Wh/km "
+                    "separately and use the returned map_url for a clickable map link."
                 )
             if self.bound_vehicle is not None:
                 parameters = {
@@ -529,6 +586,12 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                     "ride and vehicle references, use compare_recorded_trips. For general help, "
                     "search the guide directly."
                 )
+            if COMPARE_RIDES in visible:
+                scope_prompt += (
+                    " For this Action use explicit rides with compare_recorded_trips. "
+                    "To follow up on the existing selection, the caller can supply selection_ref "
+                    "in a separate Action call."
+                )
             return llm.APIInstance(
                 api=self,
                 api_prompt=scope_prompt
@@ -557,6 +620,8 @@ def async_register(hass: HomeAssistant) -> Callable[[], None]:
         active.add(task)
         try:
             async with asyncio.timeout(MAX_SECONDS):
+                if selection_ref := call.data.get("selection_ref"):
+                    return await turn.async_compare_selection(selection_ref)
                 if turn.previous and turn.previous.get("selection") == "other_vehicle":
                     return await turn.async_complete_choice(turn.previous)
                 await turn.async_prepare()
