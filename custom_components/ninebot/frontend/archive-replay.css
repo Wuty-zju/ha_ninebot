@@ -84,6 +84,7 @@ h2 { font-size: 1.15rem; line-height: 1.2; }
 .library { grid-area: library; }
 .stage { grid-area: map; overflow: hidden; }
 .statistics { grid-area: statistics; padding-bottom: .5rem; }
+.statistics .ride-questions { margin-inline: .65rem; }
 .note { color: var(--muted); font-size: .8rem; line-height: 1.5; }
 .library .note { padding: .8rem 1rem 1rem; overflow-wrap: anywhere; }
 .active-label { margin-top: .3rem; color: var(--muted); font-size: .86rem; }

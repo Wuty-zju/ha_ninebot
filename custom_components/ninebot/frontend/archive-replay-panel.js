@@ -125,6 +125,7 @@ export class NinebotArchivePanel extends HTMLElement {
       this._scope.browser.hass = value;
       this._scope.browser.startIfReady();
     }
+    this._view?.updateQuestions();
   }
 
   connectedCallback() {
@@ -159,6 +160,7 @@ export class NinebotArchivePanel extends HTMLElement {
     this._view = mountReplay(this.shadowRoot, locale, {
       detail: (service, data) => this._readDetail(service, data),
       getMapHass: () => this._linked ? this._hass : null,
+      getQuestionsHass: () => this._online && !this._suspended ? this._hass : null,
       readCollectionRide: ref => this._collectionRide(ref),
       onTrackError: error => this._linked ? this._linked.fail() : void this._discover(
         ['unauthorized', 'query_coordinates', 'query_device'].includes(error) ? 'withdrawn' : 'unavailable', false),

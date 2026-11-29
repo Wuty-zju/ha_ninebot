@@ -1,4 +1,4 @@
-import { HistorySelection } from './history-selection.js';
+import { HistorySelection, MAX_SELECTED_ROUTES } from './history-selection.js';
 import { LABELS } from './labels.js';
 import { LocalTracks, hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, RouteMap, onRouteTap } from './route-map.js';
@@ -6,6 +6,7 @@ import { digits } from './trip-browser.js';
 import { formatRideDuration, formatRideInterval } from './trip-format.js';
 import { replayMarkup } from './archive-replay-template.js';
 import { mountRideCollection } from './ride-collection.js';
+import { RideSelectionQuestions } from './ride-selection-questions.js';
 
 export const REPLAY_COPY = {
   'zh-Hans': {
@@ -36,7 +37,7 @@ export function replayLocale(language) {
 
 /** Shared full-page replay. Every private projection is owned by one mounted view. */
 export function mountReplay(root, locale, { detail, synthetic = false, onTrackError = () => {},
-  readCollectionRide, getMapHass = () => null }) {
+  readCollectionRide, getMapHass = () => null, getQuestionsHass }) {
   const copy = REPLAY_COPY[locale], labels = LABELS[locale];
   root.innerHTML = replayMarkup;
   const el = id => root.querySelector('#' + id);
@@ -57,6 +58,8 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
   }
 
   const selection = new HistorySelection();
+  const questions = getQuestionsHass && new RideSelectionQuestions();
+  if (questions) el('statistics').append(questions.element);
   const archive = new LocalTracks(detail, () => render(false));
   const map = new RouteMap(() => showMap(false, copy.mapFailed), () => 0, chooseOnMap);
   const scrubbing = el('timeline'), picker = el('picker');
@@ -179,7 +182,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
 
   function toggleComparison() {
     if (archive.busy || !selection.primary) return;
-    if (selection.selected.size > 1) {
+    if (!questions && selection.selected.size > 1) {
       selection.retainPrimary();
     } else if (synthetic) {
       const current = selection.primary;
@@ -190,10 +193,23 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
       selection.select(archive.tracks.get(key)?.summary ?? other, true);
       selection.activate(current);
       selection.seek(index, archive.tracks);
-    } else {
+    } else if (selection.selected.size < MAX_SELECTED_ROUTES) {
       comparingNext = !comparingNext;
     }
     render(true);
+  }
+
+  function keepCurrentRide() {
+    if (archive.busy) return;
+    comparingNext = false;
+    selection.retainPrimary();
+    render(true);
+    el('compare').focus({ preventScroll: true });
+  }
+
+  function updateQuestions(routes = selection.snapshot().routes) {
+    const hass = getQuestionsHass?.();
+    questions?.update(routes, hass, locale, hass?.config?.time_zone);
   }
 
   function showMap(visible, message = '') {
@@ -209,15 +225,20 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     const { track } = active ?? {};
     const mapped = routes.filter(route => route.track?.points.length);
     const comparing = routes.length > 1;
+    const canAdd = rides.some(ride => !selection.selected.has(trackKey(ride.device_id, ride)));
     for (const [key, button] of rideButtons) {
       setRideState(button, routes.find(route => route.key === key), key === primaryKey);
       button.disabled = archive.busy;
     }
     el('compare').disabled = archive.busy || !active ||
-      (synthetic && !comparing && !rides.some(ride => trackKey(ride.device_id, ride) !== primaryKey));
-    el('compare').setAttribute('aria-pressed', String(comparing || comparingNext));
-    el('compare').textContent = synthetic ? copy.compareBoth : comparing ? copy.stopComparing :
+      (questions && (routes.length >= MAX_SELECTED_ROUTES || (!comparingNext && !canAdd))) ||
+      (synthetic && !comparing && !canAdd);
+    el('compare').setAttribute('aria-pressed', String((!questions && comparing) || comparingNext));
+    el('compare').textContent = synthetic ? copy.compareBoth : !questions && comparing ? copy.stopComparing :
       comparingNext ? copy.pickComparison : copy.compare;
+    el('keep-ride').hidden = !questions || !comparing;
+    el('keep-ride').disabled = archive.busy;
+    updateQuestions(routes);
     const activeText = active ? `${labels.active_route} · ${active.slot + 1} · ${active.ride.vehicle_label}` : '';
     if (el('active').textContent !== activeText) el('active').textContent = activeText;
     el('selected-heading').hidden = !comparing;
@@ -314,6 +335,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     epoch++;
     linked = false;
     resetting = true;
+    questions?.clear();
     pause();
     picker.close();
     el('choices').replaceChildren();
@@ -388,6 +410,8 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
 
   el('compare').addEventListener('click', toggleComparison);
   onRouteTap(el('compare'), toggleComparison);
+  el('keep-ride').addEventListener('click', keepCurrentRide);
+  onRouteTap(el('keep-ride'), keepCurrentRide);
   el('fit').addEventListener('click', () => map.fit());
   onRouteTap(el('fit'), () => map.fit());
   el('play').addEventListener('click', togglePlayback);
@@ -424,5 +448,5 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     el('startup').hidden = !message;
     el('startup').textContent = message;
   };
-  return { el, clear, setPage, setLinkedRides, setOverlay, pause, readTrack, status, bookmark };
+  return { el, clear, setPage, setLinkedRides, setOverlay, pause, readTrack, status, bookmark, updateQuestions };
 }
