@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.18 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.19 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -10,6 +10,7 @@ Use the bundled dashboard card to replay and compare saved rides, or use native 
 
 ## Compare commutes, receive a receipt and keep your favourites
 
+- **Ask about the selection.** With two to five rides on the map, choose **Ask about these rides**. Follow up with “What if we drop the second ride?” to see the revised Wh/km and its coverage. [Worked example](assistant.md#ask-map-selection)
 - **Replay together.** Open the map link in an [Assistant comparison](assistant.md#compare-saved-rides). The archive displays the selected rides on one map, using the HA map component where available. Select a numbered pin; overlapping pins offer the matching rides with their vehicles and dates. Drag **Saved points** to compare the same ordinal across sampled rides. Switching the active ride keeps that ordinal where available and updates the cursor and whole-ride table. A shorter route has no marker beyond its last observation. Older endpoint-only rides retain their saved metrics and show separate endpoint markers. The slider advances through saved observations; elapsed minutes require recorded per-point times.
 - **Receive a ride receipt.** [Import the Companion automation blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.18%2Fblueprints%2Fautomation%2Fninebot%2Fride_receipt.yaml), select the vehicle’s Ninebot ride event entity and enter your phone’s `notify.mobile_app_…` action. One fresh completion sends distance, duration and available Wh. Tap the notification to open that ride. A timely correction uses the same notification tag; on platforms that support notification replacement it updates the existing receipt. Late history and startup catch-up do not send new arrival alerts.
 - **Make a monthly postcard.** From the HA sidebar, open **Ninebot Ride Archive**, choose an account and manually select the rides. Save them to **Weekend routes** or **Commute routes** on this browser. Choose the month and create the PNG. Only distance, duration and energy appear by default. Select the route sketch separately to include up to five saved shapes. Open and export check access again. This month's totals cover the selected rides with coverage shown for missing data.
