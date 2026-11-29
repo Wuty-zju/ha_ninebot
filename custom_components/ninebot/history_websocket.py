@@ -77,6 +77,7 @@ class HistoryFeed:
         self.view: str | None = message.get("view")
         self.selection_ref: str | None = message.get("selection_ref")
         self.scopes: list[Scope] = []
+        self.view_entries: frozenset[str] = frozenset()
         self.listeners: list[Callable[[], None]] = []
         self.timer: asyncio.TimerHandle | None = None
         self.task: asyncio.Task[Any] | None = None
@@ -168,11 +169,16 @@ class HistoryFeed:
             raise asyncio.CancelledError
         return result
 
+    def includes_entry(self, entry_id: str) -> bool:
+        return entry_id in self.view_entries or any(
+            scope.entry == entry_id for scope in self.scopes
+        )
+
     async def check_link(self) -> None:
         if self.selection_ref is not None:
             await async_ride_selection(self.hass, self.context, self.selection_ref)
         elif self.view is not None:
-            await async_validate_ride_view(
+            self.view_entries = await async_validate_ride_view(
                 self.hass, self.context, self.view, {scope.device for scope in self.scopes}
             )
 
@@ -221,7 +227,7 @@ class HistoryFeed:
 
             @callback
             def policy_changed(entry_id: str) -> None:
-                if any(scope.entry == entry_id for scope in self.scopes):
+                if self.includes_entry(entry_id):
                     self.finish("denied")
 
             self.listeners.append(
@@ -298,14 +304,14 @@ def feeds(hass: HomeAssistant) -> set[HistoryFeed]:
 @callback
 def async_close_entry_feeds(hass: HomeAssistant, entry: str) -> None:
     for feed in tuple(feeds(hass)):
-        if any(scope.entry == entry for scope in feed.scopes):
+        if feed.includes_entry(entry):
             feed.finish("unloaded")
 
 
 @callback
 def async_revoke_coordinate_access(hass: HomeAssistant, entry: str) -> None:
     for feed in tuple(feeds(hass)):
-        if feed.include_track and any(scope.entry == entry for scope in feed.scopes):
+        if feed.include_track and feed.includes_entry(entry):
             feed.finish("denied")
 
 

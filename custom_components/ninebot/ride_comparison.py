@@ -146,7 +146,7 @@ async def async_ride_selection(hass: HomeAssistant, context: Context, token: str
 
 async def async_validate_ride_view(
     hass: HomeAssistant, context: Context, token: str, devices: set[str]
-) -> None:
+) -> frozenset[str]:
     """Revalidate the original requester's exact map selection without touching the archive."""
     views = hass.data.get(VIEWS, {})
     view = views.get(token)
@@ -164,6 +164,7 @@ async def async_validate_ride_view(
         raise Unauthorized(context=context) from err
     if views.get(token) is not view or view.expires <= monotonic():
         raise Unauthorized(context=context)
+    return frozenset(scope.entry.entry_id for scope in view.scopes)
 
 
 @websocket_api.websocket_command(
