@@ -15,7 +15,10 @@ export const replayMarkup = `
       <section class="panel library" aria-labelledby="library-heading">
         <div class="panel-heading">
           <h2 id="library-heading" data-copy="rides">Rides</h2>
-          <button id="compare" type="button" aria-pressed="false" data-copy="compareBoth">Compare both</button>
+          <div class="stage-actions">
+            <button id="compare" type="button" aria-pressed="false" data-copy="compareBoth">Compare both</button>
+            <button id="keep-ride" type="button" data-copy="stopComparing" hidden></button>
+          </div>
         </div>
         <details id="collection-controls" hidden>
           <summary id="collection-summary">
@@ -81,7 +84,7 @@ export const replayMarkup = `
           <p id="quality" class="note"></p>
         </div>
       </section>
-      <section class="panel statistics" aria-labelledby="statistics-heading">
+      <section class="panel statistics" id="statistics" aria-labelledby="statistics-heading">
         <div class="panel-heading">
           <h2 id="statistics-heading" data-copy="totals">Whole-ride statistics</h2>
         </div>

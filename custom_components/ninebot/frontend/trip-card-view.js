@@ -5,6 +5,7 @@ import { hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, onRouteTap } from './route-map.js';
 import { MAX_SELECTED_ROUTES, rideInsights } from './history-selection.js';
 import { HISTORY_STYLE } from './trip-card-style.js';
+import { RideSelectionQuestions } from './ride-selection-questions.js';
 
 function element(tag, className = '', text = '') {
   const node = document.createElement(tag);
@@ -130,7 +131,8 @@ export class TripCardView {
     const quality = element('p', 'route-note');
     const more = element('div', 'route-more');
     mapFrame.append(transport);
-    playback.append(chosen, interval, selection, compare, metrics.node, quality, more);
+    this.questions = new RideSelectionQuestions();
+    playback.append(chosen, interval, selection, compare, metrics.node, quality, more, this.questions.element);
     player.append(mapFrame, playback);
 
     const library = element('section', 'library');
@@ -448,6 +450,12 @@ export class TripCardView {
     }
   }
 
+  updateQuestions(routes = this.card.selection.snapshot().routes) {
+    const { card } = this;
+    const hass = card.browser.active && !card.pageHidden ? card.browser.hass : null;
+    this.questions.update(routes, hass, this.language, this.timeZone);
+  }
+
   renderMap(labels) {
     const { card, ui } = this;
     const { primaryKey, routes, statistics, replay } = card.selection.snapshot(card.tracks.tracks);
@@ -475,6 +483,7 @@ export class TripCardView {
     ui.compare.setAttribute('role', 'group');
     ui.compare.setAttribute('aria-label', labels.map);
     this.renderRouteChips(labels, routes, primaryKey);
+    this.updateQuestions(routes);
     const notes = [];
     if (track) {
       notes.push(`${labels.track_points} ${track.valid_read}/${track.total ?? '—'}`);
