@@ -125,6 +125,7 @@ def test_question_is_bounded(value):
         ("what about without the second ride?", 2),
         ("只看已有能耗", None),
         ("平均每公里能耗是多少", None),
+        ("平均能耗呢", None),
         ("Which ride used the least energy?", None),
         ("Only look at the rides with recorded energy", None),
     ],

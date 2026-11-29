@@ -917,7 +917,7 @@ async def test_compare_drops_all_rows_on_revocation_during_another_vehicle_read(
     assert error and result["error"]["code"] == "not_authorized" and "data" not in result
 
 
-@pytest.mark.parametrize("assistant", [{"enable_coordinates": False}], indirect=True)
+@pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)
 async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_selection(
     hass, assistant, hass_admin_user, hass_ws_client
 ):
@@ -927,8 +927,9 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
         client = await hass_ws_client()
     websocket_api.async_register_command(hass, async_ask_ride_selection)
     websocket_api.async_register_command(hass, async_watch_ride_selection)
+    websocket_api.async_register_command(hass, async_open_ride_view)
     assistant.context = Context(user_id=hass_admin_user.id)
-    rides, _ = await compare_sample(hass, assistant, coordinates=False)
+    rides, _ = await compare_sample(hass, assistant)
     third = {
         "travel_id": "Ride-C",
         "mileages": 0.7,
@@ -947,7 +948,7 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
 
     first = (await ask(1, rides=rides))["result"]
     source = first["data"]["selection_ref"]
-    assert first["data"]["map_url"] is None
+    assert first["data"]["map_url"]
     assert first["data"]["combined"] == {"energy_wh": None, "energy_intensity_wh_per_km": None}
     assert first["data"]["known_subset"] == {
         "positions": [1, 2],
@@ -989,8 +990,12 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
             _selected_vehicle=pinned,
         )
         assert error and denied["error"]["code"] == "not_authorized"
+    map_token = data["map_url"].split("=")[1]
+    await client.send_json({"id": 4, "type": "ninebot/open_ride_view", "view": map_token})
+    reopened = (await asyncio.wait_for(client.receive_json(), 5))["result"]["rides"]
+    assert [row["ride_id"] for row in reopened] == ["Ride-A", "Ride-C"]
     await client.send_json(
-        {"id": 4, "type": "ninebot/assistant_selection_watch", "selection_ref": narrowed}
+        {"id": 5, "type": "ninebot/assistant_selection_watch", "selection_ref": narrowed}
     )
     assert (await asyncio.wait_for(client.receive_json(), 5))["success"]
     options = dict(assistant.entry.options)
@@ -1004,12 +1009,14 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
             assistant.entry, options={**options, "assistant_vehicles": [SN]}
         )
         event = await asyncio.wait_for(client.receive_json(), 5)
-        assert event["id"] == 4 and event["event"] == {"valid": False}
-        assert (await ask(5, selection_ref=source, question="去掉第二趟呢"))["error"][
+        assert event["id"] == 5 and event["event"] == {"valid": False}
+        assert (await ask(6, selection_ref=source, question="去掉第二趟呢"))["error"][
             "code"
         ] == "unauthorized"
+        await client.send_json({"id": 7, "type": "ninebot/open_ride_view", "view": map_token})
+        assert (await asyncio.wait_for(client.receive_json(), 5))["error"]["code"] == "unauthorized"
         hass.config_entries.async_update_entry(assistant.entry, options=options)
-        assert (await ask(6, selection_ref=narrowed, question="去掉第二趟呢"))["error"][
+        assert (await ask(8, selection_ref=narrowed, question="去掉第二趟呢"))["error"][
             "code"
         ] == "unauthorized"
 

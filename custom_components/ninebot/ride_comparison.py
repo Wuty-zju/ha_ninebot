@@ -183,7 +183,7 @@ async def async_open_ride_view(
         if view is None:
             raise Unauthorized()
         await async_validate_ride_view(
-            hass, connection.context(message), token, {scope.vehicle_ref for scope in view.scopes}
+            hass, connection.context(message), token, {ride["device_id"] for ride in view.rides}
         )
     except Unauthorized:
         connection.send_error(message["id"], "unauthorized", "Ride view unavailable")

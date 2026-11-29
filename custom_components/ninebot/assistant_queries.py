@@ -677,6 +677,8 @@ async def _compare_selection(
         hass, scopes, args, view, {"selected_rides": len(rides)}, request_id, now
     )
     # Expiry or eviction can race the last local read or permission check.
+    if source_ref is not None and source_ref != view.data["selection_ref"]:
+        current_ride_selection(hass, context, source_ref)
     current_ride_selection(hass, context, view.data["selection_ref"])
     return response
 
