@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from functools import partial
 from time import monotonic
@@ -48,7 +49,12 @@ from .history_actions import cursor_value
 from .history_budget import configured_budget, request_interval
 from .identity import device_sn
 from .recorded_actions import business_date
-from .ride_comparison import async_check_ride_scopes, async_compare_rides
+from .ride_comparison import (
+    async_check_ride_scopes,
+    async_compare_rides,
+    async_ride_selection,
+    current_ride_selection,
+)
 
 MAX_RIDE_BYTES = 2 * 1024
 MAX_VEHICLES = 20
@@ -622,6 +628,61 @@ SERVICE_ERRORS = {
 }
 
 
+async def _compare_selection(
+    hass: HomeAssistant,
+    context: Context,
+    args: dict[str, Any],
+    pinned: str | None,
+    request_id: str,
+    now: datetime,
+) -> tuple[dict[str, Any], bool]:
+    source_ref = args.get("selection_ref")
+    exclude = args.get("exclude_position")
+    if source_ref is None:
+        if args.keys() != {"rides"}:
+            raise AssistantError("invalid_arguments")
+        rides = args["rides"]
+        targets = list(dict.fromkeys(row["vehicle_ref"] for row in rides))
+        if pinned is not None and targets != [pinned]:
+            raise AssistantError("not_authorized")
+        scopes = [
+            await async_authorize(hass, context, target, operation="compare_recorded_trips")
+            for target in targets
+        ]
+        expires = None
+    else:
+        if "rides" in args:
+            raise AssistantError("invalid_arguments")
+        saved = await async_ride_selection(hass, context, source_ref)
+        scopes = [replace(scope, context=context) for scope in saved.scopes]
+        if pinned is not None and any(scope.vehicle_ref != pinned for scope in scopes):
+            raise AssistantError("not_authorized")
+        rides = list(saved.rides)
+        if exclude is not None:
+            if len(rides) == 1 or exclude > len(rides):
+                raise AssistantError("invalid_arguments")
+            del rides[exclude - 1]
+        expires = saved.expires
+    roster = vehicle_list_view(hass, scopes).data["vehicles"]
+    view = await async_compare_rides(
+        hass,
+        context,
+        {scope.vehicle_ref: scope for scope in scopes},
+        {row["vehicle_ref"]: row["label"] for row in roster},
+        rides,
+        selection_ref=source_ref if exclude is None else None,
+        expires=expires,
+    )
+    response = await _response(
+        hass, scopes, args, view, {"selected_rides": len(rides)}, request_id, now
+    )
+    # Expiry or eviction can race the last local read or permission check.
+    if source_ref is not None and source_ref != view.data["selection_ref"]:
+        current_ride_selection(hass, context, source_ref)
+    current_ride_selection(hass, context, view.data["selection_ref"])
+    return response
+
+
 async def async_query(
     hass: HomeAssistant,
     key: str,
@@ -703,22 +764,10 @@ async def async_query(
                             warnings=["documentation_is_not_vehicle_evidence"],
                         )
                 elif key == "compare_recorded_trips":
-                    targets = dict.fromkeys(item["vehicle_ref"] for item in args["rides"])
-                    if _selected_vehicle is not None and set(targets) != {_selected_vehicle}:
-                        raise AssistantError("not_authorized")
-                    scopes = [
-                        await async_authorize(hass, context, target, operation=key)
-                        for target in targets
-                    ]
-                    roster = vehicle_list_view(hass, scopes).data["vehicles"]
-                    view = await async_compare_rides(
-                        hass,
-                        scopes[0].context,
-                        {s.vehicle_ref: s for s in scopes},
-                        {row["vehicle_ref"]: row["label"] for row in roster},
-                        args["rides"],
+                    assert context is not None
+                    return await _compare_selection(
+                        hass, context, args, _selected_vehicle, request_id, now
                     )
-                    query = {"selected_rides": len(args["rides"])}
                 else:
                     scope = await async_authorize(hass, context, args["vehicle_ref"], operation=key)
                     scopes = [scope]

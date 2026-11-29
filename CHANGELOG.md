@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.19
+
+- Select two to five archived rides on the dashboard map or in the sidebar archive and choose **Ask about these rides**. Drop one by its displayed number to compare the remaining rides. [Map questions](docs/assistant.md#ask-map-selection)
+- Average energy uses recorded Wh divided by the corresponding distance. A partial answer identifies the contributing rides and their distance. Map questions and follow-ups recheck access to every vehicle in the original selection.
+
 ## 2.2.18
 
 - Ask which ride used less energy overall or per kilometre and open the exact selection on one [Home Assistant replay map](docs/assistant.md#compare-saved-rides). Compare saved samples in order, including overlapping routes on different vehicles.

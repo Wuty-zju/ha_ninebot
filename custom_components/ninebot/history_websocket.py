@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
+from time import monotonic
 from typing import Any, cast
 
 from homeassistant.auth import EVENT_USER_REMOVED, EVENT_USER_UPDATED
@@ -12,13 +13,21 @@ from homeassistant.core import Context, Event, HomeAssistant, ServiceCall, callb
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
+from .assistant import POLICY_CHANGED
+from .assistant_catalog import ride_selections
 from .assistant_views import archive_vehicle_label
 from .compat import validation as vol
 from .const import DOMAIN
 from .coordinator import NinebotCoordinator
 from .ride_archive import ArchiveError
-from .ride_comparison import async_archive_ride_row, async_open_ride_view, async_validate_ride_view
+from .ride_comparison import (
+    async_archive_ride_row,
+    async_open_ride_view,
+    async_ride_selection,
+    async_validate_ride_view,
+)
 from .ride_receipt import async_open_ride_receipt
 from .services import (
     assert_query_scope,
@@ -66,7 +75,9 @@ class HistoryFeed:
         self.context: Context = connection.context(message)
         self.include_track: bool = message.get("include_track", False)
         self.view: str | None = message.get("view")
+        self.selection_ref: str | None = message.get("selection_ref")
         self.scopes: list[Scope] = []
+        self.view_entries: frozenset[str] = frozenset()
         self.listeners: list[Callable[[], None]] = []
         self.timer: asyncio.TimerHandle | None = None
         self.task: asyncio.Task[Any] | None = None
@@ -116,7 +127,10 @@ class HistoryFeed:
         if not self.closed:
             if self.ready:
                 self.connection.send_event(
-                    self.identity, {"schema_version": 1, "type": "closed", "reason": reason}
+                    self.identity,
+                    {"valid": False}
+                    if self.selection_ref
+                    else {"schema_version": 1, "type": "closed", "reason": reason},
                 )
             else:
                 self.connection.send_error(
@@ -155,9 +169,16 @@ class HistoryFeed:
             raise asyncio.CancelledError
         return result
 
+    def includes_entry(self, entry_id: str) -> bool:
+        return entry_id in self.view_entries or any(
+            scope.entry == entry_id for scope in self.scopes
+        )
+
     async def check_link(self) -> None:
-        if self.view is not None:
-            await async_validate_ride_view(
+        if self.selection_ref is not None:
+            await async_ride_selection(self.hass, self.context, self.selection_ref)
+        elif self.view is not None:
+            self.view_entries = await async_validate_ride_view(
                 self.hass, self.context, self.view, {scope.device for scope in self.scopes}
             )
 
@@ -202,6 +223,16 @@ class HistoryFeed:
                 listen(er.EVENT_ENTITY_REGISTRY_UPDATED, changed),
             )
         )
+        if self.view or self.selection_ref:
+
+            @callback
+            def policy_changed(entry_id: str) -> None:
+                if self.includes_entry(entry_id):
+                    self.finish("denied")
+
+            self.listeners.append(
+                async_dispatcher_connect(self.hass, POLICY_CHANGED, policy_changed)
+            )
         self.access_timer = self.hass.loop.call_later(ACCESS_INTERVAL, self.launch_access)
 
     @callback
@@ -217,8 +248,9 @@ class HistoryFeed:
 
     async def recheck_access(self) -> None:
         try:
-            for scope in tuple(self.scopes):
-                await self.check_access(scope)
+            if self.selection_ref is None:
+                for scope in tuple(self.scopes):
+                    await self.check_access(scope)
             await self.check_link()
         except Unauthorized:
             self.finish("denied")
@@ -272,15 +304,32 @@ def feeds(hass: HomeAssistant) -> set[HistoryFeed]:
 @callback
 def async_close_entry_feeds(hass: HomeAssistant, entry: str) -> None:
     for feed in tuple(feeds(hass)):
-        if any(scope.entry == entry for scope in feed.scopes):
+        if feed.includes_entry(entry):
             feed.finish("unloaded")
 
 
 @callback
 def async_revoke_coordinate_access(hass: HomeAssistant, entry: str) -> None:
     for feed in tuple(feeds(hass)):
-        if feed.include_track and any(scope.entry == entry for scope in feed.scopes):
+        if feed.include_track and feed.includes_entry(entry):
             feed.finish("denied")
+
+
+def _admit_feed(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, message: dict[str, Any]
+) -> HistoryFeed | None:
+    pending = sum(
+        isinstance(getattr(remove, "__self__", None), HistoryFeed)
+        for remove in connection.subscriptions.values()
+    )
+    if pending >= MAX_CONNECTION or len(feeds(hass)) >= MAX_TOTAL:
+        connection.send_error(message["id"], "invalid_format", "Subscription limit reached")
+        return None
+    feed = HistoryFeed(hass, connection, message)
+    feeds(hass).add(feed)
+    connection.subscriptions[message["id"]] = feed.cancel
+    feed.task = asyncio.current_task()
+    return feed
 
 
 @websocket_api.websocket_command(
@@ -298,21 +347,11 @@ async def async_subscribe_history(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, message: dict[str, Any]
 ) -> None:
     ids: list[str] = message["device_ids"]
-    pending = sum(
-        isinstance(getattr(remove, "__self__", None), HistoryFeed)
-        for remove in connection.subscriptions.values()
-    )
-    if len(set(ids)) != len(ids) or pending >= MAX_CONNECTION or len(feeds(hass)) >= MAX_TOTAL:
-        connection.send_error(
-            message["id"],
-            "invalid_format",
-            "Choose 1–5 distinct vehicles; subscription limit reached",
-        )
+    if len(set(ids)) != len(ids):
+        connection.send_error(message["id"], "invalid_format", "Choose distinct vehicles")
         return
-    feed = HistoryFeed(hass, connection, message)
-    feeds(hass).add(feed)
-    connection.subscriptions[message["id"]] = feed.cancel
-    feed.task = asyncio.current_task()
+    if (feed := _admit_feed(hass, connection, message)) is None:
+        return
     try:
         for device in ids:
             entry, sn = resolve_vehicle(hass, device, require_live=False)
@@ -352,6 +391,94 @@ async def async_subscribe_history(
         feed.task = None
         if feed.dirty and not feed.closed:
             feed.changed()
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ninebot/assistant_selection_watch",
+        vol.Required("selection_ref"): vol.All(str, vol.Match(r"^[a-f0-9]{32}$")),
+    }
+)
+@websocket_api.async_response
+async def async_watch_ride_selection(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, message: dict[str, Any]
+) -> None:
+    """Watch authorization and expiry only. Opening a question never starts an archive poll."""
+    if (feed := _admit_feed(hass, connection, message)) is None:
+        return
+    try:
+        selection = await async_ride_selection(hass, feed.context, message["selection_ref"])
+        for captured in selection.scopes:
+            co = captured.runtime.coordinator
+            scope = Scope(
+                captured.vehicle_ref,
+                captured.entry.entry_id,
+                captured.sn,
+                co,
+                captured.generation,
+                captured.ownership,
+            )
+            feed.scopes.append(scope)
+            feed.listeners.append(co.async_add_listener(partial(feed.check_scope, scope)))
+        feed.watch_access()
+        expiry = hass.loop.call_later(
+            max(0, selection.expires - monotonic()), feed.finish, "denied"
+        )
+        feed.listeners.append(expiry.cancel)
+        feed.ready = True
+        connection.send_result(message["id"])
+    except HomeAssistantError:
+        connection.send_error(message["id"], "unauthorized", "Ride selection unavailable")
+        connection.subscriptions.pop(message["id"], None)
+        feed.cancel()
+    except asyncio.CancelledError:
+        feed.cancel()
+    finally:
+        feed.task = None
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ninebot/ask_ride_selection",
+        vol.Optional("rides"): ride_selections,
+        vol.Optional("selection_ref"): vol.All(str, vol.Match(r"^[a-f0-9]{32}$")),
+        vol.Optional("question"): vol.All(str, vol.Length(min=1, max=240)),
+    }
+)
+@websocket_api.async_response
+async def async_ask_ride_selection(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, message: dict[str, Any]
+) -> None:
+    """Use the same bounded, authorized scalar query as Assist and MCP."""
+    from .assistant_queries import async_query
+    from .assistant_ride_question import ride_question_arguments
+
+    if "rides" in message and not {"selection_ref", "question"}.intersection(message):
+        args = {"rides": message["rides"]}
+    elif "selection_ref" in message and "question" in message and "rides" not in message:
+        try:
+            args = ride_question_arguments(message["selection_ref"], message["question"])
+        except vol.Invalid:
+            connection.send_error(
+                message["id"],
+                "invalid_arguments",
+                "Choose an energy question or a displayed ride number",
+            )
+            return
+    else:
+        connection.send_error(
+            message["id"], "invalid_arguments", "Choose rides or ask about the last selection"
+        )
+        return
+    payload, error = await async_query(
+        hass, "compare_recorded_trips", args, connection.context(message)
+    )
+    if error:
+        problem = payload["error"]
+        code = "unauthorized" if problem["code"] == "not_authorized" else problem["code"]
+        connection.send_error(message["id"], code, problem["message"])
+        return
+    connection.send_result(message["id"], payload)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "ninebot/history/vehicles"})
@@ -455,4 +582,6 @@ def async_register_history_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, async_history_vehicles)
     websocket_api.async_register_command(hass, async_ride_summary)
     websocket_api.async_register_command(hass, async_open_ride_view)
+    websocket_api.async_register_command(hass, async_ask_ride_selection)
+    websocket_api.async_register_command(hass, async_watch_ride_selection)
     websocket_api.async_register_command(hass, async_open_ride_receipt)

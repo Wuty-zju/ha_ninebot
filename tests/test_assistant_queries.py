@@ -14,7 +14,9 @@ from homeassistant.core import Context, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import llm
 
+from custom_components.ninebot import ride_comparison
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.assistant_ask import EvidenceTurn
 from custom_components.ninebot.assistant_catalog import QUERY_SPECS as SPECS
@@ -39,6 +41,10 @@ from custom_components.ninebot.assistant_views import (
 )
 from custom_components.ninebot.compat import validation as vol
 from custom_components.ninebot.exceptions import ErrorKind
+from custom_components.ninebot.history_websocket import (
+    async_ask_ride_selection,
+    async_watch_ride_selection,
+)
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_comparison import async_open_ride_view, async_validate_ride_view
 from custom_components.ninebot.travel import merge_detail, parse_ride
@@ -911,6 +917,221 @@ async def test_compare_drops_all_rows_on_revocation_during_another_vehicle_read(
             hass, "compare_recorded_trips", {"rides": selections}, assistant.context
         )
     assert error and result["error"]["code"] == "not_authorized" and "data" not in result
+
+
+@pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)
+async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_selection(
+    hass, assistant, hass_admin_user, hass_ws_client
+):
+    try:
+        client = await hass_ws_client(hass)
+    except TypeError:
+        client = await hass_ws_client()
+    websocket_api.async_register_command(hass, async_ask_ride_selection)
+    websocket_api.async_register_command(hass, async_watch_ride_selection)
+    websocket_api.async_register_command(hass, async_open_ride_view)
+    assistant.context = Context(user_id=hass_admin_user.id)
+    rides, _ = await compare_sample(hass, assistant)
+    third = {
+        "travel_id": "Ride-C",
+        "mileages": 0.7,
+        "duration": 300,
+        "start_time_format": "2026-08-06 19:00:00",
+        "end_time_format": "2026-08-06 19:05:00",
+    }
+    await assistant.co.statistics.archive.async_record_month(
+        SN, travel({"times": 1, "list": [third]}, "202608"), NOW
+    )
+    rides.append({"vehicle_ref": assistant.device, "ride_id": "Ride-C", "query_month": "202608"})
+
+    async def ask(message_id, **args):
+        await client.send_json({"id": message_id, "type": "ninebot/ask_ride_selection", **args})
+        return await asyncio.wait_for(client.receive_json(), 5)
+
+    first = (await ask(1, rides=rides))["result"]
+    source = first["data"]["selection_ref"]
+    assert first["data"]["map_url"]
+    assert first["data"]["combined"] == {"energy_wh": None, "energy_intensity_wh_per_km": None}
+    assert first["data"]["known_subset"] == {
+        "positions": [1, 2],
+        "energy_wh": 210,
+        "distance_km": 3.6,
+        "energy_intensity_wh_per_km": pytest.approx(210 / 3.6),
+    }
+    second = (await ask(2, selection_ref=source, question="去掉第二趟呢"))["result"]
+    data = second["data"]
+    assert [(row["device_id"], row["ride_id"]) for row in data["rides"]] == [
+        (assistant.device, "Ride-A"),
+        (assistant.device, "Ride-C"),
+    ]
+    assert second["quality"] == {
+        "selected": 2,
+        "known": {"energy_wh": 1, "energy_intensity_wh_per_km": 1},
+    }
+    assert data["combined"]["energy_intensity_wh_per_km"] is None
+    assert data["known_subset"] == {
+        "positions": [1],
+        "distance_km": 1.2,
+        "energy_wh": 90,
+        "energy_intensity_wh_per_km": 75,
+    }
+    narrowed = data["selection_ref"]
+    assert source != narrowed
+    complete = (await ask(3, selection_ref=source, question="去掉第三趟呢"))["result"]
+    assert complete["data"]["combined"]["energy_intensity_wh_per_km"] == pytest.approx(210 / 3.6)
+    # A joint selection cannot be rebound to a single-vehicle Action or another HA user.
+    for caller, pinned in (
+        (Context(user_id="other-admin"), None),
+        (assistant.context, assistant.device),
+    ):
+        denied, error = await async_query(
+            hass,
+            "compare_recorded_trips",
+            {"selection_ref": narrowed},
+            caller,
+            _selected_vehicle=pinned,
+        )
+        assert error and denied["error"]["code"] == "not_authorized"
+    map_token = data["map_url"].split("=")[1]
+    await client.send_json({"id": 4, "type": "ninebot/open_ride_view", "view": map_token})
+    reopened = (await asyncio.wait_for(client.receive_json(), 5))["result"]["rides"]
+    assert [row["ride_id"] for row in reopened] == ["Ride-A", "Ride-C"]
+    await client.send_json(
+        {"id": 5, "type": "ninebot/assistant_selection_watch", "selection_ref": narrowed}
+    )
+    assert (await asyncio.wait_for(client.receive_json(), 5))["success"]
+    options = dict(assistant.entry.options)
+    with patch.object(
+        assistant.co.statistics.archive,
+        "async_detail_summary",
+        side_effect=AssertionError("Revoked archive read"),
+    ):
+        # The removed ride belongs to the other vehicle. It still fences both receipts.
+        hass.config_entries.async_update_entry(
+            assistant.entry, options={**options, "assistant_vehicles": [SN]}
+        )
+        event = await asyncio.wait_for(client.receive_json(), 5)
+        assert event["id"] == 5 and event["event"] == {"valid": False}
+        assert (await ask(6, selection_ref=source, question="去掉第二趟呢"))["error"][
+            "code"
+        ] == "unauthorized"
+        await client.send_json({"id": 7, "type": "ninebot/open_ride_view", "view": map_token})
+        assert (await asyncio.wait_for(client.receive_json(), 5))["error"]["code"] == "unauthorized"
+        hass.config_entries.async_update_entry(assistant.entry, options=options)
+        assert (await ask(8, selection_ref=narrowed, question="去掉第二趟呢"))["error"][
+            "code"
+        ] == "unauthorized"
+
+
+async def test_selection_lifetime_and_invalid_questions_do_not_read_rides(
+    hass, assistant, hass_admin_user, hass_ws_client, monkeypatch
+):
+    try:
+        client = await hass_ws_client(hass)
+    except TypeError:
+        client = await hass_ws_client()
+    assistant.context = Context(user_id=hass_admin_user.id)
+    websocket_api.async_register_command(hass, async_ask_ride_selection)
+    websocket_api.async_register_command(hass, async_watch_ride_selection)
+    now = 1000
+    monkeypatch.setattr(ride_comparison, "monotonic", lambda: now)
+    rides, first = await compare_sample(hass, assistant, coordinates=False)
+    ref = first["data"]["selection_ref"]
+
+    async def request(i, kind="ask_ride_selection", **data):
+        await client.send_json({"id": i, "type": f"ninebot/{kind}", **data})
+        return await asyncio.wait_for(client.receive_json(), 5)
+
+    current = await request(1, selection_ref=ref, question="平均能耗呢")
+    assert current["result"]["data"]["selection_ref"] == ref
+    now += ride_comparison.VIEW_LIFETIME - 1
+    last = (await request(2, selection_ref=ref, question="去掉第一趟呢"))["result"]["data"]
+    assert [row["ride_id"] for row in last["rides"]] == ["Ride-B"]
+    assert last["combined"]["energy_intensity_wh_per_km"] == 50
+    narrowed = last["selection_ref"]
+    with patch.object(assistant.co.statistics.archive, "async_detail_summary") as read:
+        for index, args in enumerate(
+            [
+                {},
+                {"rides": rides, "selection_ref": ref},
+                {"selection_ref": ref, "question": "不要去掉第二趟"},
+                {"selection_ref": ref, "question": "去掉第三趟呢"},
+                {"selection_ref": narrowed, "question": "去掉第一趟呢"},
+            ],
+            3,
+        ):
+            assert (await request(index, **args))["error"]["code"] == "invalid_arguments"
+        for args, pinned, code in (
+            ({"exclude_position": 2}, None, "invalid_arguments"),
+            ({"selection_ref": ref, "rides": rides}, None, "invalid_arguments"),
+            ({"rides": rides}, assistant.device, "not_authorized"),
+        ):
+            payload, error = await async_query(
+                hass, "compare_recorded_trips", args, assistant.context, _selected_vehicle=pinned
+            )
+            assert error and payload["error"]["code"] == code
+        now += 1
+        expired = await request(8, selection_ref=narrowed, question="平均能耗呢")
+        assert expired["error"]["code"] == "unauthorized"
+        watch = await request(9, "assistant_selection_watch", selection_ref=ref)
+        assert watch["error"]["code"] == "unauthorized"
+        read.assert_not_awaited()
+
+    # Starting again removes expired references; capacity eviction leaves the newest one usable.
+    monkeypatch.setattr(ride_comparison, "MAX_VIEWS", 1)
+    previous = (await request(10, rides=rides))["result"]["data"]["selection_ref"]
+    newest = (await request(11, rides=rides))["result"]["data"]["selection_ref"]
+    assert tuple(hass.data[ride_comparison.SELECTIONS]) == (newest,)
+    assert (await request(12, selection_ref=previous, question="平均能耗呢"))["error"][
+        "code"
+    ] == "unauthorized"
+
+
+async def test_model_comparison_is_bound_to_the_selected_vehicle_and_original_grants(
+    hass, assistant
+):
+    rides, _ = await compare_sample(hass, assistant, coordinates=False)
+    call = ServiceCall(
+        hass, "ninebot", "ask", {"device_id": assistant.device}, context=assistant.context
+    )
+    turn = EvidenceTurn(hass, call)
+    await turn.async_prepare()
+    context = SimpleNamespace(context=call.context)
+    name = "ninebot__compare_recorded_trips"
+    arguments = {"rides": [{k: v for k, v in ride.items() if k != "vehicle_ref"} for ride in rides]}
+    model_input = llm.ToolInput(tool_name=name, tool_args=arguments)
+    recorded = []
+
+    async def invoke(actual_hass, tool_input, ctx):
+        assert actual_hass is hass and ctx is context
+        resolved = tool_input.tool_args
+        recorded.append(resolved)
+        payload, error = await async_query(hass, "compare_recorded_trips", resolved, ctx.context)
+        return SimpleNamespace(data=payload, error=error)
+
+    tool = SimpleNamespace(async_call=invoke)
+    # The HA 2026.1 LLM wrapper predates ToolResult. Only the native result envelope is replaced.
+    with patch(
+        "custom_components.ninebot.assistant_api.native_result", side_effect=lambda data, **kw: data
+    ):
+        result = await turn.async_call(tool, model_input, context)
+        assert [r["vehicle_ref"] for r in recorded[0]["rides"]] == [
+            assistant.device,
+            assistant.device,
+        ]
+        assert (
+            result["error"]["code"] == "local_data_missing"
+        )  # Ride-B belongs to the other vehicle.
+        assert set(turn.trip_scopes) == {assistant.device}
+        turn.selected = None
+        with pytest.raises(AssistantError, match="not_authorized"):
+            await turn.async_call(
+                tool, llm.ToolInput(tool_name=name, tool_args={"rides": rides}), context
+            )
+        assert len(recorded) == 1
+        with pytest.raises(AssistantError, match="not_authorized"):
+            await turn.async_validate()
+        assert turn.response()["outcome"] == "denied"
 
 
 def test_compare_schema_preserves_order_bounds_and_identity():

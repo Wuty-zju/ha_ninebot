@@ -6,7 +6,6 @@ ask:
         text:
           multiline: true
     ai_task_entity_id:
-      required: true
       selector:
         entity:
           domain: ai_task
@@ -17,6 +16,9 @@ ask:
     query_context:
       selector:
         object:
+    selection_ref:
+      selector:
+        text:
 get_recorded_trips:
   fields:
     device_id:

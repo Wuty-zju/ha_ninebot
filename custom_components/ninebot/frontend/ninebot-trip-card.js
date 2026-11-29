@@ -33,8 +33,13 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
       return true;
     });
     this.visibility = () => {
-      if (document.hidden) this.stopPlayback();
+      if (document.hidden || this.pageHidden) {
+        this.stopPlayback();
+        this.view?.questions.clear();
+      } else this.view?.updateQuestions();
     };
+    this.pagehide = () => { this.pageHidden = true; this.visibility(); };
+    this.pageshow = () => { this.pageHidden = false; this.visibility(); };
   }
 
   clearPrivate() {
@@ -47,6 +52,7 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     this.pendingUpdates = false;
     this.resetting = true;
     this.view?.dismissRouteChoices();
+    this.view?.questions.clear();
     this.follow = false;
     this.stopPlayback();
     this.mapError = false;
@@ -176,15 +182,21 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     this.browser.setHass(hass);
     if (this.isConnected) this.bindConnection();
     if (oldLanguage !== hass.language) this.render();
+    else this.view?.updateQuestions();
   }
   connectedCallback() {
     document.addEventListener('visibilitychange', this.visibility);
+    window.addEventListener('pagehide', this.pagehide);
+    window.addEventListener('pageshow', this.pageshow);
     this.bindConnection();
     this.browser.connect();
     this.render();
   }
   disconnectedCallback() {
     document.removeEventListener('visibilitychange', this.visibility);
+    window.removeEventListener('pagehide', this.pagehide);
+    window.removeEventListener('pageshow', this.pageshow);
+    this.pageHidden = false;
     this.unbindConnection();
     this.browser.disconnect();
   }

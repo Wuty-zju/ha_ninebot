@@ -76,7 +76,7 @@ async function callWS(message) {
       throw { code: 'unauthorized' };
     }
     if (message.validate_only) return { valid: true };
-    const selected = message.receipt ? ['synthetic-b'] : ['synthetic-a', 'synthetic-b'];
+    const selected = message.receipt || params.has('single-view') ? ['synthetic-b'] : ['synthetic-a', 'synthetic-b'];
     return { rides: selected.map(id => ({ ...rides.get(id), detail_saved: true })) };
   }
   if (message.type === 'ninebot/history/ride_summary') {

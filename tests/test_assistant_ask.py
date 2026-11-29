@@ -13,6 +13,7 @@ from homeassistant.helpers import llm
 from custom_components.ninebot import assistant_ask as ask
 from custom_components.ninebot.assistant_knowledge import search_help
 from custom_components.ninebot.assistant_policy import AssistantError
+from custom_components.ninebot.assistant_ride_question import ride_question_arguments
 from custom_components.ninebot.assistant_views import statistics_view
 
 
@@ -113,6 +114,159 @@ async def test_native_action_tools_are_bound_to_the_request_and_selected_vehicle
 def test_question_is_bounded(value):
     with pytest.raises(ask.vol.Invalid):
         ask.SCHEMA({"question": value, "ai_task_entity_id": "ai_task.synthetic"})
+
+
+@pytest.mark.parametrize(
+    "question,position",
+    [
+        ("去掉第二趟呢？", 2),
+        ("不用第２趟了", 2),
+        ("Remove the second ride.", 2),
+        ("what about without the second ride?", 2),
+        ("只看已有能耗", None),
+        ("平均每公里能耗是多少", None),
+        ("平均能耗呢", None),
+        ("Which ride used the least energy?", None),
+        ("Only look at the rides with recorded energy", None),
+    ],
+)
+def test_selection_question_changes_only_an_explicit_ride_position(question, position):
+    reference = "a" * 32
+    arguments = {"selection_ref": reference}
+    if position is not None:
+        arguments["exclude_position"] = position
+    assert ride_question_arguments(reference, question) == arguments
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "第二趟呢？",
+        "不要去掉第二趟",
+        "去掉第二趟和第三趟",
+        "remove any ride",
+        "do not remove the second ride",
+        "remove the second ride and the fourth ride",
+        "why did these rides use so much energy?",
+    ],
+)
+def test_ride_question_requires_one_supported_intent(question):
+    with pytest.raises(ask.vol.Invalid):
+        ride_question_arguments("a" * 32, question)
+
+
+def test_ride_selection_is_distinct_from_a_statistics_context():
+    data = {"question": "Compare these rides"}
+    with pytest.raises(ask.vol.Invalid):
+        ask.SCHEMA(data)
+    data["selection_ref"] = "a" * 32
+    assert ask.SCHEMA(data) == data
+    with pytest.raises(ask.vol.Invalid):
+        ask.SCHEMA(
+            {
+                **data,
+                "query_context": {
+                    "device_id": "selected",
+                    "date": "2026-11-28",
+                    "metric": "energy_wh",
+                },
+            }
+        )
+
+
+async def test_selection_action_reads_one_bound_query_and_renders_weighted_subset(hass, turn):
+    previous_ref, next_ref = "a" * 32, "b" * 32
+    receipt = {
+        "schema_version": 1,
+        "request_id": "c" * 32,
+        "data": {
+            "selection_ref": next_ref,
+            "rides": [
+                {
+                    "ride_id": "ride-a",
+                    "energy_wh": 200,
+                    "energy_intensity_wh_per_km": 40,
+                },
+                {"ride_id": "ride-c", "energy_wh": None, "energy_intensity_wh_per_km": None},
+                {
+                    "ride_id": "ride-d",
+                    "energy_wh": 150,
+                    "energy_intensity_wh_per_km": 15,
+                },
+            ],
+            "combined": {"energy_wh": None, "energy_intensity_wh_per_km": None},
+            "known_subset": {
+                "positions": [1, 3],
+                "distance_km": 15,
+                "energy_wh": 350,
+                "energy_intensity_wh_per_km": 350 / 15,
+            },
+        },
+        "evidence": {
+            "source_kind": "account_archive",
+            "adapter_contract": "ninebot-assistant-v1",
+            "access_mode": "local_only",
+            "selection_basis": "selected_recorded_rides",
+        },
+    }
+    data = {
+        "question": "去掉第二趟呢",
+        "selection_ref": previous_ref,
+        "device_id": "selected",
+    }
+    remove = ask.async_register(hass)
+    try:
+        with (
+            patch.object(ask, "async_import_module", new=AsyncMock()) as model,
+            patch.object(ask, "async_require_admin", new=AsyncMock()),
+            patch.object(ask, "async_query", new=AsyncMock(return_value=(receipt, False))) as query,
+        ):
+            response = await hass.services.async_call(
+                "ninebot",
+                "ask",
+                data,
+                blocking=True,
+                return_response=True,
+                context=turn.call.context,
+            )
+            assert response["outcome"] == "evidence"
+            assert response["selection_ref"] == next_ref
+            text = response["answer"]["text"]
+            assert "Combined total energy: unknown (Wh) (2/3 rides)." in text
+            assert "2/3 selected, ride positions 1, 3" in text
+            assert "350 Wh over 15 km (23.3333 Wh/km, weighted by distance)" in text
+            query.assert_awaited_once_with(
+                hass,
+                "compare_recorded_trips",
+                {"selection_ref": previous_ref, "exclude_position": 2},
+                turn.call.context,
+                _selected_vehicle="selected",
+            )
+            query.return_value = ({"error": {"code": "not_authorized"}}, True)
+            denied = await hass.services.async_call(
+                "ninebot",
+                "ask",
+                {**data, "selection_ref": next_ref, "ai_task_entity_id": "ai_task.synthetic"},
+                blocking=True,
+                return_response=True,
+                context=turn.call.context,
+            )
+            assert denied == ask.failed("not_authorized")
+            query.reset_mock()
+            unclear = await hass.services.async_call(
+                "ninebot",
+                "ask",
+                {**data, "question": "第二趟呢？"},
+                blocking=True,
+                return_response=True,
+                context=turn.call.context,
+            )
+            assert unclear["error"]["code"] == "invalid_arguments"
+            assert "按序号排除一趟" in unclear["answer"]["text"]
+            query.assert_not_awaited()
+            model.assert_not_awaited()
+    finally:
+        remove()
 
 
 async def test_original_context_and_post_read_withdrawal(hass, turn):

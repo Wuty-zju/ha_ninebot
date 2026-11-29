@@ -155,6 +155,27 @@ async def test_unload_closes_and_releases_entry_and_connection_callbacks(hass, e
     assert not ws.feeds(hass)
 
 
+async def test_narrowed_map_closes_on_removed_accounts_permission_change(hass, entry, replay_local):
+    device, client, _ = replay_local
+    with patch.object(
+        ws, "async_validate_ride_view", return_value=frozenset({entry.entry_id, "other-account"})
+    ):
+        await client.send_json(
+            {
+                "id": 1,
+                "type": "ninebot/history/subscribe",
+                "device_ids": [device],
+                "include_track": True,
+                "view": "a" * 32,
+            }
+        )
+        assert (await client.receive_json())["success"]
+        assert (await client.receive_json())["event"]["type"] == "baseline"
+        ws.async_revoke_coordinate_access(hass, "other-account")
+        assert (await asyncio.wait_for(client.receive_json(), 5))["event"]["reason"] == "denied"
+        assert not ws.feeds(hass)
+
+
 async def test_socket_close_cancels_pending_authorization_read(hass, local, monkeypatch):
     device, client, co = local
     started = asyncio.Event()

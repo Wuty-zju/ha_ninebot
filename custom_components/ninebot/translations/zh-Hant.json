@@ -1278,7 +1278,7 @@
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "查詢本機資料或追問行程比較，傳回獲准的結果、來源和品質。",
       "fields": {
         "question": {
           "name": "Question",
@@ -1286,7 +1286,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "選擇支援原生工具呼叫的已設定模型。未提供上一次行程選擇時為必填。"
         },
         "device_id": {
           "name": "Vehicle",
@@ -1295,6 +1295,10 @@
         "query_context": {
           "name": "上一次統計查詢",
           "description": "傳入上一次單日或月度統計傳回的 query_context，即可繼續提問。"
+        },
+        "selection_ref": {
+          "name": "上一次選取的行程",
+          "description": "傳入上一次行程比較傳回的 selection_ref，即可追問這組行程。"
         }
       }
     }
