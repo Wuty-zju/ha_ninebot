@@ -1538,6 +1538,23 @@ async def test_recorded_pages_are_local_bounded_and_cursor_replay_is_explicit(
     assert "ended in the date range" in render_evidence_answer([selected])["text"]
 
 
+async def test_ending_day_query_rejects_conflicting_selection_and_mismatched_receipt(
+    hass, assistant
+):
+    dates = {"start_date": "2026-10-06", "end_date": "2026-10-06", "date_basis": "end"}
+    with patch.object(type(hass.services), "async_call", new=AsyncMock()) as read:
+        result, error = await query(
+            hass, assistant, "get_recorded_trips", **dates, departures_only=True
+        )
+        assert error and result["error"]["code"] == "invalid_arguments"
+        read.assert_not_awaited()
+        read.return_value = {"rides": [], "sort": "asc", "date_basis": "departure"}
+        result, error = await query(hass, assistant, "get_recorded_trips", **dates, sort="asc")
+        assert error and result["error"]["code"] == "unsupported_capability"
+        assert "data" not in result
+        read.assert_awaited_once()
+
+
 async def test_recorded_empty_page_preserves_known_month_observation(hass, assistant, freezer):
     later = NOW + timedelta(days=1)
     freezer.move_to(later)
