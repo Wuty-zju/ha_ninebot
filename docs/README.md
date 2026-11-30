@@ -7,7 +7,7 @@
 | Release | Where to start |
 |---|---|
 | **v2.2.0 stable** | [Install the stable package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) · [English handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) |
-| **v2.2.32 preview** | [Release notes and package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.32) · [Charge target alert](guide.md#charge-alert) · [充电达标提醒](guide_zh.md#charge-alert) |
+| **v2.2.33 preview** | [Release notes and package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.33) · [Weekly activity](assistant.md#weekly-activity) · [每周骑行记录](assistant_zh.md#weekly-activity) |
 
 Use the guides below for the current handbook. Stable users can open the matching tagged guide above. 正式版用户可查阅[随版中文安装指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)。预览版用户可直接查看下表。
 

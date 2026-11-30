@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.33
+
+- Ask which days you rode this week, last week or during the week of a particular date. Assist and MCP read the vehicle’s local statistics once and distinguish ended rides, verified zero counts, mileage-only reports and missing records. The current day stays open.
+- On the first of the month, final daily ride counts also require a closing observation from the previous month. A sensor can display its provisional count while the archive waits for that observation.
+
 ## 2.2.32
 
 - Ask how many percentage points remain to a charge target. Assist and MCP use a fresh main-battery observation. If it is stale, the last reported reading stays visible and the current gap stays unknown.
