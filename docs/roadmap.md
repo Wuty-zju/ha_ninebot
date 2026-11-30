@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.29 preview** | Export the selected rides as a [private, offline journal](history.md#offline-ride-journal) for reading and printing. |
+| **v2.2.30 preview** | Find the first [locally recorded departure](history.md#coverage-and-statistics) within a date range using Assist, MCP or a response action. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.29 预览版**可将所选行程[存为离线记录页](history_zh.md#offline-ride-journal)，供阅读与打印。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.30 预览版**可用 Assist、MCP 或原生动作查找[日期范围内最早的本地出发记录](history_zh.md#覆盖与统计)。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>
