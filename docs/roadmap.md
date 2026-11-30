@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.22 preview** | Find saved commutes that trade shorter duration for lower Wh/km and compare a map selection through the Assistant. [Daily ride coverage](assistant.md#daily-coverage). [Commute comparison](history.md#commute-scatter) · [Map questions](assistant.md#ask-map-selection) |
+| **v2.2.23 preview** | Verify empty months, motorcycle archive sources and month-boundary observations in [daily ride coverage](assistant.md#daily-coverage). |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.22 预览版**可在通勤收藏和助手中按用时、平均能耗比较已选车次，也可[校对每日行程](assistant_zh.md#daily-coverage)。[通勤收藏](history_zh.md#commute-scatter) · [地图提问](assistant_zh.md#ask-map-selection)
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.23 预览版**可区分空月和缺失的行程列表，用跨月两侧的观测[校对月初第一天](assistant_zh.md#daily-coverage)。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

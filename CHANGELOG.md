@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.23
+
+- Check daily mileage against saved motorcycle month pages, including existing archive originals. A local reference audit recognizes both supported vehicle routes.
+- Daily coverage distinguishes an explicitly empty list from a response missing its list. On the first of the month, archived observations from both months must cover the end of that day.
+
 ## 2.2.22
 
 - See which rides combine shorter travel time and lower Wh/km in [Commute routes](docs/history.md#commute-scatter). The list keeps ties and shows how many rides had comparable measurements.
