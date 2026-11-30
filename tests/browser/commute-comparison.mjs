@@ -37,6 +37,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     const points = page.locator('.commute-point');
     const choices = page.locator('#commute-choices').getByRole('button');
     const comparison = page.locator('#commute-comparison');
+    const missing = page.locator('#commute-missing-energy');
     const detailRefs = () => page.evaluate(() => fixture.requests.map(({ message }) => message)
       .filter(({ service }) => service === 'get_trip_detail')
       .map(({ service_data: { device_id, query_month, ride_id } }) => [device_id, query_month, ride_id]));
@@ -52,39 +53,50 @@ export async function checkCommuteComparison(browser, origin, output) {
     await page.locator('#collection-open').click();
     await comparison.waitFor();
     assert.equal(await points.count(), 1, 'Two rides at the same duration and intensity share one point');
-    const missing = await page.locator('#commute-missing-energy').innerText();
-    assert.match(missing, /Synthetic A/);
-    assert.match(missing, /Sep 9, 2026/);
+    assert.match(await missing.innerText(), /Synthetic A[\s\S]*Sep 9, 2026/);
     assert.equal((await detailRefs()).length, before, 'Opening the plot only needs ride summaries');
 
     const active = page.locator('#active');
     const metrics = page.locator('#metrics td.current');
-    const chooseRide = async (label, date, activation, coordinates, values) => {
+    const chooseRide = async (label, date, activation) => {
       await points.first().press('Enter');
       assert.equal(await choices.count(), 2, 'Only the two boundary rides belong to the overlapping point');
       const choice = choices.filter({ hasText: label });
       assert.match(await choice.innerText(), date);
       await activation(choice);
       await active.filter({ hasText: label }).waitFor();
-      const start = (coordinates - .0001).toFixed(5);
-      await page.locator('#sample').filter({ hasText: `Coordinates ${start},` }).waitFor();
-      await slider.waitFor();
-      await slider.press('Home');
-      await slider.press('ArrowRight');
-      assert.equal(await slider.inputValue(), '1');
-      assert.match(await page.locator('#sample').innerText(), /sequence 1/i);
-      assert.deepEqual(await metrics.allTextContents(), values);
+    };
+    const checkSameMap = async () => {
       assert.equal(await map.count(), 1);
       assert.equal(await map.evaluate((node, original) => node === original, mapElement), true);
-      assert.equal(await map.evaluate(node => node.editableLocations.find(marker => marker.id === 'ninebot-replay')?.location[0]),
-        coordinates);
     };
-    await chooseRide('Synthetic A', /Aug 19, 2026/, choice => choice.press('Enter'), 30.0001,
-      ['1.2 km', '10 min', '90 Wh', '75.0 Wh/km', '7.2 km/h']);
-    assert.deepEqual(await map.evaluate(node => node.paths.map(path => path.points.length)), [1, 1]);
-    await chooseRide('Synthetic B', /Sep 15, 2026/, choice => choice.tap(), 30.0021,
-      ['2.4 km', '10 min', '180 Wh', '75.0 Wh/km', '14.4 km/h']);
+    await chooseRide('Synthetic A', /Aug 19, 2026/, choice => choice.press('Enter'));
+    await page.locator('#quality').filter({ hasText: 'Start and end only' }).waitFor();
+    assert.equal(await slider.isVisible(), false);
+    await checkSameMap();
+    assert.deepEqual(await metrics.allTextContents(), ['1.2 km', '10 min', '90 Wh', '75.0 Wh/km', '7.2 km/h']);
+    assert.deepEqual(await map.evaluate(node => node.paths.map(path =>
+      [path.name, path.points.map(point => point.timestamp.toISOString())])), [
+      ['Start', ['2026-08-18T16:00:00.000Z']], ['End', ['2026-08-18T16:10:00.000Z']],
+    ]);
+    assert.deepEqual(await map.evaluate(node => node.editableLocations), []);
+
+    await chooseRide('Synthetic B', /Sep 15, 2026/, choice => choice.tap());
+    await slider.waitFor();
+    await slider.press('Home');
+    await slider.press('ArrowRight');
+    assert.equal(await slider.inputValue(), '1');
+    assert.match(await page.locator('#sample').innerText(), /sequence 1.*Coordinates 30\.00210,/i);
+    const currentB = ['2.4 km', '10 min', '180 Wh', '75.0 Wh/km', '14.4 km/h'];
+    assert.deepEqual(await metrics.allTextContents(), currentB);
+    await checkSameMap();
     assert.ok(await map.evaluate(node => node.paths.some(path => path.points.length > 1)));
+    assert.equal(await map.evaluate(node => node.editableLocations.find(marker => marker.id === 'ninebot-replay')?.location[0]),
+      30.0021);
+    await page.getByRole('button', { name: 'Play points' }).click();
+    await page.waitForFunction(() => fixture.panel.shadowRoot.getElementById('timeline').valueAsNumber > 1);
+    await page.getByRole('button', { name: 'Pause points' }).click();
+    assert.deepEqual(await metrics.allTextContents(), currentB);
     assert.deepEqual((await detailRefs()).slice(before), [
       ['synthetic-a', '202608', 'synthetic-ride'], ['synthetic-b', '202609', 'synthetic-ride'],
     ]);
@@ -101,7 +113,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     await comparison.waitFor({ state: 'hidden' });
     assert.equal(await points.count(), 0);
     assert.equal(await choices.count(), 0);
-    assert.equal(await page.locator('#commute-missing-energy').textContent(), '');
+    assert.deepEqual((await missing.allTextContents()).filter(Boolean), []);
     assert.equal(await page.locator('#collection-list').textContent(), '');
     assert.equal(await active.textContent(), '');
     assert.equal(await page.locator('#sample').textContent(), '');
