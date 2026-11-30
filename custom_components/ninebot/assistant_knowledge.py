@@ -28,6 +28,7 @@ PROCEDURE_TOOLS = {
     **{f"SK{i:02}": READ_TOOLS for i in range(1, 9)},
     "SK09": {"task_vehicles", "preview_detail_sync", "request_detail_sync_approval", "search_help"},
     "SK10": {"task_vehicles", "get_tasks", "get_task", "search_help"},
+    "SK11": {"get_recorded_trips", "compare_recorded_trips"},
 }
 
 
@@ -293,6 +294,7 @@ def search_help(
         else ("no_match" if applicable else "no_applicable_knowledge"),
         "more_available": False,
     }
+    procedure_omitted = False
     for _, _, entry in ranked[:3]:
         text = entry["translations"][language]
         match = {
@@ -326,11 +328,17 @@ def search_help(
                 }
             )
         if len(json.dumps(result, ensure_ascii=False).encode()) > MAX_HELP_BYTES:
-            result["matches"].pop()
             if new_procedure:
                 result["procedures"].pop()
+                if (
+                    len(result["matches"]) == 1
+                    and len(json.dumps(result, ensure_ascii=False).encode()) <= MAX_HELP_BYTES
+                ):
+                    procedure_omitted = True
+                    break
+            result["matches"].pop()
             break
-    result["more_available"] = len(ranked) > len(result["matches"])
+    result["more_available"] = procedure_omitted or len(ranked) > len(result["matches"])
     if ranked and not result["matches"]:
         result["match_status"] = "no_match_within_limit"
     return result

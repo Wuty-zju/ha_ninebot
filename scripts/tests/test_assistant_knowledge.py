@@ -68,16 +68,43 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 31)
-        self.assertEqual(catalog["corpus_version"], "1.2.21")
-        self.assertEqual(catalog["source_version"], "2.2.17")
+        self.assertEqual(len(catalog["entries"]), 32)
+        self.assertEqual(catalog["corpus_version"], "1.2.22")
+        self.assertEqual(catalog["source_version"], "2.2.22")
         self.assertEqual(
-            {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 11)}
+            {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 12)}
         )
         for entry in [*catalog["entries"], *catalog["procedures"]]:
             self.assertEqual(set(entry["translations"]), {"en", "zh-Hans"})
             self.assertEqual(k.content_hash(entry), entry["content_sha256"])
             self.assertIn(entry["source"]["commit"], entry["source"]["url"])
+
+    def test_commute_tradeoff_procedure_uses_local_selection_and_its_coverage(self):
+        for language, query in (
+            ("en", "Which commutes were both quick and efficient?"),
+            ("zh-Hans", "哪些通勤既快又省电"),
+        ):
+            with self.subTest(language=language):
+                result = k.search_help(query, language, "2.2.27", include_procedures=True)
+                match = result["matches"][0]
+                self.assertEqual(match["source_id"], "commute_time_and_consumption")
+                self.assertIn("#compare-saved-rides", match["citation"])
+                procedure = result["procedures"][0]
+                self.assertEqual(procedure["id"], "SK11")
+                self.assertEqual(
+                    procedure["allowed_tools"],
+                    ["ninebot__get_recorded_trips", "ninebot__compare_recorded_trips"],
+                )
+                self.assertIn("exclude_position", " ".join(procedure["steps"]))
+                self.assertIn("time_energy_tradeoffs.choices", " ".join(procedure["steps"]))
+                old = k.search_help(query, language, "2.2.21", include_procedures=True)
+                self.assertNotIn("SK11", [row["id"] for row in old["procedures"]])
+                with patch.object(k, "MAX_HELP_BYTES", 2200):
+                    brief = k.search_help(query, language, "2.2.27", include_procedures=True)
+                self.assertEqual(brief["matches"][0]["citation"], match["citation"])
+                self.assertEqual(brief["procedures"], [])
+                self.assertTrue(brief["more_available"])
+                self.assertLessEqual(len(json.dumps(brief, ensure_ascii=False).encode()), 2200)
 
     def test_monthly_followup_guidance_matches_the_installed_version(self):
         for query, language in (
@@ -883,7 +910,7 @@ class KnowledgeTests(unittest.TestCase):
                 self.assertEqual(result["matches"][0]["source_id"], expected)
 
     def test_task_application_cannot_be_added_to_read_or_result_procedures(self):
-        for identity in ("SK01", "SK08", "SK10"):
+        for identity in ("SK01", "SK08", "SK10", "SK11"):
             catalog = copy.deepcopy(k.load_catalog())
             row = next(p for p in catalog["procedures"] if p["id"] == identity)
             row["allowed_tools"] = ["request_detail_sync_approval"]
@@ -928,6 +955,7 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_superseded_applicable_topic_is_not_returned(self):
         catalog = copy.deepcopy(k.load_catalog())
+        catalog["entries"] = catalog["entries"][:1]
         replacement = copy.deepcopy(catalog["entries"][0])
         replacement["id"] = "statistics_new"
         replacement["supersedes"] = [catalog["entries"][0]["id"]]

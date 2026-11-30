@@ -18,6 +18,8 @@ Choose the map link in the answer to replay that exact selection in Home Assista
 
 Ask “Which of these rides was both quick and efficient?” The comparison returns the original positions of rides unbeaten on duration and Wh/km together and counts the rides with both measurements. Equally measured rides keep their places. The selection can span vehicles and dates.
 
+If you ask how to choose a commute, **Search help** can return the comparison steps with a versioned guide citation. A question about your own rides uses **Compare selected recorded rides** with the current selection. It reports how many rides had both duration and usable Wh/km. After removing a ride, the next comparison uses the order shown in the last reply.
+
 <a id="battery-pack-readings"></a>
 
 ## Read individual battery packs
