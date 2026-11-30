@@ -11,8 +11,10 @@ import pytest
 
 from custom_components.ninebot import history_store
 from custom_components.ninebot.adapters import travel
+from custom_components.ninebot.archive_statistics import ArchiveStatisticsView
 from custom_components.ninebot.history_plan import HistoryPlan, HistoryState
 from custom_components.ninebot.native_history import MOTOR_MONTH_CONTRACT
+from custom_components.ninebot.period_statistics import day_summary
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import (
     ArchiveError,
@@ -1425,6 +1427,20 @@ async def test_empty_enumerated_month_has_explicit_zero_count(store):
     evidence = page.months[0].enumeration
     assert evidence and evidence.pages == 1 and evidence.rides == 0
 
+    # A complete empty page remains an independent receipt when the month original is absent.
+    def remove_month_original():
+        with store._db() as db:
+            db.execute(
+                "DELETE FROM month_sources WHERE vehicle=? AND month=?", (vehicle_key(SN), "202609")
+            )
+
+    await store._run(remove_month_original)
+    view = ArchiveStatisticsView.from_months(
+        SN, await store.async_statistics_months(SN, ("202609",))
+    )
+    assert view.month_completeness_basis(SN, "202609") == "verified_pages"
+    assert day_summary(view, SN, date(2026, 9, 14), NOW).ride_count == 0
+
 
 async def test_motor_empty_page_keeps_daily_source_and_verified_links(store):
     raw = build_record(
@@ -1501,6 +1517,15 @@ async def test_old_zero_month_needs_membership_evidence_on_upgrade(store, retain
         "202609",
     )
     assert result.chart_km == 0
+
+    view = ArchiveStatisticsView.from_months(
+        SN, await store.async_statistics_months(SN, ("202609", "202610"))
+    )
+    first = day_summary(view, SN, date(2026, 10, 1), NOW)
+    assert first.distance_km == 0 and first.ride_count is None
+    assert first.reason("ride_count") == "adjacent_month_not_observed"
+    assert day_summary(view, SN, date(2026, 10, 2), NOW).ride_count == 0
+    assert view.month(SN, "202609").list_complete is None
 
 
 @pytest.mark.parametrize("reported", ["202609", "not-a-month", 202609])

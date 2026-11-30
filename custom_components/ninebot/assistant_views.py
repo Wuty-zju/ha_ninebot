@@ -370,6 +370,18 @@ def weekly_activity_view(
                 "date": day.isoformat(),
                 "state": state,
                 "ride_count": count,
+                **(
+                    {"ride_count_reason": available["ride_count"]}
+                    if count is None
+                    and available.get("ride_count")
+                    in (
+                        "missing_month",
+                        "day_not_observed",
+                        "adjacent_month_not_observed",
+                        "incomplete_month_list",
+                    )
+                    else {}
+                ),
                 "distance_km": distance,
                 "distance_basis": basis,
                 "received_at": received,
@@ -431,7 +443,13 @@ def statistics_view(
             "adjacent_received_at": timestamp(row.get("adjacent_received_at")) if daily else None,
             "completeness_basis": choice(
                 row.get("completeness_basis"),
-                {"upstream_complete", "local_reconciled", "incomplete"},
+                {
+                    "upstream_complete",
+                    "verified_pages",
+                    "local_reconciled",
+                    "incomplete",
+                    "unverified",
+                },
                 "unknown",
             )
             if daily

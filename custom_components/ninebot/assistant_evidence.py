@@ -482,6 +482,8 @@ def _statistics(payload: dict[str, Any], selected_metric: str | None = None) -> 
     lines.append(f"- Observation time: {_observation(quality.get('received_at'))}.")
     if (basis := quality.get("completeness_basis")) in (
         "upstream_complete",
+        "verified_pages",
+        "unverified",
         "local_reconciled",
         "incomplete",
         "unknown",
@@ -923,6 +925,19 @@ def _weekly_activity(payload: dict[str, Any]) -> str:
             parts.append(f"结束 {count} 趟" if zh else f"{count} ended")
         elif count is None and state == "mileage_reported":
             parts.append("车次未知" if zh else "ride count unknown")
+        if count is None:
+            reasons = {
+                "missing_month": ("缺少该月记录", "month record missing"),
+                "day_not_observed": ("缺少覆盖该日的观测", "no observation covering the day"),
+                "adjacent_month_not_observed": (
+                    "上月行程范围尚未核实",
+                    "previous month’s ride window unverified",
+                ),
+                "incomplete_month_list": ("该月行程清单不完整", "month ride list incomplete"),
+            }
+            reason = row.get("ride_count_reason")
+            if isinstance(reason, str) and reason in reasons:
+                parts.append(reasons[reason][0 if zh else 1])
         if (distance := numeric(row.get("distance_km"))) is not None:
             basis = row.get("distance_basis")
             if basis == "server_daily_chart":

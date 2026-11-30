@@ -163,7 +163,7 @@ class ArchiveStatisticsView:
                 if summary.chart_status == "valid"
                 else (),
                 summary.chart_status,
-                summary.list_complete,
+                None if archived.empty_list_basis == "unverified" else summary.list_complete,
                 archived.returned_ids,
                 archived.backend_version,
             )
@@ -174,7 +174,10 @@ class ArchiveStatisticsView:
             complete = archived.complete
             blocked: tuple[str, ...] = ()
             basis = "upstream_complete" if complete else "incomplete"
-            if not complete and archived.statistics_rides is not None:
+            if archived.empty_list_basis is not None:
+                basis = archived.empty_list_basis
+                complete = basis in {"upstream_complete", "verified_pages"} and not rows
+            elif not complete and archived.statistics_rides is not None:
                 complete, blocked = reconciled_metrics(archived, rows)
                 if complete:
                     basis = "local_reconciled"

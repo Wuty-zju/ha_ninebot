@@ -9,6 +9,7 @@ import pytest
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.ninebot import period_statistics
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.models import Freshness
 from custom_components.ninebot.period_statistics import day_summary
@@ -107,6 +108,28 @@ def test_partial_list_missing_or_old_fields_do_not_make_false_daily_totals(hass)
     raw["list"][1].pop("end_time_format")
     store.update("one", travel(raw, "202610"), NOW + timedelta(seconds=2))
     assert day_summary(store, "one", YESTERDAY, NOW + timedelta(seconds=2)).ride_count is None
+
+
+@pytest.mark.parametrize("missing_end", [False, True])
+def test_multi_day_statistics_group_once_and_preserve_unknowns(hass, missing_end):
+    raw = sample()
+    if missing_end:
+        raw["list"][1].pop("end_time_format")
+    store = record(hass, raw)
+    dates = [date(2026, 10, n) for n in (5, 6, 1, 7)]
+    expected = [day_summary(store, "one", day, NOW) for day in dates]
+    windows = {}
+    with patch(
+        "custom_components.ninebot.period_statistics._group_ride_days",
+        wraps=period_statistics._group_ride_days,
+    ) as group:
+        actual = [day_summary(store, "one", day, NOW, month_windows=windows) for day in dates]
+    assert actual == expected
+    assert (
+        group.call_count == 2
+    )  # Ordinary days share one grouping; the first day includes September.
+    if missing_end:
+        assert actual[0].ride_count is None and actual[1].distance_km == 14.8
 
 
 def test_time_disagreement_duration_and_stale_observation(hass):

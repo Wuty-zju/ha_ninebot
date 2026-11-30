@@ -613,7 +613,7 @@ class NinebotSensor(NinebotEntity, SensorEntity):
         if (
             travel is not None
             and travel.summary is not None
-            and travel.summary.list_complete is False
+            and (travel.summary.list_complete is False or travel.summary.ride_count == 0)
             and isinstance(statistics, ArchiveStatistics)
             and (saved := statistics.month_snapshot(self.sn, travel.month)) is not None
             and saved[1] == received
@@ -621,8 +621,9 @@ class NinebotSensor(NinebotEntity, SensorEntity):
         ):
             if (proof := statistics.month_enumeration(self.sn, travel.month)) is not None:
                 return "verified_pages", proof
-            if statistics.month_completeness_basis(self.sn, travel.month) == "local_reconciled":
-                return "local_reconciled", None
+            basis = statistics.month_completeness_basis(self.sn, travel.month)
+            if basis in {"verified_pages", "local_reconciled", "unverified"}:
+                return basis, None
         return "returned_list", None
 
     @property
@@ -633,7 +634,9 @@ class NinebotSensor(NinebotEntity, SensorEntity):
                 basis, _ = self._list_coverage_evidence(
                     snapshot, cached_at or snapshot.travel_freshness.succeeded_at
                 )
-                if basis != "returned_list":
+                if basis == "unverified":
+                    return None
+                if basis in {"verified_pages", "local_reconciled"}:
                     return 100
         else:
             snapshot, _ = self._presentation()

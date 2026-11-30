@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.35](CHANGELOG.md#2235) lets you [save selected rides to your calendar](docs/history.md#export-ride-calendar) with their recorded times and energy.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.36](CHANGELOG.md#2236) makes [daily and weekly statistics](docs/assistant.md#weekly-activity) faster and identifies unverified quiet days in older archives.
 
 ## What you can do
 
