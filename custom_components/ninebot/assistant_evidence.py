@@ -9,6 +9,8 @@ from typing import Any
 
 from .archive_timeline import SELECTION_BASIS
 from .assistant_views import (
+    PACK_UNITS,
+    PACK_WINDOW,
     RIDE_UNITS,
     STATUS_READINGS,
     archive_counts_view,
@@ -139,8 +141,71 @@ def _observation(value: Any) -> str:
     return "unrecorded"
 
 
+def _battery_packs(payload: dict[str, Any]) -> str:
+    data = _object(payload.get("data"))
+    group = _object(_object(_object(payload.get("quality")).get("groups")).get("battery"))
+    source = _object(payload.get("evidence"))
+    count, rows, state = data.get("cached_pack_count"), data.get("packs"), group.get("status")
+    if (
+        source.get("source_kind") != "runtime_snapshot"
+        or source.get("pack_order") != "current_battery_report"
+        or data.get("units") != PACK_UNITS
+        or state not in ("available", "stale", "missing")
+        or not isinstance(rows, list)
+        or len(rows) > PACK_WINDOW
+    ):
+        return ""
+    if state == "missing":
+        return (
+            "No battery report has been observed yet. The pack count is unknown."
+            if count is None and not rows
+            else ""
+        )
+    if type(count) is not int or count < 0:
+        return ""
+    selected = _object(payload.get("query")).get("pack_index")
+    if selected is not None and (type(selected) is not int or selected < 1):
+        return ""
+    indices = (
+        ([selected] if selected <= count else [])
+        if selected is not None
+        else list(range(1, min(count, PACK_WINDOW) + 1))
+    )
+    if [_object(row).get("index") for row in rows] != indices:
+        return ""
+    lines = [
+        f"Battery report ({state}), observed at {_observation(group.get('received_at'))}. Packs reported: {count}."
+    ]
+    for row in rows:
+        readings = []
+        for key, label in (("voltage_v", "voltage"), ("temperature_c", "temperature")):
+            value = numeric(row.get(key))
+            readings.append(
+                f"{label} {value} {PACK_UNITS[key]}" if value is not None else f"{label} unknown"
+            )
+        supported, cycles = row.get("cycle_supported"), numeric(row.get("cycles"))
+        if supported is True:
+            readings.append(
+                f"cycles {cycles}"
+                if cycles is not None
+                else "cycle counting supported, count unknown"
+            )
+        else:
+            readings.append(
+                "cycle counting unsupported" if supported is False else "cycle support unknown"
+            )
+        lines.append(f"- Pack {row['index']}: {', '.join(readings)}.")
+    if selected is not None and not rows:
+        lines.append(f"Pack {selected} does not appear in this report.")
+    elif len(rows) < count and selected is None:
+        lines.append("Select a pack by its position in this report for the remaining readings.")
+    return "\n".join(lines)
+
+
 def _status_reading(payload: dict[str, Any]) -> str:
     metric = _object(payload.get("query")).get("metric")
+    if metric == "battery_packs":
+        return _battery_packs(payload)
     if not isinstance(metric, str) or metric not in STATUS_READINGS:
         return ""
     name, unit, group = STATUS_READINGS[metric]
