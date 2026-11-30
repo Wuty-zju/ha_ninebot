@@ -296,6 +296,15 @@ async def call(hass, device, *, context=None, **kwargs):
     )
 
 
+async def test_action_rejects_conflicting_date_rules_before_reading(hass, entry, device):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    with patch.object(archive, "async_recorded_page") as read:
+        with pytest.raises(HomeAssistantError) as caught:
+            await call(hass, device, date_basis="end", departures_only=True)
+        assert caught.value.translation_key == "recorded_range"
+        read.assert_not_called()
+
+
 async def test_action_offline_pagination_no_cloud_no_large_state(hass, entry, app_client, device):
     co = entry.runtime_data.coordinator
     co._invalidate_auth()
