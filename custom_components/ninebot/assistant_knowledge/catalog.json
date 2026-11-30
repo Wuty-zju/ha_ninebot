@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.37",
-  "source_version": "2.2.37",
+  "corpus_version": "1.2.41",
+  "source_version": "2.2.41",
   "entries": [
     {
       "id": "statistics_missing",
@@ -1597,6 +1597,52 @@
         }
       },
       "content_sha256": "2a3d35bb569e17f25a0467d929ff1404dd33aa6d77a5bbbd45197187b2e7f7b6"
+    },
+    {
+      "id": "mobile_ride_receipt",
+      "applicable_versions": {
+        "min_inclusive": "2.2.41",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-01",
+      "supersedes": [],
+      "source": {
+        "path": "docs/history.md",
+        "commit": "3c5fa8b51ccca7cc9f5a732c314c55de60004809",
+        "sha256": "75f42bed93d68777db8aec614cafb198fa520477ea9071ae03773ec38548bb4e",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/3c5fa8b51ccca7cc9f5a732c314c55de60004809/docs/history.md#shortcut-receipt"
+      },
+      "translations": {
+        "en": {
+          "title": "Show a ride receipt in iOS Shortcuts",
+          "text": "In iOS 17 or later, add Home Assistant’s Perform action in Shortcuts. Select your HA server and call ninebot.get_statistics with the HA device_id, period set to yesterday or last_week, and include_daily set to false. Read ride_count, distance_km, duration_s and energy_wh from summary, then show or speak the result. If a total is missing, check summary.known_days for that metric. This action reads your local archive and works without a model.",
+          "keywords": [
+            "Apple Shortcuts",
+            "Siri shortcut",
+            "phone ride receipt",
+            "speak totals",
+            "without a model",
+            "Perform action",
+            "reading my ride receipt"
+          ]
+        },
+        "zh-Hans": {
+          "title": "用手机快捷指令查看骑行小票",
+          "text": "在 iOS 17 及以上的快捷指令中添加 Home Assistant 的 Perform action，选自己的 HA，调用 ninebot.get_statistics。填写车辆的 HA device_id，period 选择 yesterday 或 last_week，include_daily 填 false。从 summary 取次数、公里、秒和瓦时，再显示或朗读。某项合计为空时，查看 summary.known_days 中该项有读数的天数。此动作读取本地档案，手机可直接运行。",
+          "keywords": [
+            "Siri 快捷指令",
+            "苹果快捷指令",
+            "手机骑行小票",
+            "朗读昨天的小票",
+            "显示结果",
+            "不用模型",
+            "手机播报"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "85efc4d7cb03cecb265405614a12625b80365daabcbd95b45b0e9b23c263e21a"
     }
   ],
   "procedures": [

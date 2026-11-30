@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 36)
-        self.assertEqual(catalog["corpus_version"], "1.2.37")
-        self.assertEqual(catalog["source_version"], "2.2.37")
+        self.assertEqual(len(catalog["entries"]), 37)
+        self.assertEqual(catalog["corpus_version"], "1.2.41")
+        self.assertEqual(catalog["source_version"], "2.2.41")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -87,6 +87,19 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(set(entry["translations"]), {"en", "zh-Hans"})
             self.assertEqual(k.content_hash(entry), entry["content_sha256"])
             self.assertIn(entry["source"]["commit"], entry["source"]["url"])
+
+    def test_mobile_receipt_help_matches_shortcuts_and_the_installed_version(self):
+        for language, query in (
+            ("en", "How can I show yesterday's ride receipt in Apple Shortcuts?"),
+            ("zh-Hans", "怎么让手机快捷指令朗读昨天的骑行小票"),
+        ):
+            with self.subTest(language=language):
+                match = k.search_help(query, language, "2.2.41")["matches"][0]
+                self.assertEqual(match["source_id"], "mobile_ride_receipt")
+                self.assertIn("ninebot.get_statistics", match["text"])
+                self.assertTrue(match["source"]["url"].endswith("#shortcut-receipt"))
+                older = k.search_help(query, language, "2.2.40")["matches"]
+                self.assertNotIn("mobile_ride_receipt", [row["source_id"] for row in older])
 
     def test_weekly_day_map_uses_the_end_date_and_requires_a_bounded_selection(self):
         for locale, query in (("en", "weekly report map"), ("zh-Hans", "从周回顾打开地图")):
