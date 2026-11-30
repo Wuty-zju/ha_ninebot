@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.32
+
+- Ask how many percentage points remain to a charge target. Assist and MCP use a fresh main-battery observation. If it is stale, the last reported reading stays visible and the current gap stays unknown.
+- Import the native charge-target automation blueprint from the guide. Choose the vehicle’s main battery and charging sensor, a target and a notification action. A verified threshold crossing while charging fires once during an observed charging session.
+
 ## 2.2.31
 
 - Calendar, latest-ride and recorded-trip reads skip months whose prior membership cannot affect the selection. Existing archive indexes handle the lookup. This reduces repeated work on accounts with years of history.
