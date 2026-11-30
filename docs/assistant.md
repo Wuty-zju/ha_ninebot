@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.33 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.34 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -37,6 +37,8 @@ In the iOS Companion app, use **Assist prompt** with a Ninebot-enabled conversat
 Ask “What temperature did my second battery pack report?” or “Which packs support cycle counting?” With **Vehicle status** access, `get_vehicle_status` accepts `metric: battery_packs`. The first four packs appear in report order. Use `pack_index` from 1 to read one pack, including later entries. Positions apply to that observation and can change when batteries are exchanged.
 
 Each row gives the available voltage in volts, temperature in °C, and cycle count when counting is supported. The reply includes the local observation time and marks a stale reading. An explicit empty list contains zero packs. If the report omitted the list, the count is unknown. The query uses the cached battery report.
+
+The same report includes the main battery chemistry and the vehicle’s reported support for Apple Find My and cycle counting. A missing flag stays unknown. Pack counts follow the returned list. A pack can carry its own cycle-count reading, while Find My support describes a feature and gives no location or pairing state.
 
 <a id="open-one-ride"></a>
 

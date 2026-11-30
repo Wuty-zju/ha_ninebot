@@ -588,7 +588,12 @@ async def test_pack_reading_uses_report_order_and_separate_cycle_support(hass, a
         {"have_bms_cycle_support": True},
         {"bms_volt": 71.4},
     ]
-    assistant.co.data[SN] = replace(snapshot, battery=batteries({"battery_list": rows}))
+    assistant.co.data[SN] = replace(
+        snapshot,
+        battery=batteries(
+            {"battery_list": rows, "battery_type": "2", "battery_find_my_support": False}
+        ),
+    )
 
     async def read(**args):
         result, error = await query(
@@ -606,6 +611,14 @@ async def test_pack_reading_uses_report_order_and_separate_cycle_support(hass, a
         set(first["quality"]["groups"]) == {"battery"} and first["data"]["cached_pack_count"] == 5
     )
     assert first["data"]["packs"][0]["temperature_c"] == 0
+    assert first["data"]["equipment"] == {
+        "chemistry": "lead_acid",
+        "find_my_supported": False,
+        "cycle_count_supported": None,
+    }
+    localized, chinese = await read(language="zh-Hans")
+    assert localized["query"]["language"] == "zh-Hans"
+    assert "主电池类型 铅酸" in chinese and "Find My 不支持" in chinese and "循环 0 次" in chinese
     assert "cycles 0" in text and "cycle counting unsupported" in text
     assert "cycle support unknown" in text and "cycle counting supported, count unknown" in text
     assert "private-one" not in json.dumps(first)

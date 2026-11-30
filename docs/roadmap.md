@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.33 preview** | Ask about [a week of rides](assistant.md#weekly-activity) with one local archive read. |
+| **v2.2.34 preview** | Read [main battery equipment](assistant.md#battery-pack-readings) and a weekly activity report from versioned, cited help. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.33 预览版**能用一次本地档案读取查看[一周的骑行记录](assistant_zh.md#weekly-activity)。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.34 预览版**可读取[主电池类型与能力](assistant_zh.md#battery-pack-readings)，并查阅带出处的电池与每周骑行指南。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>
