@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.35
+
+- Choose Calendar in the ride collection to save an iCalendar file for the selected trips. Events carry recorded start and end times, distance, duration and energy, with an opaque identity per ride. They are marked private and free.
+- The HA archive and standalone replay use the same local export. Each selected ride is checked for access first. The result reports how many records supplied a usable interval. The printable HTML journal remains the default format.
+
 ## 2.2.34
 
 - The battery pack report in Assist and MCP now includes the main battery chemistry and reported Find My and cycle-count support. Per-pack readings remain in the vehicle’s reported order. Missing support flags stay unknown.

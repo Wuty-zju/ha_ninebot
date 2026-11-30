@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.34 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.35 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -23,6 +23,16 @@ Use the bundled dashboard card to replay and compare saved rides, or use native 
 In **Ride collections**, select the rides in the order you want to read them, then choose **Prepare offline ride journal → Download HTML**. The file opens on a phone or desktop and can be printed without a connection to Home Assistant. Each row shows distance, duration and energy. The totals show how many rides reported each measurement. A missing total is labeled **Unknown**.
 
 Choose **Include departure dates** to add each ride’s Shanghai calendar date. The file contains the selected measurements and optional dates. Vehicle names, identifiers, route shapes and exact departure times stay in the archive. The panel rechecks all selected rides before generating the file. A downloaded copy remains readable by its holder. [Try it with sample rides](#standalone-replay)
+
+<a id="export-ride-calendar"></a>
+
+## Add selected rides to a personal calendar
+
+In **Ride collections**, choose **Export format → Calendar with exact ride times → Prepare calendar file → Download ICS**. Open the file in a calendar app and choose its destination. On a Mac, choose **File → Import** in Calendar. To keep the events on the Mac, choose an **On My Mac** calendar. [Apple Calendar import](https://support.apple.com/guide/calendar/icl1023/mac)
+
+Each event carries its recorded start and end, distance, duration and energy. Your calendar displays the time in its own timezone. The file carries these readings and an opaque event identifier. Events are marked private and free. The browser rechecks access to the selection and reports how many events have usable intervals. Repeated references to the same ride produce one event. Conflicting times are skipped. Re-exporting from the same origin and account preserves event identifiers. Calendar applications handle repeated imports according to their own rules.
+
+Calendar export uses HTTPS or localhost. The existing **Ride calendar** option adds a calendar entity to the HA sidebar for continuous local browsing. The downloaded file is a snapshot of your selection. [HA calendar](https://www.home-assistant.io/integrations/calendar/)
 
 <a id="ride-quiz"></a>
 
@@ -185,7 +195,7 @@ The panel shows 20 rides per page and keeps the five most recent pages in memory
 
 From a checkout of this preview, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
 
-The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.34/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
+The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.35/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
 
 ## Ride summaries and vehicle events
 

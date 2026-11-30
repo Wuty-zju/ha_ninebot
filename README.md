@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.34](CHANGELOG.md#2234) adds [reported battery equipment](docs/assistant.md#battery-pack-readings) to Assist and MCP. Ask about battery chemistry, Find My or cycle-count support.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.35](CHANGELOG.md#2235) lets you [save selected rides to your calendar](docs/history.md#export-ride-calendar) with their recorded times and energy.
 
 ## What you can do
 

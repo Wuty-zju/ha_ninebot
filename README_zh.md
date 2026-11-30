@@ -16,7 +16,7 @@
 
 把九号车辆接入 Home Assistant，查看实时车况，长期保存行程，并将数据用于日常自动化。每个账号分别管理车辆、授权和本地 SQLite 档案。
 
-**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.34](CHANGELOG.md#2234) 可向助手询问[主电池类型、Find My 与循环计数能力](docs/assistant_zh.md#battery-pack-readings)，中文回执同时保留上报时间。
+**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.35](CHANGELOG.md#2235) 可以将手选车次连同已存的起止时间、里程和耗电[导入个人日历](docs/history_zh.md#export-ride-calendar)。
 
 ## 可以做什么
 

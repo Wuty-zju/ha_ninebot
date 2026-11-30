@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.34 preview** | Read [main battery equipment](assistant.md#battery-pack-readings) and a weekly activity report from versioned, cited help. |
+| **v2.2.35 preview** | Export [selected rides to a personal calendar](history.md#export-ride-calendar) from the HA panel or the standalone example. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.34 预览版**可读取[主电池类型与能力](assistant_zh.md#battery-pack-readings)，并查阅带出处的电池与每周骑行指南。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.35 预览版**在 HA 面板和独立示例中可[将手选行程加入个人日历](history_zh.md#export-ride-calendar)。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

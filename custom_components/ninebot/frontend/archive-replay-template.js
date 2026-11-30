@@ -41,8 +41,9 @@ export const replayMarkup = `
               <button id="collection-clear" data-collection-copy="clear" type="button"></button>
             </div>
             <div class="collection-actions">
+              <label class="collection-field"><span data-collection-copy="exportFormat"></span><select id="journal-format"></select></label>
               <button id="journal-create" type="button" data-collection-copy="journal"></button>
-              <label class="postcard-map-choice"><input id="journal-dates" type="checkbox"> <span data-collection-copy="journalDates"></span></label>
+              <label id="journal-dates-field" class="postcard-map-choice"><input id="journal-dates" type="checkbox"> <span data-collection-copy="journalDates"></span></label>
               <a id="journal-download" hidden data-collection-copy="journalSave"></a>
             </div>
             <div class="collection-actions postcard-actions">
