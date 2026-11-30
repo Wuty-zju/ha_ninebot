@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 33)
-        self.assertEqual(catalog["corpus_version"], "1.2.30")
-        self.assertEqual(catalog["source_version"], "2.2.30")
+        self.assertEqual(len(catalog["entries"]), 35)
+        self.assertEqual(catalog["corpus_version"], "1.2.34")
+        self.assertEqual(catalog["source_version"], "2.2.34")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 12)}
         )

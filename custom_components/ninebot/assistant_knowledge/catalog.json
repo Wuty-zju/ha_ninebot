@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.30",
-  "source_version": "2.2.30",
+  "corpus_version": "1.2.34",
+  "source_version": "2.2.34",
   "entries": [
     {
       "id": "statistics_missing",
@@ -1472,6 +1472,90 @@
       },
       "procedure_id": null,
       "content_sha256": "78627f1de94440c9452a0603cd6b98848039132f2348d9b251cf4d8848f2c4ea"
+    },
+    {
+      "id": "battery_equipment_report",
+      "applicable_versions": {
+        "min_inclusive": "2.2.34",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-01",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "2a5adfdf70109c75ed520ca3f6e606977c749d25",
+        "sha256": "408bb9fe0f5546cfdaef603fc3fca4e4c294b78661c84881aaed80f7d8233d1a",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/2a5adfdf70109c75ed520ca3f6e606977c749d25/docs/assistant.md#battery-pack-readings"
+      },
+      "translations": {
+        "en": {
+          "title": "Battery chemistry and Find My support",
+          "text": "Use the selected vehicle’s cached battery_packs report with Vehicle status access. It lists the main battery chemistry, Find My support, vehicle cycle-count support and the packs returned in this observation. A missing flag is unknown. Find My support gives no pairing status or location. Each reported pack can have its own cycle-count support.",
+          "keywords": [
+            "battery chemistry",
+            "Find My",
+            "lead-acid or lithium",
+            "pack list",
+            "main battery type"
+          ]
+        },
+        "zh-Hans": {
+          "title": "主电池类型与 Find My 支持",
+          "text": "开放所选车辆的车况读取后，用 battery_packs 查询上一次电池回报。它列出主电池类型、Find My 支持、整车循环计数支持和实际返回的组数。缺少支持标志时显示未知。Find My 支持无法确定配对状态或位置。每一组电池的循环计数能力还可单独上报。",
+          "keywords": [
+            "主电池类型",
+            "Find My",
+            "铅酸还是锂电",
+            "支持苹果查找",
+            "电池组数"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "3dad2560dab4dc08a6db0f04fe0be3e7276755c827a315024a6b667e0364f623"
+    },
+    {
+      "id": "weekly_ride_activity",
+      "applicable_versions": {
+        "min_inclusive": "2.2.33",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-01",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "2a5adfdf70109c75ed520ca3f6e606977c749d25",
+        "sha256": "408bb9fe0f5546cfdaef603fc3fca4e4c294b78661c84881aaed80f7d8233d1a",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/2a5adfdf70109c75ed520ca3f6e606977c749d25/docs/assistant.md#weekly-activity"
+      },
+      "translations": {
+        "en": {
+          "title": "Reading a week of ride activity",
+          "text": "With Summary statistics access, call explain_statistics with metric weekly_activity and this_week, last_week or a date in the week. One local read returns Shanghai dates starting on Monday. Counts follow rides ending that day. The daily chart can show distance with an unknown count or zero ended rides. Future dates are omitted. For coverage on one date use ride_coverage.",
+          "keywords": [
+            "weekly activity",
+            "last week which days",
+            "week of rides",
+            "weekly_activity",
+            "weekly ride report"
+          ]
+        },
+        "zh-Hans": {
+          "title": "查看一周的骑行记录",
+          "text": "开放本车汇总统计权限后，用 explain_statistics 的 weekly_activity 读取本周、上周或给定日期所在的一周。一次读取本地档案，按上海日期从周一排列，车次按结束日归属。日里程图可能有里程而当日结束零趟，或车次数量仍未知。本周只列到今天。核对单日分页与里程用 ride_coverage。",
+          "keywords": [
+            "一周骑行",
+            "一周的骑行",
+            "上周哪几天",
+            "周骑行记录",
+            "周骑行回顾"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "bf9ae1e38a1ea84d0c0805887e59204001ef5a3dec2af5ded4ffa5ebfa15a0a5"
     }
   ],
   "procedures": [
