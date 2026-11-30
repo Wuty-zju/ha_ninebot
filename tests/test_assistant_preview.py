@@ -48,12 +48,21 @@ async def preview(archive, *, sn=SN, start=START, end=NOW):
     return await archive.async_detail_preview(sn, start, end, NOW, guard=lambda: True)
 
 
+async def record_empty_reply(archive, observed):
+    payload = {"month": "202610", "times": 0, "list": []}
+    raw = build_record(Endpoint.TRAVEL, payload, observed, "202610", backend_version="0.1.7")
+    await archive.async_record_month(SN, travel(payload, "202610"), observed, "0.1.7", raw=raw)
+
+
 async def test_unobserved_empty_is_distinct_from_recorded_complete_empty(archive):
     before = archive.path.read_bytes()
     unseen = await preview(archive)
     assert unseen.known_count == 0 and not unseen.months and unseen.scope is None
     assert archive.path.read_bytes() == before
     await archive.async_record_month(SN, sample(0), NOW)
+    unverified = await preview(archive)
+    assert unverified.known_count == 0 and unverified.months[0].list_complete is None
+    await record_empty_reply(archive, NOW + timedelta(seconds=1))
     empty = await preview(archive)
     assert empty.known_count == 0 and len(empty.months) == 1
     assert empty.months[0].list_complete is True
@@ -106,6 +115,8 @@ async def test_partial_omission_is_retained_complete_omission_is_excluded(archiv
     await archive.async_record_month(SN, partial, NOW + timedelta(seconds=1))
     assert (await preview(archive)).known_count == 3
     await archive.async_record_month(SN, sample(0), NOW + timedelta(seconds=2))
+    assert (await preview(archive)).known_count == 3
+    await record_empty_reply(archive, NOW + timedelta(seconds=3))
     assert (await preview(archive)).known_count == 0
     assert len((await archive.async_page(SN)).rides) == 3
 
