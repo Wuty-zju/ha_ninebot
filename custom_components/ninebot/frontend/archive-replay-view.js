@@ -152,11 +152,11 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     }
   }
 
-  async function readTrack(ride, index = null) {
+  async function readTrack(ride, index = null, current = () => true) {
     const activeEpoch = epoch;
-    pendingRead = archive.read(ride.device_id, ride);
+    pendingRead = archive.read(ride.device_id, ride, { current });
     await pendingRead;
-    if (activeEpoch !== epoch) return;
+    if (activeEpoch !== epoch || !current()) return;
     if (archive.error) {
       const error = archive.error;
       if (!synthetic) clear();
@@ -177,7 +177,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     await pendingRead;
     if (!current()) return;
     // Keep the existing map mounted until the selected ride's local geometry is ready.
-    if (ride.detail_saved && !archive.tracks.has(key)) await readTrack(ride);
+    if (ride.detail_saved && !archive.tracks.has(key)) await readTrack(ride, null, current);
     if (!current()) return;
     if (!ride.detail_saved) archive.remove(key);
     comparingNext = false;

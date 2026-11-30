@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.25 preview** | Read [individual battery packs](assistant.md#battery-pack-readings) from the last local battery observation, with separate cycle support. |
+| **v2.2.26 preview** | Recognize [hand-picked rides](history.md#ride-quiz) from their readings or a route fragment, then replay the answer on the same map. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.25 预览版**支持从上一次本地电池观测[逐组读取 BMS 数据](assistant_zh.md#battery-pack-readings)。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.26 预览版**从两至五趟所选行程的[读数或轮廓猜行程](history_zh.md#ride-quiz)，揭晓后可在同图回放。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

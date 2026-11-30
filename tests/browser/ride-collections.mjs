@@ -73,6 +73,21 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
     else await checks.first().check();
     await expectCount(2);
     await openControls();
+    await page.evaluate(() => { Math.random = () => 0; });
+    const quiz = page.getByRole('dialog', { name: 'Which ride was it?' });
+    await page.getByRole('button', { name: 'Guess by numbers' }).click();
+    await quiz.getByRole('button', { name: /^1 ·/ }).waitFor();
+    assert.equal(await quiz.locator('#quiz-sketch').isVisible(), false);
+    assert.match(await quiz.locator('#quiz-clue').textContent(), /120 Wh/);
+    await quiz.getByRole('button', { name: /^1 ·/ }).click();
+    await quiz.getByRole('button', { name: 'Replay this ride' }).waitFor();
+    assert.match(await quiz.locator('#quiz-result').textContent(), /You picked the ride.*Synthetic B/);
+    await quiz.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('button', { name: 'Guess by route shape' }).click();
+    await quiz.getByRole('button', { name: 'Reveal ride' }).waitFor();
+    assert.match(await quiz.locator('#quiz-clue').textContent(), /no usable route section/);
+    assert.equal(await quiz.locator('#quiz-sketch').isVisible(), false);
+    await quiz.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Save selection to collection' }).click();
     assert.equal(await page.locator('#collection-status').textContent(), 'Selection saved.');
     const storage = await page.evaluate(() => Object.entries(localStorage)

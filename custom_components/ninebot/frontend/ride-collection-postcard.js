@@ -24,9 +24,7 @@ export function postcardMetrics(rides, locale, labels) {
     [labels.energy, measurement('energy', 'Wh')]];
 }
 
-function drawRoutes(context, tracks, label) {
-  const segments = tracks.flatMap((track, index) => trackSegments(track.points, track.kind)
-    .map(points => ({ color: ROUTE_COLORS[index], points })));
+export function drawRouteSketch(context, segments, { x, y, width, height, lineWidth }) {
   if (!segments.length) return;
   // Fit one local diagram without a basemap, coordinate text or location metadata.
   let south = 90, west = 180, north = -90, east = -180;
@@ -40,18 +38,16 @@ function drawRoutes(context, tracks, label) {
   }
   const aspect = Math.max(0.1, Math.cos((south + north) / 2 * Math.PI / 180));
   const spanX = (east - west) * aspect, spanY = north - south;
-  const scale = (spanX || spanY) ? Math.min(760 / spanX, 238 / spanY) : 1;
-  const project = ({ latitude, longitude }) => [480 + ((longitude - west) * aspect - spanX / 2) * scale,
-    785 + (spanY / 2 - (latitude - south)) * scale];
-  context.fillStyle = '#e9f1ed';
-  context.fillRect(48, 598, 864, 338);
-  context.lineWidth = 6;
+  const scale = (spanX || spanY) ? Math.min(width / spanX, height / spanY) : 1;
+  const project = ({ latitude, longitude }) => [x + ((longitude - west) * aspect - spanX / 2) * scale,
+    y + (spanY / 2 - (latitude - south)) * scale];
+  context.lineWidth = lineWidth;
   context.lineCap = context.lineJoin = 'round';
   for (const { color, points } of segments) {
     context.beginPath();
     const first = project(points[0]);
     if (points.length === 1) {
-      context.arc(...first, 6, 0, Math.PI * 2);
+      context.arc(...first, lineWidth, 0, Math.PI * 2);
       context.fillStyle = color;
       context.fill();
     } else {
@@ -61,6 +57,15 @@ function drawRoutes(context, tracks, label) {
       context.stroke();
     }
   }
+}
+
+function drawRoutes(context, tracks, label) {
+  const segments = tracks.flatMap((track, index) => trackSegments(track.points, track.kind)
+    .map(points => ({ color: ROUTE_COLORS[index], points })));
+  if (!segments.length) return;
+  context.fillStyle = '#e9f1ed';
+  context.fillRect(48, 598, 864, 338);
+  drawRouteSketch(context, segments, { x: 480, y: 785, width: 760, height: 238, lineWidth: 6 });
   context.fillStyle = '#355451';
   context.font = '500 24px system-ui, sans-serif';
   context.fillText(label, 72, 638, 816);

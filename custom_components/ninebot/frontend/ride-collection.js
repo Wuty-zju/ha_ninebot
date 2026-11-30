@@ -3,6 +3,7 @@ import { onRouteTap } from './route-map.js';
 import { formatRideInterval } from './trip-format.js';
 import { makeRidePostcard, postcardMetrics, postcardMonth } from './ride-collection-postcard.js';
 import { showCommutes } from './commute-comparison.js';
+import { mountRideQuiz } from './ride-quiz.js';
 
 const MAX_RIDES = 100;
 const MAP_LIMIT = 5;
@@ -18,6 +19,7 @@ const COPY = {
     working: '正在检查所选行程…', unavailable: '部分收藏行程暂不可用。', none: '这个收藏里尚无行程。',
     saved: '已保存所选行程。', storage: '浏览器无法保留此次更改。', full: '最多可选择 100 趟行程。',
     noRoute: '本月所选行程没有可用的路线示意图。', failed: '无法生成明信片，请重试。',
+    quizNumbers: '看读数猜行程', quizShape: '看路线轮廓猜行程',
   },
   en: {
     collection: 'Ride collections', selected: '{n} selected', selectRide: 'Select {ride}', remove: 'Remove {ride}',
@@ -30,6 +32,7 @@ const COPY = {
     none: 'This collection has no rides yet.', saved: 'Selection saved.', storage: 'The browser could not keep this change.',
     full: 'Select up to 100 rides.', noRoute: 'No route sketches are available for the selected rides in this month.',
     failed: 'Could not create the postcard. Try again.',
+    quizNumbers: 'Guess by numbers', quizShape: 'Guess by route shape',
   },
 };
 
@@ -87,6 +90,7 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
   const comparison = el('commute-comparison');
   let scope = null, refs = [], rides = [], working = false, epoch = 0, previewUrl = null;
   let compared = null;
+  const quiz = mountRideQuiz(el, locale, labels, { readRide, detail, replay, labelRide, onReadError });
 
   function clearComparison() {
     compared = null;
@@ -171,6 +175,7 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     }));
     list.hidden = !rides.length;
     const hasRides = rides.length > 0;
+    el('quiz-start').hidden = working || rides.length < 2 || rides.length > MAP_LIMIT;
     for (const node of [el('collection-save'), el('postcard-make'), month, mapChoice]) {
       node.disabled = working || !hasRides;
     }
@@ -183,6 +188,7 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
 
   function clear() {
     epoch++;
+    quiz.clear();
     clearComparison();
     scope = null;
     refs = [];
@@ -329,6 +335,8 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     render();
   });
   button(el('postcard-make'), () => void create());
+  button(el('quiz-numbers'), () => void quiz.open(rides.map(reference), false));
+  button(el('quiz-shape'), () => void quiz.open(rides.map(reference), true));
   button(el('postcard-close'), () => dialog.close());
   dialog.addEventListener('close', () => { if (!dialog.open) discardPreview(); });
 
