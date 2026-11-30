@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.21 preview** | Check a day’s archived rides against daily mileage and saved page receipts. [Daily ride coverage](assistant.md#daily-coverage). [Commute comparison](history.md#commute-scatter) · [Map questions](assistant.md#ask-map-selection) |
+| **v2.2.41 preview** | Read [a day or week of ride statistics](history.md#shortcut-receipt) with one local Action. Calendar days, measurement coverage and the source of mileage travel with the result. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.21 预览版**可[校对每日行程](assistant_zh.md#daily-coverage)，查明档案遇到重复页或缺页的情况。[通勤收藏](history_zh.md#commute-scatter) · [地图提问](assistant_zh.md#ask-map-selection)
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.41 预览版**支持[日／周骑行小票](history_zh.md#shortcut-receipt)，一次本地动作返回日期、各项覆盖天数和里程依据。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

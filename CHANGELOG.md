@@ -2,6 +2,107 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.41
+
+- Use the existing Get period statistics action with `period: yesterday` or `last_week` to return a compact ride receipt. It gives distance, ride count, duration and energy, with measured days for each total. An iOS Companion shortcut can show the result directly. Ask Ninebot help for the setup steps in English or Chinese.
+- Day and week questions in Assist now read only the requested dates from the local archive. An open week ends on the date resolved for the question, even if the action runs after midnight. Month reports and Recorder imports retain their existing inputs.
+- If a query disappears during the conversation, the sample MCP client checks the current tool list and clears earlier ride data from its reply and trace.
+
+## 2.2.40
+
+- Download a printable ride journal or calendar in one step. Before handing a file to the browser, the Home Assistant panel checks that the current user can still read every selected vehicle. Saving a postcard from its preview uses the same check.
+- An older favorite can carry conflicting clock readings. The Assistant keeps its measured duration, distance and energy available. Calendar export omits the disputed event, and an optional journal date is shown as unknown.
+
+## 2.2.39
+
+- The map, calendar, latest ride and Assistant keep previously saved trips visible when an older backup has a zero count but lacks an original month list. The local detail view can still open those rides.
+- A matching empty response or verified page chain updates the list. Both paging orders start again when that evidence changes the selected rides. The archive keeps the original local records and saved details.
+
+## 2.2.38
+
+- The commute chart and Assistant compare Wh/km before display rounding. Equal rates share a marker at the same duration and keep every eligible ride in the minimum. Small measured differences retain their original order. A ride with conflicting times can still qualify for a measured energy comparison.
+- The calendar guide describes which user, account and vehicle keep the same event identifier. The history guides link to the Action fields for both preview and stable installations.
+
+## 2.2.37
+
+- The recorded trips Action and Assistant can select rides by overlap, departure or end date. The end rule matches the weekly report, including exact midnight and overnight rides. Older departure-only calls still work.
+- Ask to map one day’s rides. A single ride can open directly, two to five can share a map, and a larger selection prompts a choice. Each lookup uses the local archive and the caller’s current access.
+
+## 2.2.36
+
+- Daily statistics, weekly Assistant replies and monthly list coverage now distinguish a verified empty month from an older zero-count record that lost its ride list. A matching original or verified empty page can establish the zero. Reported daily mileage remains available independently.
+- The weekly receipt explains missing counts. Local multi-day statistics group rides by their Shanghai end date once per ordinary month window. The first day still reconciles both months and handles corrections to the same ride.
+
+## 2.2.35
+
+- Choose Calendar in the ride collection to save an iCalendar file for the selected trips. Events carry recorded start and end times, distance, duration and energy, with an opaque identity per ride. They are marked private and free.
+- The HA archive and standalone replay use the same local export. Each selected ride is checked for access first. The result reports how many records supplied a usable interval. The printable HTML journal remains the default format.
+
+## 2.2.34
+
+- The battery pack report in Assist and MCP now includes the main battery chemistry and reported Find My and cycle-count support. Per-pack readings remain in the vehicle’s reported order. Missing support flags stay unknown.
+- Chinese replies for single vehicle readings and battery packs now include the local source and freshness in Chinese. The bundled, version-aware help covers both battery equipment and weekly ride activity.
+
+## 2.2.33
+
+- Ask which days you rode this week, last week or during the week of a particular date. Assist and MCP read the vehicle’s local statistics once and distinguish ended rides, verified zero counts, mileage-only reports and missing records. The current day stays open.
+- On the first of the month, final daily ride counts also require a closing observation from the previous month. A sensor can display its provisional count while the archive waits for that observation.
+
+## 2.2.32
+
+- Ask how many percentage points remain to a charge target. Assist and MCP use a fresh main-battery observation. If it is stale, the last reported reading stays visible and the current gap stays unknown.
+- Import the native charge-target automation blueprint from the guide. Choose the vehicle’s main battery and charging sensor, a target and a notification action. When charge crosses the target, the automation allows up to 30 seconds for the charging state to arrive and checks the level before sending one alert per observed charging session.
+
+## 2.2.31
+
+- Calendar, latest-ride and recorded-trip reads skip months whose prior membership cannot affect the selection. Existing archive indexes handle the lookup. This reduces repeated work on accounts with years of history.
+- The archive continues to retain rides omitted from partial pages and to honor complete replacements and cross-month memberships. Existing databases can use the change immediately.
+
+## 2.2.30
+
+- Ask for the first locally saved ride that started in a chosen period. Assist and MCP can request the earliest or latest departure directly from the local archive. The response names the date rule, order and coverage.
+- The Browse recorded trips action also offers a departure-only filter. The default view continues to include overnight rides that overlap the range. A continuation stays bound to its original dates, filter and order.
+
+## 2.2.29
+
+- Save selected rides from the history panel or standalone replay as a single HTML file. The rows retain selection order and show distance, duration and energy. Each total gives its coverage. Departure dates are optional.
+- Every selected ride is checked again before download. The file opens offline and prints without map tiles, scripts, vehicle identifiers or precise locations.
+
+## 2.2.28
+
+- Ask about charging to see the main battery percentage, charging flag and power together. The read-only vehicle-status tool reports when the status and battery snapshots were received and marks stale readings. Measured zero stays zero.
+- The time to full stays unknown when the sources omit it or return an unverified format. English and Simplified Chinese replies are available to Assist and MCP. The phone guide shows how to request the same report from Companion Shortcuts.
+
+## 2.2.27
+
+- Ask how to find a commute that is both quick and efficient. Public help returns a bilingual, versioned reference. Its optional checklist explains how to use the local comparison tool, preserve the original selection order, and report ties and the number of rides with both measurements.
+- When the first checklist exceeds the help response limit, its cited explanation can still be returned. Vehicle access remains subject to the existing individual-trip grant.
+
+## 2.2.26
+
+- Select two to five rides in Ride collections to play a round using distance, duration and energy, or choose an unlabeled route sketch. The sketch uses one local sample chunk and draws in the browser. Rides with only endpoints use their recorded measurements.
+- Reveal the archived ride and open its existing replay map. The panel checks access again at reveal and replay, and clears the round when access or account changes. The same experience works in the standalone sample.
+
+## 2.2.25
+
+- Ask for a pack’s voltage, temperature or cycle count using the existing Vehicle status permission. Assist and MCP return the selected pack’s last local observation and its freshness.
+- Battery counts now distinguish an explicit empty pack list from a missing list. Pack numbers refer to the order in the current report. A supported zero cycle count remains zero.
+
+## 2.2.24
+
+- Ask to replay one saved ride in Assist or an MCP client. The answer can open that exact ride on the existing Home Assistant archive map, including a ride with only its endpoints.
+- A single-ride link is created on request, belongs to the signed-in user and expires after ten minutes. The panel checks current location and vehicle access again before showing recorded points.
+
+## 2.2.23
+
+- Check daily mileage against saved motorcycle month pages, including existing archive originals. A local reference audit recognizes both supported vehicle routes.
+- Daily coverage distinguishes an explicitly empty list from a response missing its list. On the first of the month, archived observations from both months must cover the end of that day.
+
+## 2.2.22
+
+- See which rides combine shorter travel time and lower Wh/km in [Commute routes](docs/history.md#commute-scatter). The list keeps ties and shows how many rides had comparable measurements.
+- Ask the [Assistant](docs/assistant.md#compare-saved-rides) the same question for a map selection. Ride numbers follow the displayed order across vehicles.
+
 ## 2.2.21
 
 - Ask [whether yesterday’s rides were recorded](docs/assistant.md#daily-coverage). The Assistant reconciles the local list with daily mileage and distinguishes a repeated page, missing pages and conflicting totals.
