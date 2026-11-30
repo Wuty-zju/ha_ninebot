@@ -50,6 +50,10 @@ get_recorded_trips:
           options:
             - asc
             - desc
+    departures_only:
+      default: false
+      selector:
+        boolean:
     cursor:
       selector:
         text:

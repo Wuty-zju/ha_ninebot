@@ -273,14 +273,18 @@ QUERY_SPECS = (
     ToolSpec(
         "get_recorded_trips",
         "List recorded trips",
-        "Read one local date page, at most 31 days. A page is not a period total. "
-        "Use returned ride_id and query_month for details; cursors may be consumed.",
+        "Read one local date page (up to 31 days). For the first ride that started in a "
+        "period, use departures_only=true, sort=asc and limit=1. Default newest first, "
+        "including rides that overlap the period. Keep filters and order for the next page. "
+        "A page is not a period total. Use returned ride_id and query_month for details.",
         vol.Schema(
             {
                 **VEHICLE,
                 vol.Required("start_date"): business_date,
                 vol.Required("end_date"): business_date,
                 vol.Optional("limit", default=10): partial(bounded_integer, maximum=20),
+                vol.Optional("sort", default="desc"): vol.In(("asc", "desc")),
+                vol.Optional("departures_only"): bool,
                 vol.Optional("cursor"): cursor_value,
             }
         ),

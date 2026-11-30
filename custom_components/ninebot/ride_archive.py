@@ -2575,12 +2575,14 @@ class RideArchive:
         limit: int = MAX_PAGE,
         cursor: RecordedCursor | None = None,
         sort: str = "asc",
+        departures_only: bool = False,
     ) -> RecordedPage:
         """Calendar selection as revision-fenced pages, without cloud or writes."""
         vehicle, start_key, end_key = vehicle_key(sn), utc_string(start), utc_string(end)
         as_of = cursor.as_of if cursor else utc_string(now)
         if (
             sort not in ("asc", "desc")
+            or type(departures_only) is not bool
             or start_key >= end_key
             or (end.astimezone(UTC) - start.astimezone(UTC)).total_seconds()
             > MAX_TIMELINE_DAYS * 86400
@@ -2606,6 +2608,7 @@ class RideArchive:
                     last_month,
                     cursor,
                     sort,
+                    departures_only,
                 )
             except TimelineLimitError:
                 raise ArchiveError(ArchiveFailure.BUDGET) from None

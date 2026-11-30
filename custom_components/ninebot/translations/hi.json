@@ -1273,6 +1273,9 @@
         "sort": {
           "name": "Sort order",
           "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "departures_only": {
+          "name": "केवल इस अवधि में शुरू हुई यात्राएँ"
         }
       }
     },

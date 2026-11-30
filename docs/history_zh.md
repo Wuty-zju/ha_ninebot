@@ -2,7 +2,7 @@
 
 [English](history.md) · [安装与选项](guide_zh.md) · [文档入口](README.md)
 
-本文说明至 **v2.2.29 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
+本文说明至 **v2.2.30 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
 
 使用随包仪表盘卡片回放及对比已保存行程，使用 HA 原生视图查看定位、日期和趋势。回放界面处于预览阶段，档案 Action 和存储可独立使用。
 
@@ -185,7 +185,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 在本预览版本源码根目录运行 `node examples/ride-replay/serve.mjs`，用浏览器打开 **http://127.0.0.1:8765/replay/**。选取两辆车分别在 8 月和 9 月的行程，对比统计，再拖动回放滑块。两条行程的上游编号相同。切换行程或拖动滑块会更新当前轨迹点，每条行程的整程里程和耗电量保持不变。
 
-[独立示例](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.29/examples/ride-replay) 在本机读取随源码附带的合成路线，与仪表盘卡片共用行程选择、轨迹读取与回放统计。查看自己的档案可用 [HA 本地行程档案面板](#local-archive-replay)或仪表盘卡片。
+[独立示例](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.30/examples/ride-replay) 在本机读取随源码附带的合成路线，与仪表盘卡片共用行程选择、轨迹读取与回放统计。查看自己的档案可用 [HA 本地行程档案面板](#local-archive-replay)或仪表盘卡片。
 
 ## 行程摘要与车辆事件
 
@@ -207,7 +207,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 | Action | 范围 | 云与写入行为 |
 |---|---|---|
-| get_recorded_trips | 日期分页、1–100 条、可选 sort: desc | 纯本地标量、收据、精度、来源、覆盖、detail_saved。 |
+| get_recorded_trips | 按日期分页，每页 1–100 条，默认从早到晚。`sort: desc` 可从近到远；`departures_only: true` 只选日期范围内出发的车次。 | 纯本地标量、收据、精度、来源、覆盖、detail_saved。 |
 | get_trips | 单月 page/limit、可选详情 | 本地优先，缺数据或显式 refresh 可抓云；返回页不证明全量分页。 |
 | get_trip_detail | ID、已验证 query_month、点分块 | 默认本地优先；local_only: true 才保证无云 fallback。 |
 | get_history | 月份范围 continuation | 可以补缺月，不是本地日期浏览。 |
@@ -253,6 +253,8 @@ field_states、来源、单位、精度和 detail_context 区分缺失/null/零�
 历史详情同步关闭时，已启用的日统计仍会按需逐页补齐当月列表，每账号每轮最多一页，共享每小时额度、归属/暂停守卫和有界退避，只保存规范化列表事实。全历史扫描、详情/轨迹下载仍关闭；完整索引直接复用，缺报或冲突指标仍明确显示未知，不补成零。
 
 ## 覆盖与统计
+
+要找一段时间内最早从本地查到的出发车次，选择升序，勾选**仅显示所选日期内出发的行程**，每页取一条。默认的重叠查询还会返回第一天零点时正在骑的车次。两种查询都采用上海业务日期，列出缺少的月份，翻页沿用同一组条件。
 
 云月汇总、单次列表、累计本地行程、已存详情、几何质量、完整性检查是**不同证据范围**。已存列表完整或缺月为零不证明云端全历史；upstream_history_complete 仍未验证。
 

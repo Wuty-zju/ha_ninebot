@@ -403,7 +403,8 @@ def trips_view(response: dict[str, Any], rides: list[dict[str, Any]]) -> Assista
             "source_kind": "account_archive",
             "revision": numeric(response.get("revision")),
             "selection_basis": SELECTION_BASIS,
-            "sort": "desc",
+            "sort": choice(response.get("sort"), {"asc", "desc"}, "unknown"),
+            "date_basis": choice(response.get("date_basis"), {"departure", "overlap"}, "unknown"),
         },
         warnings=[
             "returned_page_is_not_a_period_total",

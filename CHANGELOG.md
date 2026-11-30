@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.30
+
+- Ask for the first locally saved ride that started in a chosen period. Assist and MCP can request the earliest or latest departure directly from the local archive. The response names the date rule, order and coverage.
+- The Browse recorded trips action also offers a departure-only filter. The default view continues to include overnight rides that overlap the range. A continuation stays bound to its original dates, filter and order.
+
 ## 2.2.29
 
 - Save selected rides from the history panel or standalone replay as a single HTML file. The rows retain selection order and show distance, duration and energy. Each total gives its coverage. Departure dates are optional.

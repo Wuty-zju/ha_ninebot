@@ -432,24 +432,28 @@ async def _vehicle_query(
             raise AssistantError("invalid_arguments")
         data: dict[str, Any] = {
             name: args[name]
-            for name in ("start_date", "end_date", "limit", "cursor")
+            for name in ("start_date", "end_date", "limit", "cursor", "sort", "departures_only")
             if name in args
         }
         response, attempts = await _action(
-            hass, scope, "get_recorded_trips", {**data, "sort": "desc"}, retry_busy=False
+            hass, scope, "get_recorded_trips", data, retry_busy=False
         )
         rides = response.get("rides")
         if not isinstance(rides, list) or any(not isinstance(row, dict) for row in rides):
             raise AssistantError("unsupported_capability")
         if len(rides) > args["limit"]:
             raise AssistantError("response_too_large")
+        if response.get("sort") != args["sort"] or response.get("date_basis") != (
+            "departure" if args.get("departures_only") else "overlap"
+        ):
+            raise AssistantError("unsupported_capability")
         if response.get("next_cursor") is not None:
             cursor_value(response["next_cursor"])
         view = trips_view(response, rides)
         for ride in view.data["rides"]:
             if len(json.dumps(ride, ensure_ascii=False).encode()) > MAX_RIDE_BYTES:
                 raise AssistantError("response_too_large")
-        return view, {**data, "sort": "desc", "local_action_attempts": attempts}
+        return view, {**data, "local_action_attempts": attempts}
     if key == "get_trip_detail":
         response, attempts = await _action(
             hass,

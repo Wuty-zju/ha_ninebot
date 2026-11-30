@@ -32,6 +32,15 @@ class KnowledgeTests(unittest.TestCase):
                     self.assertIn("overlapping" if language == "en" else "重叠", match["text"])
                     self.assertIn("end date" if language == "en" else "结束日", match["text"])
 
+    def test_first_departure_help_matches_the_installed_filters(self):
+        for query, language in (("上个月第一趟骑行", "zh-Hans"), ("earliest departure", "en")):
+            result = k.search_help(query, language, "2.2.30", include_procedures=True)
+            match = result["matches"][0]
+            self.assertEqual(match["source_id"], "first_recorded_departure")
+            self.assertIn("departures_only=true", match["text"])
+            earlier = k.search_help(query, language, "2.2.29")
+            self.assertNotIn(match["source_id"], [row["source_id"] for row in earlier["matches"]])
+
     def test_zero_score_help_states_the_display_rule_without_battery_diagnosis(self):
         for query in ("健康评分=0，是电池坏了吗？", "battery score zero damaged"):
             for language in ("en", "zh-Hans"):
@@ -68,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 32)
-        self.assertEqual(catalog["corpus_version"], "1.2.22")
-        self.assertEqual(catalog["source_version"], "2.2.22")
+        self.assertEqual(len(catalog["entries"]), 33)
+        self.assertEqual(catalog["corpus_version"], "1.2.30")
+        self.assertEqual(catalog["source_version"], "2.2.30")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 12)}
         )

@@ -63,6 +63,7 @@ class RecordedCursor:
     after_id: str
     sort: str = "asc"
     selection_version: str | None = None
+    departures_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -129,6 +130,7 @@ def recorded_page(
     last_month: str,
     cursor: RecordedCursor | None,
     sort: str = "asc",
+    departures_only: bool = False,
 ) -> RecordedPage:
     """Single actor read, at most one output page; never load every ride first."""
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
@@ -145,16 +147,18 @@ def recorded_page(
         or cursor.end != end
         or cursor.as_of != as_of
         or cursor.sort != sort
+        or cursor.departures_only != departures_only
     ):
         raise RecordedCursorMismatch
     selection, arguments = current_selection(db, vehicle)
     # Direction is validated by the actor; never interpolate client SQL.
     order, comparison = ("DESC", "<") if sort == "desc" else ("ASC", ">")
+    lower_bound = "started>=?" if departures_only else "ended>?"
     following = f" AND (started,id){comparison}(?,?)" if cursor else ""
     after = (cursor.after_start, cursor.after_id) if cursor else ()
     rows = db.execute(
         "SELECT data,observed,started,id FROM rides "
-        "WHERE vehicle=? AND ended>? AND started<? AND ended<=? "
+        f"WHERE vehicle=? AND {lower_bound} AND started<? AND ended<=? "
         f"AND started<>'' AND ended>started AND {selection}{following} "
         f"ORDER BY started {order},id {order} LIMIT ?",
         (vehicle, start, end, as_of, *arguments, *after, MAX_TIMELINE_RIDES + 1),
@@ -175,7 +179,16 @@ def recorded_page(
         if len(records) == limit:
             assert position is not None
             next_cursor = RecordedCursor(
-                owner, vehicle, revision, start, end, as_of, *position, sort, scoped
+                owner,
+                vehicle,
+                revision,
+                start,
+                end,
+                as_of,
+                *position,
+                sort,
+                scoped,
+                departures_only,
             )
             break
         records.append(ArchivedRide(ride, stamp(observed)))
