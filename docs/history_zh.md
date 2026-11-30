@@ -298,6 +298,24 @@ get_statistics 分开云月总数与有条件日值；未来填充不当 0，缺
 
 小票只读一次本地档案。当前 HA 用户需要该车行程的读取权限；受限用户需要能读取已启用的 Ninebot 行程日历。`include_daily: true` 会附上每天的日期、观测时间和来源。里程可能来自服务端日图，次数、时长和耗电按行程结束日归属。汇总里有各来源提供里程的天数。需要服务端整月汇总或主动刷新时，使用起止月份参数。
 
+<a id="android-ride-glance"></a>
+
+### 在 Android 桌面或 Wear OS 表盘旁看昨日骑行
+
+在 Android 桌面添加 Home Assistant 的 **Template** 小组件，或在手机 Companion 的 Wear OS 设置里添加 **Template** 磁贴。将前三项换为同一车辆的昨日行程次数、里程和能耗实体 ID。
+
+```jinja
+{% set count = 'sensor.example_yesterday_ride_count' %}
+{% set distance = 'sensor.example_yesterday_mileage' %}
+{% set energy = 'sensor.example_yesterday_ride_energy' %}
+{% macro value(id) -%}
+  {{ ([states(id), state_attr(id, 'unit_of_measurement')] | reject('none') | join(' ')) if has_value(id) else '待补' }}
+{%- endmacro %}
+<b>昨日骑行</b><br>次数 {{ value(count) }} · 里程 {{ value(distance) }}<br>耗电 {{ value(energy) }}
+```
+
+摘要随这三个实体及其显示单位更新，缺报的一项显示“待补”。手表的磁贴由 Wear OS 安排刷新。想问其他时段，可从 **Assist** 磁贴进入已启用 Ninebot 的对话代理。 [Android 小组件](https://companion.home-assistant.io/docs/integrations/android-widgets/#template) · [Wear OS 磁贴](https://companion.home-assistant.io/docs/wear-os/#tiles)
+
 <a id="empty-archive-month"></a>
 
 ### 恢复后，某个月显示零趟

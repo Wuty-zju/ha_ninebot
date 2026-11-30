@@ -298,6 +298,24 @@ Pass the response to **Get Dictionary from Input**. Read `ride_count`, `distance
 
 Day and week receipts make one local archive read. The signed-in HA user needs read access to that vehicle's history; a restricted user needs access to its enabled Ninebot calendar. Set `include_daily: true` for dates, observations and source details. Mileage may come from the reported day chart; count, duration and Wh follow the day a ride ended. The receipt gives the number of distance days from each source. Use the month fields for server month totals or an explicit refresh.
 
+<a id="android-ride-glance"></a>
+
+### Yesterday’s rides on Android and Wear OS
+
+Add a **Template** widget on your Android home screen or a **Template** tile from the Companion app’s Wear OS settings. Replace the three example IDs with the count, mileage and energy sensors for one vehicle.
+
+```jinja
+{% set count = 'sensor.example_yesterday_ride_count' %}
+{% set distance = 'sensor.example_yesterday_mileage' %}
+{% set energy = 'sensor.example_yesterday_ride_energy' %}
+{% macro value(id) -%}
+  {{ ([states(id), state_attr(id, 'unit_of_measurement')] | reject('none') | join(' ')) if has_value(id) else 'Pending' }}
+{%- endmacro %}
+<b>Yesterday’s rides</b><br>Rides {{ value(count) }} · Distance {{ value(distance) }}<br>Energy {{ value(energy) }}
+```
+
+The widget follows those three entity states and their displayed units. A missing reading appears as **Pending**. Wear OS schedules tile updates. To ask about a different period, open the **Assist** tile with a conversation agent that has access to Ninebot. [Android widgets](https://companion.home-assistant.io/docs/integrations/android-widgets/#template) · [Wear OS tiles](https://companion.home-assistant.io/docs/wear-os/#tiles)
+
 <a id="empty-archive-month"></a>
 
 ### A restored month reports zero rides
