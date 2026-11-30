@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.40 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.41 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -29,6 +29,8 @@ Ask “Is my vehicle charging, and how much power did it report?” **Vehicle st
 Ask “How many percentage points to 80%?” to include a target. The tool calculates the gap from a fresh main-battery reading. An older observation stays visible with its time, while the current gap stays unknown. To be notified when the threshold is crossed, set up the [charge alert](guide.md#charge-alert).
 
 In the iOS Companion app, use **Assist prompt** with a Ninebot-enabled conversation agent. In Shortcuts, **Perform action** can call `ninebot.ask` with the same question, the selected device and a configured tool-capable AI Task. Read `answer.text` from the response. A query uses the last readings already received by Home Assistant. [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
+
+For a day or week on your phone, a shortcut can also call the native statistics action directly and display a receipt. [Day and week receipt](history.md#shortcut-receipt)
 
 <a id="battery-pack-readings"></a>
 

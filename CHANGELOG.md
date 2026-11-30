@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.41
+
+- Use the existing Get period statistics action with `period: yesterday` or `last_week` to return a compact ride receipt. It gives distance, ride count, duration and energy, with measured days for each total. An iOS Companion shortcut can show the result directly.
+- Day and week questions in Assist now read only the requested dates from the local archive. An open week ends on the date resolved for the question, even if the action runs after midnight. Month reports and Recorder imports retain their existing inputs.
+
 ## 2.2.40
 
 - Download a printable ride journal or calendar in one step. Before handing a file to the browser, the Home Assistant panel checks that the current user can still read every selected vehicle. Saving a postcard from its preview uses the same check.
