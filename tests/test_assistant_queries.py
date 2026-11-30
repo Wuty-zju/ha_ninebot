@@ -5,6 +5,7 @@ import json
 import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -46,6 +47,7 @@ from custom_components.ninebot.history_websocket import (
     async_watch_ride_selection,
 )
 from custom_components.ninebot.raw import Endpoint, build_record
+from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
 from custom_components.ninebot.ride_comparison import async_open_ride_view, async_validate_ride_view
 from custom_components.ninebot.travel import merge_detail, parse_ride
 
@@ -743,7 +745,9 @@ async def test_explicit_business_date_preserves_incomplete_daily_metrics(hass, a
     assert result["evidence"]["distance_basis"] == "server_daily_chart"
 
 
-async def compare_sample(hass, assistant, *, energy=120, distance=2.4, coordinates=True):
+async def compare_sample(
+    hass, assistant, *, first_energy=90, energy=120, distance=2.4, coordinates=True
+):
     second_sn = "SyntheticPeer"
     snapshot = assistant.co.data[SN]
     assistant.co.data[second_sn] = replace(
@@ -762,7 +766,7 @@ async def compare_sample(hass, assistant, *, energy=120, distance=2.4, coordinat
     )
     selections = []
     for sn, ref, key, dist, wh in (
-        (SN, assistant.device, "Ride-A", 1.2, 90),
+        (SN, assistant.device, "Ride-A", 1.2, first_energy),
         (second_sn, device.id, "Ride-B", distance, energy),
     ):
         row = {
@@ -787,6 +791,37 @@ async def compare_sample(hass, assistant, *, energy=120, distance=2.4, coordinat
     return selections, result
 
 
+def test_commute_time_and_energy_shared_with_map():
+    path = Path(__file__).parent / "fixtures/assistant/commute-tradeoffs.json"
+    case = json.loads(path.read_text())
+    assert ride_comparison.commute_tradeoffs(case["rides"]) == case["expected"]
+
+
+async def test_unmeasured_commutes_cannot_recommend_a_winner(hass, assistant):
+    selections, payload = await compare_sample(
+        hass, assistant, first_energy=None, energy=None, coordinates=False
+    )
+    assert payload["data"]["time_energy_tradeoffs"] == {"eligible": [], "choices": []}
+    answer = render_evidence_answer(
+        [{"tool": "ninebot__compare_recorded_trips", "result": payload, "error": False}]
+    )
+    assert "0/2 rides measured" in answer["text"]
+    assert (
+        "No selected rides have a reliable duration and measured Wh/km together." in answer["text"]
+    )
+    for kind, code in (
+        (ArchiveFailure.OWNER, "not_authorized"),
+        (ArchiveFailure.BUSY, "retry_later"),
+    ):
+        with patch.object(
+            assistant.co.statistics.archive, "async_detail_summary", side_effect=ArchiveError(kind)
+        ):
+            result, error = await async_query(
+                hass, "compare_recorded_trips", {"rides": selections}, assistant.context
+            )
+        assert error and result["error"]["code"] == code and "data" not in result
+
+
 @pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)
 async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, assistant):
     selections, payload = await compare_sample(hass, assistant)
@@ -803,6 +838,7 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
         "energy_intensity_wh_per_km": [2],
     }
     assert combined["energy_wh"] == 210
+    assert payload["data"]["time_energy_tradeoffs"] == {"eligible": [1, 2], "choices": [2]}
     assert combined["energy_intensity_wh_per_km"] == pytest.approx(210 / 3.6)
     assert payload["quality"]["known"] == {"energy_wh": 2, "energy_intensity_wh_per_km": 2}
     turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=assistant.context))
@@ -810,6 +846,7 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
     answer = turn.response()["answer"]["text"]
     assert "Lowest total energy: ride 1." in answer
     assert "Lowest average energy per distance: ride 2." in answer
+    assert "ride positions 2 (2/2 rides comparable)" in answer
     url = payload["data"]["map_url"]
     assert re.fullmatch(r"/ninebot-archive\?view=[a-f0-9]{32}", url)
     assert f"]({url})" in answer
@@ -924,6 +961,8 @@ async def test_compare_map_websocket_rechecks_tracker_permission(
     )
     denied = await open_map(4)
     assert denied["error"]["code"] == "unauthorized" and "result" not in denied
+    denied_again = await open_map(5, validate_only=True)
+    assert denied_again["error"]["code"] == "unauthorized" and "result" not in denied_again
     reread, error = await async_query(
         hass, "compare_recorded_trips", {"rides": selections}, assistant.context
     )

@@ -285,6 +285,8 @@ QUERY_SPECS = (
         "in the last displayed list). Do not combine a reference with rides. If the selection "
         "is ambiguous ask which rides. Report total energy in Wh and average "
         "energy per distance in Wh/km separately, including ties and missing coverage. "
+        "For faster and more efficient rides together, use time_energy_tradeoffs.choices and "
+        "state how many selected rides were eligible. Keep equally measured rides tied. "
         "Use data.map_url verbatim as a clickable Markdown link when available. No GPS or cloud.",
         vol.Schema(
             {

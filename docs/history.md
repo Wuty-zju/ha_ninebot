@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.21 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.22 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -23,6 +23,8 @@ Use the bundled dashboard card to replay and compare saved rides, or use native 
 1. Open **Ninebot Ride Archive** in the HA sidebar and choose an account. Check the rides you want, expand **Ride collections**, choose **Commute routes** and select **Save selection to collection**. On a later visit, choose **Commute routes → Open collection**.
 2. The chart includes saved commutes that started today or on one of the previous 27 dates in Shanghai. Read duration in minutes from left to right and average consumption in Wh/km from bottom to top. Expand **Shortest ride** or **Lowest Wh/km** to see every ride tied for that value. Each comparison uses the rides with a measurement for that metric.
 3. Select a point to open the ride on the same map. When points overlap, choose the numbered ride by vehicle and departure time. **Rides on the chart** offers the same choices as a keyboard-accessible list. Sampled routes play in saved order. A ride with only endpoints shows its start and end. A summary without geometry still opens its statistics.
+
+Open **Time and energy together** to compare the rides with usable duration, energy and distance. A ride stays in the list when no other eligible ride is as good on both measures and better on at least one. A faster ride and a more efficient ride can both appear. Exact ties keep their original numbers. Conflicting durations are excluded from this comparison. Select any result to replay it on the map.
 
 Wh/km uses the ride's recorded Wh divided by its distance in kilometres. A recorded zero Wh counts when distance is positive. **Energy not recorded** lists rides with missing Wh, which can still qualify for shortest time. Another list identifies missing duration or unusable distance. The coverage line counts readable, dated favourites in this collection. Opening the collection reads local summaries. Selecting a ride rechecks access and loads its saved geometry as needed.
 

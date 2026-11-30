@@ -2,6 +2,7 @@
 import { MAX_SELECTED_ROUTES } from './history-selection.js';
 import { trackKey } from './local-tracks.js';
 import { onRouteTap } from './route-map.js';
+import { formatRideDuration } from './trip-format.js';
 
 const COPY = {
   zh: {
@@ -9,6 +10,7 @@ const COPY = {
     mapSelection: '地图所选行程', current: '本轮行程 · 追问按以下编号', mapRoute: '地图 {n} 号',
     total: '总耗电', average: '平均能耗', unknown: '未知', coverage: '有值 {known}/{total}',
     subtotal: '已知小计（第 {positions} 趟）', follow: '追问这组行程',
+    tradeoffs: '兼顾用时和能耗', positions: '第 {n} 趟', comparable: '{known}/{total} 趟可比较',
     example: '去掉第二趟呢？', send: '追问', map: '在地图打开本轮行程',
     busy: '正在读取已保存的行程…', ready: '本轮结果已更新。',
     invalid: '请按本轮编号提问，例如“去掉第二趟呢”。', expired: '问答权限或会话已失效，请重新提问。',
@@ -19,6 +21,7 @@ const COPY = {
     mapSelection: 'Selected map rides', current: 'Current rides · Use these numbers in follow-up questions', mapRoute: 'Map route {n}',
     total: 'Total energy', average: 'Average energy per distance', unknown: 'Unknown', coverage: '{known}/{total} known',
     subtotal: 'Known subtotal (rides {positions})', follow: 'Follow up about these rides',
+    tradeoffs: 'Time and energy together', positions: 'Ride positions {n}', comparable: '{known}/{total} rides comparable',
     example: 'What if we drop the second ride?', send: 'Send follow-up', map: 'Open these rides on the map',
     busy: 'Reading saved rides…', ready: 'Results updated.',
     invalid: 'Use the current ride numbers, for example “What if we drop the second ride?”',
@@ -80,7 +83,7 @@ function orderedResult(receipt, expected, exact) {
     routes.push({ ...original, ride: { ...ride, vehicle_label: ride.vehicle_label || original.ride.vehicle_label } });
   }
   return { routes, ref: data.selection_ref, combined: data.combined, known: quality.known,
-    subtotal: data.known_subset, map: mapUrl(data.map_url) };
+    subtotal: data.known_subset, tradeoffs: data.time_energy_tradeoffs, map: mapUrl(data.map_url) };
 }
 
 export class RideSelectionQuestions {
@@ -218,7 +221,7 @@ export class RideSelectionQuestions {
       if (result) {
         const values = document.createElement('small');
         const distance = Number.isFinite(ride.distance_m) ? ride.distance_m / 1000 : null;
-        values.textContent = [metric(distance, 'km'), metric(ride.energy_wh, 'Wh'),
+        values.textContent = [formatRideDuration(ride.duration_s, null, this.locale), metric(distance, 'km'), metric(ride.energy_wh, 'Wh'),
           metric(ride.energy_intensity_wh_per_km, 'Wh/km')].join(' · ');
         row.append(values);
       }
@@ -244,6 +247,14 @@ export class RideSelectionQuestions {
         const label = copy.subtotal.replace('{positions}', subtotal.positions.map(value => number.format(value)).join(', '));
         add([label, metric(subtotal.distance_km, 'km'), metric(subtotal.energy_wh, 'Wh'),
           metric(subtotal.energy_intensity_wh_per_km, 'Wh/km')].join(' · '));
+      }
+      const { eligible, choices } = result.tradeoffs ?? {};
+      if (Array.isArray(eligible) && Array.isArray(choices) &&
+          eligible.every(p => Number.isInteger(p) && p >= 1 && p <= result.routes.length) &&
+          choices.every(p => eligible.includes(p))) {
+        const positions = choices.length ? copy.positions.replace('{n}', choices.map(p => number.format(p)).join(', ')) : copy.unknown;
+        const coverage = copy.comparable.replace('{known}', eligible.length).replace('{total}', result.routes.length);
+        add([copy.tradeoffs, positions, coverage].join(' · '));
       }
     }
     this.followLabel.textContent = copy.follow;

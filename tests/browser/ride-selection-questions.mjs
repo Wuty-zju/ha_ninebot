@@ -42,6 +42,9 @@ async function connectQuestions(isArchive) {
       const all = selected.length === known.length;
       const receipt = { data: { selection_ref: ref, rides: selected,
         map_url: '/ninebot-archive?view=' + 'a'.repeat(32),
+        time_energy_tradeoffs: { eligible: known.map(row => selected.indexOf(row) + 1),
+          choices: known.filter(row => row.energy_intensity_wh_per_km === Math.min(...known.map(ride => ride.energy_intensity_wh_per_km)))
+            .map(row => selected.indexOf(row) + 1) },
         combined: { energy_wh: all ? energy : null, energy_intensity_wh_per_km: all ? energy / km : null },
         known_subset: { positions: known.map(row => selected.indexOf(row) + 1), distance_km: km,
           energy_wh: energy, energy_intensity_wh_per_km: energy / km } },
@@ -113,6 +116,8 @@ async function check(browser, origin, isArchive) {
     assert.match(summary, isArchive ? /Total energy · Unknown · 2\/3 known/ : /总耗电 · 未知 · 有值 2\/3/);
     assert.match(summary, isArchive ? /Average energy per distance · Unknown · 2\/3 known/ : /平均能耗 · 未知 · 有值 2\/3/);
     assert.match(summary, /210 Wh · 58\.3 Wh\/km/);
+    assert.match(summary, isArchive ? /Time and energy together · Ride positions 2 · 2\/3 rides comparable/ :
+      /兼顾用时和能耗 · 第 2 趟 · 2\/3 趟可比较/);
     assert.equal(await input.evaluate(node => node.getRootNode().activeElement === node), true);
     await input.fill('unsupported');
     await input.press('Enter');

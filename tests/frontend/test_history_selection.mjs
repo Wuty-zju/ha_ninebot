@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { HistorySelection, rideInsights } from '../../custom_components/ninebot/frontend/history-selection.js';
+import { commuteTradeoffs, HistorySelection, rideInsights } from '../../custom_components/ninebot/frontend/history-selection.js';
 import { trackKey } from '../../custom_components/ninebot/frontend/local-tracks.js';
 import { syntheticRide } from '../../examples/ride-replay/synthetic-archive.mjs';
 
 const ride = device_id => ({ device_id, ride_id: 'shared-id', query_month: '202610',
   distance_m: 1200, vehicle_label: device_id, trail: 'private-raw', account: 'secret' });
+
+test('time and energy choices keep ties in selection order and count only eligible rides', () => {
+  const sample = JSON.parse(readFileSync(new URL('../fixtures/assistant/commute-tradeoffs.json', import.meta.url)));
+  assert.deepEqual(commuteTradeoffs(sample.rides), sample.expected);
+  assert.deepEqual(commuteTradeoffs([]), { eligible: [], choices: [] });
+});
 
 test('overlapping commutes follow the ordinal of saved samples, preserving the selected ride and its metrics', () => {
   const a = syntheticRide('synthetic-a'), b = syntheticRide('synthetic-b', { august: true, sameId: true, overlap: true });

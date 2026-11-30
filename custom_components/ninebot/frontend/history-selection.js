@@ -46,6 +46,57 @@ export function rideInsights(rides) {
   };
 }
 
+// Keep decimal readings as fractions while comparing. Equivalent Wh/km can round
+// to adjacent binary floats even when one ride is exactly three times as long.
+function decimalFraction(value) {
+  const [mantissa, exponent = '0'] = String(value).split('e');
+  const [whole, decimal = ''] = mantissa.split('.');
+  const digits = BigInt(whole + decimal), power = Number(exponent) - decimal.length;
+  return power >= 0 ? [digits * 10n ** BigInt(power), 1n] : [digits, 10n ** BigInt(-power)];
+}
+
+function compareRates(a, b) {
+  const difference = a.energy * b.distance - b.energy * a.distance;
+  return difference === 0n ? 0 : difference < 0n ? -1 : 1;
+}
+
+/** Keep the original positions of rides unbeaten on both duration and Wh per metre. */
+export function commuteTradeoffs(rides) {
+  const measured = [];
+  for (const [index, ride] of rides.entries()) {
+    const duration = finiteAmount(ride.duration_s ?? (Number.isFinite(ride.duration_h) ? ride.duration_h * 3600 : null));
+    const distance = finiteAmount(ride.distance_m), energy = finiteAmount(ride.energy_wh);
+    if (duration === null || !(distance > 0) || energy === null || ride.warnings?.includes('duration_time_difference')) continue;
+    const [wh, whScale] = decimalFraction(energy);
+    let [metres, metreScale] = decimalFraction(distance);
+    const digits = ride.precision?.mileages;
+    if (Number.isInteger(digits) && digits >= 0 && digits <= 12) {
+      const km = Number((distance / 1000).toFixed(digits));
+      if (Math.abs(km * 1000 - distance) <= distance * 1e-15) {
+        [metres, metreScale] = decimalFraction(km);
+        metres *= 1000n;
+      }
+    }
+    measured.push({ position: index + 1, duration, energy: wh * metreScale, distance: metres * whScale });
+  }
+  const eligible = measured.map(row => row.position);
+  measured.sort((a, b) => a.duration - b.duration || compareRates(a, b));
+  const choices = new Set();
+  let bestAtShorterTime = null;
+  for (let begin = 0; begin < measured.length;) {
+    const first = measured[begin];
+    const improves = !bestAtShorterTime || compareRates(first, bestAtShorterTime) < 0;
+    let end = begin;
+    while (end < measured.length && measured[end].duration === first.duration) {
+      if (improves && compareRates(measured[end], first) === 0) choices.add(measured[end].position);
+      end++;
+    }
+    if (improves) bestAtShorterTime = first;
+    begin = end;
+  }
+  return { eligible, choices: eligible.filter(position => choices.has(position)) };
+}
+
 export class HistorySelection {
   #index = 0;
 

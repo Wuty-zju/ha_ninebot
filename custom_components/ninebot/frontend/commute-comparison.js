@@ -1,4 +1,4 @@
-import { rideInsights } from './history-selection.js';
+import { commuteTradeoffs, rideInsights } from './history-selection.js';
 import { onRouteTap } from './route-map.js';
 import { businessDates, recentDates } from './trip-browser.js';
 import { formatRideDuration, formatRideInterval } from './trip-format.js';
@@ -10,6 +10,7 @@ const COPY = {
     hint: 'Shorter rides are on the left. Lower energy use per kilometre is at the bottom.',
     choices: 'Choose a ride at this point', all: 'Rides on the chart',
     shortest: 'Shortest ride', lowest: 'Lowest Wh/km',
+    tradeoffs: 'Time and energy together', tradeoffHint: 'Among {known} of {total} rides with usable measurements, these have no alternative that improves one measure and matches or improves the other.',
     missing: 'Energy not recorded', other: 'Missing duration or usable distance',
     undated: 'Saved rides without a start date: {n}', overlap: '{n} rides at this point',
   },
@@ -19,6 +20,7 @@ const COPY = {
     hint: '越靠左，用时越短。越靠下，每公里越省电。',
     choices: '选择此处的行程', all: '图中行程',
     shortest: '用时最短', lowest: '平均能耗最低',
+    tradeoffs: '兼顾用时和能耗', tradeoffHint: '共 {total} 趟，其中 {known} 趟可比较。对每一条入选行程，其他车次若想更快或更省电，都要在另一项上作出取舍。',
     missing: '缺少耗电量的行程', other: '缺少时长或有效里程的行程',
     undated: '另有 {n} 趟收藏缺少出发日期', overlap: '此处有 {n} 趟行程',
   },
@@ -100,6 +102,15 @@ export function showCommutes(root, rides, locale, replay) {
     highlights.append(detail);
   }
   if (highlights.childElementCount) root.append(highlights);
+  const tradeoffs = commuteTradeoffs(rows.map(row => row.ride));
+  if (tradeoffs.choices.length) {
+    const detail = node('details', undefined, 'commute-list');
+    detail.id = 'commute-tradeoffs';
+    detail.append(node('summary', `${copy.tradeoffs} (${tradeoffs.choices.length})`),
+      node('p', copy.tradeoffHint.replace('{known}', tradeoffs.eligible.length).replace('{total}', rows.length), 'collection-note'),
+      ...tradeoffs.choices.map(position => rideButton(rows[position - 1])));
+    root.append(detail);
+  }
   if (points.length) {
     const maxX = axisMax(points.map(row => row.minutes)), maxY = axisMax(points.map(row => row.intensity));
     const plane = node('div', undefined, 'commute-plane');

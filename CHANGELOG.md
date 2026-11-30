@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.22
+
+- See which rides combine shorter travel time and lower Wh/km in [Commute routes](docs/history.md#commute-scatter). The list keeps ties and shows how many rides had comparable measurements.
+- Ask the [Assistant](docs/assistant.md#compare-saved-rides) the same question for a map selection. Ride numbers follow the displayed order across vehicles.
+
 ## 2.2.21
 
 - Ask [whether yesterday’s rides were recorded](docs/assistant.md#daily-coverage). The Assistant reconciles the local list with daily mileage and distinguishes a repeated page, missing pages and conflicting totals.
