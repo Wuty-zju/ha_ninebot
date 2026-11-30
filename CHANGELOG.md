@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.25
+
+- Ask for a pack’s voltage, temperature or cycle count using the existing Vehicle status permission. Assist and MCP return the selected pack’s last local observation and its freshness.
+- Battery counts now distinguish an explicit empty pack list from a missing list. Pack numbers refer to the order in the current report. A supported zero cycle count remains zero.
+
 ## 2.2.24
 
 - Ask to replay one saved ride in Assist or an MCP client. The answer can open that exact ride on the existing Home Assistant archive map, including a ride with only its endpoints.

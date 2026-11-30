@@ -151,6 +151,7 @@ def batteries(raw: object) -> BatteryInfo:
         else None,
         battery_type(item.get("battery_type")),
         numeric_precision(item, ("charging_power",)),
+        pack_list_reported=isinstance(item.get("battery_list"), list),
     )
 
 

@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.24](CHANGELOG.md#2224) lets you ask for one [saved ride and its map](docs/assistant.md#open-one-ride). The reply includes a ten-minute replay link when you have access.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.25](CHANGELOG.md#2225) adds [individual battery pack readings](docs/assistant.md#battery-pack-readings) to Assist and MCP. Ask for a pack’s voltage, temperature or cycle count.
 
 ## What you can do
 

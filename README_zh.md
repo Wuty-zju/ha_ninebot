@@ -16,7 +16,7 @@
 
 把九号车辆接入 Home Assistant，查看实时车况，长期保存行程，并将数据用于日常自动化。每个账号分别管理车辆、授权和本地 SQLite 档案。
 
-**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.24](CHANGELOG.md#2224) 支持[从一次行程的问答打开地图](docs/assistant_zh.md#open-one-ride)。获得相应定位权限后，链接十分钟内有效。
+**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.25](CHANGELOG.md#2225) 可在 Assist 或 MCP [逐组查询电池包](docs/assistant_zh.md#battery-pack-readings)，查看电压、温度、循环计数和观测时间。
 
 ## 可以做什么
 

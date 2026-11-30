@@ -11,7 +11,7 @@ from .archive_timeline import SELECTION_BASIS
 from .const import CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
 from .exceptions import Endpoint as FailureEndpoint
 from .exceptions import EnvelopeCode, ErrorKind
-from .models import VehicleSnapshot
+from .models import Battery, VehicleSnapshot
 from .polling_policy import DAY_OBSERVATION_MAX_AGE
 from .ride_models import GeometryKind
 from .travel import opaque_id
@@ -37,6 +37,8 @@ STATUS_READINGS = {
     "emergency_soc_percent": ("Communication battery charge", "%", "battery"),
     "charging_power_w": ("Charging power", "W", "battery"),
 }
+PACK_UNITS = {"voltage_v": "V", "temperature_c": "°C", "cycles": None}
+PACK_WINDOW = 4
 RIDE_UNITS = {
     "distance_m": "m",
     "duration_s": "s",
@@ -144,12 +146,26 @@ def query_failure_view(value: object) -> dict[str, Any] | None:
     }
 
 
+def _pack_rows(packs: tuple[Battery, ...], start: int, limit: int) -> list[dict[str, Any]]:
+    return [
+        {
+            "index": index,
+            "voltage_v": numeric(pack.voltage),
+            "temperature_c": numeric(pack.temperature),
+            "cycles": numeric(pack.cycles) if pack.cycle_supported is True else None,
+            "cycle_supported": flag(pack.cycle_supported),
+        }
+        for index, pack in enumerate(packs[start - 1 : start - 1 + limit], start)
+    ]
+
+
 def status_view(
     snapshot: VehicleSnapshot,
     fresh: dict[str, bool],
     failures: dict[str, Any] | None = None,
     *,
     metric: str | None = None,
+    pack_index: int | None = None,
 ) -> AssistantView:
     status, battery = snapshot.status, snapshot.battery
     values = {
@@ -175,6 +191,20 @@ def status_view(
             "error_kind": stamp.error.value if stamp.error else None,
             "failure_context": query_failure_view(failures.get(group)) if failures else None,
         }
+    if metric == "battery_packs":
+        observed = groups["battery"]["received_at"] is not None
+        packs = battery.batteries
+        return AssistantView(
+            data={
+                "packs": _pack_rows(packs, pack_index or 1, 1 if pack_index else PACK_WINDOW)
+                if observed
+                else [],
+                "cached_pack_count": battery.returned_pack_count if observed else None,
+                "units": PACK_UNITS.copy(),
+            },
+            quality={"groups": groups},
+            evidence={"source_kind": "runtime_snapshot", "pack_order": "current_battery_report"},
+        )
     readings = values if metric is None else {metric: values[metric]}
     metrics = {
         key: {"status": "missing" if value is None else groups[STATUS_READINGS[key][2]]["status"]}
@@ -194,22 +224,13 @@ def status_view(
             **values,
             "units": {
                 **{key: unit for key, (_, unit, _) in STATUS_READINGS.items() if unit},
-                "voltage_v": "V",
-                "temperature_c": "°C",
-                "cycles": None,
+                **PACK_UNITS,
             },
-            "cached_pack_count": len(battery.batteries),
-            "packs": [
-                {
-                    "index": index,
-                    "voltage_v": numeric(pack.voltage),
-                    "temperature_c": numeric(pack.temperature),
-                    "cycles": numeric(pack.cycles),
-                    "cycle_supported": flag(pack.cycle_supported),
-                }
-                for index, pack in enumerate(battery.batteries[:4], 1)
-            ],
-            "more_packs_available": len(battery.batteries) > 4,
+            "cached_pack_count": battery.returned_pack_count
+            if groups["battery"]["received_at"] is not None
+            else None,
+            "packs": _pack_rows(battery.batteries, 1, PACK_WINDOW),
+            "more_packs_available": len(battery.batteries) > PACK_WINDOW,
         },
         quality={"groups": groups, "metrics": metrics},
         evidence={

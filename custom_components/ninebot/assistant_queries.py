@@ -364,15 +364,27 @@ async def _vehicle_query(
         co = scope.runtime.coordinator
         failure = getattr(co, "query_failure", None)
         metric = args.get("metric")
+        pack_index = args.get("pack_index")
+        if pack_index is not None and metric != "battery_packs":
+            raise AssistantError("invalid_arguments")
         groups = (
-            ("profile", "status", "battery") if metric is None else (STATUS_READINGS[metric][2],)
+            ("profile", "status", "battery")
+            if metric is None
+            else ("battery",)
+            if metric == "battery_packs"
+            else (STATUS_READINGS[metric][2],)
         )
+        if metric is not None:
+            query["metric"] = metric
+        if pack_index is not None:
+            query["pack_index"] = pack_index
         return status_view(
             co.data[scope.sn],
             {group: co.fresh(scope.sn, group) for group in groups},
             {group: failure(scope.sn, group) for group in groups} if callable(failure) else None,
             metric=metric,
-        ), {"metric": metric} if metric is not None else query
+            pack_index=pack_index,
+        ), query
     if key == "get_statistics":
         start, end, monthly = _statistic_window(args, period_now or now)
         daily = not monthly

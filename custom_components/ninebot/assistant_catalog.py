@@ -211,6 +211,9 @@ QUERY_SPECS = (
         "get_vehicle_status",
         "Read cached vehicle status",
         "Read cached status for the user's selected vehicle. For one reading, select its metric. "
+        "For pack voltage, temperature or cycle counts, use battery_packs. It returns up to four "
+        "packs in their current report order. Set pack_index for one numbered pack. "
+        "A missing reading and a reported lack of cycle-count support are different. "
         "Omit metric for a status overview. Include group observation times "
         "from quality.groups.<group>.received_at and each group's freshness in the answer. "
         "Null means unknown. vehicle_locked=true means locked. "
@@ -220,7 +223,13 @@ QUERY_SPECS = (
         "Failure context describes the observed local query stage and proxy response; "
         "it does not establish a cloud region, hardware fault or cloud-side cause. "
         "Does not refresh the cloud or return GPS.",
-        vol.Schema({**VEHICLE, vol.Optional("metric"): vol.In(tuple(STATUS_READINGS))}),
+        vol.Schema(
+            {
+                **VEHICLE,
+                vol.Optional("metric"): vol.In((*STATUS_READINGS, "battery_packs")),
+                vol.Optional("pack_index"): partial(bounded_integer, maximum=1_000_000),
+            }
+        ),
         operation=Operation.STATUS,
         read_only=True,
     ),
