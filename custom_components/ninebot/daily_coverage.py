@@ -14,6 +14,7 @@ from .history_store import page as archived_page
 from .month_enumeration import recorded_enumeration
 from .month_source import checked_source
 from .parsing import number, numeric_precision, previous_month
+from .raw import RawRecord
 from .ride_archive import ArchiveMonth, utc_string
 from .travel import opaque_id
 
@@ -34,7 +35,12 @@ class DailyCoverage:
 
 
 def _page_state(
-    db: sqlite3.Connection, vehicle: str, month: str, archive: ArchiveMonth | None, now: datetime
+    db: sqlite3.Connection,
+    vehicle: str,
+    month: str,
+    archive: ArchiveMonth | None,
+    now: datetime,
+    raw: RawRecord | None,
 ) -> tuple[str, str | None]:
     # Routine polls can advance the month timestamp while an earlier stopped
     # scan is still the last evidence about the missing pages.
@@ -64,7 +70,9 @@ def _page_state(
     if archive is None or summary is None:
         return "unverified", None
     observed = utc_string(archive.received_at)
-    if archive.complete:
+    # Older archives could mark a zero-count response complete even if it lost
+    # its list key. Look for its original or an independently verified page chain.
+    if archive.complete and (summary.ride_count != 0 or raw is not None):
         return "complete", observed
     if "ride_identity_incomplete" in summary.warnings:
         return "unverified", observed
@@ -95,10 +103,10 @@ def _day_readings(
     day: date,
     ids: set[str],
     pages: str,
+    raw: RawRecord | None,
 ) -> tuple[tuple[Decimal, Decimal] | None, set[tuple[Decimal, Decimal]], bool]:
     month = current.travel.month
     summary = current.travel.summary
-    _, raw = checked_source(db, vehicle, month)
     if raw is None or summary is None:
         return None, set(), False
     body = raw.payload()
@@ -165,14 +173,26 @@ def check_day(
     months = {record.travel.month: record for record in records}
     current = months.get(month)
     page_month = month
-    pages, page_at = _page_state(db, vehicle, month, current, now)
+    raw = checked_source(db, vehicle, month)[1] if current and current.received_at <= now else None
+    pages, page_at = _page_state(db, vehicle, month, current, now, raw)
     if current is None or current.received_at > now:
         return DailyCoverage(pages=pages, page_month=page_month, page_observed_at=page_at)
     sampled = current.received_at
     if day.day == 1 and pages == "complete":
         previous = previous_month(month)
         adjacent = months.get(previous)
-        adjacent_pages, adjacent_at = _page_state(db, vehicle, previous, adjacent, now)
+        adjacent_raw = (
+            checked_source(db, vehicle, previous)[1]
+            if adjacent
+            and adjacent.received_at <= now
+            and adjacent.complete
+            and adjacent.travel.summary
+            and adjacent.travel.summary.ride_count == 0
+            else None
+        )
+        adjacent_pages, adjacent_at = _page_state(
+            db, vehicle, previous, adjacent, now, adjacent_raw
+        )
         if adjacent_pages == "complete" and (
             adjacent is None or adjacent.received_at.astimezone(ZONE).date() <= day
         ):
@@ -199,7 +219,7 @@ def check_day(
     ):
         local = sum((Decimal(str(row.distance_m)) / 1000 for row in selected.values()), Decimal(0))
 
-    chart, hints, hints_valid = _day_readings(db, vehicle, current, day, set(selected), pages)
+    chart, hints, hints_valid = _day_readings(db, vehicle, current, day, set(selected), pages, raw)
     totals = {value for value, _ in hints}
     row_total = next(iter(totals)) if len(totals) == 1 else None
     if day >= now.astimezone(ZONE).date() or sampled.astimezone(ZONE).date() <= day:
