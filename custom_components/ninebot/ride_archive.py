@@ -2311,7 +2311,7 @@ class RideArchive:
         vehicle, month = vehicle_key(sn), day.strftime("%Y%m")
         window = (previous_month(month), month) if day.day == 1 else (month,)
 
-        def read() -> DailyCoverage:
+        def read() -> "DailyCoverage":
             return check_day(
                 self._db(), vehicle, self._statistics_months(vehicle, window), day, now
             )
