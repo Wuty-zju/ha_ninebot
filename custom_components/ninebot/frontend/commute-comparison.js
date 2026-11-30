@@ -60,8 +60,15 @@ export function showCommutes(root, rides, locale, replay) {
     if (day >= start && day <= end) rows.push({ ride, time });
   }
   rows.sort((a, b) => b.time - a.time);
+  const choices = node('div');
+  choices.id = 'commute-choices';
+  function select(row) {
+    choices.hidden = true;
+    choices.replaceChildren();
+    replay(row.ride);
+  }
   function rideButton(row) {
-    return chartButton(row.label, () => replay(row.ride), 'commute-ride');
+    return chartButton(row.label, () => select(row), 'commute-ride');
   }
   rows.forEach((row, i) => {
     const { ride } = row;
@@ -105,8 +112,6 @@ export function showCommutes(root, rides, locale, replay) {
     plot.append(yTicks, plane, xTicks);
     root.append(node('p', copy.energy, 'commute-axis'), plot, node('p', copy.duration, 'commute-axis commute-x'),
       node('p', copy.hint, 'collection-note'));
-    const choices = node('div');
-    choices.id = 'commute-choices';
     choices.hidden = true;
     root.append(choices);
     const groups = new Map();
@@ -126,7 +131,7 @@ export function showCommutes(root, rides, locale, replay) {
           const other = button.getBoundingClientRect();
           return other.left < rect.right && other.right > rect.left && other.top < rect.bottom && other.bottom > rect.top;
         }).flatMap(item => item.group).sort((a, b) => a.n - b.n);
-        if (nearby.length === 1) { replay(first.ride); return; }
+        if (nearby.length === 1) { select(first); return; }
         choices.hidden = false;
         choices.replaceChildren(node('h4', copy.choices), ...nearby.map(rideButton));
         choices.querySelector('button')?.focus();

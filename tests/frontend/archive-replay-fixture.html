@@ -50,6 +50,8 @@ const histories = params.has('large') ? new Map([
   ['synthetic-b', rankedRides('synthetic-b', 27, 4)],
 ]) : commute ? new Map([
   ['synthetic-a', [
+    commuteRide('synthetic-a', '2026-09-10', '08:00', '08:06', { ride_id: 'short-commute',
+      distance_m: 1000, duration_s: 360, duration_h: .1, energy_wh: 120, energy_intensity_wh_per_km: 120 }),
     commuteRide('synthetic-a', '2026-09-09', '08:00', '08:05', { ride_id: 'missing-energy',
       distance_m: 700, duration_s: 300, duration_h: 1 / 12, average_speed_m_s: 7 / 3,
       energy_wh: null, energy_intensity_wh_per_km: null }),

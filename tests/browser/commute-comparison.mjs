@@ -35,6 +35,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     const map = page.locator('ha-map');
     const slider = page.getByRole('slider', { name: 'Saved points' });
     const points = page.locator('.commute-point');
+    const overlap = page.getByRole('button', { name: '2 rides at this point' });
     const choices = page.locator('#commute-choices').getByRole('button');
     const comparison = page.locator('#commute-comparison');
     const missing = page.locator('#commute-missing-energy');
@@ -44,7 +45,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     await slider.waitFor();
     const mapElement = await map.elementHandle();
     const selected = page.locator('#rides').getByRole('checkbox');
-    assert.equal(await selected.count(), 5, 'The archive supplies rides on both sides of the commute date window');
+    assert.equal(await selected.count(), 6, 'The archive supplies rides on both sides of the commute date window');
     for (const checkbox of await selected.all()) await checkbox.check();
     await page.locator('#collection-summary').click();
     await page.locator('#collection-shelf').selectOption('commute');
@@ -52,7 +53,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     const before = (await detailRefs()).length;
     await page.locator('#collection-open').click();
     await comparison.waitFor();
-    assert.equal(await points.count(), 1, 'Two rides at the same duration and intensity share one point');
+    assert.equal(await points.count(), 2, 'Three measured rides occupy two chart positions');
     assert.match(await missing.innerText(), /Synthetic A[\s\S]*Sep 9, 2026/);
     assert.equal((await detailRefs()).length, before, 'Opening the plot only needs ride summaries');
 
@@ -61,8 +62,11 @@ export async function checkCommuteComparison(browser, origin, output) {
     assert.equal(await highlights.last().locator('button').count(), 2, 'Both rides tied at the lowest Wh/km');
     const active = page.locator('#active');
     const metrics = page.locator('#metrics td.current');
+    await comparison.locator('.commute-point[aria-label*="120 Wh/km"]').tap();
+    await metrics.filter({ hasText: '6 min' }).waitFor();
+    assert.equal(await choices.count(), 0);
     const chooseRide = async (label, date, activation) => {
-      await points.first().press('Enter');
+      await overlap.press('Enter');
       assert.equal(await choices.count(), 2, 'Only the two boundary rides belong to the overlapping point');
       const choice = choices.filter({ hasText: label });
       assert.match(await choice.innerText(), date);
@@ -101,11 +105,12 @@ export async function checkCommuteComparison(browser, origin, output) {
     await page.getByRole('button', { name: 'Pause points' }).click();
     assert.deepEqual(await metrics.allTextContents(), currentB);
     assert.deepEqual((await detailRefs()).slice(before), [
+      ['synthetic-a', '202609', 'short-commute'],
       ['synthetic-a', '202608', 'synthetic-ride'], ['synthetic-b', '202609', 'synthetic-ride'],
     ]);
     assert.equal(page.url(), url);
 
-    await points.first().press('Enter');
+    await overlap.press('Enter');
     await choices.first().waitFor();
     if (output) await page.screenshot({ path: join(output, 'commute-comparison.png'), fullPage: true });
     await page.evaluate(() => {
