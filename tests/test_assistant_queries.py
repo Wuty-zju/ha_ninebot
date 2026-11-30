@@ -1356,6 +1356,7 @@ def test_recorded_invalid_observation_metadata_is_not_fabricated(invalid_time):
     ]
 
 
+@pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)
 async def test_detail_missing_never_falls_back_to_cloud_then_saved_detail_is_small(
     hass, assistant, freezer
 ):
@@ -1397,6 +1398,30 @@ async def test_detail_missing_never_falls_back_to_cloud_then_saved_detail_is_sma
     assert "Average speed (distance/duration): 2.0 m/s" in answer["text"]
     assert f"Archive observation: {received.isoformat()}" in answer["text"]
     assert "120.001" not in answer["text"]
+    assert "map_url" not in result["data"]
+    linked, error = await query(
+        hass, assistant, "get_trip_detail", ride_id="ride-0", query_month="202610", open_map=True
+    )
+    assert not error and linked["data"]["detail_saved"]
+    url = linked["data"]["map_url"]
+    assert re.fullmatch(r"/ninebot-archive\?view=[0-9a-f]{32}", url)
+    token = url.split("=")[1]
+    text = render_evidence_answer([{**row, "result": linked}])["text"]
+    assert f"[Open this ride on the map]({url})" in text and "120.001" not in text
+    await async_validate_ride_view(hass, assistant.context, token, {assistant.device})
+    with pytest.raises(Unauthorized):
+        await async_validate_ride_view(
+            hass, Context(user_id="another-user"), token, {assistant.device}
+        )
+    hass.config_entries.async_update_entry(
+        assistant.entry, options={**assistant.entry.options, "enable_coordinates": False}
+    )
+    with pytest.raises(Unauthorized):
+        await async_validate_ride_view(hass, assistant.context, token, {assistant.device})
+    scalar, error = await query(
+        hass, assistant, "get_trip_detail", ride_id="ride-0", query_month="202610", open_map=True
+    )
+    assert not error and scalar["data"]["map_url"] is None and scalar["data"]["energy_wh"] == 120
 
     result["data"]["energy_wh"] = None
     result["quality"]["received_at"] = None

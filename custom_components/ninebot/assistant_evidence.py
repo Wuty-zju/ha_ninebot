@@ -492,13 +492,20 @@ def _saved_detail(payload: dict[str, Any]) -> str:
         if partial is False
         else "unknown"
     )
-    return (
+    text = (
         f"**Saved trip detail ({BUSINESS_TIMEZONE} business dates)**\n\n"
         f"{fields}\n\n"
         "- Source: local account archive.\n"
         f"- Archive observation: {_observation(quality.get('received_at'))}.\n"
         f"- Saved payload integrity: {integrity}."
     )
+    if "map_url" in ride:
+        link = ride["map_url"]
+        if isinstance(link, str) and re.fullmatch(r"/ninebot-archive\?view=[0-9a-f]{32}", link):
+            text += f"\n\n[Open this ride on the map]({link})"
+        else:
+            text += "\n\nMap replay is unavailable for this request."
+    return text
 
 
 def _error(row: dict[str, Any]) -> Any:
