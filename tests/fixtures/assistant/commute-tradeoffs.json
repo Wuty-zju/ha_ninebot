@@ -9,7 +9,9 @@
     {"duration_s": 200, "distance_m": 0, "energy_wh": 0},
     {"duration_s": 100, "distance_m": 1000, "energy_wh": 0, "warnings": ["duration_time_difference"]},
     {"duration_s": 610, "distance_m": 800, "energy_wh": 16},
-    {"duration_s": 610, "distance_m": 2040, "energy_wh": 40.8}
+    {"duration_s": 610, "distance_m": 2040, "energy_wh": 40.8},
+    {"duration_s": 602, "distance_m": 425, "energy_wh": 14.2},
+    {"duration_s": 602, "distance_m": 1275, "energy_wh": 42.6}
   ],
-  "expected": {"eligible": [1, 2, 3, 4, 6, 9, 10], "choices": [1, 2, 3, 6, 9, 10]}
+  "expected": {"eligible": [1, 2, 3, 4, 6, 9, 10, 11, 12], "choices": [1, 2, 3, 6, 9, 10, 11, 12]}
 }

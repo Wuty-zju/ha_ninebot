@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
+from fractions import Fraction
 from functools import partial
 from time import monotonic
 from typing import Any
@@ -45,10 +46,8 @@ def commute_tradeoffs(rows: list[dict[str, Any]]) -> dict[str, list[int]]:
             or "duration_time_difference" in row.get("warnings", ())
         ):
             continue
-        rate = numeric(energy / distance)
-        if rate is not None:
-            # Keep the common decimal precision of a JSON double across Python and JS.
-            measured[position] = (duration, float(format(rate, ".15g")))
+        # The stored decimal readings are compared before division or display rounding.
+        measured[position] = (duration, Fraction(str(energy)) / Fraction(str(distance)))
     choices = [
         position
         for position, (duration, rate) in measured.items()
