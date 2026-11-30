@@ -7,7 +7,7 @@
 | Release | Where to start |
 |---|---|
 | **v2.2.0 stable** | [Install the stable package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) · [English handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) |
-| **v2.2.30 preview** | [Release notes and package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.30) · [Recorded trip dates](history.md#coverage-and-statistics) · [出发日期与覆盖](history_zh.md#覆盖与统计) |
+| **v2.2.31 preview** | [Release notes and package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.31) · [Local archive selection](architecture.md#local-query-and-frontend-contracts) · [行程归属](history_zh.md#覆盖与统计) |
 
 Use the guides below for the current handbook. Stable users can open the matching tagged guide above. 正式版用户可查阅[随版中文安装指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)。预览版用户可直接查看下表。
 

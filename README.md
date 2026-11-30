@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.30](CHANGELOG.md#2230) can [find the first saved departure](docs/history.md#coverage-and-statistics) in a chosen period, including rides starting exactly at midnight.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.31](CHANGELOG.md#2231) speeds up [local history browsing](docs/history.md#coverage-and-statistics) in long-running archives.
 
 ## What you can do
 
