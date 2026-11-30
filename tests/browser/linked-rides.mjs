@@ -6,14 +6,6 @@ export async function checkLinkedRides(browser, origin) {
   const link = '?view=' + 'a'.repeat(32) + '&native';
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => {
-    customElements.define('ha-map', class extends HTMLElement {
-      paths = [];
-      editableLocations = [];
-      getView() { return { zoom: 14 }; }
-      fitBounds(bounds) { this.bounds = bounds; }
-    });
-  });
   const baseline = async () => {
     await page.waitForFunction(() => window.fixture?.subscriptions.length);
     assert.equal(await page.locator('#workspace').isVisible(), false);
