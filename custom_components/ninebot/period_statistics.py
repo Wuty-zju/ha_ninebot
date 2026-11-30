@@ -147,12 +147,15 @@ def day_summary(
         previous_record = store.month(sn, previous_month(record.month))
         if store.month_completeness_basis(sn, previous_month(record.month)) == "local_reconciled":
             completeness_basis = "local_reconciled"
-        previous_observed = bool(
-            previous_complete
-            and previous_record
-            and timestamp(previous_record.received_at) <= now
-            and timestamp(previous_record.received_at).astimezone(zone).date() >= day
-        )
+        adjacent_at = timestamp(previous_record.received_at) if previous_record else None
+        previous_observed = False
+        if previous_complete and adjacent_at is not None and adjacent_at <= now:
+            adjacent_day = adjacent_at.astimezone(zone).date()
+            previous_observed = adjacent_day >= day
+            if adjacent_day == day and day < business_today:
+                previous_observed = allow_cached
+                if allow_cached:
+                    observation_state = "awaiting_day_close"
         adjacent_missing = complete and not previous_observed
         complete = complete and previous_observed
         unique = {row.ride_id: row for row in (*previous_rows, *rows)}
@@ -246,7 +249,7 @@ def day_summary(
         record.revision,
         tuple(reasons.items()),
         basis,
-        complete,
+        complete and observation_state != "awaiting_day_close",
         previous_record.received_at if previous_record else None,
         previous_record.revision if previous_record else None,
         completeness_basis,

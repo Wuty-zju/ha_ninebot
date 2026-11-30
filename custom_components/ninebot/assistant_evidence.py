@@ -790,6 +790,74 @@ def _daily_coverage(payload: dict[str, Any]) -> str:
     return " · ".join(parts)
 
 
+def _weekly_activity(payload: dict[str, Any]) -> str:
+    data, query, evidence = (_object(payload.get(key)) for key in ("data", "query", "evidence"))
+    start, end = _date(query.get("start_date")), _date(query.get("end_date"))
+    days = data.get("days")
+    if (
+        data.get("metric") != "weekly_activity"
+        or evidence.get("date_assignment") != "ride_end_business_date"
+        or start is None
+        or start.weekday() != 0
+        or end is None
+        or not 0 <= (end - start).days <= 6
+        or not isinstance(days, list)
+        or len(days) != (end - start).days + 1
+    ):
+        return ""
+    zh = evidence.get("language") == "zh-Hans"
+    labels = {
+        "rides_ended": ("有行程结束", "rides ended"),
+        "no_ended_rides": ("已核实当日结束 0 趟", "verified zero rides ending this day"),
+        "mileage_reported": ("上报了里程", "mileage reported"),
+        "day_open": ("当天尚未结束", "day still open"),
+        "unverified": ("车次待核实", "ride count unverified"),
+    }
+    lines = [
+        f"{start} – {end} · "
+        + ("本地行程档案（上海时间）" if zh else "Local ride archive (Shanghai dates)")
+    ]
+    observations = set()
+    for n, item in enumerate(days):
+        row = _object(item)
+        day, state = _date(row.get("date")), row.get("state")
+        if (
+            day is None
+            or (day - start).days != n
+            or not isinstance(state, str)
+            or state not in labels
+        ):
+            return ""
+        weekday = (
+            ("周一", "周二", "周三", "周四", "周五", "周六", "周日")[n]
+            if zh
+            else ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[n]
+        )
+        parts = [f"{weekday} {day}", labels[state][0 if zh else 1]]
+        count = row.get("ride_count")
+        if type(count) is int and count >= 0 and state != "no_ended_rides":
+            parts.append(f"结束 {count} 趟" if zh else f"{count} ended")
+        elif count is None and state == "mileage_reported":
+            parts.append("车次未知" if zh else "ride count unknown")
+        if (distance := numeric(row.get("distance_km"))) is not None:
+            basis = row.get("distance_basis")
+            if basis == "server_daily_chart":
+                parts.append(("日里程图 " if zh else "daily chart ") + f"{distance:g} km")
+            elif basis == "returned_unique_rides":
+                parts.append(("车次合计 " if zh else "ride distance ") + f"{distance:g} km")
+        lines.append(" · ".join(parts))
+        for key in ("received_at", "adjacent_received_at"):
+            if (stamp := _observation(row.get(key))) != "unrecorded":
+                observations.add(datetime.fromisoformat(stamp))
+    if observations:
+        earliest, latest = min(observations), max(observations)
+        interval = earliest.isoformat(timespec="minutes")
+        if earliest != latest:
+            interval += " – " + latest.isoformat(timespec="minutes")
+        lines.append(("档案观测 " if zh else "Archive observations ") + interval)
+    return "\n".join(lines)
+
+
 def _workflow(payload: dict[str, Any]) -> str:
     data = _object(payload.get("data"))
     steps, metric = data.get("steps"), data.get("metric")
@@ -867,11 +935,13 @@ def render_evidence_answer(
         elif tool == "ninebot__get_sync_health":
             text = _history_health(payload)
         elif tool == "ninebot__explain_statistics":
-            text = (
-                _daily_coverage(payload)
-                if _object(payload.get("evidence")).get("source_kind") == "local_day_coverage"
-                else _workflow(payload)
-            )
+            match _object(payload.get("evidence")).get("source_kind"):
+                case "local_day_coverage":
+                    text = _daily_coverage(payload)
+                case "local_week_activity":
+                    text = _weekly_activity(payload)
+                case _:
+                    text = _workflow(payload)
         else:
             continue
         if text:

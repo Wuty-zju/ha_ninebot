@@ -104,6 +104,14 @@ response_variable: ninebot_answer
 多辆车匹配时，`needs_input` 可通过 `next_step.choices` 返回候选。带上目标车辆的 HA `device_id` 再次提问，即使两辆车同名也能选定。指定后整轮查询绑定该车。这个只读 Action 可直接指定发现列表前二十辆以外的车辆。查询遭拒时丢弃私有结果。
 
 <a id="daily-follow-ups"></a>
+<a id="weekly-activity"></a>
+
+## 上周哪几天骑过车？
+
+给车辆开放**汇总统计**权限后，可以问「上周哪几天骑过车？」。助手读取一次本地档案，按上海时间从周一到周日列出每天的证据。本周只列到今天。回执分清当天结束的行程、已核实的零趟、仅上报里程和资料不足，当天仍标为进行中。
+
+原生工具为 `explain_statistics`，选择 `metric: weekly_activity`，`period` 可填 `last_week`、`this_week` 或该周的具体日期。跨午夜的车次按结束日归属，日里程图有独立的日期口径。如需核对某天有没有漏记，可以继续查询该日的分页和里程依据。
+
 <a id="daily-coverage"></a>
 
 ## 昨天的行程记全了吗？

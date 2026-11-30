@@ -104,6 +104,14 @@ Read `outcome` first. With `evidence` or `partial`, read `results` or display `{
 If multiple vehicles match, `needs_input` can return `next_step.choices`. Pick the intended HA device and repeat the question with its `device_id`. This also works for identically named vehicles. With an explicit target, the tool call is bound to that vehicle. The query Action is read-only and supports an explicit selection outside the first discovery page. A denied call discards private evidence.
 
 <a id="daily-follow-ups"></a>
+<a id="weekly-activity"></a>
+
+## Which days did I ride last week?
+
+With **Summary statistics** access, ask “Which days did I ride last week?” The Assistant reads the local archive once and returns one row per Shanghai date, Monday to Sunday. This week ends at today’s observations. Each row distinguishes rides that ended that day, a confirmed zero, mileage reported without a matching count, and a gap in the records. The current day stays open.
+
+The native tool is `explain_statistics` with `metric: weekly_activity` and `period: last_week`, `this_week` or a date in that week. A ride crossing midnight counts on its end date. The daily mileage chart can assign distance differently. Ask about an individual day’s coverage to check the page receipts and mileage sources.
+
 <a id="daily-coverage"></a>
 
 ## Were all of yesterday’s rides recorded?
