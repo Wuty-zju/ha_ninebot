@@ -256,6 +256,8 @@ With history-detail synchronization off, enabled daily sensors can still fill a 
 
 ## Coverage and statistics
 
+The calendar, trip list and most recent saved ride share the same local selection. Browsing a long archive only checks month completeness where older rides may have dropped off a newer list. A partial list retains them. A verified complete replacement updates the visible list.
+
 For the first locally recorded departure in a period, choose ascending order, enable **Only rides that started in the date range**, and request one row. The ordinary overlap view also includes rides already underway at the start of the first day. Both views use Shanghai dates, report missing months and retain the same filters when paging.
 
 Cloud monthly totals, the latest returned list, accumulated local rides, saved details, geometric quality and integrity checks are **separate evidence scopes**. Stored list completeness or a zero missing-month count never proves the upstream's entire history. `upstream_history_complete` remains unverified.

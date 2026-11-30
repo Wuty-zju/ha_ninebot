@@ -99,6 +99,8 @@ Local reconstruction has durable jobs/recovery points, captured search bounds an
 
 ## Local query and frontend contracts
 
+Timeline, calendar, recorded pages and the latest local ride share a membership query. Current memberships are eligible immediately. The archive reads the completeness flag only for months with an older membership, using the same JSON decoder as the import path. An incomplete list can retain a ride that dropped off its latest page. A complete replacement can retire it. The existing account and month indexes serve both reads.
+
 | Boundary | Owner and contract |
 |---|---|
 | Local list and detail | `recorded_actions.py` and `archive_browse.py` serve bounded, authorized pages and track chunks. Existing ascending callers keep the account revision fence. Descending cursors are vehicle-catalog scoped and single-use after a successful read. `geometry_version` binds the selected source, parser shape and integrity roles. These versions fence managed updates across reads. |
