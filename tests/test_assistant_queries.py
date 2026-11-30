@@ -1559,8 +1559,18 @@ async def test_detail_missing_never_falls_back_to_cloud_then_saved_detail_is_sma
         await async_validate_ride_view(
             hass, Context(user_id="another-user"), token, {assistant.device}
         )
-    hass.config_entries.async_update_entry(
-        assistant.entry, options={**assistant.entry.options, "enable_coordinates": False}
+    # Withdraw only track access while the original entry and its scalar grant stay live.
+    for domain in ("calendar", "device_tracker"):
+        er.async_get(hass).async_get_or_create(
+            domain,
+            "ninebot",
+            f"single-map-{domain}",
+            device_id=assistant.device,
+            config_entry=assistant.entry,
+        )
+    assistant.principal.permissions.access_all_entities.return_value = False
+    assistant.principal.permissions.check_entity = lambda entity_id, permission: (
+        entity_id.startswith("calendar.")
     )
     with pytest.raises(Unauthorized):
         await async_validate_ride_view(hass, assistant.context, token, {assistant.device})
