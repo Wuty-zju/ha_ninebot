@@ -13,7 +13,8 @@
     {"duration_s": 602, "distance_m": 425, "energy_wh": 14.2},
     {"duration_s": 602, "distance_m": 1275, "energy_wh": 42.6},
     {"duration_s": 610, "distance_m": 2009.9999999999998, "energy_wh": 40.2, "precision": {"mileages": 2}},
-    {"duration_s": 610, "distance_m": 6030, "energy_wh": 120.6, "precision": {"mileages": 2}}
+    {"duration_s": 610, "distance_m": 6030, "energy_wh": 120.6, "precision": {"mileages": 2}},
+    {"duration_s": 610, "distance_m": 2009, "energy_wh": 40.2, "precision": {"mileages": 2}}
   ],
-  "expected": {"eligible": [1, 2, 3, 4, 6, 9, 10, 11, 12, 13, 14], "choices": [1, 2, 3, 6, 9, 10, 11, 12, 13, 14]}
+  "expected": {"eligible": [1, 2, 3, 4, 6, 9, 10, 11, 12, 13, 14, 15], "choices": [1, 2, 3, 6, 9, 10, 11, 12, 13, 14]}
 }
