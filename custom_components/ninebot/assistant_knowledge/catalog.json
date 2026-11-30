@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.34",
-  "source_version": "2.2.34",
+  "corpus_version": "1.2.37",
+  "source_version": "2.2.37",
   "entries": [
     {
       "id": "statistics_missing",
@@ -1556,6 +1556,47 @@
       },
       "procedure_id": null,
       "content_sha256": "bf9ae1e38a1ea84d0c0805887e59204001ef5a3dec2af5ded4ffa5ebfa15a0a5"
+    },
+    {
+      "id": "weekly_day_map",
+      "applicable_versions": {
+        "min_inclusive": "2.2.37",
+        "max_exclusive": "2.3.0"
+      },
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "fa045fa0e675bbb3380346a92a0fec21160c1ac2",
+        "sha256": "b069e4c67ec1fb9f1f94ca6abcce733b9e5a2d1044ca443b1781b8c73ce9f369",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/fa045fa0e675bbb3380346a92a0fec21160c1ac2/docs/assistant.md#day-map"
+      },
+      "reviewed_at": "2026-12-01",
+      "evidence_status": "first_party_contract",
+      "supersedes": [],
+      "procedure_id": "SK12",
+      "translations": {
+        "en": {
+          "title": "Map one day from the weekly report",
+          "text": "Ask to map a day on the weekly activity report. Choose the vehicle and use its Shanghai end date to list up to six local rides. One ride can open directly; two to five can share a map. A larger result needs a selection. Individual trip access and replay permission are checked separately. The archive can list a ride whose route has not been saved.",
+          "keywords": [
+            "map the rides from Tuesday",
+            "weekly report map",
+            "map one day",
+            "weekly day replay",
+            "show that day on the map"
+          ]
+        },
+        "zh-Hans": {
+          "title": "从周回顾打开单日行程地图",
+          "text": "可以问“把周二那几趟放到同一张地图上”。选定车辆后，按上海结束日查最多六趟。一趟可直接回放，两至五趟可同图对比，更多车次先选择。单趟行程和地图分别核对权限。档案中有车次时，轨迹详情仍可能缺失。",
+          "keywords": [
+            "把周二那几趟放到同一张地图上",
+            "从周回顾打开地图",
+            "单日行程地图",
+            "把那天的车次放上地图"
+          ]
+        }
+      },
+      "content_sha256": "2a3d35bb569e17f25a0467d929ff1404dd33aa6d77a5bbbd45197187b2e7f7b6"
     }
   ],
   "procedures": [
@@ -2136,6 +2177,56 @@
         }
       },
       "content_sha256": "869164944ce75da01d53ab12f093b9902f5cb710f3c5c69782742c4f666c2f8e"
+    },
+    {
+      "id": "SK12",
+      "applicable_versions": {
+        "min_inclusive": "2.2.37",
+        "max_exclusive": "2.3.0"
+      },
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "fa045fa0e675bbb3380346a92a0fec21160c1ac2",
+        "sha256": "b069e4c67ec1fb9f1f94ca6abcce733b9e5a2d1044ca443b1781b8c73ce9f369",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/fa045fa0e675bbb3380346a92a0fec21160c1ac2/docs/assistant.md#day-map"
+      },
+      "reviewed_at": "2026-12-01",
+      "allowed_tools": [
+        "get_recorded_trips",
+        "get_trip_detail",
+        "compare_recorded_trips"
+      ],
+      "max_calls": 2,
+      "evidence_status": "reviewed_procedure",
+      "translations": {
+        "en": {
+          "title": "Open a day’s rides from the weekly report",
+          "trigger": "The user asks to map a specific day from the report.",
+          "required_inputs": [
+            "A selected vehicle, its individual trip grant and the exact Shanghai date."
+          ],
+          "steps": [
+            "Call get_recorded_trips for that single date with date_basis=end and limit=6. Keep each returned ride ID and query month.",
+            "For one ride use get_trip_detail with open_map=true. For two to five and no next page, call compare_recorded_trips once in the returned order."
+          ],
+          "stop": "At zero, report the local result. At six, another page or an ambiguous vehicle or date, ask the user to choose. Stop on denied access.",
+          "verify": "Use only the map URL in the current authorized receipt. Mention missing route data or a missing link. Local matches alone cannot establish day coverage."
+        },
+        "zh-Hans": {
+          "title": "从周回顾打开当天的行程",
+          "trigger": "用户要回放周回顾中某一天的车次。",
+          "required_inputs": [
+            "已选车辆、单趟行程权限和具体的上海日期。"
+          ],
+          "steps": [
+            "用 get_recorded_trips 查询单日，设 date_basis=end、limit=6。保留每趟返回的行程 ID 和原查询月。",
+            "一趟调用 get_trip_detail 并设 open_map=true。两至五趟且没有下一页时，按返回顺序调用一次 compare_recorded_trips。"
+          ],
+          "stop": "零趟说明本地查询结果。达到六趟、还有下一页或车和日期有歧义时，先请用户选择。撤权即停止。",
+          "verify": "使用当前授权回执中的地图链接。缺少轨迹或链接时如实说明。要确认当天记全，还需查询覆盖依据。"
+        }
+      },
+      "content_sha256": "fdd0e78eebc7c1e70ce3096e0cb9d0160e556d305f4e45ff788a7208a4a3798e"
     }
   ]
 }

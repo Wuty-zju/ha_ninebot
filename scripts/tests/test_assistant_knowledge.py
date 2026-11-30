@@ -77,16 +77,28 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 35)
-        self.assertEqual(catalog["corpus_version"], "1.2.34")
-        self.assertEqual(catalog["source_version"], "2.2.34")
+        self.assertEqual(len(catalog["entries"]), 36)
+        self.assertEqual(catalog["corpus_version"], "1.2.37")
+        self.assertEqual(catalog["source_version"], "2.2.37")
         self.assertEqual(
-            {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 12)}
+            {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
         for entry in [*catalog["entries"], *catalog["procedures"]]:
             self.assertEqual(set(entry["translations"]), {"en", "zh-Hans"})
             self.assertEqual(k.content_hash(entry), entry["content_sha256"])
             self.assertIn(entry["source"]["commit"], entry["source"]["url"])
+
+    def test_weekly_day_map_uses_the_end_date_and_requires_a_bounded_selection(self):
+        for locale, query in (("en", "weekly report map"), ("zh-Hans", "从周回顾打开地图")):
+            with self.subTest(locale=locale):
+                result = k.search_help(query, locale, "2.2.37", include_procedures=True)
+                self.assertEqual(result["matches"][0]["source_id"], "weekly_day_map")
+                self.assertIn("#day-map", result["matches"][0]["citation"])
+                procedure = result["procedures"][0]
+                self.assertEqual((procedure["id"], procedure["max_calls"]), ("SK12", 2))
+                self.assertIn("date_basis=end", procedure["steps"][0])
+                previous = k.search_help(query, locale, "2.2.36", include_procedures=True)
+                self.assertNotIn("SK12", [item["id"] for item in previous["procedures"]])
 
     def test_commute_tradeoff_procedure_uses_local_selection_and_its_coverage(self):
         for language, query in (
