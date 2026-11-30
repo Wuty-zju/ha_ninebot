@@ -2,7 +2,7 @@
 
 [简体中文](guide_zh.md) · [Documentation](README.md) · [History and maps](history.md)
 
-This guide covers **v2.2.21 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide.md).
+This guide covers **v2.2.40 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide.md).
 
 ## Requirements
 
@@ -11,7 +11,7 @@ This guide covers **v2.2.21 preview**. For **v2.2.0 stable**, use the [documenta
 | Home Assistant | **2026.1.0 or newer** on a compatible 64-bit host/container. Use Marketplace on HA 2026.11+ or HACS on earlier supported versions. |
 | Vehicle and account | Verify the vehicle appears in the official Ninebot App and you can sign in with a password. |
 | Network | The HA host needs internet access to Ninebot's cloud. The verified service is for the mainland China App. |
-| Release | Start with **v2.2.0 stable**. Select **v2.2.21** explicitly to try the [local archive panel](history.md#local-archive-replay) or [combined statistics follow-ups](assistant.md#compound-statistics). |
+| Release | Start with **v2.2.0 stable**. Select **v2.2.40** explicitly to try the [local archive panel](history.md#local-archive-replay) or [combined statistics follow-ups](assistant.md#compound-statistics). |
 
 Before updating an existing installation, back up HA configuration and private storage. [Upgrade checklist](migration.md#before-upgrading)
 
@@ -171,6 +171,14 @@ After a verified seat unlock, its Lock display remains unlocked for at least fiv
 The reported latch can reset while the compartment lid remains open. Existing data does not provide an independently verified lid-open/closed field, so the integration does not infer lid position or create a lid-state entity. The five-second display window does not prove the lid is open. New commands, unloading, authentication loss, rate limits and read errors stop the follow-up.
 
 History sync and pause appear in device diagnostics. Sync also resumes a paused task; icons and the synchronization-state attribute distinguish running, paused and budget-wait states. History status, last successful sync and parsed raw views appear only with diagnostic entities enabled; the calendar has its own switch. Diagnostic classification does not exclude Recorder; configure Recorder filters if needed.
+
+<a id="charge-alert"></a>
+
+## Charge alerts
+
+Choose a target and an action, such as a Companion notification. Select the main battery level and charging sensor from the same vehicle. A rise from below the target to the target or higher starts the alert. Home Assistant checks the charging state and reads the battery level again before running your action. [Import the charging blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.32%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_target.yaml)
+
+For a notification, use `Current charge: {{ current_pct | round(1) }}%` in its message. When charge crosses the target, the automation allows up to 30 seconds for the charging sensor to turn on and checks the battery level again. One observed charging session sends one alert. A confirmed 30 seconds off arms the next session. Startup or a return from an unknown battery level waits for a new crossing. The automation uses local entity updates.
 
 ## Troubleshooting
 

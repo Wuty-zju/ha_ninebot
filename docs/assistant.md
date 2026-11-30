@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.21 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.40 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -15,6 +15,38 @@ Ask “Compare my Monday and Friday commutes. Which used less electricity? Which
 A 1.2 km ride using 90 Wh consumes less energy in total than a 2.4 km ride using 120 Wh. The second ride is more efficient at 50 Wh/km versus 75 Wh/km. Together they use 210 Wh over 3.6 km, or 58.3 Wh/km. Missing energy gives a coverage count and an unknown combined result. A measured zero counts; a zero-length ride has no Wh/km.
 
 Choose the map link in the answer to replay that exact selection in Home Assistant. The link lasts ten minutes and is bound to the requesting HA user. Opening it requires current archive, tracker and location access on every selected vehicle. The text comparison can work with scalar access alone. Coordinates stay in the map client. [Using the replay controls](history.md#ride-keepsakes)
+
+Ask “Which of these rides was both quick and efficient?” The comparison returns the original positions of rides unbeaten on duration and Wh/km together and counts the rides with both measurements. Equal consumption rates keep every tied ride, even when the journeys have different lengths. Values that only look equal at the displayed precision retain their measured order. The selection can span vehicles and dates.
+
+If you ask how to choose a commute, **Search help** can return the comparison steps with a versioned guide citation. A question about your own rides uses **Compare selected recorded rides** with the current selection. It reports how many rides had both duration and usable Wh/km. After removing a ride, the next comparison uses the order shown in the last reply.
+
+<a id="charging-report"></a>
+
+## Check charging from your phone
+
+Ask “Is my vehicle charging, and how much power did it report?” **Vehicle status** access lets Assist or MCP get a charging report from one cached vehicle. The status reading gives the main battery percentage and charging flag. The separate battery reading gives charging power in W. Each shows its own observation time and freshness. A reported 0 W stays zero. The time to full is unknown when the time field is empty or its format is unverified.
+
+Ask “How many percentage points to 80%?” to include a target. The tool calculates the gap from a fresh main-battery reading. An older observation stays visible with its time, while the current gap stays unknown. To be notified when the threshold is crossed, set up the [charge alert](guide.md#charge-alert).
+
+In the iOS Companion app, use **Assist prompt** with a Ninebot-enabled conversation agent. In Shortcuts, **Perform action** can call `ninebot.ask` with the same question, the selected device and a configured tool-capable AI Task. Read `answer.text` from the response. A query uses the last readings already received by Home Assistant. [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
+
+<a id="battery-pack-readings"></a>
+
+## Read individual battery packs
+
+Ask “What temperature did my second battery pack report?” or “Which packs support cycle counting?” With **Vehicle status** access, `get_vehicle_status` accepts `metric: battery_packs`. The first four packs appear in report order. Use `pack_index` from 1 to read one pack, including later entries. Positions apply to that observation and can change when batteries are exchanged.
+
+Each row gives the available voltage in volts, temperature in °C, and cycle count when counting is supported. The reply includes the local observation time and marks a stale reading. An explicit empty list contains zero packs. If the report omitted the list, the count is unknown. The query uses the cached battery report.
+
+The same report includes the main battery chemistry and the vehicle’s reported support for Apple Find My and cycle counting. A missing flag stays unknown. Pack counts follow the returned list. A pack can carry its own cycle-count reading, while Find My support describes a feature and gives no location or pairing state.
+
+<a id="open-one-ride"></a>
+
+## Open one saved ride
+
+Ask “Show me the route for my ride home last Friday.” Select the vehicle and departure time if several rides match. The Assistant can resolve the ride from the local archive, read its saved detail and return **Open this ride on the map**. The panel replays the saved samples in order. Older rides with only two points show their endpoints.
+
+A single-ride map link lasts ten minutes and belongs to the signed-in Home Assistant user. The vehicle must have saved points and you must have location and tracker access. In an external MCP client, open the returned path on the Home Assistant instance you connected. For an ordinary question about distance or duration, the tool reads just the scalar detail.
 
 <a id="ask-map-selection"></a>
 
@@ -74,11 +106,31 @@ Read `outcome` first. With `evidence` or `partial`, read `results` or display `{
 If multiple vehicles match, `needs_input` can return `next_step.choices`. Pick the intended HA device and repeat the question with its `device_id`. This also works for identically named vehicles. With an explicit target, the tool call is bound to that vehicle. The query Action is read-only and supports an explicit selection outside the first discovery page. A denied call discards private evidence.
 
 <a id="daily-follow-ups"></a>
+<a id="weekly-activity"></a>
+
+## Which days did I ride last week?
+
+With **Summary statistics** access, ask “Which days did I ride last week?” The Assistant reads the local archive once and returns one row per Shanghai date, Monday to Sunday. This week ends at today’s observations. Each row distinguishes rides that ended that day, a confirmed zero, mileage reported without a matching count, and a gap in the records. The current day stays open.
+
+The native tool is `explain_statistics` with `metric: weekly_activity` and `period: last_week`, `this_week` or a date in that week. A ride crossing midnight counts on its end date. The daily mileage chart can assign distance differently. Ask about an individual day’s coverage to check the page receipts and mileage sources.
+
+A gap now includes the available reason, such as a missing month, an observation taken too early or an incomplete ride list. Older archives can report zero without an original list. A matching month response or verified empty page is required to count a confirmed quiet day.
+
+<a id="day-map"></a>
+
+### Open a day from the weekly report
+
+Say “Show the rides from last Tuesday on the same map.” Select the vehicle if needed. **Individual trips** access lets the Assistant look up that day's saved rides. A day shown in the weekly report uses the Shanghai date when each ride ended, including a ride that ended exactly at midnight. On the first day of a month, the local list also checks the previous month's archive.
+
+The Assistant requests up to six rides for that date. For one ride it can offer a replay link. For two to five it can offer one comparison map. At six rides or another page, choose the rides to compare. Map access is checked again when the link opens. If no rides match, the reply describes the local selection. Ask about daily coverage to find out whether the archive is complete.
+
 <a id="daily-coverage"></a>
 
 ## Were all of yesterday’s rides recorded?
 
 Give the Assistant **Summary statistics** access to the vehicle and ask “Were all of yesterday’s rides recorded?” The local check groups distinct rides by their end date in Shanghai time. It compares their distance with the saved cloud daily chart and, when available, the daily total repeated on individual ride rows. A repeated total contributes once. The tool is `explain_statistics` with `metric: ride_coverage` and a single date or `yesterday`.
+
+A cloud report with zero rides and an explicit empty list (including `null`) can verify an empty month. If the list key is absent, the mileage chart remains useful but the ride count alone cannot verify coverage. For the first Shanghai date of a month, both monthly observations must extend beyond that day to capture rides that ended after midnight.
 
 | Answer | What the archive shows |
 |---|---|
@@ -130,12 +182,12 @@ The new receipt identifies the source, observation time and coverage. If access 
 | Native tool (`ninebot__` prefix) | Inputs | Reads |
 |---|---|---|
 | `get_vehicles` | None | Authorized HA references, labels, `allowed_reads` and local readiness flags. |
-| `get_vehicle_status` | `vehicle_ref`, optional `metric` | One cached reading or an overview. The receipt identifies the observation group, time and freshness. |
+| `get_vehicle_status` | `vehicle_ref`, optional `metric`, `pack_index` or `target_percent` | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
-| `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `limit`, `cursor` | A descending page of rides overlapping up to 31 days. Default 10, maximum 20 per page. |
+| `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `sort`, `date_basis`, `limit`, `cursor` | Lists up to 31 days, default 10 and maximum 20 rides per page. Newest first by default. Use `date_basis: departure` for the first departure in a period (`sort: asc`, `limit: 1`) and `end` for a weekly report day. The default, `overlap`, includes rides underway at midnight. |
 | `compare_recorded_trips` | Two to five ordered `rides` with `vehicle_ref`, `query_month`, `ride_id`; for follow-ups, `selection_ref` and an optional one-based `exclude_position` | Per-ride Wh and Wh/km, weighted results, measured positions and their distance. A separate map link requires replay access. |
-| `get_trip_detail` | Vehicle, `ride_id`, `query_month` | Locally saved scalar detail. Use the exact ID and `YYYYMM` month returned by the ride list. |
+| `get_trip_detail` | Vehicle, `ride_id`, `query_month`, optional `open_map` | Read saved measurements for the ID and month from the ride list. Request a [map link](#open-one-ride) to replay its locally saved geometry. |
 | `get_sync_health` | Vehicle | Distinct saved rides, verified/simplified details, plan progress and request pacing. |
 | `search_help` | `query`, optional `language`, `include_procedures` | Versioned public help and, if requested, matching task checklists. |
 

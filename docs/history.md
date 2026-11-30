@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.21 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.40 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -16,13 +16,41 @@ Use the bundled dashboard card to replay and compare saved rides, or use native 
 - **Make a monthly postcard.** From the HA sidebar, open **Ninebot Ride Archive**, choose an account and manually select the rides. Save them to **Weekend routes** or **Commute routes** on this browser. Choose the month and create the PNG. Only distance, duration and energy appear by default. Select the route sketch separately to include up to five saved shapes. Open and export check access again. This month's totals cover the selected rides with coverage shown for missing data.
 - **Compare a phone GPX locally.** In the [standalone example](#standalone-replay), choose a GPX file to add a separate dashed overlay. The browser reads the file locally and keeps it out of totals and postcard exports.
 
+<a id="offline-ride-journal"></a>
+
+## Save a printable ride journal
+
+In **Ride collections**, select the rides in the order you want to read them, then choose **Download ride journal (HTML)**. The file opens on a phone or desktop and can be printed without a connection to Home Assistant. Each row shows distance, duration and energy. The totals show how many rides reported each measurement. A missing total is labeled **Unknown**.
+
+Choose **Include departure dates** to add each ride’s Shanghai calendar date. The file contains the selected measurements and optional dates. Vehicle names, identifiers, route shapes and exact departure times stay in the archive. At download, the panel checks each selected ride and confirms the current user still has access to every vehicle in the file. A downloaded copy remains readable by its holder. [Try it with sample rides](#standalone-replay)
+
+<a id="export-ride-calendar"></a>
+
+## Add selected rides to a personal calendar
+
+In **Ride collections**, choose **Export format → Calendar with exact ride times → Download calendar (ICS)**. Home Assistant checks the selected vehicles again at download. A ride with conflicting clock readings is omitted from the calendar; its recorded energy can still be compared. Open the file in a calendar app and choose its destination. On a Mac, choose **File → Import** in Calendar. To keep the events on the Mac, choose an **On My Mac** calendar. [Apple Calendar import](https://support.apple.com/guide/calendar/icl1023/mac)
+
+Each event carries its recorded start and end, distance, duration and energy. Your calendar displays the time in its own timezone. The file carries these readings and an opaque event identifier. Events are marked private and free. The browser rechecks access to the selection and reports how many events have usable intervals. Repeated references to the same ride produce one event. Conflicting times are skipped. Re-exporting the same ride keeps its event identifier when the HA address, signed-in HA user, Ninebot account and vehicle identity are the same. Calendar applications handle repeated imports according to their own rules.
+
+Calendar export uses HTTPS or localhost. The existing **Ride calendar** option adds a calendar entity to the HA sidebar for continuous local browsing. The downloaded file is a snapshot of your selection. [HA calendar](https://www.home-assistant.io/integrations/calendar/)
+
+<a id="ride-quiz"></a>
+
+## Guess a ride from a clue
+
+In **Ride collections**, select two to five rides. Choose **Guess by numbers** for a clue using the recorded distance, duration and energy. **Guess by route shape** adds an unlabeled fragment from the selected ride when it has a continuous set of samples. The browser draws it locally. A ride with only endpoints uses its measurements.
+
+Pick a vehicle and departure time, or press **Reveal ride**. **Replay this ride** opens the corresponding record on the same map. The panel checks access when opening a round, revealing the ride and starting replay. Switching accounts or losing access clears the round. You can also try this with the [standalone sample](#standalone-replay).
+
 <a id="commute-scatter"></a>
 
 ## Compare the last four weeks of commutes
 
 1. Open **Ninebot Ride Archive** in the HA sidebar and choose an account. Check the rides you want, expand **Ride collections**, choose **Commute routes** and select **Save selection to collection**. On a later visit, choose **Commute routes → Open collection**.
-2. The chart includes saved commutes that started today or on one of the previous 27 dates in Shanghai. Read duration in minutes from left to right and average consumption in Wh/km from bottom to top. Expand **Shortest ride** or **Lowest Wh/km** to see every ride tied for that value. Each comparison uses the rides with a measurement for that metric.
+2. The chart includes saved commutes that started today or on one of the previous 27 dates in Shanghai. Read duration in minutes from left to right and average consumption in Wh/km from bottom to top. Expand **Shortest ride** or **Lowest Wh/km** to see every ride tied for that value. Ties use the recorded measurements before display rounding. A conflicting duration leaves the ride eligible for a measured Wh/km but excludes it from the time comparison and scatter plot.
 3. Select a point to open the ride on the same map. When points overlap, choose the numbered ride by vehicle and departure time. **Rides on the chart** offers the same choices as a keyboard-accessible list. Sampled routes play in saved order. A ride with only endpoints shows its start and end. A summary without geometry still opens its statistics.
+
+Open **Time and energy together** to compare the rides with usable duration, energy and distance. A ride stays in the list when no other eligible ride is as good on both measures and better on at least one. A faster ride and a more efficient ride can both appear. Exact ties keep their original numbers. Conflicting durations are excluded from this comparison. Select any result to replay it on the map.
 
 Wh/km uses the ride's recorded Wh divided by its distance in kilometres. A recorded zero Wh counts when distance is positive. **Energy not recorded** lists rides with missing Wh, which can still qualify for shortest time. Another list identifies missing duration or unusable distance. The coverage line counts readable, dated favourites in this collection. Opening the collection reads local summaries. Selecting a ride rechecks access and loads its saved geometry as needed.
 
@@ -165,9 +193,9 @@ The panel shows 20 rides per page and keeps the five most recent pages in memory
 
 ## Try replay outside Home Assistant
 
-From a checkout of v2.2.18, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
+From a checkout of this preview, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
 
-The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.18/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
+The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.40/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
 
 ## Ride summaries and vehicle events
 
@@ -187,11 +215,11 @@ Diagnostic entities can appear in Recorder. Use explicit Recorder filters to exc
 
 ## Query Actions
 
-Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. [services.yaml](../custom_components/ninebot/services.yaml) is the authoritative field list.
+Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [current preview](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.40/custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|
-| `ninebot.get_recorded_trips` | Date-scoped local pages, `limit` 1–100, optional `sort: desc` | No cloud; returns scalars, receipts, precision, provenance, coverage and `detail_saved`. |
+| `ninebot.get_recorded_trips` | Date-scoped pages, `limit` 1–100, earliest departure first. Set `sort: desc` for newest first. Choose `date_basis: overlap` (default), `departure` or `end`. The end rule matches the weekly report. Existing calls using `departures_only: true` select departures. Continue a page using its original rule and order. | No cloud; returns scalars, receipts, precision, provenance, coverage and `detail_saved`. |
 | `ninebot.get_trips` | One month's rides; page/limit and optional details | Local-first; explicit refresh or missing data can query cloud. Returned rows do not prove full pagination. |
 | `ninebot.get_trip_detail` | Ride ID plus verified query month; optional point chunks | Local-first by default; `local_only: true` guarantees no cloud fallback. |
 | `ninebot.get_history` | Bounded month-range continuation | Can fill missing months; not the same as a local date page. |
@@ -238,6 +266,10 @@ With history-detail synchronization off, enabled daily sensors can still fill a 
 
 ## Coverage and statistics
 
+The calendar, trip list and most recent saved ride share the same local selection. Browsing a long archive only checks month completeness where older rides may have dropped off a newer list. A partial list retains them. A verified complete replacement updates the visible list.
+
+For the first locally recorded departure in a period, choose ascending order, enable **Only rides that started in the date range**, and request one row. The ordinary overlap view also includes rides already underway at the start of the first day. Both views use Shanghai dates, report missing months and retain the same filters when paging.
+
 Cloud monthly totals, the latest returned list, accumulated local rides, saved details, geometric quality and integrity checks are **separate evidence scopes**. Stored list completeness or a zero missing-month count never proves the upstream's entire history. `upstream_history_complete` remains unverified.
 
 Today/yesterday count, duration and Wh need a verified complete selection or locally accumulated IDs/count/distance that reconcile with the month; energy and duration additionally reconcile independently. Missing/conflicting fields stay unknown; proven empty windows return zero. Rides are attributed wholly to their Shanghai **end date**, with no invented midnight allocation. Month boundaries can require adjacent-month evidence.
@@ -249,6 +281,12 @@ Numeric entities retain verified values for the same date/month through a short 
 Strict `get_statistics` daily responses and Recorder imports still require post-day-close observations for historical days and sufficiently fresh current-day evidence. Entity display continuity does not certify a period as complete for historical import. A first-ever account can remain unknown while its index is being filled; zero-distance average consumption is undefined, with `availability_reason: zero_distance` rather than an invented average.
 
 `get_statistics` separates server month totals from conditional daily values; omitted future padding is not a zero. Missing months invalidate the affected complete-range summary. Wh/km is matching `sum(Wh) / sum(km)`, not mean per-ride ratios; zero distance cannot produce a valid intensity. Daily/month totals reset, so they are not forced into `total_increasing` entities.
+
+<a id="empty-archive-month"></a>
+
+### A restored month reports zero rides
+
+An older backup can contain three saved trips and a later month summary reading zero. The map, calendar and local Assistant keep those three trips available with their saved details while list coverage is unverified. A matching original empty list or a verified empty page chain confirms the zero and removes those trips from the current list. Their archived records and details remain available for recovery. If this happens while paging, start a fresh query in either sort order.
 
 ### Native charts
 
