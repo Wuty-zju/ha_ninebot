@@ -1,6 +1,7 @@
 /** Download through the synthetic standalone UI with fresh, isolated browser storage. */
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -27,6 +28,47 @@ async function pngDownload(page, height, mobile) {
   for (let at = 8; at + 12 <= bytes.length; at += bytes.readUInt32BE(at) + 12) {
     const type = bytes.toString('ascii', at + 4, at + 8);
     assert.ok(['IHDR', 'PLTE', 'IDAT', 'IEND'].includes(type), `Unexpected PNG chunk ${type}`);
+  }
+}
+
+async function checkJournal(page, withDates) {
+  const make = page.getByRole('button', { name: 'Prepare offline ride journal' });
+  const dates = page.getByLabel('Include departure dates');
+  if (withDates) await dates.check();
+  else assert.equal(await dates.isChecked(), false);
+  await make.click();
+  const link = page.getByRole('link', { name: 'Download HTML' });
+  await link.waitFor();
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  assert.match(download.suggestedFilename(), /^ninebot-ride-journal-.*Z\.html$/);
+  const dir = await mkdtemp(join(tmpdir(), 'ninebot-journal-'));
+  const isolated = await page.context().browser().newContext({ offline: true, javaScriptEnabled: false });
+  try {
+    const saved = join(dir, 'journal.html');
+    await download.saveAs(saved);
+    const file = await isolated.newPage();
+    await file.goto(pathToFileURL(saved).href);
+    assert.equal(await file.getByRole('heading', { name: 'Ride journal' }).count(), 1);
+    const rides = file.getByRole('table', { name: 'Selected rides' });
+    assert.equal(await rides.locator('tbody tr').count(), 2);
+    assert.equal(await rides.getByRole('columnheader', { name: 'Departure date' }).count(), withDates ? 1 : 0);
+    assert.match(await rides.locator('tbody tr').first().innerText(), /120 Wh/);
+    assert.match(await rides.locator('tbody tr').last().innerText(), /38 Wh/);
+    const totals = file.getByRole('table', { name: 'Collection totals' });
+    assert.match(await totals.innerText(), /158 Wh/);
+    assert.equal(await totals.getByRole('cell', { name: '2/2' }).count(), 3);
+    assert.equal(await file.locator('script, img, iframe, a, link').count(), 0);
+    const source = await file.content();
+    assert.doesNotMatch(source, /synthetic-[ab]|synthetic-ride|08:00:00|latitude|longitude/i);
+    assert.equal(/2026-08-\d{2}/.test(source), withDates);
+    await file.setViewportSize({ width: 320, height: 640 });
+    await file.emulateMedia({ colorScheme: 'dark' });
+    assert.equal(await file.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await file.emulateMedia({ media: 'print' });
+    assert.equal(await totals.isVisible(), true);
+  } finally {
+    await isolated.close();
+    await rm(dir, { recursive: true, force: true });
   }
 }
 
@@ -97,6 +139,21 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
       ['synthetic-b', 'synthetic-ride', '202608'], ['synthetic-a', 'synthetic-august-list', '202608'],
     ]));
     assert.equal(await mapChoice.isChecked(), false);
+    if (!mobile) {
+      const text = await page.evaluate(async () => {
+        const { makeRideJournal } = await import('/ninebot-static/ride-journal.js');
+        const zero = { distance_m: 0, energy_wh: 0, duration_s: 0, start_time: '2026-09-30T16:05:00Z' };
+        const absent = { start_time: '2026-09-30T16:05:00', vehicle_label: 'Private label', ride_id: 'private-ref' };
+        const blob = makeRideJournal([zero, absent], 'zh-Hans', { distance: '里程', duration: '时长', energy: '耗电' }, true);
+        const doc = new DOMParser().parseFromString(await blob.text(), 'text/html');
+        return [...doc.querySelectorAll('tbody tr')].map(row => [...row.cells].map(cell => cell.textContent));
+      });
+      assert.deepEqual(text[0].slice(0, 3), ['1', '2026-10-01', '0 km']);
+      assert.equal(text[0].at(-1), '0 Wh');
+      assert.deepEqual(text[1], ['2', '未知', '未知', '未知', '未知']);
+      assert.deepEqual(text.at(-1), ['耗电', '未知', '1/2']);
+    }
+    await checkJournal(page, mobile);
     await page.getByRole('button', { name: 'Create postcard' }).click();
     await pngDownload(page, 610, mobile);
     if (output) await page.screenshot({ path: join(output, `postcard-${mobile ? 'phone' : 'desktop'}.png`) });

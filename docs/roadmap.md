@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.28 preview** | Read a [cached charging report](assistant.md#charging-report) from Assist, MCP or Companion with an observation time for each source. |
+| **v2.2.29 preview** | Export the selected rides as a [private, offline journal](history.md#offline-ride-journal) for reading and printing. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.28 预览版**可以通过 Assist、MCP 或 Companion [读取充电情况](assistant_zh.md#charging-report)，每组读数分别附观测时间。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.29 预览版**可将所选行程[存为离线记录页](history_zh.md#offline-ride-journal)，供阅读与打印。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

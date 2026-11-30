@@ -137,8 +137,24 @@ export async function checkCommuteComparison(browser, origin, output) {
     await overlap.press('Enter');
     await choices.first().waitFor();
     if (output) await page.screenshot({ path: join(output, 'commute-comparison.png'), fullPage: true });
+    // An unavailable row prevents exporting the collection as if every ride was authorized.
+    const journal = page.getByRole('button', { name: 'Prepare offline ride journal' });
+    const journalLink = page.locator('#journal-download');
+    const beforeSummary = await page.evaluate(() => fixture.requests.length);
+    await page.evaluate(() => fixture.hold('synthetic-b', 'ride_summary'));
+    await journal.click();
+    await page.waitForFunction(n => fixture.requests.slice(n).some(({ message }) =>
+      message.type === 'ninebot/history/ride_summary' && message.device_id === 'synthetic-b'), beforeSummary);
+    await page.evaluate(() => { fixture.lost.add('synthetic-b'); fixture.release('synthetic-b', 'ride_summary'); });
+    await page.locator('#collection-status').filter({ hasText: 'Some saved rides are unavailable' }).waitFor();
+    assert.equal(await journalLink.getAttribute('href'), null);
+    await page.evaluate(() => fixture.lost.delete('synthetic-b'));
+    await page.locator('#collection-open').click();
+    await comparison.waitFor();
     // Start a private round and withdraw one of its vehicles before its detail arrives.
     for (const checkbox of (await selected.all()).slice(2)) await checkbox.uncheck();
+    await journal.click();
+    await journalLink.waitFor();
     const pending = (await detailRefs()).length;
     await page.evaluate(() => fixture.hold('synthetic-b'));
     await page.getByRole('button', { name: 'Guess by route shape' }).click();
@@ -150,6 +166,7 @@ export async function checkCommuteComparison(browser, origin, output) {
       fixture.release('synthetic-b');
     });
     await quiz.waitFor({ state: 'hidden' });
+    assert.equal(await journalLink.getAttribute('href'), null);
     assert.equal(await page.locator('#quiz-choices').textContent(), '');
     assert.equal(await page.locator('#quiz-clue').textContent(), '');
     assert.equal(await page.locator('#quiz-result').textContent(), '');

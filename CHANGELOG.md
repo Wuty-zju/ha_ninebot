@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.29
+
+- Save selected rides from the history panel or standalone replay as a single HTML file. The rows retain selection order and show distance, duration and energy. Each total gives its coverage. Departure dates are optional.
+- Every selected ride is checked again before download. The file opens offline and prints without map tiles, scripts, vehicle identifiers or precise locations.
+
 ## 2.2.28
 
 - Ask about charging to see the main battery percentage, charging flag and power together. The read-only vehicle-status tool reports when the status and battery snapshots were received and marks stale readings. Measured zero stays zero.

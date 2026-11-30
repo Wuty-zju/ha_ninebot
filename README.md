@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.28](CHANGELOG.md#2228) adds a [phone charging check](docs/assistant.md#charging-report) with the reported battery percentage, charging flag, power and the time for each source.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.29](CHANGELOG.md#2229) lets you [save a printable ride journal](docs/history.md#offline-ride-journal) with a row for each chosen ride and coverage for each total.
 
 ## What you can do
 
