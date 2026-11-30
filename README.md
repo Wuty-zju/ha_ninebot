@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.19](CHANGELOG.md#2219) lets you [ask about the rides selected on the map](docs/assistant.md#ask-map-selection), drop one by number and see exactly which rides contribute to average energy consumption. [Ride receipts and monthly postcards](docs/history.md#ride-keepsakes)
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.20](CHANGELOG.md#2220) compares four weeks of [saved commutes](docs/history.md#commute-scatter) by duration and energy per kilometre. Select a ride to replay it on the archive map. [Ask about selected rides](docs/assistant.md#ask-map-selection)
 
 ## What you can do
 
