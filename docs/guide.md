@@ -172,6 +172,14 @@ The reported latch can reset while the compartment lid remains open. Existing da
 
 History sync and pause appear in device diagnostics. Sync also resumes a paused task; icons and the synchronization-state attribute distinguish running, paused and budget-wait states. History status, last successful sync and parsed raw views appear only with diagnostic entities enabled; the calendar has its own switch. Diagnostic classification does not exclude Recorder; configure Recorder filters if needed.
 
+<a id="charge-alert"></a>
+
+## Charge alerts
+
+Choose a target and an action, such as a Companion notification. Select the main battery level and charging sensor from the same vehicle. A rise from below the target to the target or higher starts the alert. Home Assistant checks the charging state and reads the battery level again before running your action. [Import the charging blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.32%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_target.yaml)
+
+For a notification, use `Current charge: {{ current_pct | round(1) }}%` in its message. While the automation runs, one charging session sends one alert. A confirmed 30 seconds off arms the next session. Startup or a return from an unknown battery level waits for a new crossing. The automation uses local entity updates.
+
 ## Troubleshooting
 
 | Symptom | Check first |

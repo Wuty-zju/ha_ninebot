@@ -26,6 +26,8 @@
 
 问“我的车正在充电吗？上报了多少瓦？”。开放该车的**车辆状态**权限后，Assist 和 MCP 可一起读取主电池电量、充电标志和充电功率。前两项来自车况，功率来自电池上报，两者分别显示观测时间和新鲜度。实测 0 W 保留为零。预计充满时间缺报或格式未经验证时显示未知。
 
+问“充到 80% 还差几个百分点？”可加入自己的目标。助手依据新鲜的主电池读数计算差值。读数过期时仍给出上次上报时间，当前差值显示未知。希望达标时收到提醒，可启用[充电提醒蓝图](guide_zh.md#charge-alert)。
+
 在 iOS 的 Companion 快捷指令里可用 **Assist prompt** 向已启用 Ninebot 的对话代理提问。也可用 **Perform action** 调用 `ninebot.ask`，传入问题、车辆以及已配置且支持工具调用的 AI Task，读取响应的 `answer.text`。查询直接使用 HA 已收到的读数。[Companion 快捷指令](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
 
 <a id="battery-pack-readings"></a>

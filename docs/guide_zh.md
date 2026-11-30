@@ -172,6 +172,14 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 历史同步与暂停位于设备诊断区域；同步按钮也会恢复已暂停的任务。运行、暂停及等待额度通过图标与同步状态属性显示。同步状态、最近成功时间和原始解析视图仅在显示诊断实体开启时显示；日历仍由独立开关控制。诊断分类不等于Recorder排除，可按需配置Recorder过滤。
 
+<a id="charge-alert"></a>
+
+## 充电达标提醒
+
+选择自己的目标电量和提醒动作，例如给手机发 Companion 通知。选同一辆车的主电池电量与充电状态。上报电量从低于目标升至目标或更高时，HA 会再核对充电状态和电量，然后执行所选动作。[导入充电提醒蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.32%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_target.yaml)
+
+通知正文可写「当前电量 {{ current_pct | round(1) }}%」。自动化持续运行时，同一轮充电只提醒一次。充电状态连续 30 秒为关闭后可再次提醒。重启或从未知电量恢复时，等待下一次实际越线。提醒使用本地实体更新。
+
 ## 常见问题
 
 | 问题 | 先检查 |

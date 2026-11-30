@@ -15,6 +15,7 @@ from .assistant_views import (
     RIDE_UNITS,
     STATUS_READINGS,
     archive_counts_view,
+    charge_gap_points,
     numeric,
     statistics_period_complete,
 )
@@ -232,7 +233,9 @@ def _reading(
     return display, state, group_info
 
 
-def _charging_report(data: dict[str, Any], quality: dict[str, Any], zh: bool) -> str:
+def _charging_report(
+    data: dict[str, Any], quality: dict[str, Any], zh: bool, target: object
+) -> str:
     labels = ("主电池电量", "正在充电", "充电功率") if zh else ("Main charge", "Charging", "Power")
     rows = []
     times = _object(data.get("remaining_time_sources"))
@@ -265,6 +268,38 @@ def _charging_report(data: dict[str, Any], quality: dict[str, Any], zh: bool) ->
             title = "Vehicle status" if group == "status" else "Battery"
         suffix = f" · {observed}" if observed != "unrecorded" else ""
         rows.append(f"{title} ({stamp}{suffix}) · {', '.join(fields)}")
+    if target is not None:
+        if (
+            type(target) is not int
+            or not 1 <= target <= 100
+            or "remaining_to_target_pp" not in data
+        ):
+            return ""
+        current = _object(_object(quality.get("metrics")).get("battery_soc_percent"))
+        gap = charge_gap_points(
+            target, data.get("battery_soc_percent"), current.get("status") == "available"
+        )
+        reported_gap = data["remaining_to_target_pp"]
+        if (reported_gap is not None and numeric(reported_gap) is None) or reported_gap != gap:
+            return ""
+        if gap is None:
+            rows.append(
+                f"目标 {target}% · 等待新的主电池电量。"
+                if zh
+                else f"Target {target}% · waiting for a fresh main battery reading."
+            )
+        elif gap == 0:
+            rows.append(
+                f"已达到 {target}% 的目标。"
+                if zh
+                else f"The reported charge meets the {target}% target."
+            )
+        else:
+            rows.append(
+                f"距 {target}% 的目标还差 {gap:g} 个百分点。"
+                if zh
+                else f"{gap:g} percentage points to the {target}% target."
+            )
     if zh:
         rows.append(
             "预计充满时间未知。云端返回了尚未核实的格式。" if has_text else "预计充满时间未知。"
@@ -287,7 +322,9 @@ def _status_reading(payload: dict[str, Any]) -> str:
         return ""
     data, quality = _object(payload.get("data")), _object(payload.get("quality"))
     if metric == "charging_report":
-        return _charging_report(data, quality, query.get("language") == "zh-Hans")
+        return _charging_report(
+            data, quality, query.get("language") == "zh-Hans", query.get("target_percent")
+        )
     if not isinstance(metric, str) or metric not in STATUS_READINGS:
         return ""
     reading = _reading(metric, data, quality)

@@ -5,6 +5,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from .archive_timeline import SELECTION_BASIS
@@ -85,6 +86,14 @@ def numeric(value: object) -> int | float | None:
 
 def flag(value: object) -> bool | None:
     return value if type(value) is bool else None
+
+
+def charge_gap_points(target: int, reported_soc: object, fresh: bool) -> float | None:
+    """Percentage points from a fresh main-battery observation to a user's target."""
+    soc = numeric(reported_soc)
+    if not fresh or soc is None or not 0 <= soc <= 100:
+        return None
+    return float(max(0, Decimal(target) - Decimal(str(soc))))
 
 
 def choice(value: object, allowed: set[str], fallback: str) -> str:
@@ -172,6 +181,7 @@ def status_view(
     *,
     metric: str | None = None,
     pack_index: int | None = None,
+    target_percent: int | None = None,
 ) -> AssistantView:
     status, battery = snapshot.status, snapshot.battery
     values = {
@@ -240,6 +250,17 @@ def status_view(
                 **readings,
                 "units": {key: STATUS_READINGS[key][1] for key in readings},
                 "remaining_time_sources": eta,
+                **(
+                    {
+                        "remaining_to_target_pp": charge_gap_points(
+                            target_percent,
+                            readings["battery_soc_percent"],
+                            metrics["battery_soc_percent"]["status"] == "available",
+                        )
+                    }
+                    if target_percent is not None
+                    else {}
+                ),
             },
             quality={"groups": groups, "metrics": metrics},
             evidence={"source_kind": "runtime_snapshot"},

@@ -26,6 +26,8 @@ If you ask how to choose a commute, **Search help** can return the comparison st
 
 Ask “Is my vehicle charging, and how much power did it report?” **Vehicle status** access lets Assist or MCP get a charging report from one cached vehicle. The status reading gives the main battery percentage and charging flag. The separate battery reading gives charging power in W. Each shows its own observation time and freshness. A reported 0 W stays zero. The time to full is unknown when the time field is empty or its format is unverified.
 
+Ask “How many percentage points to 80%?” to include a target. The tool calculates the gap from a fresh main-battery reading. An older observation stays visible with its time, while the current gap stays unknown. To be notified when the threshold is crossed, set up the [charge alert](guide.md#charge-alert).
+
 In the iOS Companion app, use **Assist prompt** with a Ninebot-enabled conversation agent. In Shortcuts, **Perform action** can call `ninebot.ask` with the same question, the selected device and a configured tool-capable AI Task. Read `answer.text` from the response. A query uses the last readings already received by Home Assistant. [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
 
 <a id="battery-pack-readings"></a>
