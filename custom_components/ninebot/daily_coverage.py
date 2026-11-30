@@ -40,7 +40,6 @@ def _page_state(
     month: str,
     archive: ArchiveMonth | None,
     now: datetime,
-    raw: RawRecord | None,
 ) -> tuple[str, str | None]:
     # Routine polls can advance the month timestamp while an earlier stopped
     # scan is still the last evidence about the missing pages.
@@ -72,7 +71,10 @@ def _page_state(
     observed = utc_string(archive.received_at)
     # Older archives could mark a zero-count response complete even if it lost
     # its list key. Look for its original or an independently verified page chain.
-    if archive.complete and (summary.ride_count != 0 or raw is not None):
+    if archive.complete and (
+        summary.ride_count != 0
+        or archive.empty_list_basis in {"upstream_complete", "verified_pages"}
+    ):
         return "complete", observed
     if "ride_identity_incomplete" in summary.warnings:
         return "unverified", observed
@@ -168,31 +170,23 @@ def check_day(
     records: tuple[ArchiveMonth, ...],
     day: date,
     now: datetime,
+    originals: dict[str, RawRecord | None],
 ) -> DailyCoverage:
     month = day.strftime("%Y%m")
     months = {record.travel.month: record for record in records}
     current = months.get(month)
     page_month = month
-    raw = checked_source(db, vehicle, month)[1] if current and current.received_at <= now else None
-    pages, page_at = _page_state(db, vehicle, month, current, now, raw)
+    pages, page_at = _page_state(db, vehicle, month, current, now)
     if current is None or current.received_at > now:
         return DailyCoverage(pages=pages, page_month=page_month, page_observed_at=page_at)
+    raw = originals[month] if month in originals else checked_source(db, vehicle, month)[1]
     sampled = current.received_at
+    if raw is not None and raw.received_at != sampled:
+        raw = None
     if day.day == 1 and pages == "complete":
         previous = previous_month(month)
         adjacent = months.get(previous)
-        adjacent_raw = (
-            checked_source(db, vehicle, previous)[1]
-            if adjacent
-            and adjacent.received_at <= now
-            and adjacent.complete
-            and adjacent.travel.summary
-            and adjacent.travel.summary.ride_count == 0
-            else None
-        )
-        adjacent_pages, adjacent_at = _page_state(
-            db, vehicle, previous, adjacent, now, adjacent_raw
-        )
+        adjacent_pages, adjacent_at = _page_state(db, vehicle, previous, adjacent, now)
         if adjacent_pages == "complete" and (
             adjacent is None or adjacent.received_at.astimezone(ZONE).date() <= day
         ):

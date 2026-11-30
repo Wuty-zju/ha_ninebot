@@ -1,5 +1,6 @@
 """Actual local archive pages and HA responses; no cloud/vehicle access."""
 
+import sqlite3
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ninebot import archive_browse
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.archive_browse import RecordedCursors
+from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.recorded_actions import RECORDED_SCHEMA, business_date
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure, RideArchive
 
@@ -96,11 +98,85 @@ async def test_latest_complete_membership_partial_retention_and_cross_month_dedu
     assert len((await page(archive, limit=10)).records) == 1
     await archive.async_record_month(SN, sample(ids=("first",), month="202609"), NOW)
     assert len((await page(archive, limit=10)).records) == 1
-    await archive.async_record_month(SN, sample(ids=()), NOW + timedelta(seconds=3))
-    assert len((await page(archive, limit=10)).records) == 1
-    await archive.async_record_month(SN, sample(ids=(), month="202609"), NOW + timedelta(seconds=4))
+    for offset, month in enumerate(("202610", "202609"), start=3):
+        received = NOW + timedelta(seconds=offset)
+        empty = {"times": 0, "list": []}
+        await archive.async_record_month(
+            SN,
+            travel(empty, month),
+            received,
+            "0.1.7",
+            raw=build_record(Endpoint.TRAVEL, empty, received, month, backend_version="0.1.7"),
+        )
+        if month == "202610":
+            assert len((await page(archive, limit=10)).records) == 1
     assert not (await page(archive)).records
     assert len((await archive.async_page(SN)).rides) == 3  # Evidence was not deleted.
+
+
+async def test_unverified_empty_keeps_replay_until_proof_changes_both_page_orders(archive):
+    month = "202610"
+    empty = {"times": 0, "list": None}
+    first = sample()
+    await archive.async_record_month(SN, first, NOW, "0.1.7")
+    await archive.async_record_month("other", sample(ids=("first",)), NOW, "0.1.7")
+    received = NOW + timedelta(milliseconds=500)
+    detail = build_record(
+        Endpoint.TRIP_DETAIL, {"travel_id": "first", "mileages": "1.20"}, received, month
+    )
+    assert await archive.async_record_detail(SN, first.rides[0], received, raw=detail)
+    # A restored summary can have the old complete flag without an original response.
+    await archive.async_record_month(SN, travel(empty, month), NOW + timedelta(seconds=1), "0.1.7")
+    now = NOW + timedelta(seconds=3)
+    selection = await page(archive, limit=10, now=now)
+    assert [row.ride.ride_id for row in selection.records] == ["first", "second", "third"]
+    assert selection.months[0].list_complete is None
+    assert selection.saved_detail_ids == {"first"}
+    assert (await archive.async_latest(SN, now)).ride.ride_id == "third"
+    assert (
+        await archive.async_detail_summary(SN, "first", month, guard=lambda: True)
+    ).detail_id == "first"
+    assert (
+        await archive.async_current_detail_summary(SN, "first", guard=lambda: True)
+    ).query_month == month
+    assert await archive.async_detail_summary(SN, "first", "202609", guard=lambda: True) is None
+    before = {
+        sort: (await page(archive, sort=sort, limit=1, now=now)).next_cursor
+        for sort in ("asc", "desc")
+    }
+    assert all(before.values())
+    version = await archive.async_catalog_version(SN)
+    other_version = await archive.async_catalog_version("other")
+
+    received = NOW + timedelta(seconds=2)
+    raw = build_record(Endpoint.TRAVEL, empty, received, month, backend_version="0.1.7")
+    assert await archive.async_record_month(SN, travel(empty, month), received, "0.1.7", raw=raw)
+    after = await page(archive, now=now)
+    assert after.months[0].list_complete is True and not after.records
+    assert after.revision == selection.revision
+    assert await archive.async_catalog_version(SN) != version
+    assert await archive.async_catalog_version("other") == other_version
+    for sort, cursor in before.items():
+        with pytest.raises(ArchiveError) as err:
+            await page(archive, sort=sort, limit=1, now=now, cursor=cursor)
+        assert err.value.kind is ArchiveFailure.CURSOR
+    assert await archive.async_latest(SN, now) is None
+    assert await archive.async_current_detail_summary(SN, "first", guard=lambda: True) is None
+    assert await archive.async_detail_summary(SN, "first", month, guard=lambda: True) is None
+    assert (
+        await archive.async_current_detail_summary("other", "first", guard=lambda: True)
+    ).ride_id == "first"
+    assert len((await archive.async_page(SN)).rides) == 3
+    assert await archive.async_saved_detail_ids(SN, ("first",)) == {"first"}
+
+    # A separate connection writes the test archive. Its change bypasses actor TEMP triggers.
+    with sqlite3.connect(archive.path) as writer:
+        writer.execute("DELETE FROM month_sources WHERE month=?", (month,))
+    restored = await page(archive, limit=10, now=now)
+    assert len(restored.records) == 3 and restored.months[0].list_complete is None
+    assert (
+        await archive.async_current_detail_summary(SN, "first", guard=lambda: True)
+    ).ride_id == "first"
 
 
 @pytest.mark.parametrize(
@@ -465,8 +541,6 @@ def test_schema_no_cloud_or_track_switches():
 async def test_page_detail_flags_share_rows_revision_when_a_detail_is_saved_after_read(
     hass, entry, app_client, device, monkeypatch
 ):
-    from custom_components.ninebot.raw import Endpoint, build_record
-
     archive = entry.runtime_data.coordinator.statistics.archive
     original = archive.async_recorded_page
     injected = False

@@ -8,6 +8,7 @@ from .archive_codec import decoded, stamp
 from .history_plan import MAX_PAGES, PROVIDERS
 from .history_store import page_contract, resolve
 from .native_history import PAGE_CONTRACTS
+from .raw import RawRecord
 from .travel import opaque_id
 
 MAX_IDS = 5000
@@ -157,3 +158,29 @@ def recorded_enumeration(
     ):
         return None
     return RecordedEnumeration(pages, known, observed_at)
+
+
+def empty_list_basis(
+    db: sqlite3.Connection,
+    vehicle: str,
+    month: str,
+    observed: str,
+    *,
+    pages_verified: bool | None = None,
+    originals: dict[str, RawRecord | None] | None = None,
+) -> str:
+    """Evidence for an empty list in this exact local observation."""
+    from .month_source import checked_source
+
+    _, raw = checked_source(db, vehicle, month)
+    if raw is not None and raw.received_at != stamp(observed):
+        raw = None
+    if originals is not None:
+        originals[month] = raw
+    if raw is not None:
+        value = raw.payload().get("list", False)
+        if value is None or value == []:
+            return "upstream_complete"
+    if pages_verified is None:
+        pages_verified = recorded_enumeration(db, vehicle, month, observed, 0, observed) is not None
+    return "verified_pages" if pages_verified else "unverified"

@@ -27,14 +27,15 @@ from zoneinfo import ZoneInfo
 
 from .archive_audit import AuditPlan
 from .archive_browse import (
-    CURRENT_DETAIL_MAPPING,
     RecordedCursor,
     RecordedCursorMismatch,
     RecordedPage,
+    current_detail_mapping_sql,
     current_detail_mappings,
     first_observation_day,
     recorded_date_basis,
     recorded_page,
+    retained_month_parameter,
 )
 from .archive_codec import (
     decoded,
@@ -54,6 +55,7 @@ from .archive_timeline import (
     MAX_TIMELINE_DAYS,
     MAX_TIMELINE_RIDES,
     ArchivedRide,
+    ArchiveReadConnection,
     ArchiveTimeline,
     TimelineLimitError,
     latest_query,
@@ -77,7 +79,7 @@ from .history_progress import HistoryEvidence
 from .history_store import PageReceipt
 from .local_reconstruction import Reconstruction
 from .models import TravelMonth, VehicleProfile
-from .month_enumeration import RecordedEnumeration, recorded_enumeration
+from .month_enumeration import RecordedEnumeration, empty_list_basis, recorded_enumeration
 from .object_checks import ObjectSummary
 from .parsing import previous_month
 from .raw import Endpoint, RawRecord, version_metadata
@@ -788,7 +790,7 @@ class RideArchive:
                     db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
             finally:
                 db.close()
-        db = sqlite3.connect(self.path, timeout=5)
+        db = sqlite3.connect(self.path, timeout=5, factory=ArchiveReadConnection)
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA journal_mode=DELETE")
@@ -1088,6 +1090,12 @@ class RideArchive:
                     # from an empty snapshot. Explicit local corrections can.
                     raise ArchiveError(ArchiveFailure.MONTH_CONFLICT)
             changed = not before or (before[0], before[3], before[4]) != (data, backend, ids_data)
+            # Old backups can gain or lose proof of zero without changing the summary rows.
+            old_empty = (
+                empty_list_basis(db, vehicle, travel.month, before[1])
+                if before and not changed and travel.summary.ride_count == 0 and not ids
+                else None
+            )
             db.execute("INSERT OR IGNORE INTO vehicles VALUES (?,NULL,?,0)", (vehicle, observed))
             revision = (before[2] if before else 0) + int(changed)
             db.execute(
@@ -1130,6 +1138,8 @@ class RideArchive:
                         complete=travel.summary.list_complete,
                     )
                 )
+            if old_empty is not None:
+                changed |= old_empty != empty_list_basis(db, vehicle, travel.month, observed)
         return changed
 
     async def async_record_detail(
@@ -1965,11 +1975,17 @@ class RideArchive:
             vehicle = vehicle_key(sn)
             db = self._db()
             rows = db.execute(
-                "SELECT r.id,r.data,d.ride," + CURRENT_DETAIL_MAPPING + ",p.value FROM rides r "
+                "SELECT r.id,r.data,d.ride,"
+                + current_detail_mapping_sql()
+                + ",p.value FROM rides r "
                 "LEFT JOIN details d ON d.vehicle=r.vehicle AND d.ride=r.id "
                 "LEFT JOIN meta p ON p.key='preservation:'||r.vehicle||':'||r.id "
                 "WHERE r.vehicle=? AND r.id IN (" + ",".join("?" for _ in scope.rides) + ")",
-                (vehicle, *(identity for identity, _ in scope.rides)),
+                (
+                    retained_month_parameter(db, vehicle),
+                    vehicle,
+                    *(identity for identity, _ in scope.rides),
+                ),
             ).fetchall()
             indexed = {row[0]: row for row in rows}
             saved: set[str] = set()
@@ -2057,7 +2073,7 @@ class RideArchive:
             "AND r.id IN ("
             + ",".join(f":approved_{i}" for i in range(len(scoped)))
             + ") "
-            + f"AND {CURRENT_DETAIL_MAPPING} "
+            + f"AND {current_detail_mapping_sql(named=True)} "
             if scoped is not None
             else ""
         )
@@ -2117,6 +2133,9 @@ class RideArchive:
                     "recent": utc_string(now - timedelta(days=1)),
                     "risk_start": utc_string(now - timedelta(days=180)),
                     "risk_end": utc_string(now - timedelta(days=150)),
+                    "retained_months": retained_month_parameter(db, vehicle)
+                    if scoped is not None
+                    else "[]",
                     **{f"approved_{i}": key for i, key in enumerate(scoped or {})},
                 },
             ).fetchall()
@@ -2315,31 +2334,18 @@ class RideArchive:
         window = (previous_month(month), month) if day.day == 1 else (month,)
 
         def read() -> "DailyCoverage":
-            return check_day(
-                self._db(),
-                vehicle,
-                self._statistics_months(vehicle, window, verify_empty=False),
-                day,
-                now,
-            )
+            originals: dict[str, RawRecord | None] = {}
+            records = self._statistics_months(vehicle, window, originals=originals)
+            return check_day(self._db(), vehicle, records, day, now, originals)
 
         return await self._run(read, guard=guard)
 
-    def _empty_list_basis(self, vehicle: str, archived: ArchiveMonth) -> str:
-        from .month_source import checked_source
-
-        db = self._db()
-        month = archived.travel.month
-        observed = utc_string(archived.received_at)
-        _, raw = checked_source(db, vehicle, month)
-        if raw is not None and "list" in raw.payload():
-            return "upstream_complete"
-        if recorded_enumeration(db, vehicle, month, observed, 0, observed) is not None:
-            return "verified_pages"
-        return "unverified"
-
     def _statistics_months(
-        self, vehicle: str, months: tuple[str, ...], *, verify_empty: bool = True
+        self,
+        vehicle: str,
+        months: tuple[str, ...],
+        *,
+        originals: dict[str, RawRecord | None] | None = None,
     ) -> tuple[ArchiveMonth, ...]:
         result = []
         count = size = 0
@@ -2354,8 +2360,14 @@ class RideArchive:
             # Older normalized empty months can have lost the list altogether.
             # A chart or a count of zero alone does not establish which rides were returned.
             basis = (
-                self._empty_list_basis(vehicle, archived)
-                if verify_empty and summary.ride_count == 0 and not archived.returned_ids
+                empty_list_basis(
+                    self._db(),
+                    vehicle,
+                    month,
+                    utc_string(archived.received_at),
+                    originals=originals,
+                )
+                if summary.ride_count == 0 and not archived.returned_ids
                 else None
             )
             latest = (
@@ -2425,18 +2437,14 @@ class RideArchive:
             raise ValueError("Invalid ride identity")
 
         def read() -> Ride | None:
-            row = (
-                self._db()
-                .execute(
-                    "SELECT r.data FROM rides r JOIN membership m "
-                    "ON m.vehicle=r.vehicle AND m.ride=r.id JOIN months mo "
-                    "ON mo.vehicle=m.vehicle AND mo.month=m.month "
-                    "WHERE r.vehicle=? AND r.id=? AND m.month=? "
-                    "AND (m.latest=1 OR json_extract(mo.data,'$.summary.list_complete') IS NOT 1)",
-                    (vehicle_key(sn), ride_id, month),
-                )
-                .fetchone()
-            )
+            db, vehicle = self._db(), vehicle_key(sn)
+            row = db.execute(
+                "SELECT r.data FROM rides r JOIN membership m "
+                "ON m.vehicle=r.vehicle AND m.ride=r.id "
+                "WHERE r.vehicle=? AND r.id=? AND m.month=? "
+                "AND (m.latest=1 OR m.month IN (SELECT value FROM json_each(?)))",
+                (vehicle, ride_id, month, retained_month_parameter(db, vehicle)),
+            ).fetchone()
             return replace(restored_ride(decoded(row[0])), query_month=month) if row else None
 
         return await self._run(read, guard=guard)
@@ -2449,15 +2457,12 @@ class RideArchive:
             raise ValueError("Invalid ride identity")
 
         def read() -> Ride | None:
-            row = (
-                self._db()
-                .execute(
-                    "SELECT r.data FROM rides r WHERE r.vehicle=? AND r.id=? "
-                    f"AND {CURRENT_DETAIL_MAPPING}",
-                    (vehicle_key(sn), ride_id),
-                )
-                .fetchone()
-            )
+            db, vehicle = self._db(), vehicle_key(sn)
+            row = db.execute(
+                "SELECT r.data FROM rides r WHERE r.vehicle=? AND r.id=? "
+                f"AND {current_detail_mapping_sql()}",
+                (vehicle, ride_id, retained_month_parameter(db, vehicle)),
+            ).fetchone()
             return restored_ride(decoded(row[0])) if row else None
 
         return await self._run(read, guard=guard)
