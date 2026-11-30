@@ -40,6 +40,7 @@ MONTH_WARNINGS = frozenset(
         "daily_mileage_inconsistent",
         "daily_mileage_total_unavailable",
         "month_list_partial",
+        "month_list_missing",
         "reported_count_inconsistent",
         "reported_count_unavailable",
         "ride_identity_incomplete",

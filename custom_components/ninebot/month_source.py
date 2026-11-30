@@ -12,7 +12,7 @@ from .archive_codec import decoded, encoded, month_data, restored_month, stamp
 from .const import MAX_RESPONSE_BYTES
 from .detail_codec import CorruptPayload, packed, unpacked
 from .exceptions import NinebotError
-from .history_plan import PROVIDERS
+from .native_history import PAGE_CONTRACTS
 from .parsing import previous_month
 from .raw import Endpoint, RawRecord, version_metadata
 
@@ -148,7 +148,11 @@ def checked_source(
         )
     except CorruptPayload:
         return MonthSourceCheck(month, "corrupt", observed), None
-    if backend != "0.1.7" or endpoint not in (None, *PROVIDERS) or parser != 1:
+    if (
+        backend != "0.1.7"
+        or (endpoint is not None and endpoint not in PAGE_CONTRACTS)
+        or parser != 1
+    ):
         return MonthSourceCheck(month, "unsupported", observed, True), None
     try:
         normalized = travel(raw.payload(), month)

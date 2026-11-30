@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.22 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.23 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -81,6 +81,8 @@ If multiple vehicles match, `needs_input` can return `next_step.choices`. Pick t
 ## Were all of yesterday’s rides recorded?
 
 Give the Assistant **Summary statistics** access to the vehicle and ask “Were all of yesterday’s rides recorded?” The local check groups distinct rides by their end date in Shanghai time. It compares their distance with the saved cloud daily chart and, when available, the daily total repeated on individual ride rows. A repeated total contributes once. The tool is `explain_statistics` with `metric: ride_coverage` and a single date or `yesterday`.
+
+A cloud report with zero rides and an explicit empty list (including `null`) can verify an empty month. If the list key is absent, the mileage chart remains useful but the ride count alone cannot verify coverage. For the first Shanghai date of a month, both monthly observations must extend beyond that day to capture rides that ended after midnight.
 
 | Answer | What the archive shows |
 |---|---|
