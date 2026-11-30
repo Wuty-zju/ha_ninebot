@@ -88,7 +88,7 @@ export class LocalTracks {
   remove(key) {
     if (!this.busy) { this.tracks.delete(key); this.changed(); }
   }
-  async read(device, ride, { refresh = false, firstChunkOnly = false } = {}) {
+  async read(device, ride, { refresh = false, firstChunkOnly = false, current = () => true } = {}) {
     if (this.busy || typeof device !== 'string' || !device || !ride?.ride_id ||
         !/^20\d{4}$/.test(ride.query_month)) return;
     const key = trackKey(device, ride), prior = this.tracks.get(key);
@@ -104,7 +104,7 @@ export class LocalTracks {
         const response = await this.invoke('get_trip_detail', { device_id: device,
           ride_id: ride.ride_id, query_month: ride.query_month, local_only: true,
           include_track: true, point_offset: item.next, max_points: CHUNK });
-        if (this.epoch !== epoch) return;
+        if (this.epoch !== epoch || !current()) return;
         const chunk = checkedChunk(response, ride, item.next);
         if (item.fingerprint !== null && item.fingerprint !== chunk.fingerprint) {
           throw new Error('track_revision_changed');
@@ -139,7 +139,7 @@ export class LocalTracks {
       while (this.tracks.size >= MAX_TRACKS) this.tracks.delete(this.tracks.keys().next().value);
       this.tracks.set(key, { ...item, key, label: String(ride.vehicle_label ?? device).slice(0, 128), ride_id: ride.ride_id });
     } catch (error) {
-      if (this.epoch === epoch) {
+      if (this.epoch === epoch && current()) {
         // HA permission failures can also be translated device/coordinate
         // errors. Drop every private projection rather than classifying them.
         this.tracks.clear();

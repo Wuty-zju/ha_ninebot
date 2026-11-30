@@ -22,7 +22,7 @@ Use the bundled dashboard card to replay and compare saved rides, or use native 
 
 In **Ride collections**, select two to five rides. Choose **Guess by numbers** for a clue using the recorded distance, duration and energy. **Guess by route shape** adds an unlabeled fragment from the selected ride when it has a continuous set of samples. The browser draws it locally. A ride with only endpoints uses its measurements.
 
-Pick a vehicle and departure time, or press **Reveal ride**. **Replay this ride** opens the corresponding record on the same map. The panel checks access when opening a round, revealing the ride and starting replay. Switching accounts or losing access clears the round. You can also try this with the [standalone sample](development.md#reuse-selection-and-playback-in-another-frontend).
+Pick a vehicle and departure time, or press **Reveal ride**. **Replay this ride** opens the corresponding record on the same map. The panel checks access when opening a round, revealing the ride and starting replay. Switching accounts or losing access clears the round. You can also try this with the [standalone sample](#standalone-replay).
 
 <a id="commute-scatter"></a>
 
@@ -175,9 +175,9 @@ The panel shows 20 rides per page and keeps the five most recent pages in memory
 
 ## Try replay outside Home Assistant
 
-From a checkout of v2.2.18, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
+From a checkout of this preview, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
 
-The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.18/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
+The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.26/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
 
 ## Ride summaries and vehicle events
 

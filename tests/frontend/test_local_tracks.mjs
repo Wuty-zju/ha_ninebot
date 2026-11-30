@@ -105,6 +105,24 @@ test('late GPS responses are ignored after reset and duplicate reads do not queu
   assert.equal(reader.tracks.size, 0); assert.equal(reader.busy, false);
 });
 
+test('a superseded replay cannot publish geometry or clear the next round on a late error', async () => {
+  for (const fail of [false, true]) {
+    let settle, current = true;
+    const reader = new LocalTracks(async (_, data) => data.device_id === 'first'
+      ? chunk(0, 1) : new Promise((resolve, reject) => {
+        settle = () => fail ? reject(new Error('timeout')) : resolve(chunk(0, 1));
+      }));
+    await reader.read('first', ride);
+    const pending = reader.read('old-round', ride, { current: () => current });
+    current = false;
+    settle();
+    await pending;
+    assert.deepEqual([...reader.tracks.keys()], [trackKey('first', ride)]);
+    assert.equal(reader.error, null);
+    assert.equal(reader.busy, false);
+  }
+});
+
 test('devices isolate identical ride IDs; permission failure clears every private track', async () => {
   let denied = false;
   const reader = new LocalTracks(async () => {
