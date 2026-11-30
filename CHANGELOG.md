@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.20
+
+- Compare the last four weeks of [saved commutes](docs/history.md#commute-scatter) by duration and Wh/km. Expand the shortest time or lowest consumption to see all matching rides. Rides with missing energy have their own list.
+- Select a point to replay that ride on the same archive map. Overlapping points offer a numbered choice by vehicle and departure time. Endpoint-only rides keep their available measurements and two map markers.
+
 ## 2.2.19
 
 - Select two to five archived rides on the dashboard map or in the sidebar archive and choose **Ask about these rides**. Drop one by its displayed number to compare the remaining rides. [Map questions](docs/assistant.md#ask-map-selection)
