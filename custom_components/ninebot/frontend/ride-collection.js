@@ -4,6 +4,7 @@ import { formatRideInterval } from './trip-format.js';
 import { makeRidePostcard, postcardMetrics, postcardMonth } from './ride-collection-postcard.js';
 import { showCommutes } from './commute-comparison.js';
 import { mountRideQuiz } from './ride-quiz.js';
+import { makeRideCalendar } from './ride-calendar.js';
 import { makeRideJournal } from './ride-journal.js';
 
 const MAX_RIDES = 100;
@@ -21,7 +22,10 @@ const COPY = {
     saved: '已保存所选行程。', storage: '浏览器无法保留此次更改。', full: '最多可选择 100 趟行程。',
     noRoute: '本月所选行程没有可用的路线示意图。', failed: '无法生成明信片，请重试。',
     journal: '生成离线骑行记录', journalDates: '附上出发日期', journalSave: '下载 HTML',
-    journalReady: '离线记录已准备好，可以保存或打印。',
+    journalReady: '离线记录已准备好，可以保存或打印。', exportFormat: '导出格式',
+    journalFormat: '骑行记录（HTML）', calendarFormat: '日历（含准确起止时间）',
+    calendarSecure: '日历需要 HTTPS 或本机连接', calendarMake: '生成日历文件', calendarSave: '下载 ICS',
+    calendarReady: '已选 {total} 条记录，已生成 {count} 个日历事件。', calendarEmpty: '所选行程没有起止时间完整、一致的记录。',
     quizNumbers: '看读数猜行程', quizShape: '看路线轮廓猜行程',
   },
   en: {
@@ -36,7 +40,10 @@ const COPY = {
     full: 'Select up to 100 rides.', noRoute: 'No route sketches are available for the selected rides in this month.',
     failed: 'Could not create the postcard. Try again.',
     journal: 'Prepare offline ride journal', journalDates: 'Include departure dates', journalSave: 'Download HTML',
-    journalReady: 'Your offline journal is ready to save or print.',
+    journalReady: 'Your offline journal is ready to save or print.', exportFormat: 'Export format',
+    journalFormat: 'Printable journal (HTML)', calendarFormat: 'Calendar with exact ride times',
+    calendarSecure: 'Calendar requires HTTPS or localhost', calendarMake: 'Prepare calendar file', calendarSave: 'Download ICS',
+    calendarReady: 'Calendar events ready · {count} from {total} selected.', calendarEmpty: 'None of the selected rides has a complete, consistent interval.',
     quizNumbers: 'Guess by numbers', quizShape: 'Guess by route shape',
   },
 };
@@ -95,6 +102,10 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
   const comparison = el('commute-comparison');
   let scope = null, refs = [], rides = [], working = false, epoch = 0, previewUrl = null;
   const journalLink = el('journal-download'), journalDates = el('journal-dates');
+  const journalFormat = el('journal-format');
+  const calendarOption = option('ics', globalThis.crypto?.subtle ? copy.calendarFormat : copy.calendarSecure);
+  calendarOption.disabled = !globalThis.crypto?.subtle;
+  journalFormat.replaceChildren(option('html', copy.journalFormat), calendarOption);
   let compared = null;
   const quiz = mountRideQuiz(el, locale, labels, { readRide, detail, replay, labelRide, onReadError });
 
@@ -155,6 +166,7 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
 
   async function prepareJournal() {
     const requested = rides.map(reference), includeDates = journalDates.checked;
+    const calendar = journalFormat.value === 'ics', activeScope = scope;
     const token = start();
     try {
       const allowed = await refresh(requested, token);
@@ -164,12 +176,25 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
         finish('unavailable');
         return;
       }
-      const file = makeRideJournal(allowed, locale, labels, includeDates);
+      let file, message;
+      if (calendar) {
+        const result = await makeRideCalendar(allowed, activeScope, locale, labels);
+        if (token !== epoch) return;
+        if (!result.file) {
+          finish('calendarEmpty');
+          return;
+        }
+        file = result.file;
+        message = copy.calendarReady.replace('{total}', count.format(allowed.length)).replace('{count}', count.format(result.count));
+      } else {
+        file = makeRideJournal(allowed, locale, labels, includeDates);
+        message = copy.journalReady;
+      }
       journalLink.href = URL.createObjectURL(file);
       const created = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
-      journalLink.download = `ninebot-ride-journal-${created}Z.html`;
+      journalLink.download = calendar ? `ninebot-ride-calendar-${created}Z.ics` : `ninebot-ride-journal-${created}Z.html`;
       journalLink.hidden = false;
-      finish('journalReady');
+      finish(message);
       journalLink.focus({ preventScroll: true });
     } catch {
       if (token === epoch) finish('unavailable');
@@ -211,8 +236,12 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     }));
     list.hidden = !rides.length;
     const hasRides = rides.length > 0;
+    const calendar = journalFormat.value === 'ics';
+    el('journal-dates-field').hidden = calendar;
+    el('journal-create').textContent = calendar ? copy.calendarMake : copy.journal;
+    journalLink.textContent = calendar ? copy.calendarSave : copy.journalSave;
     el('quiz-start').hidden = working || rides.length < 2 || rides.length > MAP_LIMIT;
-    for (const node of [el('collection-save'), el('postcard-make'), el('journal-create'), journalDates, month, mapChoice]) {
+    for (const node of [el('collection-save'), el('postcard-make'), el('journal-create'), journalDates, journalFormat, month, mapChoice]) {
       node.disabled = working || !hasRides;
     }
     el('collection-clear').disabled = working || !refs.length;
@@ -230,6 +259,7 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     refs = [];
     rides = [];
     working = false;
+    journalFormat.value = 'html';
     mapChoice.checked = journalDates.checked = false;
     discardJournal();
     controls.open = false;
@@ -375,6 +405,7 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     render();
   });
   button(el('journal-create'), () => void prepareJournal());
+  journalFormat.addEventListener('change', () => { discardJournal(); status(); render(); });
   journalDates.addEventListener('change', () => { discardJournal(); status(); });
   button(el('postcard-make'), () => void create());
   button(el('quiz-numbers'), () => void quiz.open(rides.map(reference), false));

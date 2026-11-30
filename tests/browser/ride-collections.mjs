@@ -42,7 +42,13 @@ async function checkJournal(page, withDates) {
   const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
   assert.match(download.suggestedFilename(), /^ninebot-ride-journal-.*Z\.html$/);
   const dir = await mkdtemp(join(tmpdir(), 'ninebot-journal-'));
-  const isolated = await page.context().browser().newContext({ offline: true, javaScriptEnabled: false });
+  const isolated = await page.context().browser().newContext({ javaScriptEnabled: false });
+  const remoteRequests = [];
+  // WebKit blocks even file:// in its offline mode. Leave local files readable and block HTTP.
+  await isolated.route(/^https?:/, route => {
+    remoteRequests.push(route.request().url());
+    return route.abort();
+  });
   try {
     const saved = join(dir, 'journal.html');
     await download.saveAs(saved);
@@ -66,10 +72,61 @@ async function checkJournal(page, withDates) {
     assert.equal(await file.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await file.emulateMedia({ media: 'print' });
     assert.equal(await totals.isVisible(), true);
+    assert.deepEqual(remoteRequests, []);
   } finally {
     await isolated.close();
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+async function checkCalendar(page) {
+  const format = page.getByLabel('Export format');
+  await format.selectOption('ics');
+  assert.equal(await page.getByLabel('Include departure dates').isVisible(), false);
+  const make = page.getByRole('button', { name: 'Prepare calendar file' });
+  await make.click();
+  const link = page.getByRole('link', { name: 'Download ICS' });
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  assert.match(download.suggestedFilename(), /^ninebot-ride-calendar-.*Z\.ics$/);
+  const stream = await download.createReadStream();
+  const body = Buffer.concat(await Array.fromAsync(stream)).toString();
+  const unfolded = body.replaceAll('\r\n ', '');
+  assert.equal([...unfolded.matchAll(/BEGIN:VEVENT/g)].length, 2);
+  assert.match(unfolded, /DTSTART:20260801T080000Z\r\nDTEND:20260801T080500Z/);
+  assert.equal(new Set(unfolded.match(/^UID:.+$/gm)).size, 2);
+  assert.doesNotMatch(unfolded, /synthetic|LOCATION:|GEO:|URL:|VALARM|ATTENDEE|ORGANIZER/i);
+  assert.ok(body.split('\r\n').every(line => Buffer.byteLength(line) <= 75));
+  assert.equal(await page.locator('#collection-status').textContent(), 'Calendar events ready · 2 from 2 selected.');
+
+  const results = await page.evaluate(async () => {
+    const { makeRideCalendar } = await import('/ninebot-static/ride-calendar.js');
+    const labels = { distance: '距离', duration: '时长', energy: '耗电' };
+    const sample = { device_id: 'vehicle-one', ride_id: 'private-id', start_time: '2026-10-01T00:03:00+08:00',
+      end_time: '2026-10-01T00:04:00+08:00', energy_wh: 0, duration_s: 60 };
+    const render = async (rides, owner) => {
+      const { file, count } = await makeRideCalendar(rides, owner, 'zh-Hans', labels);
+      const text = file ? (await file.text()).replaceAll('\r\n ', '') : '';
+      return { count, uid: /^UID:(.*)$/m.exec(text)?.[1], text };
+    };
+    const a = await render([sample, { ...sample, query_month: '202609' }], 'account-a');
+    const corrected = await render([{ ...sample, end_time: '2026-10-01T00:05:00+08:00' }], 'account-a');
+    const other = await render([sample], 'account-b');
+    const rejected = await render([
+      sample, { ...sample, end_time: '2026-10-01T00:08:00+08:00' },
+      { ...sample, ride_id: 'naive', start_time: '2026-09-30T16:03:00' },
+      { ...sample, ride_id: 'false-date', start_time: '2026-02-30T00:00:00Z' },
+      { ...sample, ride_id: 'reversed', end_time: sample.start_time },
+    ], 'account-a');
+    return { a, corrected, other, rejected };
+  });
+  assert.equal(results.a.count, 1);
+  assert.match(results.a.text, /DTSTART:20260930T160300Z/);
+  assert.match(results.a.text, /距离 未知\\n时长 1分钟\\n耗电 0 Wh|距离 未知\\n时长 1分(?:钟)?\\n耗电 0 Wh/);
+  assert.equal(results.a.uid, results.corrected.uid);
+  assert.notEqual(results.a.uid, results.other.uid);
+  assert.deepEqual([results.rejected.count, results.rejected.text], [0, '']);
+  await format.selectOption('html');
+  assert.equal(await page.locator('#journal-download').getAttribute('href'), null);
 }
 
 export async function checkRideCollections(browser, origin, mobile = false, output) {
@@ -154,6 +211,7 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
       assert.deepEqual(text.at(-1), ['耗电', '未知', '1/2']);
     }
     await checkJournal(page, mobile);
+    if (!mobile) await checkCalendar(page);
     await page.getByRole('button', { name: 'Create postcard' }).click();
     await pngDownload(page, 610, mobile);
     if (output) await page.screenshot({ path: join(output, `postcard-${mobile ? 'phone' : 'desktop'}.png`) });
