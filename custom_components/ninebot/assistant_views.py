@@ -95,7 +95,7 @@ def charge_gap_points(target: int, reported_soc: object, fresh: bool) -> float |
     soc = numeric(reported_soc)
     if not fresh or soc is None or not 0 <= soc <= 100:
         return None
-    return float(max(0, Decimal(target) - Decimal(str(soc))))
+    return float(max(Decimal(0), Decimal(target) - Decimal(str(soc))))
 
 
 def choice(value: object, allowed: set[str], fallback: str) -> str:
