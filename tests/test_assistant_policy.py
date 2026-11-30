@@ -396,12 +396,15 @@ async def test_proposal_no_local_scope_does_not_create_an_executable_plan(
     from datetime import UTC, datetime
 
     from custom_components.ninebot.assistant_plans import async_detail_proposal
+    from custom_components.ninebot.raw import Endpoint, build_record
 
     now = datetime(2026, 11, 7, tzinfo=UTC)
     freezer.move_to(now)
     if count is not None:
+        payload = {"month": "202611", "times": count, "list": []}
+        raw = build_record(Endpoint.TRAVEL, payload, now, "202611", backend_version="0.1.7")
         await entry.runtime_data.coordinator.statistics.archive.async_record_month(
-            "SyntheticSN", proposal_month(count), now
+            "SyntheticSN", proposal_month(count), now, "0.1.7", raw=raw
         )
     with patch.object(hass.auth, "async_get_user", return_value=user()):
         result = await async_detail_proposal(

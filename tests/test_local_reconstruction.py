@@ -895,11 +895,10 @@ async def test_restored_old_month_link_preserves_current_partial_or_withdrawn_se
 ):
     archive = await seed(tmp_path)
     try:
-        await archive.async_record_month(
-            SN,
-            travel({"times": 0 if complete else 1, "list": []}, "202610"),
-            NOW + timedelta(seconds=2),
-        )
+        observed = NOW + timedelta(seconds=2)
+        payload = {"month": "202610", "times": 0 if complete else 1, "list": []}
+        raw = build_record(Endpoint.TRAVEL, payload, observed, "202610", backend_version="0.1.7")
+        await archive.async_record_month(SN, travel(payload, "202610"), observed, "0.1.7", raw=raw)
         # Existing latest=0 withdrawal must never be rewritten.
         existing = await archive.async_reconstruct_ride(
             SN, "ride-a", guard=lambda: True, repair=True
