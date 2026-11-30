@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-**2.2.23 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+**2.2.24 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -17,6 +17,14 @@
 点击回答中的地图链接，即可回放刚才选中的行程。链接对原 HA 用户有效十分钟，打开时逐车核对档案、定位与位置读取权限。只有标量读取权限时仍可比较数字。轨迹坐标留在地图端。[回放操作](history_zh.md#ride-keepsakes)
 
 问「这几趟里哪些兼顾用时和平均能耗？」。助手按地图选择时的编号列出候选，并说明多少趟的用时和 Wh/km 都有可靠记录。两项均相同的车次全部保留。结果只涵盖本次选择的车次，可跨车辆和日期。
+
+<a id="open-one-ride"></a>
+
+## 打开一趟已存行程
+
+可以问「打开上周五那趟回家的路线」。若同一天有多趟，先选车辆和出发时间。助手找到本机已存的详情后，可在回答中给出地图链接。点开即可按采样顺序回放。早期行程若只保存了两个点，地图显示起终点。
+
+链接十分钟内有效，限当前 HA 用户使用。车辆需要有已保存的位置点，用户需要有该车的定位和追踪器访问权限。在外部 MCP 客户端中，请在所连接的 HA 实例打开返回的相对路径。仅询问距离或用时，会直接读取摘要。
 
 <a id="ask-map-selection"></a>
 
@@ -139,7 +147,7 @@ response_variable: next_answer
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
 | `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `limit`、`cursor` | 按时间降序返回与日期范围重叠的一页行程。最多 31 天，默认每页 10 趟，上限 20 趟。 |
 | `compare_recorded_trips` | 初次传入 2–5 个有序 `rides`，各含 `vehicle_ref`、`query_month`、`ride_id`。追问传 `selection_ref`，可用从 1 起算的 `exclude_position` 排除一趟 | 逐趟 Wh 和 Wh/km、加权结果，以及参与计算的行程序号和里程。回放链接另行核对定位权限。 |
-| `get_trip_detail` | 车辆、`ride_id`、`query_month` | 本地已保存的详情标量。使用行程列表给出的原始标识和 `YYYYMM` 月份。 |
+| `get_trip_detail` | 车辆、`ride_id`、`query_month`，可选 `open_map` | 按行程列表给出的标识和月份读取已存读数。需要回放时可请求[地图链接](#open-one-ride)，打开已保存在本机的轨迹。 |
 | `get_sync_health` | 车辆 | 已保存的不同车次、详情及简化轨迹数量、计划进度和请求节奏。 |
 | `search_help` | `query`，可选 `language`、`include_procedures` | 有版本和出处的公开帮助，可按需附带匹配的操作清单。 |
 

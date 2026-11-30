@@ -235,6 +235,28 @@ async def async_open_ride_view(
     )
 
 
+async def async_ride_map_link(
+    hass: HomeAssistant,
+    context: Context,
+    scopes: tuple[AssistantScope, ...],
+    rows: list[dict[str, Any]],
+    *,
+    expires: float,
+) -> str | None:
+    """Issue a short-lived map link only after checking the separate track permission."""
+    try:
+        await async_check_ride_scopes(hass, context, scopes, track=True)
+    except (HomeAssistantError, AssistantError):
+        # A scalar caller may lack map access. Recheck scalar consent after the await.
+        await async_check_ride_scopes(hass, context, scopes, track=False)
+        return None
+    assert context.user_id is not None
+    token = store_ride_view(
+        hass, VIEWS, RideView(context.user_id, expires, scopes, tuple(deepcopy(rows)))
+    )
+    return f"/ninebot-archive?view={token}"
+
+
 async def async_compare_rides(
     hass: HomeAssistant,
     context: Context,
@@ -297,19 +319,7 @@ async def async_compare_rides(
         )
     assert context.user_id is not None
     deadline = monotonic() + VIEW_LIFETIME if expires is None else expires
-    link = None
-    try:
-        await async_check_ride_scopes(hass, context, selected_scopes, track=True)
-    except (HomeAssistantError, AssistantError):
-        # Scalar consent is independent of tracker access. Recheck it before disclosing results.
-        await async_check_ride_scopes(hass, context, selected_scopes, track=False)
-    else:
-        map_token = store_ride_view(
-            hass,
-            VIEWS,
-            RideView(context.user_id, deadline, selected_scopes, tuple(deepcopy(rows))),
-        )
-        link = f"/ninebot-archive?view={map_token}"
+    link = await async_ride_map_link(hass, context, selected_scopes, rows, expires=deadline)
     if selection_ref is None:
         selection_ref = store_ride_view(
             hass,

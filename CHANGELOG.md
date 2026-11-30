@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.24
+
+- Ask to replay one saved ride in Assist or an MCP client. The answer can open that exact ride on the existing Home Assistant archive map, including a ride with only its endpoints.
+- A single-ride link is created on request, belongs to the signed-in user and expires after ten minutes. The panel checks current location and vehicle access again before showing recorded points.
+
 ## 2.2.23
 
 - Check daily mileage against saved motorcycle month pages, including existing archive originals. A local reference audit recognizes both supported vehicle routes.

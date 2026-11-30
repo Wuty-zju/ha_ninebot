@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.23](CHANGELOG.md#2223) checks [the first day of a month](docs/assistant.md#daily-coverage) using observations from both sides of midnight. The archive also recognizes saved motorcycle pages when checking daily mileage.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.24](CHANGELOG.md#2224) lets you ask for one [saved ride and its map](docs/assistant.md#open-one-ride). The reply includes a ten-minute replay link when you have access.
 
 ## What you can do
 

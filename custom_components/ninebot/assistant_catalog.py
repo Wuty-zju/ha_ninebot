@@ -305,6 +305,8 @@ QUERY_SPECS = (
         "get_trip_detail",
         "Read a saved trip detail",
         "Read locally saved scalar detail using one ride_id/query_month from the trip list. "
+        "Set open_map=true when the user asks to replay or show this ride. Return the supplied "
+        "map_url as a clickable Home Assistant link when available. "
         "Never fetches missing cloud details or returns tracks or sample arrays. "
         "not_authorized means access denied, not that a trip is missing. "
         "Do not retry denied reads.",
@@ -313,10 +315,12 @@ QUERY_SPECS = (
                 **VEHICLE,
                 vol.Required("ride_id"): ride_identifier,
                 vol.Required("query_month"): query_month,
+                vol.Optional("open_map"): bool,
             }
         ),
         operation=Operation.TRIPS,
         read_only=True,
+        idempotent=False,
     ),
     ToolSpec(
         "get_sync_health",

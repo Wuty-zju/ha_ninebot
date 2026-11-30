@@ -33,8 +33,10 @@ from .assistant_policy import (
 )
 from .assistant_views import (
     METRIC_UNITS,
+    RIDE_UNITS,
     STATUS_READINGS,
     AssistantView,
+    archive_vehicle_label,
     detail_view,
     mapping,
     safe_label,
@@ -53,8 +55,10 @@ from .identity import device_sn
 from .recorded_actions import business_date
 from .ride_archive import ArchiveError, ArchiveFailure
 from .ride_comparison import (
+    VIEW_LIFETIME,
     async_check_ride_scopes,
     async_compare_rides,
+    async_ride_map_link,
     async_ride_selection,
     current_ride_selection,
 )
@@ -457,7 +461,26 @@ async def _vehicle_query(
             or ride.get("query_month") != args["query_month"]
         ):
             raise AssistantError("local_data_missing")
-        return detail_view(response), {
+        view = detail_view(response)
+        if args.get("open_map"):
+            view.data["map_url"] = None
+            if view.data["detail_saved"] is True and (view.quality["valid_points"] or 0) > 0:
+                device = dr.async_get(hass).async_get(scope.vehicle_ref)
+                label = device.name_by_user or device.name if device else None
+                row = {
+                    "device_id": scope.vehicle_ref,
+                    "vehicle_label": archive_vehicle_label(label, scope.sn, scope.entry.data),
+                    "ride_id": view.data["ride_id"],
+                    "query_month": view.data["query_month"],
+                    "start_time": view.data["started_at"],
+                    "end_time": view.data["ended_at"],
+                    "detail_saved": True,
+                    **{key: view.data[key] for key in RIDE_UNITS},
+                }
+                view.data["map_url"] = await async_ride_map_link(
+                    hass, scope.context, (scope,), [row], expires=monotonic() + VIEW_LIFETIME
+                )
+        return view, {
             "ride_id": args["ride_id"],
             "query_month": args["query_month"],
             "local_action_attempts": attempts,
