@@ -6,6 +6,7 @@ Choose a version to see what shipped. The [user guides](docs/README.md) cover se
 
 - Use the existing Get period statistics action with `period: yesterday` or `last_week` to return a compact ride receipt. It gives distance, ride count, duration and energy, with measured days for each total. An iOS Companion shortcut can show the result directly.
 - Day and week questions in Assist now read only the requested dates from the local archive. An open week ends on the date resolved for the question, even if the action runs after midnight. Month reports and Recorder imports retain their existing inputs.
+- If a query disappears during the conversation, the sample MCP client checks the current tool list and clears earlier ride data from its reply and trace.
 
 ## 2.2.40
 

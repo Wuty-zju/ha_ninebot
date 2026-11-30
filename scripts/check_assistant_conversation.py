@@ -31,8 +31,7 @@ async def check(fixture: SimpleNamespace) -> None:
     from custom_components.ninebot.assistant_api import PROMPT
     from custom_components.ninebot.assistant_catalog import QUERY_SPECS
     from custom_components.ninebot.assistant_limits import DATA_KEY
-    from custom_components.ninebot.statistics_actions import months_between, statistics_response
-    from scripts.check_assistant_followups import PERIODS
+    from scripts.check_assistant_followups import PERIODS, fixture_statistics
 
     hass = fixture.hass
     log = ChatLog(hass, "synthetic-conversation", content=[SystemContent("")])
@@ -102,13 +101,7 @@ async def check(fixture: SimpleNamespace) -> None:
         assert call.data["device_id"] == fixture.vehicle_ref
         assert call.data["refresh"] is False
         action_contexts.append(call.context)
-        return statistics_response(
-            ArchiveStatisticsView(),
-            "synthetic-vehicle",
-            months_between(call.data["start_month"], call.data["end_month"]),
-            dt_util.utcnow(),
-            call.data["include_daily"],
-        )
+        return fixture_statistics(call, ArchiveStatisticsView())
 
     with patch.object(assistant_queries, "async_authorize", side_effect=authorize):
         await turn("Which vehicle can I ask about?")

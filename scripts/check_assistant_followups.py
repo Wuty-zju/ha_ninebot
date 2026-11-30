@@ -5,12 +5,36 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 PERIODS = json.loads(
     (
         Path(__file__).resolve().parents[1] / "tests/fixtures/assistant/evaluation-fixtures.json"
     ).read_text()
 )["periods"]
+
+
+def fixture_statistics(call, store):
+    """Project synthetic observations through the same daily or monthly Action as HA."""
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.ninebot.const import BUSINESS_TIMEZONE
+    from custom_components.ninebot.statistics_actions import (
+        months_between,
+        receipt_window,
+        statistics_receipt,
+        statistics_response,
+    )
+
+    now = dt_util.utcnow()
+    daily = call.data["include_daily"]
+    if "period" in call.data:
+        window = receipt_window(
+            call.data["period"], now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+        )
+        return statistics_receipt(store, "synthetic-vehicle", window, now, daily)
+    months = months_between(call.data["start_month"], call.data["end_month"])
+    return statistics_response(store, "synthetic-vehicle", months, now, daily)
 
 
 async def check(hass, entry, co, primary, other, ask, *, model_smoke=False):
@@ -62,6 +86,7 @@ async def check(hass, entry, co, primary, other, ask, *, model_smoke=False):
                     "received_at": dt_util.utcnow().isoformat(),
                 }
                 for day, count in counts[target].items()
+                if day == call.data["period"]
             ],
         }
 
@@ -322,8 +347,8 @@ async def check_period_metrics(hass, entry, primary, other, ask, *, model_smoke=
         target = call.data["device_id"]
         reads.append(target)
         if call.data["include_daily"]:
-            assert call.data["start_month"] == call.data["end_month"] == november.strftime("%Y%m")
             daily = PERIODS["yesterday"]
+            assert call.data["period"] == daily["start_date"]
             return {
                 "days": [
                     {

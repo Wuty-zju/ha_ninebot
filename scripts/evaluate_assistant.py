@@ -131,21 +131,14 @@ def diagnostic_health(fixture_data: dict) -> dict:
 def install_statistics_action(fixture, store) -> None:
     """Route the native tool through the existing deterministic response builder."""
     from homeassistant.core import SupportsResponse
-    from homeassistant.util import dt as dt_util
 
-    from custom_components.ninebot.statistics_actions import months_between, statistics_response
+    from scripts.check_assistant_followups import fixture_statistics
 
     async def statistics(call):
         assert call.context.user_id == "synthetic-admin"
         assert call.data["device_id"] == fixture.vehicle_ref
         assert call.data["refresh"] is False
-        return statistics_response(
-            store,
-            "synthetic-vehicle",
-            months_between(call.data["start_month"], call.data["end_month"]),
-            dt_util.utcnow(),
-            call.data["include_daily"],
-        )
+        return fixture_statistics(call, store)
 
     fixture.hass.services.async_register(
         "ninebot", "get_statistics", statistics, supports_response=SupportsResponse.ONLY
