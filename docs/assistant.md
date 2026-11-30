@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.37 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.38 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -16,7 +16,7 @@ A 1.2 km ride using 90 Wh consumes less energy in total than a 2.4 km ride using
 
 Choose the map link in the answer to replay that exact selection in Home Assistant. The link lasts ten minutes and is bound to the requesting HA user. Opening it requires current archive, tracker and location access on every selected vehicle. The text comparison can work with scalar access alone. Coordinates stay in the map client. [Using the replay controls](history.md#ride-keepsakes)
 
-Ask “Which of these rides was both quick and efficient?” The comparison returns the original positions of rides unbeaten on duration and Wh/km together and counts the rides with both measurements. Equally measured rides keep their places. The selection can span vehicles and dates.
+Ask “Which of these rides was both quick and efficient?” The comparison returns the original positions of rides unbeaten on duration and Wh/km together and counts the rides with both measurements. Equal consumption rates keep every tied ride, even when the journeys have different lengths. Values that only look equal at the displayed precision retain their measured order. The selection can span vehicles and dates.
 
 If you ask how to choose a commute, **Search help** can return the comparison steps with a versioned guide citation. A question about your own rides uses **Compare selected recorded rides** with the current selection. It reports how many rides had both duration and usable Wh/km. After removing a ride, the next comparison uses the order shown in the last reply.
 

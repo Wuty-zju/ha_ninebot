@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.37 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.38 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -30,7 +30,7 @@ Choose **Include departure dates** to add each ride’s Shanghai calendar date. 
 
 In **Ride collections**, choose **Export format → Calendar with exact ride times → Prepare calendar file → Download ICS**. Open the file in a calendar app and choose its destination. On a Mac, choose **File → Import** in Calendar. To keep the events on the Mac, choose an **On My Mac** calendar. [Apple Calendar import](https://support.apple.com/guide/calendar/icl1023/mac)
 
-Each event carries its recorded start and end, distance, duration and energy. Your calendar displays the time in its own timezone. The file carries these readings and an opaque event identifier. Events are marked private and free. The browser rechecks access to the selection and reports how many events have usable intervals. Repeated references to the same ride produce one event. Conflicting times are skipped. Re-exporting from the same origin and account preserves event identifiers. Calendar applications handle repeated imports according to their own rules.
+Each event carries its recorded start and end, distance, duration and energy. Your calendar displays the time in its own timezone. The file carries these readings and an opaque event identifier. Events are marked private and free. The browser rechecks access to the selection and reports how many events have usable intervals. Repeated references to the same ride produce one event. Conflicting times are skipped. Re-exporting the same ride keeps its event identifier when the HA address, signed-in HA user, Ninebot account and vehicle identity are the same. Calendar applications handle repeated imports according to their own rules.
 
 Calendar export uses HTTPS or localhost. The existing **Ride calendar** option adds a calendar entity to the HA sidebar for continuous local browsing. The downloaded file is a snapshot of your selection. [HA calendar](https://www.home-assistant.io/integrations/calendar/)
 
@@ -47,7 +47,7 @@ Pick a vehicle and departure time, or press **Reveal ride**. **Replay this ride*
 ## Compare the last four weeks of commutes
 
 1. Open **Ninebot Ride Archive** in the HA sidebar and choose an account. Check the rides you want, expand **Ride collections**, choose **Commute routes** and select **Save selection to collection**. On a later visit, choose **Commute routes → Open collection**.
-2. The chart includes saved commutes that started today or on one of the previous 27 dates in Shanghai. Read duration in minutes from left to right and average consumption in Wh/km from bottom to top. Expand **Shortest ride** or **Lowest Wh/km** to see every ride tied for that value. Each comparison uses the rides with a measurement for that metric.
+2. The chart includes saved commutes that started today or on one of the previous 27 dates in Shanghai. Read duration in minutes from left to right and average consumption in Wh/km from bottom to top. Expand **Shortest ride** or **Lowest Wh/km** to see every ride tied for that value. Ties use the recorded measurements before display rounding. A conflicting duration leaves the ride eligible for a measured Wh/km but excludes it from the time comparison and scatter plot.
 3. Select a point to open the ride on the same map. When points overlap, choose the numbered ride by vehicle and departure time. **Rides on the chart** offers the same choices as a keyboard-accessible list. Sampled routes play in saved order. A ride with only endpoints shows its start and end. A summary without geometry still opens its statistics.
 
 Open **Time and energy together** to compare the rides with usable duration, energy and distance. A ride stays in the list when no other eligible ride is as good on both measures and better on at least one. A faster ride and a more efficient ride can both appear. Exact ties keep their original numbers. Conflicting durations are excluded from this comparison. Select any result to replay it on the map.
@@ -195,7 +195,7 @@ The panel shows 20 rides per page and keeps the five most recent pages in memory
 
 From a checkout of this preview, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
 
-The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.37/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
+The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.38/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
 
 ## Ride summaries and vehicle events
 
@@ -215,7 +215,7 @@ Diagnostic entities can appear in Recorder. Use explicit Recorder filters to exc
 
 ## Query Actions
 
-Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. [services.yaml](../custom_components/ninebot/services.yaml) is the authoritative field list.
+Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [current preview](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.38/custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|

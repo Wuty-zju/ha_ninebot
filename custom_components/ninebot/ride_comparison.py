@@ -30,31 +30,58 @@ MAX_VIEWS = 64
 METRICS = {"energy_wh": "Wh", "energy_intensity_wh_per_km": "Wh/km"}
 
 
+def _energy_rate(row: dict[str, Any]) -> Fraction | None:
+    """Compare decimal Wh per metre independently of the displayed Wh/km."""
+    distance = numeric(row.get("distance_m"))
+    energy = numeric(row.get("energy_wh"))
+    if distance is None or distance <= 0 or energy is None or energy < 0:
+        return None
+    metres = Fraction(str(distance))
+    digits = row.get("precision", {}).get("mileages")
+    if type(digits) is int and 0 <= digits <= 12:
+        # Undo only the binary tail introduced by the archive's km-to-m conversion.
+        km = round(distance / 1000, digits)
+        if isclose(km * 1000, distance, rel_tol=1e-15):
+            metres = Fraction(str(km)) * 1000
+    return Fraction(str(energy)) / metres
+
+
+def lowest_ride_positions(rows: list[dict[str, Any]]) -> dict[str, list[int]]:
+    """All positions tied for the minimum, if every selected ride has the metric."""
+    measurements: dict[str, list[int | float | Fraction | None]] = {
+        "energy_wh": [numeric(row.get("energy_wh")) for row in rows],
+        "energy_intensity_wh_per_km": [
+            _energy_rate(row)
+            if numeric(row.get("energy_intensity_wh_per_km")) is not None
+            else None
+            for row in rows
+        ],
+    }
+    lowest: dict[str, list[int]] = {}
+    for key, values in measurements.items():
+        known = [(position, value) for position, value in enumerate(values, 1) if value is not None]
+        if not known or len(known) != len(rows):
+            lowest[key] = []
+            continue
+        minimum = min(value for _, value in known)
+        lowest[key] = [position for position, value in known if value == minimum]
+    return lowest
+
+
 def commute_tradeoffs(rows: list[dict[str, Any]]) -> dict[str, list[int]]:
     """Compare at most five selected rides in their displayed order, before rounding."""
     measured = {}
     for position, row in enumerate(rows, 1):
         duration = numeric(row.get("duration_s"))
-        distance = numeric(row.get("distance_m"))
-        energy = numeric(row.get("energy_wh"))
+        rate = _energy_rate(row)
         if (
             duration is None
             or duration < 0
-            or distance is None
-            or distance <= 0
-            or energy is None
-            or energy < 0
+            or rate is None
             or "duration_time_difference" in row.get("warnings", ())
         ):
             continue
-        metres = Fraction(str(distance))
-        digits = row.get("precision", {}).get("mileages")
-        if type(digits) is int and 0 <= digits <= 12:
-            # Undo only the binary tail introduced by the archive's km-to-m conversion.
-            km = round(distance / 1000, digits)
-            if isclose(km * 1000, distance, rel_tol=1e-15):
-                metres = Fraction(str(km)) * 1000
-        measured[position] = (duration, Fraction(str(energy)) / metres)
+        measured[position] = (duration, rate)
     choices = [
         position
         for position, (duration, rate) in measured.items()
@@ -309,14 +336,6 @@ async def async_compare_rides(
         "energy_intensity_wh_per_km"
     ]
     intensity = paired_intensity if len(paired) == total else None
-    lowest = {}
-    for key, count in counts.items():
-        minimum = min(row[key] for row in rows) if count == total else None
-        lowest[key] = (
-            [i for i, row in enumerate(rows, 1) if row[key] == minimum]
-            if minimum is not None
-            else []
-        )
     assert context.user_id is not None
     deadline = monotonic() + VIEW_LIFETIME if expires is None else expires
     link = await async_ride_map_link(hass, context, selected_scopes, rows, expires=deadline)
@@ -332,7 +351,7 @@ async def async_compare_rides(
         data={
             "rides": rows,
             "units": METRICS,
-            "lowest_ride_positions": lowest,
+            "lowest_ride_positions": lowest_ride_positions(rows),
             "time_energy_tradeoffs": commute_tradeoffs(rows),
             "combined": {"energy_wh": energy, "energy_intensity_wh_per_km": intensity},
             "known_subset": {

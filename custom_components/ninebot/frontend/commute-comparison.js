@@ -1,4 +1,4 @@
-import { commuteTradeoffs, rideInsights } from './history-selection.js';
+import { commuteTradeoffs, compareRates, rideEnergyRate, rideInsights } from './history-selection.js';
 import { onRouteTap } from './route-map.js';
 import { businessDates, recentDates } from './trip-browser.js';
 import { formatRideDuration, formatRideInterval } from './trip-format.js';
@@ -11,7 +11,7 @@ const COPY = {
     choices: 'Choose a ride at this point', all: 'Rides on the chart',
     shortest: 'Shortest ride', lowest: 'Lowest Wh/km',
     tradeoffs: 'Time and energy together', tradeoffHint: 'Among {known} of {total} rides with usable measurements, these have no alternative that improves one measure and matches or improves the other.',
-    missing: 'Energy not recorded', other: 'Missing duration or usable distance',
+    missing: 'Energy not recorded', other: 'Missing reliable duration or usable distance',
     undated: 'Saved rides without a start date: {n}', overlap: '{n} rides at this point',
   },
   'zh-Hans': {
@@ -21,7 +21,7 @@ const COPY = {
     choices: '选择此处的行程', all: '图中行程',
     shortest: '用时最短', lowest: '平均能耗最低',
     tradeoffs: '兼顾用时和能耗', tradeoffHint: '共 {total} 趟，其中 {known} 趟可比较。对每一条入选行程，其他车次若想更快或更省电，都要在另一项上作出取舍。',
-    missing: '缺少耗电量的行程', other: '缺少时长或有效里程的行程',
+    missing: '缺少耗电量的行程', other: '缺少可靠时长或有效里程的行程',
     undated: '另有 {n} 趟收藏缺少出发日期', overlap: '此处有 {n} 趟行程',
   },
 };
@@ -76,10 +76,12 @@ export function showCommutes(root, rides, locale, replay) {
     const { ride } = row;
     const stats = rideInsights([ride]);
     row.n = i + 1;
-    row.minutes = stats.duration.value === null ? null : stats.duration.value / 60;
+    const duration = ride.warnings?.includes('duration_time_difference') ? null : stats.duration.value;
+    row.minutes = duration === null ? null : duration / 60;
+    row.rate = rideEnergyRate(ride);
     row.intensity = stats.energy_intensity.value;
     row.label = [`#${row.n} · ${ride.vehicle_label}`, formatRideInterval(ride.start_time, ride.end_time, locale),
-      formatRideDuration(stats.duration.value, null, locale),
+      formatRideDuration(duration, null, locale),
       row.intensity === null ? null : `${number.format(row.intensity)} Wh/km`].filter(Boolean).join(' · ');
     if (stats.energy.value === null) missing.push(row);
     else if (row.minutes === null || row.intensity === null) other.push(row);
@@ -95,10 +97,11 @@ export function showCommutes(root, rides, locale, replay) {
   for (const [key, label] of [['minutes', copy.shortest], ['intensity', copy.lowest]]) {
     const known = rows.filter(row => row[key] !== null);
     if (!known.length) continue;
-    const best = Math.min(...known.map(row => row[key]));
-    const display = key === 'minutes' ? formatRideDuration(best * 60, null, locale) : `${number.format(best)} Wh/km`;
+    const compare = key === 'minutes' ? (a, b) => a.minutes - b.minutes : (a, b) => compareRates(a.rate, b.rate);
+    const best = known.reduce((a, b) => compare(a, b) <= 0 ? a : b);
+    const display = key === 'minutes' ? formatRideDuration(best.minutes * 60, null, locale) : `${number.format(best.intensity)} Wh/km`;
     const detail = node('details', undefined, 'commute-list');
-    detail.append(node('summary', label + ' · ' + display), ...known.filter(row => row[key] === best).map(rideButton));
+    detail.append(node('summary', label + ' · ' + display), ...known.filter(row => compare(row, best) === 0).map(rideButton));
     highlights.append(detail);
   }
   if (highlights.childElementCount) root.append(highlights);
@@ -127,7 +130,7 @@ export function showCommutes(root, rides, locale, replay) {
     root.append(choices);
     const groups = new Map();
     for (const row of points) {
-      const position = `${row.minutes}/${row.intensity}`;
+      const position = `${row.minutes}/${row.rate.energy}/${row.rate.distance}`;
       if (!groups.has(position)) groups.set(position, []);
       groups.get(position).push(row);
     }

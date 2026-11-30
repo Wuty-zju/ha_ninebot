@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.37](CHANGELOG.md#2237) can [open one day from a weekly report on the map](docs/assistant.md#day-map), including rides that ended at midnight.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.38](CHANGELOG.md#2238) keeps [all genuinely tied commutes](docs/history.md#commute-scatter) together in the chart and in Assistant comparisons.
 
 ## What you can do
 

@@ -987,6 +987,29 @@ def test_commute_time_and_energy_shared_with_map():
     assert ride_comparison.commute_tradeoffs(case["rides"]) == case["expected"]
 
 
+def test_lowest_energy_positions_use_all_sources_and_keep_real_ties():
+    def row(metres, wh):
+        return {
+            "distance_m": metres,
+            "energy_wh": wh,
+            "energy_intensity_wh_per_km": wh / (metres / 1000) if wh is not None else None,
+        }
+
+    tied = [row(425, 10.2), row(1275, 30.6), row(1000, 24.001)]
+    assert ride_comparison.lowest_ride_positions(tied) == {
+        "energy_wh": [1],
+        "energy_intensity_wh_per_km": [1, 2],
+    }
+    assert ride_comparison.lowest_ride_positions([*tied, row(800, None)]) == {
+        "energy_wh": [],
+        "energy_intensity_wh_per_km": [],
+    }
+    assert ride_comparison.lowest_ride_positions([row(425, 0), row(1275, 0)]) == {
+        "energy_wh": [1, 2],
+        "energy_intensity_wh_per_km": [1, 2],
+    }
+
+
 async def test_unmeasured_commutes_cannot_recommend_a_winner(hass, assistant):
     selections, payload = await compare_sample(
         hass, assistant, first_energy=None, energy=None, coordinates=False
