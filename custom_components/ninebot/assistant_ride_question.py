@@ -8,9 +8,9 @@ from .compat import validation as vol
 
 RIDE_QUESTION_HINT = (
     "This follow-up is unclear or unsupported. Ask about the selected rides' energy, "
-    "the rides with recorded energy, "
+    "time and energy together, the rides with recorded energy, "
     "or exclude one ride by number (for example, 'without the second ride'). "
-    "暂时无法判断这条追问。可以问选中行程的能耗、只看有耗电记录的行程，"
+    "暂时无法判断这条追问。可以问哪些行程兼顾用时和能耗、只看有耗电记录的行程，"
     "或按序号排除一趟（例如“去掉第二趟呢”）。"
 )
 EN_POSITIONS = {
@@ -53,6 +53,8 @@ EN_QUESTION = re.compile(
     rf"|compare (?:these|the selected|all(?: the)?) {EN_RIDES}"
     rf"|how much energy (?:did|do) (?:these|the selected|all(?: the)?) {EN_RIDES} use"
     rf"|which (?:ride|trip) (?:used the least energy|(?:was|is) (?:the )?most efficient)"
+    rf"|which (?:of these |of the selected )?{EN_RIDES} (?:was|were|is|are) "
+    rf"(?:both )?(?:quick|fast) and (?:energy[- ]?)?efficient"
     rf"|(?:(?:only )?(?:look at|compare|use|show|count|include) |what about )?"
     rf"(?:only )?(?:the )?{EN_RIDES} with (?:known|recorded|measured|available) "
     rf"energy(?: use| usage| data| consumption)?(?: only)?"
@@ -69,6 +71,8 @@ ZH_QUESTION = re.compile(
     rf"(?:行程|骑行)?的?(?:{ZH_ENERGY})(?:是?多少|怎么[样比]|如何)?"
     rf"|(?:比较|对比)(?:这些行程|这些骑行|这几趟|所选行程)"
     rf"|哪(?:一)?(?:趟|次|个行程)(?:最省电|(?:耗电量?|能耗|电耗)(?:最低|最少))"
+    rf"|(?:这几趟里|所选行程中)?(?:哪些|哪几趟)(?:行程)?"
+    rf"(?:兼顾用时(?:和|与)(?:平均)?能耗|既(?:快|省时)又省电)"
     rf"|只(?:看(?:一下)?|比较|对比|算|统计|计入)(?:一下)?(?:有|已有|已知|记录了)"
     rf"(?:耗电量?|用电量?|能耗|电耗)(?:数据|记录)?(?:的?(?:行程|骑行|几趟)|的)?"
     rf")(?:呢|吧|吗)?"
