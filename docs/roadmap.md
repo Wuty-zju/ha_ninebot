@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.19 preview** | Ask about the selected map routes, exclude a numbered ride and compare energy over the known distance. [Map questions](assistant.md#ask-map-selection) · [Ride archive](history.md#ride-keepsakes) |
+| **v2.2.20 preview** | Compare the last four weeks of saved commutes by time and Wh/km. Pick a numbered ride, including overlapping points, to replay it on the archive map. [Commute comparison](history.md#commute-scatter) · [Map questions](assistant.md#ask-map-selection) |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.19 预览版**支持在地图上对当前行程提问，按序号排除一趟后重新计算。[地图提问](assistant_zh.md#ask-map-selection)
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.20 预览版**可比较最近四周的通勤收藏，查看用时最短和每公里能耗最低的车次。[通勤收藏](history_zh.md#commute-scatter) · [地图提问](assistant_zh.md#ask-map-selection)
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

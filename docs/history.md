@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.19 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.20 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -15,6 +15,16 @@ Use the bundled dashboard card to replay and compare saved rides, or use native 
 - **Receive a ride receipt.** [Import the Companion automation blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.18%2Fblueprints%2Fautomation%2Fninebot%2Fride_receipt.yaml), select the vehicle’s Ninebot ride event entity and enter your phone’s `notify.mobile_app_…` action. One fresh completion sends distance, duration and available Wh. Tap the notification to open that ride. A timely correction uses the same notification tag; on platforms that support notification replacement it updates the existing receipt. Late history and startup catch-up do not send new arrival alerts.
 - **Make a monthly postcard.** From the HA sidebar, open **Ninebot Ride Archive**, choose an account and manually select the rides. Save them to **Weekend routes** or **Commute routes** on this browser. Choose the month and create the PNG. Only distance, duration and energy appear by default. Select the route sketch separately to include up to five saved shapes. Open and export check access again. This month's totals cover the selected rides with coverage shown for missing data.
 - **Compare a phone GPX locally.** In the [standalone example](#standalone-replay), choose a GPX file to add a separate dashed overlay. The browser reads the file locally and keeps it out of totals and postcard exports.
+
+<a id="commute-scatter"></a>
+
+## Compare the last four weeks of commutes
+
+1. Open **Ninebot Ride Archive** in the HA sidebar and choose an account. Check the rides you want, expand **Ride collections**, choose **Commute routes** and select **Save selection to collection**. On a later visit, choose **Commute routes → Open collection**.
+2. The chart includes saved commutes that started today or on one of the previous 27 dates in Shanghai. Read duration in minutes from left to right and average consumption in Wh/km from bottom to top. Expand **Shortest ride** or **Lowest Wh/km** to see every ride tied for that value. Each comparison uses the rides with a measurement for that metric.
+3. Select a point to open the ride on the same map. When points overlap, choose the numbered ride by vehicle and departure time. **Rides on the chart** offers the same choices as a keyboard-accessible list. Sampled routes play in saved order. A ride with only endpoints shows its start and end. A summary without geometry still opens its statistics.
+
+Wh/km uses the ride's recorded Wh divided by its distance in kilometres. A recorded zero Wh counts when distance is positive. **Energy not recorded** lists rides with missing Wh, which can still qualify for shortest time. Another list identifies missing duration or unusable distance. The coverage line counts readable, dated favourites in this collection. Opening the collection reads local summaries. Selecting a ride rechecks access and loads its saved geometry as needed.
 
 ## Choose the right view
 
@@ -147,7 +157,7 @@ Place native calendar or statistics cards next to the replay card for longer-ter
 
 Open **Ninebot Ride Archive** in the Home Assistant sidebar, or go to `/ninebot-archive` on your Home Assistant server. Select a Ninebot account, choose vehicles and dates, then select **Show rides**. Dates follow Asia/Shanghai. Select a ride to replay its saved points. Select additional rides to compare totals. A missing detail stays available for separate synchronization through the integration’s history controls.
 
-The panel reads local archive pages and saved details through your signed-in Home Assistant session. The account must have **Show vehicle location** enabled. Restricted users need read access to the vehicle’s calendar and tracker. Switching accounts or losing the connection clears the current selection, routes and totals. When Home Assistant reports access withdrawal, the panel clears the view and discards pending results. An active track subscription also rechecks permissions in memory every ten seconds. The panel draws saved coordinates on a local grid without contacting a tile provider.
+The panel reads local archive pages and saved details through your signed-in Home Assistant session. The account must have **Show vehicle location** enabled. Restricted users need read access to the vehicle’s calendar and tracker. Switching accounts or losing the connection clears the current selection, routes and totals. When Home Assistant reports access withdrawal, the panel clears the view and discards pending results. An active track subscription also rechecks permissions in memory every ten seconds. The panel uses Home Assistant’s map when Map Tiles is available. The configured map service supplies the basemap. Ride geometry is drawn in the browser. The bundled local grid is available on older frontends and when Map Tiles is unavailable.
 
 The panel shows 20 rides per page and keeps the five most recent pages in memory. Returning to a cached page reuses its list. When the panel goes into the background, it clears the map and pauses playback. On return, it checks the current account and location permissions. If the archive version still matches, it restores the page and rereads the selected ride’s geometry locally before displaying it. A changed archive restarts paging. With access withdrawn, the route and statistics stay cleared.
 

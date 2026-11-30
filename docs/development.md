@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Architecture](architecture.md) · [Contributing](../CONTRIBUTING.md)
 
-This guide covers **v2.2.19 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/development.md).
+This guide covers **v2.2.20 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/development.md).
 
 For frontend work, the [archive panel](history.md#local-archive-replay) and [synthetic replay example](history.md#standalone-replay) share the card’s selection and playback logic. Reuse the same two synthetic rides when checking account changes, late reads and revoked GPS permissions. The [statistics receipt contract](assistant.md#compound-statistics) describes multi-field follow-ups.
 
@@ -96,6 +96,8 @@ Update the owning scope in `.github/ci.json` when adding a source/test boundary.
 
 
 ## Map and archive browser development
+
+The sidebar collection passes authorized summaries to `commute-comparison.js`. It uses the archive’s Shanghai date window and `rideInsights` for per-ride measurements. A choice returns to the existing replay view with its device, source month and ride ID. The focused browser case is `tests/browser/commute-comparison.mjs`.
 
 Start in `frontend/history-selection.js`, `trip-card-view.js` and `route-map.js`. Use the actual dashboard entry point with the bundled card and the same synthetic two-device set on the native map and fallback. Verify keyboard focus, overlapping touch markers, narrow layout, empty/endpoint-only tracks and light/dark contrast. Keep physical screen-reader speech verification distinct from DOM semantics.
 
