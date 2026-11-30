@@ -1273,6 +1273,9 @@
         "sort": {
           "name": "排序",
           "description": "asc：最早优先；desc：最新优先。继续分页时保持相同方向。"
+        },
+        "departures_only": {
+          "name": "仅显示所选日期内出发的行程"
         }
       }
     },

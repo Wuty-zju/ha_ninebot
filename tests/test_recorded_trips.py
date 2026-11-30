@@ -135,12 +135,41 @@ async def test_frozen_as_of_and_conflicting_time_skip_are_not_invented(archive):
         SN, sample(ids=("future",), start=NOW), NOW + timedelta(seconds=1)
     )
     assert not (await page(archive, limit=10)).records
+
     bad = replace(sample(ids=("bad",)).rides[0], issues=("conflicting_time_representations",))
     await archive.async_record_month(
         SN, replace(sample(ids=("bad",)), rides=(bad,)), NOW + timedelta(seconds=2)
     )
     result = await page(archive)
     assert result.skipped_conflicting_times == 1 and not result.records
+
+
+async def test_departure_page_excludes_overnight_arrivals_and_binds_the_filter(archive):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)  # October 6 in Shanghai
+    ids = ("overnight", "at-midnight", "later", "next-day")
+    starts = (-180, 0, 3600, 86400)
+    month = sample(ids=ids)
+    rides = tuple(
+        replace(
+            ride,
+            started_at=midnight + timedelta(seconds=offset),
+            ended_at=midnight + timedelta(seconds=offset + 600),
+        )
+        for ride, offset in zip(month.rides, starts, strict=True)
+    )
+    await archive.async_record_month(SN, replace(month, rides=rides), NOW)
+    bounds = (SN, midnight, midnight + timedelta(days=1), NOW)
+    overlap = await archive.async_recorded_page(*bounds)
+    assert [row.ride.ride_id for row in overlap.records] == list(ids[:3])
+    first = await archive.async_recorded_page(*bounds, limit=1, departures_only=True)
+    assert first.records[0].ride.ride_id == "at-midnight" and first.next_cursor
+    with pytest.raises(ArchiveError) as mismatch:
+        await archive.async_recorded_page(*bounds, cursor=first.next_cursor)
+    assert mismatch.value.kind is ArchiveFailure.CURSOR
+    second = await archive.async_recorded_page(
+        *bounds, cursor=first.next_cursor, departures_only=True
+    )
+    assert [row.ride.ride_id for row in second.records] == ["later"]
 
 
 @pytest.mark.parametrize("budget,value", [("MAX_TIMELINE_RIDES", 1), ("MAX_TIMELINE_BYTES", 1)])

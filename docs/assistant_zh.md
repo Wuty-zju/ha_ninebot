@@ -163,7 +163,7 @@ response_variable: next_answer
 | `get_vehicle_status` | 车辆，可选 `metric` 和 `pack_index` | 读取一项车况、[电池包读数](#battery-pack-readings)或整车概览。 |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
-| `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `limit`、`cursor` | 按时间降序返回与日期范围重叠的一页行程。最多 31 天，默认每页 10 趟，上限 20 趟。 |
+| `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `sort`、`departures_only`、`limit`、`cursor` | 最多 31 天，默认每页 10 趟、上限 20 趟。默认按出发时间从近到远，包含午夜前已经出发的跨日行程。问这段日期内最早从本地查到的出发车次时，使用 `sort: asc`、`departures_only: true`、`limit: 1`。 |
 | `compare_recorded_trips` | 初次传入 2–5 个有序 `rides`，各含 `vehicle_ref`、`query_month`、`ride_id`。追问传 `selection_ref`，可用从 1 起算的 `exclude_position` 排除一趟 | 逐趟 Wh 和 Wh/km、加权结果，以及参与计算的行程序号和里程。回放链接另行核对定位权限。 |
 | `get_trip_detail` | 车辆、`ride_id`、`query_month`，可选 `open_map` | 按行程列表给出的标识和月份读取已存读数。需要回放时可请求[地图链接](#open-one-ride)，打开已保存在本机的轨迹。 |
 | `get_sync_health` | 车辆 | 已保存的不同车次、详情及简化轨迹数量、计划进度和请求节奏。 |

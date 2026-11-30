@@ -209,7 +209,7 @@ Use Developer Tools → Actions or a response-capable automation/script. Identif
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|
-| `ninebot.get_recorded_trips` | Date-scoped local pages, `limit` 1–100, optional `sort: desc` | No cloud; returns scalars, receipts, precision, provenance, coverage and `detail_saved`. |
+| `ninebot.get_recorded_trips` | Date-scoped pages, `limit` 1–100, earliest departure first. Set `sort: desc` for newest first. With `departures_only: true`, the ride must start in the range. | No cloud; returns scalars, receipts, precision, provenance, coverage and `detail_saved`. |
 | `ninebot.get_trips` | One month's rides; page/limit and optional details | Local-first; explicit refresh or missing data can query cloud. Returned rows do not prove full pagination. |
 | `ninebot.get_trip_detail` | Ride ID plus verified query month; optional point chunks | Local-first by default; `local_only: true` guarantees no cloud fallback. |
 | `ninebot.get_history` | Bounded month-range continuation | Can fill missing months; not the same as a local date page. |
@@ -255,6 +255,8 @@ Restricted HA readers need read access to the vehicle's Ninebot calendar and, fo
 With history-detail synchronization off, enabled daily sensors can still fill a capped current-month list one page per account update. This uses the shared hourly budget, ownership/pause checks and bounded retries, and stores normalized list facts only. Full-history discovery and detail/track downloads remain off. Complete local indexes are reused; missing or conflicting metrics remain explicitly unknown rather than being replaced with zero.
 
 ## Coverage and statistics
+
+For the first locally recorded departure in a period, choose ascending order, enable **Only rides that started in the date range**, and request one row. The ordinary overlap view also includes rides already underway at the start of the first day. Both views use Shanghai dates, report missing months and retain the same filters when paging.
 
 Cloud monthly totals, the latest returned list, accumulated local rides, saved details, geometric quality and integrity checks are **separate evidence scopes**. Stored list completeness or a zero missing-month count never proves the upstream's entire history. `upstream_history_complete` remains unverified.
 

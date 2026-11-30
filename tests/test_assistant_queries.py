@@ -1399,6 +1399,27 @@ async def test_recorded_pages_are_local_bounded_and_cursor_replay_is_explicit(
     assert error and replay["error"]["code"] == "retry_later"
     assert next(spec for spec in SPECS if spec.key == "get_recorded_trips").idempotent is False
 
+    earliest, error = await query(
+        hass,
+        assistant,
+        "get_recorded_trips",
+        start_date="2026-10-06",
+        end_date="2026-10-06",
+        sort="asc",
+        departures_only=True,
+        limit=1,
+    )
+    assert not error and earliest["data"]["rides"][0]["ride_id"] == "ride-0"
+    assert earliest["evidence"]["sort"] == "asc"
+    assert earliest["evidence"]["date_basis"] == "departure"
+    row = {"tool": "ninebot__get_recorded_trips", "result": earliest, "error": False}
+    assert (
+        "started in the date range, earliest departure first"
+        in render_evidence_answer([row])["text"]
+    )
+    earliest["evidence"]["date_basis"] = "overlap"
+    assert render_evidence_answer([row]) is None
+
 
 async def test_recorded_empty_page_preserves_known_month_observation(hass, assistant, freezer):
     later = NOW + timedelta(days=1)

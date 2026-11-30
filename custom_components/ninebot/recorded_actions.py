@@ -44,6 +44,7 @@ RECORDED_SCHEMA = vol.Schema(
         vol.Optional("limit", default=20): partial(bounded_integer, maximum=100),
         vol.Optional("cursor"): cursor_value,
         vol.Optional("sort", default="asc"): vol.In(("asc", "desc")),
+        vol.Optional("departures_only", default=False): bool,
     }
 )
 
@@ -51,6 +52,7 @@ RECORDED_SCHEMA = vol.Schema(
 async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     # Internal callers may bypass the registered service schema defaults.
     sort = call.data.get("sort", "asc")
+    departures_only = call.data.get("departures_only", False)
     entry, sn = resolve_vehicle(hass, call.data["device_id"], require_live=False)
     co = entry.runtime_data.coordinator
     generation, ownership = co._generation, co._ownership.get(sn, 0)
@@ -76,7 +78,14 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             raise validation_error("history_cursor")
     try:
         page = await statistics.archive.async_recorded_page(
-            sn, start, end, now, limit=call.data["limit"], cursor=cursor, sort=sort
+            sn,
+            start,
+            end,
+            now,
+            limit=call.data["limit"],
+            cursor=cursor,
+            sort=sort,
+            departures_only=departures_only,
         )
     except ValueError:
         raise validation_error("recorded_range") from None
@@ -109,6 +118,7 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
         "schema_version": 1,
         "source_mode": "ride_archive",
         "sort": sort,
+        "date_basis": "departure" if departures_only else "overlap",
         "revision": page.revision,
         "selection_version": page.selection_version,
         "revision_scope": "vehicle_catalog_v1" if page.selection_version else "account",
