@@ -161,7 +161,10 @@ def _battery_packs(payload: dict[str, Any]) -> str:
             if count is None and not rows
             else ""
         )
-    if type(count) is not int or count < 0:
+    observed = _observation(group.get("received_at"))
+    if count is None and not rows:
+        return f"Battery report ({state}), observed at {observed}. No pack list was reported."
+    if type(count) is not int or count < 0 or observed == "unrecorded":
         return ""
     selected = _object(payload.get("query")).get("pack_index")
     if selected is not None and (type(selected) is not int or selected < 1):
@@ -173,9 +176,7 @@ def _battery_packs(payload: dict[str, Any]) -> str:
     )
     if [_object(row).get("index") for row in rows] != indices:
         return ""
-    lines = [
-        f"Battery report ({state}), observed at {_observation(group.get('received_at'))}. Packs reported: {count}."
-    ]
+    lines = [f"Battery report ({state}), observed at {observed}. Packs reported: {count}."]
     for row in rows:
         readings = []
         for key, label in (("voltage_v", "voltage"), ("temperature_c", "temperature")):

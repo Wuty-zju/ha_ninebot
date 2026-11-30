@@ -366,7 +366,7 @@ SENSORS = (
         key="returned_pack_count",
         group="battery",
         suggested_display_precision=0,
-        value=lambda s: len(s.battery.batteries),
+        value=lambda s: s.battery.returned_pack_count,
         attributes=lambda s: {"reported_pack_count": s.battery.observations.get("battery_count")},
     ),
     Description(

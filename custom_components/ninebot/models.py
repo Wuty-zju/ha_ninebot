@@ -67,6 +67,12 @@ class BatteryInfo:
     emergency_soc: int | None = None
     battery_type: str | None = None
     precision: tuple[tuple[str, int], ...] = ()
+    pack_list_reported: bool = False
+
+    @property
+    def returned_pack_count(self) -> int | None:
+        """Only an explicit pack list can establish that zero rows were returned."""
+        return len(self.batteries) if self.pack_list_reported or self.batteries else None
 
 
 @dataclass(frozen=True)

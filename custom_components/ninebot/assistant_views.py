@@ -199,7 +199,7 @@ def status_view(
                 "packs": _pack_rows(packs, pack_index or 1, 1 if pack_index else PACK_WINDOW)
                 if observed
                 else [],
-                "cached_pack_count": len(packs) if observed else None,
+                "cached_pack_count": battery.returned_pack_count if observed else None,
                 "units": PACK_UNITS.copy(),
             },
             quality={"groups": groups},
@@ -226,7 +226,9 @@ def status_view(
                 **{key: unit for key, (_, unit, _) in STATUS_READINGS.items() if unit},
                 **PACK_UNITS,
             },
-            "cached_pack_count": len(battery.batteries),
+            "cached_pack_count": battery.returned_pack_count
+            if groups["battery"]["received_at"] is not None
+            else None,
             "packs": _pack_rows(battery.batteries, 1, PACK_WINDOW),
             "more_packs_available": len(battery.batteries) > PACK_WINDOW,
         },

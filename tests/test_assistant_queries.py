@@ -18,7 +18,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import llm
 
 from custom_components.ninebot import ride_comparison
-from custom_components.ninebot.adapters import status, travel
+from custom_components.ninebot.adapters import batteries, status, travel
 from custom_components.ninebot.assistant_ask import EvidenceTurn
 from custom_components.ninebot.assistant_catalog import QUERY_SPECS as SPECS
 from custom_components.ninebot.assistant_catalog import parameter_schema
@@ -463,6 +463,68 @@ async def test_cached_status_keeps_zero_false_stale_and_excludes_private_fields(
         )
         narrowed["data"]["units"][metric] = "unreviewed"
         assert render_evidence_answer([receipt]) is None
+
+
+async def test_pack_reading_uses_report_order_and_separate_cycle_support(hass, assistant):
+    snapshot = assistant.co.data[SN]
+    rows = [
+        {
+            "sn": "private-one",
+            "bms_volt": 72,
+            "bat_temp": 0,
+            "bms_cycle": 0,
+            "have_bms_cycle_support": True,
+        },
+        {"bms_cycle": 88, "have_bms_cycle_support": False},
+        {"bat_temp": -2},
+        {"have_bms_cycle_support": True},
+        {"bms_volt": 71.4},
+    ]
+    assistant.co.data[SN] = replace(snapshot, battery=batteries({"battery_list": rows}))
+
+    async def read(**args):
+        result, error = await query(
+            hass, assistant, "get_vehicle_status", metric="battery_packs", **args
+        )
+        assert not error
+        answer = render_evidence_answer(
+            [{"tool": "ninebot__get_vehicle_status", "error": False, "result": result}]
+        )
+        return result, answer["text"]
+
+    first, text = await read()
+    assert [row["index"] for row in first["data"]["packs"]] == [1, 2, 3, 4]
+    assert (
+        set(first["quality"]["groups"]) == {"battery"} and first["data"]["cached_pack_count"] == 5
+    )
+    assert first["data"]["packs"][0]["temperature_c"] == 0
+    assert "cycles 0" in text and "cycle counting unsupported" in text
+    assert "cycle support unknown" in text and "cycle counting supported, count unknown" in text
+    assert "private-one" not in json.dumps(first)
+    with patch.object(assistant.co, "fresh", return_value=False):
+        fifth, text = await read(pack_index=5)
+    assert fifth["query"]["pack_index"] == 5 and len(fifth["data"]["packs"]) == 1
+    assert "71.4 V" in text and "stale" in text and NOW.isoformat() in text
+    assert "does not appear" in (await read(pack_index=6))[1]
+    invalid, error = await query(
+        hass, assistant, "get_vehicle_status", metric="charging", pack_index=1
+    )
+    assert error and invalid["error"]["code"] == "invalid_arguments"
+    for body, count, expected in (
+        ({}, None, "No pack list was reported"),
+        ({"battery_list": None}, None, "No pack list was reported"),
+        ({"battery_list": []}, 0, "Packs reported: 0"),
+    ):
+        assistant.co.data[SN] = replace(snapshot, battery=batteries(body))
+        result, text = await read()
+        assert result["data"]["cached_pack_count"] == count and expected in text
+    assistant.co.data[SN] = replace(
+        snapshot, battery_freshness=replace(snapshot.battery_freshness, succeeded_at=None)
+    )
+    with patch.object(assistant.co, "fresh", return_value=False):
+        missing, text = await read()
+    assert missing["data"]["cached_pack_count"] is None and missing["data"]["packs"] == []
+    assert "No battery report has been observed" in text
 
 
 async def test_cached_status_preserves_reviewed_failure_scope_without_logs_or_raw(hass, assistant):
