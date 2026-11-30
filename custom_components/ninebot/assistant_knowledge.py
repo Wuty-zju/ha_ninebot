@@ -95,7 +95,7 @@ def validate_catalog(catalog: Any) -> dict[str, Any]:
             or type(catalog["schema_version"]) is not int
             or catalog["schema_version"] != 2
             or not isinstance(catalog["entries"], list)
-            or not 1 <= len(catalog["entries"]) <= 32
+            or not 1 <= len(catalog["entries"]) <= 64
         ):
             raise ValueError
         release_tuple(catalog["corpus_version"])
