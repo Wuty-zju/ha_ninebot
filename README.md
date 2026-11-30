@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.20](CHANGELOG.md#2220) compares four weeks of [saved commutes](docs/history.md#commute-scatter) by duration and energy per kilometre. Select a ride to replay it on the archive map. [Ask about selected rides](docs/assistant.md#ask-map-selection)
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.21](CHANGELOG.md#2221) can [check whether yesterday’s rides are accounted for](docs/assistant.md#daily-coverage), including repeated or missing archive pages. [Compare saved commutes on the map](docs/history.md#commute-scatter).
 
 ## What you can do
 

@@ -32,6 +32,8 @@ PROMPT = (
     "Ask for an authorized selection instead of reading another vehicle. "
     "For a specified past period, query statistics directly; current status cannot establish "
     "past trips. "
+    "For a day's ride coverage, call explain_statistics with metric=ride_coverage, "
+    "that day and the user's language. A monthly page gap alone cannot locate a missing ride. "
     "For one current reading pass its metric to get_vehicle_status. "
     "To investigate a specific unknown statistic, use explain_statistics with the selected "
     "vehicle, period and metric. A statistics grant also permits this check. Use get_statistics "

@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import sqlite3
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from threading import Event
 
 import pytest
@@ -141,6 +141,69 @@ async def test_incomplete_pages_leave_explicit_gap_and_continue_other_months(
     if ids == ("ride-two",):
         selected = await store.async_statistics_months(SN, ("202610",))
         assert {ride.ride_id for ride in selected[0].statistics_rides} == {"ride-one", "ride-two"}
+
+
+@pytest.mark.parametrize(
+    ("second", "pages", "verdict"),
+    [
+        (("b",), "complete", "matched"),
+        (("a",), "repeated_page", "partial"),
+        ((), "missing_pages", "partial"),
+    ],
+)
+async def test_day_mileage_uses_page_receipts_and_distinct_ride_ids(store, second, pages, verdict):
+    day = date(2026, 10, 13)
+
+    def sample(ids, observed):
+        end = int((NOW - timedelta(days=1)).timestamp())
+        return record(
+            total=2,
+            received_at=observed,
+            total_mileages="2.40",
+            detail=["0.0"] * 12 + ["2.40"] + ["0.0"] * 18,
+            list=[
+                {
+                    "travel_id": identity,
+                    "end_time": end,
+                    "mileages": "1.20",
+                    "day_total_mileage": "2.40",
+                }
+                for identity in ids
+            ],
+        )
+
+    first = await store.async_accept_history_page(
+        SN, initial(), sample(("a",), NOW), guard=lambda: True
+    )
+    later = NOW + timedelta(seconds=1)
+    await store.async_accept_history_page(SN, first.root, sample(second, later), guard=lambda: True)
+    result = await store.async_daily_coverage(SN, day, later, guard=lambda: True)
+    assert (result.pages, result.verdict) == (pages, verdict)
+    assert result.chart_km == result.row_total_km == 2.4
+    assert result.recorded_rides == (2 if pages == "complete" else 1)
+    assert result.recorded_km == (2.4 if pages == "complete" else 1.2)
+    with pytest.raises(ArchiveError) as denied:
+        await store.async_daily_coverage(SN, day, later, guard=lambda: False)
+    assert denied.value.kind is ArchiveFailure.OWNER
+
+    newer = later + timedelta(seconds=1)
+    corrected = sample(("a", "b"), newer)
+    await store.async_record_month(
+        SN, travel(corrected.payload(), "202610"), newer, "0.1.7", raw=corrected
+    )
+    clean = await store.async_daily_coverage(SN, day, newer, guard=lambda: True)
+    assert (clean.verdict, clean.pages) == ("matched", "complete")
+    empty = await store.async_daily_coverage(SN, day - timedelta(days=1), newer, guard=lambda: True)
+    assert empty.verdict == "matched" and empty.recorded_rides == empty.chart_km == 0
+    if second == ("b",):
+        # Mileage agreement between two of the three sources cannot hide a conflicting row.
+        frame = corrected.payload()
+        frame["list"][0]["day_total_mileage"] = "0.00"
+        latest = newer + timedelta(seconds=1)
+        raw = build_record(Endpoint.TRAVEL, frame, latest, "202610", backend_version="0.1.7")
+        await store.async_record_month(SN, travel(frame, "202610"), latest, "0.1.7", raw=raw)
+        mismatch = await store.async_daily_coverage(SN, day, latest, guard=lambda: True)
+        assert mismatch.verdict == "mismatch" and mismatch.row_total_km is None
 
 
 async def test_schema2_migration_preserves_original_and_creates_no_fake_baseline(tmp_path):

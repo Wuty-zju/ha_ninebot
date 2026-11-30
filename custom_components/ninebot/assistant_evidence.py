@@ -532,6 +532,69 @@ def _history_health(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _daily_coverage(payload: dict[str, Any]) -> str:
+    data, evidence = _object(payload.get("data")), _object(payload.get("evidence"))
+    day = _date(_object(payload.get("query")).get("resolved_period"))
+    if evidence.get("scope") != "ride_list" or data.get("metric") != "ride_coverage" or day is None:
+        return ""
+    zh = evidence.get("language") == "zh-Hans"
+    verdicts = {
+        "matched": (
+            "该日已保存的行程与日里程对得上。",
+            "The saved rides reconcile with the reported daily mileage.",
+        ),
+        "partial": (
+            "月份分页不完整，无法确认当天是否记全。",
+            "Monthly pages are incomplete, so coverage of this day is uncertain.",
+        ),
+        "mismatch": (
+            "分页已齐，每日里程的不同来源仍有出入。",
+            "The pages are complete, but the daily mileage sources disagree.",
+        ),
+        "day_open": (
+            "还没有覆盖日终的记录。",
+            "There is no observation covering the end of this day yet.",
+        ),
+        "unverified": (
+            "现有记录不足以确认当天是否记全。",
+            "The available records cannot establish coverage for this day.",
+        ),
+    }
+    pages = {
+        "complete": ("分页已齐", "complete pages"),
+        "repeated_page": ("再次返回了同一批行程", "a repeated page added no new ride IDs"),
+        "missing_pages": ("已知缺页", "missing pages"),
+        "unverified": ("分页未核实", "unverified pages"),
+    }
+    verdict, page = data.get("verdict"), data.get("pages")
+    if (
+        not isinstance(verdict, str)
+        or not isinstance(page, str)
+        or verdict not in verdicts
+        or page not in pages
+    ):
+        return ""
+    lang = 0 if zh else 1
+    parts = [f"{day.isoformat()} · {verdicts[verdict][lang]} ({pages[page][lang]})"]
+    if type(count := data.get("recorded_rides")) is int and count >= 0:
+        parts.append(f"本地已见 {count} 趟" if zh else f"{count} locally observed trips")
+    for key, chinese, english in (
+        ("recorded_km", "已见行程合计", "saved ride distance"),
+        ("chart_km", "云端日里程图", "archived daily chart"),
+        ("row_total_km", "行程行内日总计", "daily total reported on ride rows"),
+    ):
+        if (value := numeric(data.get(key))) is not None:
+            parts.append(f"{chinese if zh else english} {value:g} km")
+    page_at = _observation(data.get("page_observed_at"))
+    observed = _observation(data.get("received_at"))
+    if page_at != "unrecorded" and page_at != observed:
+        parts.append(f"分页记录 {page_at}" if zh else f"Page receipt {page_at}")
+    parts.append(
+        f"来源：本地月份档案（{observed}）" if zh else f"Source: local month archive ({observed})"
+    )
+    return " · ".join(parts)
+
+
 def _workflow(payload: dict[str, Any]) -> str:
     data = _object(payload.get("data"))
     steps, metric = data.get("steps"), data.get("metric")
@@ -609,7 +672,11 @@ def render_evidence_answer(
         elif tool == "ninebot__get_sync_health":
             text = _history_health(payload)
         elif tool == "ninebot__explain_statistics":
-            text = _workflow(payload)
+            text = (
+                _daily_coverage(payload)
+                if _object(payload.get("evidence")).get("source_kind") == "local_day_coverage"
+                else _workflow(payload)
+            )
         else:
             continue
         if text:

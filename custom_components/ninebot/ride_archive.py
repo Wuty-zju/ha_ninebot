@@ -18,7 +18,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as WorkerTimeout
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
@@ -87,6 +87,7 @@ from .travel import MAX_RIDES, opaque_id, parse_ride, select_geometry
 
 if TYPE_CHECKING:
     from .assistant_preview import DetailPreview
+    from .daily_coverage import DailyCoverage
     from .month_source import MonthSourceCheck
     from .month_tasks import MonthTask
     from .preservation import DetailBudget, DetailScope, DetailScopeState, PreservationTask
@@ -2301,6 +2302,21 @@ class RideArchive:
         for month in months:
             previous_month(month)
         return await self._run(partial(self._statistics_months, vehicle_key(sn), months))
+
+    async def async_daily_coverage(
+        self, sn: str, day: date, now: datetime, *, guard: Callable[[], bool]
+    ) -> "DailyCoverage":
+        from .daily_coverage import check_day
+
+        vehicle, month = vehicle_key(sn), day.strftime("%Y%m")
+        window = (previous_month(month), month) if day.day == 1 else (month,)
+
+        def read() -> DailyCoverage:
+            return check_day(
+                self._db(), vehicle, self._statistics_months(vehicle, window), day, now
+            )
+
+        return await self._run(read, guard=guard)
 
     def _statistics_months(self, vehicle: str, months: tuple[str, ...]) -> tuple[ArchiveMonth, ...]:
         result = []

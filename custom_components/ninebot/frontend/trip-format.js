@@ -31,3 +31,9 @@ export function formatEntityLabel(hass, state, fallback = '') {
   }
   return state.attributes?.friendly_name ?? state.entity_id ?? fallback;
 }
+
+/** Fourth cloud trail column; its physical meaning and unit are unverified. */
+export function formatTrackAuxiliary(point, labels) {
+  const value = point?.distance_delta_raw;
+  return Number.isFinite(value) ? `${labels.track_auxiliary} ${value}` : '';
+}

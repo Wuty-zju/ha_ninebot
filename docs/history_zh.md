@@ -2,7 +2,7 @@
 
 [English](history.md) · [安装与选项](guide_zh.md) · [文档入口](README.md)
 
-本文说明至 **v2.2.20 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
+本文说明至 **v2.2.21 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
 
 使用随包仪表盘卡片回放及对比已保存行程，使用 HA 原生视图查看定位、日期和趋势。回放界面处于预览阶段，档案 Action 和存储可独立使用。
 
@@ -145,7 +145,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 当 Home Assistant 提供 Map Tiles 和匹配的地图前端时，卡片使用系统底图和深浅色主题。瓦片请求由 Home Assistant 的地图服务处理。旧版使用随包分发的 [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) 展示和重放轨迹，无底图。[Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
 
-保存的坐标需要开启“显示车辆位置”后查看。地图使用原始坐标，坐标系待确认。逐点速度与轨迹第四列（`distance_delta_raw`）可通过详情动作查看原值，单位待确认。
+保存的坐标需要开启“显示车辆位置”后查看。地图使用原始坐标，坐标系待确认。回放游标将轨迹第四列显示为**轨迹辅助采样**，保留数值 0，缺失时留空。该列的物理含义和单位待确认。详情动作保留原键 `distance_delta_raw`。
 
 切换用户、连接或车辆范围，失去档案访问权限或移除卡片时，卡片会清理轨迹缓存。只改日期时，档案通知连接正常才会保留已选路线。档案更新后，旧列表页失效。轨迹在卡片打开时保留于浏览器内存。显式动作返回的 GPS 数据可能进入自动化 trace。
 
