@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.31
+
+- Calendar, latest-ride and recorded-trip reads skip months whose prior membership cannot affect the selection. Existing archive indexes handle the lookup. This reduces repeated work on accounts with years of history.
+- The archive continues to retain rides omitted from partial pages and to honor complete replacements and cross-month memberships. Existing databases can use the change immediately.
+
 ## 2.2.30
 
 - Ask for the first locally saved ride that started in a chosen period. Assist and MCP can request the earliest or latest departure directly from the local archive. The response names the date rule, order and coverage.

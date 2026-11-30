@@ -9,7 +9,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
 
-from .archive_codec import decoded, restored_month, restored_ride, stamp
+from .archive_codec import decoded, restored_ride, stamp
 from .ride_models import Ride
 
 MAX_TIMELINE_RIDES = 5000
@@ -37,17 +37,23 @@ class ArchiveTimeline:
 
 
 def _complete(data: str) -> bool:
-    month = restored_month(decoded(data))
-    assert month.summary is not None
-    return month.summary.list_complete is True
+    # Month observations are validated at write, import and open. Browsing
+    # needs one field. Use the archive decoder to preserve its JSON semantics.
+    value = decoded(data)["summary"]["list_complete"]
+    if value is not None and type(value) is not bool:
+        raise ValueError("Invalid archive completeness")
+    return value is True
 
 
 def current_selection(db: sqlite3.Connection, vehicle: str) -> tuple[str, tuple[str, ...]]:
-    partial = tuple(
-        month
-        for month, data in db.execute("SELECT month,data FROM months WHERE vehicle=?", (vehicle,))
-        if not _complete(data)
+    # Only a month with older memberships can change which rides are visible.
+    candidates = db.execute(
+        "SELECT mo.month,mo.data FROM months mo WHERE mo.vehicle=? AND EXISTS "
+        "(SELECT 1 FROM membership m WHERE m.vehicle=mo.vehicle AND m.month=mo.month "
+        "AND m.latest=0)",
+        (vehicle,),
     )
+    partial = tuple(month for month, data in candidates if not _complete(data))
     retained = f" OR month IN ({','.join('?' for _ in partial)})" if partial else ""
     return (
         f"id IN (SELECT ride FROM membership WHERE vehicle=? AND (latest=1{retained}))",

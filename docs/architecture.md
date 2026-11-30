@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Development](development.md) · [History behavior](history.md)
 
-This guide covers **v2.2.30 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/architecture.md).
+This guide covers **v2.2.31 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/architecture.md).
 
 The runtime lives in `custom_components/ninebot`. Trace a reported value from the account's cloud session through normalization to a current entity or the private archive. Trace a query in the opposite direction, starting with the HA user's context and selected vehicle.
 
@@ -98,6 +98,8 @@ Verification uses bounded compressed/decoded-byte admission, per-object work and
 Local reconstruction has durable jobs/recovery points, captured search bounds and exact source/digest checks. It can fix supported scalar/quality/reference defects or restore exact bytes from managed copies, preserving newer trustworthy scalars and independent geometry roles. It cannot infer missing data, bypass identity conflicts, certify all cloud history or treat a recovery copy as automatically valid. Pending/partially repaired/with-gaps/blocked results and unresolved Repairs remain explicit. The [history guide](history.md#verification-and-recovery) lists operations and rollback cautions.
 
 ## Local query and frontend contracts
+
+Timeline, calendar, recorded pages and the latest local ride share a membership query. Current memberships are eligible immediately. The archive reads the completeness flag only for months with an older membership, using the same JSON decoder as the import path. An incomplete list can retain a ride that dropped off its latest page. A complete replacement can retire it. The existing account and month indexes serve both reads.
 
 | Boundary | Owner and contract |
 |---|---|

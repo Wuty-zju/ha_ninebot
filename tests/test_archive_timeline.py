@@ -78,13 +78,27 @@ async def test_exclusive_overlap_cross_midnight_timezone_and_empty_range(archive
     assert not (await archive.async_timeline(SN, crossing - timedelta(hours=1), crossing)).records
 
 
-async def test_complete_omissions_hide_current_view_but_partial_omissions_retain(archive):
+async def test_complete_omissions_hide_current_view_but_partial_omissions_retain(
+    archive, monkeypatch
+):
+    checked = []
+    original = archive_timeline._complete
+
+    def inspect(data):
+        checked.append(archive_timeline.decoded(data)["month"])
+        return original(data)
+
+    monkeypatch.setattr(archive_timeline, "_complete", inspect)
+    await archive.async_record_month(SN, sample(ids=(), month="202609"), NOW)
     await archive.async_record_month(SN, sample(), NOW)
+    assert len((await archive.async_timeline(SN, START, NOW)).records) == 2
+    assert checked == []
     await archive.async_record_month(
         SN, sample(ids=("first",), count=3), NOW + timedelta(seconds=1)
     )
     view = await archive.async_timeline(SN, START, NOW)
     assert len(view.records) == 2
+    assert checked == ["202610"]
     await archive.async_record_month(SN, sample(ids=("first",)), NOW + timedelta(seconds=2))
     assert [r.ride.ride_id for r in (await archive.async_timeline(SN, START, NOW)).records] == [
         "first"
@@ -94,6 +108,13 @@ async def test_complete_omissions_hide_current_view_but_partial_omissions_retain
     assert not (await archive.async_timeline(SN, START, NOW)).records
     assert await archive.async_latest(SN, NOW) is None
     assert len((await archive.async_page(SN)).rides) == 2
+
+
+def test_membership_reads_the_same_json_boolean_as_the_archive_codec():
+    assert archive_timeline._complete('{"summary":{"list_complete":false,"list_complete":true}}')
+    assert not archive_timeline._complete('{"summary":{"list_complete":true,"list_complete":null}}')
+    with pytest.raises(ValueError, match="completeness"):
+        archive_timeline._complete('{"summary":{"list_complete":1}}')
 
 
 async def test_cross_month_membership_deduplicates_without_false_deletion(archive):
