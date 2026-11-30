@@ -174,7 +174,7 @@ def check_day(
         adjacent = months.get(previous)
         adjacent_pages, adjacent_at = _page_state(db, vehicle, previous, adjacent, now)
         if adjacent_pages == "complete" and (
-            adjacent is None or adjacent.received_at.astimezone(ZONE).date() < day
+            adjacent is None or adjacent.received_at.astimezone(ZONE).date() <= day
         ):
             adjacent_pages = "unverified"
         if adjacent_pages != "complete":

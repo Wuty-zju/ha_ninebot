@@ -12,6 +12,7 @@ import pytest
 from custom_components.ninebot import history_store
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.history_plan import HistoryPlan, HistoryState
+from custom_components.ninebot.native_history import MOTOR_MONTH_CONTRACT
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import (
     ArchiveError,
@@ -1423,6 +1424,62 @@ async def test_empty_enumerated_month_has_explicit_zero_count(store):
     )
     evidence = page.months[0].enumeration
     assert evidence and evidence.pages == 1 and evidence.rides == 0
+
+
+async def test_motor_empty_page_keeps_daily_source_and_verified_links(store):
+    raw = build_record(
+        Endpoint.TRAVEL,
+        {"list": None, "times": 0, "total_mileages": "0.0", "detail": ["0"] * 31},
+        NOW,
+        "202610",
+        backend_version="0.1.7",
+        endpoint_version=MOTOR_MONTH_CONTRACT,
+    )
+    result = await store.async_accept_history_page(SN, initial(), raw, guard=lambda: True)
+    assert result.verified and result.root.next_month == "202609"
+    day = await store.async_daily_coverage(SN, date(2026, 10, 12), NOW, guard=lambda: True)
+    assert (day.verdict, day.chart_km, day.recorded_rides) == ("matched", 0, 0)
+    await store.async_start_history_audit(SN, NOW, guard=lambda: True)
+    await store.async_step_history_audit(SN, NOW, guard=lambda: True)
+    refs = (await store.async_history_verification_status(SN))[3].page_references
+    assert refs.complete and refs.captured_links_verified
+
+
+async def test_absent_ride_list_cannot_certify_an_empty_day(store):
+    payload = {"times": 0, "total_mileages": "0.0", "detail": ["0"] * 31}
+    raw = build_record(Endpoint.TRAVEL, payload, NOW, "202610", backend_version="0.1.7")
+    month = travel(payload, "202610")
+    assert month.summary.ride_count == 0 and month.summary.list_complete is None
+    await store.async_record_month(SN, month, NOW, "0.1.7", raw=raw)
+    day = await store.async_daily_coverage(SN, date(2026, 10, 12), NOW, guard=lambda: True)
+    assert (day.verdict, day.pages) == ("unverified", "unverified")
+    assert day.chart_km == 0
+
+
+async def test_month_first_day_closes_only_with_both_months_observed_after_day_end(store):
+    # The previous month's list can receive a ride that ends after midnight in Shanghai.
+    early = datetime(2026, 9, 30, 16, 1, tzinfo=UTC)
+    closed = datetime(2026, 10, 1, 16, 3, tzinfo=UTC)
+
+    async def observe(month, days, stamp):
+        payload = {
+            "month": month,
+            "times": 0,
+            "total_mileages": 0,
+            "list": None,
+            "detail": [0] * days,
+        }
+        raw = build_record(Endpoint.TRAVEL, payload, stamp, month, backend_version="0.1.7")
+        await store.async_record_month(SN, travel(payload, month), stamp, "0.1.7", raw=raw)
+
+    await observe("202609", 30, early)
+    await observe("202610", 31, closed)
+    day = date(2026, 10, 1)
+    before = await store.async_daily_coverage(SN, day, closed, guard=lambda: True)
+    assert (before.verdict, before.page_month) == ("unverified", "202609")
+    await observe("202609", 30, closed)
+    after = await store.async_daily_coverage(SN, day, closed, guard=lambda: True)
+    assert (after.verdict, after.recorded_rides, after.chart_km) == ("matched", 0, 0)
 
 
 @pytest.mark.parametrize("reported", ["202609", "not-a-month", 202609])

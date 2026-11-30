@@ -58,6 +58,7 @@ def summarize_month(raw: dict[str, Any], month: str, rides: tuple[Ride, ...]) ->
     mileage = number(raw.get("total_mileages"), 0, 1000000)
     energy = number(raw.get("ec"), 0)
     count = integer(raw.get("times"))
+    list_present = "list" in raw
     duration = number(raw.get("duration"), 0, 2678400)
     warnings: list[str] = []
     daily: tuple[DailyMileage, ...] = ()
@@ -91,6 +92,9 @@ def summarize_month(raw: dict[str, Any], month: str, rides: tuple[Ride, ...]) ->
     ):
         count = None
         warnings.append("reported_count_inconsistent")
+    elif not list_present:
+        # A monthly total can survive a truncated response. Membership cannot.
+        warnings.append("month_list_missing")
     elif count is not None:
         if count > len(rides):
             complete = False
@@ -119,8 +123,8 @@ def summarize_month(raw: dict[str, Any], month: str, rides: tuple[Ride, ...]) ->
         unique_count,
         complete,
         coverage,
-        sum_rides(rides, "distance_m"),
-        sum_rides(rides, "duration_s"),
-        sum_rides(rides, "energy_raw"),
+        sum_rides(rides, "distance_m") if list_present else None,
+        sum_rides(rides, "duration_s") if list_present else None,
+        sum_rides(rides, "energy_raw") if list_present else None,
         tuple(warnings),
     )

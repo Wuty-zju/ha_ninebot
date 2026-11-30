@@ -74,6 +74,7 @@ def reconciled_metrics(
     assert summary is not None
     if (
         summary.ride_count is None
+        or "month_list_missing" in summary.warnings
         or len(rows) != summary.ride_count
         or len({row.ride_id for row in rows}) != len(rows)
         or archived.missing_ids
