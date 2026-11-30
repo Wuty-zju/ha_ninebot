@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.24 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.25 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -17,6 +17,14 @@ A 1.2 km ride using 90 Wh consumes less energy in total than a 2.4 km ride using
 Choose the map link in the answer to replay that exact selection in Home Assistant. The link lasts ten minutes and is bound to the requesting HA user. Opening it requires current archive, tracker and location access on every selected vehicle. The text comparison can work with scalar access alone. Coordinates stay in the map client. [Using the replay controls](history.md#ride-keepsakes)
 
 Ask “Which of these rides was both quick and efficient?” The comparison returns the original positions of rides unbeaten on duration and Wh/km together and counts the rides with both measurements. Equally measured rides keep their places. The selection can span vehicles and dates.
+
+<a id="battery-pack-readings"></a>
+
+## Read individual battery packs
+
+Ask “What temperature did my second battery pack report?” or “Which packs support cycle counting?” With **Vehicle status** access, `get_vehicle_status` accepts `metric: battery_packs`. The first four packs appear in report order. Use `pack_index` from 1 to read one pack, including later entries. Positions apply to that observation and can change when batteries are exchanged.
+
+Each row gives the available voltage in volts, temperature in °C, and cycle count when counting is supported. The reply includes the local observation time and marks a stale reading. An explicit empty list contains zero packs. If the report omitted the list, the count is unknown. The query uses the cached battery report.
 
 <a id="open-one-ride"></a>
 
@@ -142,7 +150,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 | Native tool (`ninebot__` prefix) | Inputs | Reads |
 |---|---|---|
 | `get_vehicles` | None | Authorized HA references, labels, `allowed_reads` and local readiness flags. |
-| `get_vehicle_status` | `vehicle_ref`, optional `metric` | One cached reading or an overview. The receipt identifies the observation group, time and freshness. |
+| `get_vehicle_status` | `vehicle_ref`, optional `metric` and `pack_index` | One cached reading, a [battery pack report](#battery-pack-readings), or the status overview. |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
 | `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `limit`, `cursor` | A descending page of rides overlapping up to 31 days. Default 10, maximum 20 per page. |

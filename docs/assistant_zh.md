@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-**2.2.24 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+**2.2.25 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -17,6 +17,14 @@
 点击回答中的地图链接，即可回放刚才选中的行程。链接对原 HA 用户有效十分钟，打开时逐车核对档案、定位与位置读取权限。只有标量读取权限时仍可比较数字。轨迹坐标留在地图端。[回放操作](history_zh.md#ride-keepsakes)
 
 问「这几趟里哪些兼顾用时和平均能耗？」。助手按地图选择时的编号列出候选，并说明多少趟的用时和 Wh/km 都有可靠记录。两项均相同的车次全部保留。结果只涵盖本次选择的车次，可跨车辆和日期。
+
+<a id="battery-pack-readings"></a>
+
+## 查询各电池包
+
+可以问「第二个电池包这次报了多少度？」或「哪些电池包支持循环计数？」。开放**车辆状态**权限后，`get_vehicle_status` 可选择 `metric: battery_packs`。默认按本次上报顺序列出前四组；用从 1 开始的 `pack_index` 可单独查看任意一组。换电后上报顺序可能改变。
+
+每组提供已上报的电压（V）、温度（°C）和受支持的循环计数。回答会注明本地观测时间，并标出过期读数。明确返回空列表时为零组；上报中缺少列表时，组数未知。查询直接使用已缓存的电池读数。
 
 <a id="open-one-ride"></a>
 
@@ -142,7 +150,7 @@ response_variable: next_answer
 | 原生工具（统一前缀 `ninebot__`） | 参数 | 读取内容 |
 |---|---|---|
 | `get_vehicles` | 无 | 已授权的 HA 车辆引用、名称、`allowed_reads` 和本地数据是否就绪。 |
-| `get_vehicle_status` | `vehicle_ref`，可选 `metric` | 单项读数或车况摘要，附来源分组、观测时间和新鲜度。 |
+| `get_vehicle_status` | 车辆，可选 `metric` 和 `pack_index` | 读取一项车况、[电池包读数](#battery-pack-readings)或整车概览。 |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
 | `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `limit`、`cursor` | 按时间降序返回与日期范围重叠的一页行程。最多 31 天，默认每页 10 趟，上限 20 趟。 |
