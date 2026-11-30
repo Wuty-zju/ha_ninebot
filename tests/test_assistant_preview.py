@@ -184,7 +184,7 @@ async def test_stored_request_month_must_still_have_a_current_mapping(archive):
     await archive.async_record_month(SN, sample(1), NOW + timedelta(seconds=1))
     before = await preview(archive)
     assert before.scope is not None
-    await archive.async_record_month(SN, sample(0), NOW + timedelta(seconds=2))
+    await record_empty_reply(archive, NOW + timedelta(seconds=2))
     # September still keeps the ride visible; its stored October mapping is now omitted.
     after = await preview(archive)
     assert after.known_count == after.unmapped_count == 1 and after.scope is None
