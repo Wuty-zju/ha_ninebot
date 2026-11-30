@@ -46,8 +46,28 @@ export async function checkCommuteComparison(browser, origin, output) {
     const mapElement = await map.elementHandle();
     const selected = page.locator('#rides').getByRole('checkbox');
     assert.equal(await selected.count(), 6, 'The archive supplies rides on both sides of the commute date window');
-    for (const checkbox of await selected.all()) await checkbox.check();
+    await selected.nth(0).check();
+    await selected.nth(1).check();
     await page.locator('#collection-summary').click();
+    await page.evaluate(() => { Math.random = () => 0; });
+    const quiz = page.getByRole('dialog', { name: 'Which ride was it?' });
+    const beforeQuiz = (await detailRefs()).length;
+    await page.getByRole('button', { name: 'Guess by numbers' }).press('Enter');
+    await quiz.getByRole('button', { name: 'Reveal ride' }).waitFor();
+    assert.equal((await detailRefs()).length, beforeQuiz);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Guess by route shape' }).tap();
+    await quiz.locator('canvas').waitFor();
+    assert.equal((await detailRefs()).length, beforeQuiz + 1);
+    assert.ok(await quiz.locator('canvas').evaluate(node =>
+      node.getContext('2d').getImageData(0, 0, node.width, node.height).data.some(byte => byte > 0)));
+    await quiz.getByRole('button', { name: 'Reveal ride' }).press('Enter');
+    await quiz.getByRole('button', { name: 'Replay this ride' }).press('Enter');
+    await quiz.waitFor({ state: 'hidden' });
+    assert.equal(await map.evaluate((node, original) => node === original, mapElement), true);
+    const pause = page.getByRole('button', { name: 'Pause points' });
+    if (await pause.isVisible()) await pause.click();
+    for (const checkbox of await selected.all()) await checkbox.check();
     await page.locator('#collection-shelf').selectOption('commute');
     await page.locator('#collection-save').click();
     const before = (await detailRefs()).length;
@@ -117,11 +137,22 @@ export async function checkCommuteComparison(browser, origin, output) {
     await overlap.press('Enter');
     await choices.first().waitFor();
     if (output) await page.screenshot({ path: join(output, 'commute-comparison.png'), fullPage: true });
+    // Start a private round and withdraw one of its vehicles before its detail arrives.
+    for (const checkbox of (await selected.all()).slice(2)) await checkbox.uncheck();
+    const pending = (await detailRefs()).length;
+    await page.evaluate(() => fixture.hold('synthetic-b'));
+    await page.getByRole('button', { name: 'Guess by route shape' }).click();
+    await page.waitForFunction(n => fixture.requests.filter(r => r.message.service === 'get_trip_detail').length > n, pending);
     await page.evaluate(() => {
       fixture.lost.add('synthetic-b');
       fixture.close('denied');
       fixture.baseline(1);
+      fixture.release('synthetic-b');
     });
+    await quiz.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#quiz-choices').textContent(), '');
+    assert.equal(await page.locator('#quiz-clue').textContent(), '');
+    assert.equal(await page.locator('#quiz-result').textContent(), '');
     await comparison.waitFor({ state: 'hidden' });
     assert.equal(await points.count(), 0);
     assert.equal(await choices.count(), 0);
