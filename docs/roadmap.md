@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.39 preview** | The map, calendar and Assistant use the same [evidence for empty archived months](history.md#empty-archive-month). |
+| **v2.2.40 preview** | Take selected rides into a [personal calendar, printable journal or postcard](history.md#offline-ride-journal) with authorization at download. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.39 预览版**地图、日历与助手统一按[空月清单的依据](history_zh.md#empty-archive-month)展示旧档案。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.40 预览版**将手选行程导出为[个人日历、离线手记或明信片](history_zh.md#offline-ride-journal)，下载时核对所选车辆。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

@@ -80,8 +80,9 @@ export function makeRideJournal(rides, locale, labels, includeDates) {
   const keys = ['distance', 'duration', 'energy'];
   const rows = table(copy.entries, [copy.entry, ...(includeDates ? [copy.day] : []), ...keys.map(k => labels[k])]);
   for (const [index, ride] of rides.entries()) {
+    const start = ride.warnings?.includes('conflicting_time_representations') ? null : ride.start_time;
     addRow(rows, String(index + 1), [
-      ...(includeDates ? [departureDate(ride.start_time, copy.unknown)] : []),
+      ...(includeDates ? [departureDate(start, copy.unknown)] : []),
       ...postcardMetrics([ride], locale, labels).map(([, value]) => value),
     ]);
   }

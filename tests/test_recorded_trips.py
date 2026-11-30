@@ -19,6 +19,7 @@ from custom_components.ninebot.archive_browse import RecordedCursors
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.recorded_actions import RECORDED_SCHEMA, business_date
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure, RideArchive
+from custom_components.ninebot.ride_comparison import async_archive_ride_row
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 NOW = datetime(2026, 10, 8, 10, tzinfo=UTC)
@@ -112,6 +113,35 @@ async def test_latest_complete_membership_partial_retention_and_cross_month_dedu
             assert len((await page(archive, limit=10)).records) == 1
     assert not (await page(archive)).records
     assert len((await archive.async_page(SN)).rides) == 3  # Evidence was not deleted.
+
+
+async def test_favorite_with_disputed_clock_keeps_its_measurements(archive):
+    month = "202610"
+    value = {
+        "travel_id": "disputed",
+        "start_time": int(START.timestamp()),
+        "start_time_format": "2026-10-01 12:00:00",
+        "end_time": int(START.timestamp()) + 600,
+        "duration": 600,
+        "mileages": "1.20",
+        "ec": 100,
+    }
+    rides = travel({"times": 1, "list": [value]}, month)
+    assert "conflicting_time_representations" in rides.rides[0].issues
+    await archive.async_record_month(SN, rides, NOW)
+    for origin in (None, month):
+        row = await async_archive_ride_row(
+            archive,
+            SN,
+            origin,
+            "disputed",
+            device_id="device",
+            vehicle_label="Bike",
+            guard=lambda: True,
+        )
+        assert row and row["start_time"] is None and row["end_time"] is None
+        assert row["warnings"] == ["conflicting_time_representations"]
+        assert (row["duration_s"], row["distance_m"], row["energy_wh"]) == (600, 1200, 100)
 
 
 async def test_unverified_empty_keeps_replay_until_proof_changes_both_page_orders(archive):

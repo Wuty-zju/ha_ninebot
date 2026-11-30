@@ -116,6 +116,7 @@ async function callWS(message) {
     return { ride: value ? { ...value, detail_saved: true } : null };
   }
   if (message.type === 'ninebot/history/vehicles') {
+    await waitForRelease('export_access', 'all');
     return { vehicles: rows.filter(row => !lost.has(row.device_id)), more_available: false };
   }
   if (message.type !== 'call_service' || message.domain !== 'ninebot') throw Error('Unexpected command');

@@ -21,11 +21,11 @@ const COPY = {
     working: '正在检查所选行程…', unavailable: '部分收藏行程暂不可用。', none: '这个收藏里尚无行程。',
     saved: '已保存所选行程。', storage: '浏览器无法保留此次更改。', full: '最多可选择 100 趟行程。',
     noRoute: '本月所选行程没有可用的路线示意图。', failed: '无法生成明信片，请重试。',
-    journal: '生成离线骑行记录', journalDates: '附上出发日期', journalSave: '下载 HTML',
-    journalReady: '离线记录已准备好，可以保存或打印。', exportFormat: '导出格式',
+    journal: '下载骑行记录（HTML）', journalDates: '附上出发日期',
+    journalReady: '已提交下载，可离线查看或打印。', exportFormat: '导出格式',
     journalFormat: '骑行记录（HTML）', calendarFormat: '日历（含准确起止时间）',
-    calendarSecure: '日历需要 HTTPS 或本机连接', calendarMake: '生成日历文件', calendarSave: '下载 ICS',
-    calendarReady: '已选 {total} 条记录，已生成 {count} 个日历事件。', calendarEmpty: '所选行程没有起止时间完整、一致的记录。',
+    calendarSecure: '日历需要 HTTPS 或本机连接', calendarMake: '下载日历（ICS）',
+    calendarReady: '所选 {total} 趟中，{count} 趟已导出为日历事件。', calendarEmpty: '所选行程没有起止时间完整、一致的记录。',
     quizNumbers: '看读数猜行程', quizShape: '看路线轮廓猜行程',
   },
   en: {
@@ -39,11 +39,11 @@ const COPY = {
     none: 'This collection has no rides yet.', saved: 'Selection saved.', storage: 'The browser could not keep this change.',
     full: 'Select up to 100 rides.', noRoute: 'No route sketches are available for the selected rides in this month.',
     failed: 'Could not create the postcard. Try again.',
-    journal: 'Prepare offline ride journal', journalDates: 'Include departure dates', journalSave: 'Download HTML',
-    journalReady: 'Your offline journal is ready to save or print.', exportFormat: 'Export format',
+    journal: 'Download ride journal (HTML)', journalDates: 'Include departure dates',
+    journalReady: 'Download started. Open the journal to read or print it offline.', exportFormat: 'Export format',
     journalFormat: 'Printable journal (HTML)', calendarFormat: 'Calendar with exact ride times',
-    calendarSecure: 'Calendar requires HTTPS or localhost', calendarMake: 'Prepare calendar file', calendarSave: 'Download ICS',
-    calendarReady: 'Calendar events ready · {count} from {total} selected.', calendarEmpty: 'None of the selected rides has a complete, consistent interval.',
+    calendarSecure: 'Calendar requires HTTPS or localhost', calendarMake: 'Download calendar (ICS)',
+    calendarReady: 'Calendar exported · {count} events from {total} selected.', calendarEmpty: 'None of the selected rides has a complete, consistent interval.',
     quizNumbers: 'Guess by numbers', quizShape: 'Guess by route shape',
   },
 };
@@ -92,7 +92,22 @@ function option(value, title) {
   return item;
 }
 
-export function mountRideCollection(el, locale, labels, { readRide, detail, changed, replay, onReadError }) {
+function downloadFile(file, name) {
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(file);
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    // The browser needs the short-lived URL until it starts consuming the file.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+export function mountRideCollection(el, locale, labels, { readRide, confirmExport, detail, changed, replay, onReadError }) {
   const copy = COPY[locale], count = new Intl.NumberFormat(locale);
   const monthFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', timeZone: 'UTC' });
   const labelMonth = value => monthFormat.format(new Date(`${value}-01T00:00:00Z`));
@@ -100,8 +115,8 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
   const month = el('postcard-month'), mapChoice = el('postcard-map'), dialog = el('postcard-preview');
   const image = el('postcard-image'), download = el('postcard-download');
   const comparison = el('commute-comparison');
-  let scope = null, refs = [], rides = [], working = false, epoch = 0, previewUrl = null;
-  const journalLink = el('journal-download'), journalDates = el('journal-dates');
+  let scope = null, refs = [], rides = [], working = false, epoch = 0, postcard = null;
+  const journalDates = el('journal-dates');
   const journalFormat = el('journal-format');
   const calendarOption = option('ics', globalThis.crypto?.subtle ? copy.calendarFormat : copy.calendarSecure);
   calendarOption.disabled = !globalThis.crypto?.subtle;
@@ -157,14 +172,7 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     el('collection-status').textContent = copy[message] ?? message;
   }
 
-  function discardJournal() {
-    if (journalLink.hasAttribute('href')) URL.revokeObjectURL(journalLink.href);
-    journalLink.hidden = true;
-    journalLink.removeAttribute('href');
-    journalLink.removeAttribute('download');
-  }
-
-  async function prepareJournal() {
+  async function exportJournal() {
     const requested = rides.map(reference), includeDates = journalDates.checked;
     const calendar = journalFormat.value === 'ics', activeScope = scope;
     const token = start();
@@ -190,24 +198,50 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
         file = makeRideJournal(allowed, locale, labels, includeDates);
         message = copy.journalReady;
       }
-      journalLink.href = URL.createObjectURL(file);
+      if (confirmExport) {
+        const authorized = await confirmExport(requested);
+        if (token !== epoch) return;
+        if (!authorized) {
+          finish('unavailable');
+          onReadError(new Error('unauthorized'));
+          return;
+        }
+      }
       const created = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
-      journalLink.download = calendar ? `ninebot-ride-calendar-${created}Z.ics` : `ninebot-ride-journal-${created}Z.html`;
-      journalLink.hidden = false;
+      const name = calendar ? `ninebot-ride-calendar-${created}Z.ics` : `ninebot-ride-journal-${created}Z.html`;
+      downloadFile(file, name);
       finish(message);
-      journalLink.focus({ preventScroll: true });
     } catch {
       if (token === epoch) finish('unavailable');
     }
   }
 
   function discardPreview() {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = null;
+    if (postcard) URL.revokeObjectURL(postcard.url);
+    postcard = null;
     image.removeAttribute('src');
     image.alt = '';
-    download.removeAttribute('href');
-    download.removeAttribute('download');
+    download.disabled = true;
+  }
+
+  async function savePostcard() {
+    const ready = postcard;
+    if (!ready || !dialog.open || download.disabled) return;
+    download.disabled = true;
+    try {
+      const allowed = !confirmExport || await confirmExport(ready.refs);
+      if (postcard !== ready || !dialog.open) return;
+      if (!allowed) throw new Error('unauthorized');
+      downloadFile(ready.file, ready.name);
+    } catch (error) {
+      if (postcard !== ready) return;
+      dialog.close();
+      discardPreview();
+      status('unavailable');
+      onReadError(error);
+    } finally {
+      if (postcard === ready) download.disabled = false;
+    }
   }
 
   function render() {
@@ -239,7 +273,6 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     const calendar = journalFormat.value === 'ics';
     el('journal-dates-field').hidden = calendar;
     el('journal-create').textContent = calendar ? copy.calendarMake : copy.journal;
-    journalLink.textContent = calendar ? copy.calendarSave : copy.journalSave;
     el('quiz-start').hidden = working || rides.length < 2 || rides.length > MAP_LIMIT;
     for (const node of [el('collection-save'), el('postcard-make'), el('journal-create'), journalDates, journalFormat, month, mapChoice]) {
       node.disabled = working || !hasRides;
@@ -261,7 +294,6 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     working = false;
     journalFormat.value = 'html';
     mapChoice.checked = journalDates.checked = false;
-    discardJournal();
     controls.open = false;
     shelf.selectedIndex = 0;
     dialog.close();
@@ -287,7 +319,6 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
   }
 
   function start() {
-    discardJournal();
     working = true;
     status('working');
     render();
@@ -332,7 +363,6 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
       render();
       return;
     }
-    discardJournal();
     refs = refs.filter(item => keyOf(item) !== key);
     rides = rides.filter(item => keyOf(item) !== key);
     if (enabled) {
@@ -373,11 +403,12 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
       if (token !== epoch) return;
       if (!blob) throw new Error('postcard_image');
       discardPreview();
-      previewUrl = URL.createObjectURL(blob);
-      image.src = download.href = previewUrl;
+      postcard = { url: URL.createObjectURL(blob), file: blob, refs: chosen.map(reference),
+        name: `ninebot-postcard-${requestedMonth}.png` };
+      image.src = postcard.url;
+      download.disabled = false;
       image.alt = [copy.title, displayMonth, ...metrics.map(([label, value]) => `${label} ${value}`),
         ...(tracks.length ? [copy.routeLabel] : [])].join(' · ');
-      download.download = `ninebot-postcard-${requestedMonth}.png`;
       el('postcard-note').textContent = includeMap && !tracks.length ? copy.noRoute :
         allowed.length < refs.length ? copy.unavailable : '';
       finish(allowed.length < refs.length ? 'unavailable' : '');
@@ -398,16 +429,16 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     if (controls.open && compared && !working) compare(compared);
   });
   button(el('collection-clear'), () => {
-    discardJournal();
     refs = [];
     rides = [];
     status(saveReferences(scope, 'selection', refs) ? '' : 'storage');
     render();
   });
-  button(el('journal-create'), () => void prepareJournal());
-  journalFormat.addEventListener('change', () => { discardJournal(); status(); render(); });
-  journalDates.addEventListener('change', () => { discardJournal(); status(); });
+  button(el('journal-create'), () => void exportJournal());
+  journalFormat.addEventListener('change', () => { status(); render(); });
+  journalDates.addEventListener('change', () => status());
   button(el('postcard-make'), () => void create());
+  button(download, () => void savePostcard());
   button(el('quiz-numbers'), () => void quiz.open(rides.map(reference), false));
   button(el('quiz-shape'), () => void quiz.open(rides.map(reference), true));
   button(el('postcard-close'), () => dialog.close());

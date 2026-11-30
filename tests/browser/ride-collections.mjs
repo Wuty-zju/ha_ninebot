@@ -17,7 +17,7 @@ async function pngDownload(page, height, mobile) {
   const image = page.locator('#postcard-image');
   await page.waitForFunction(() => document.getElementById('postcard-image').naturalWidth > 0);
   assert.equal(await image.evaluate(node => node.naturalHeight), height);
-  const link = page.getByRole('link', { name: 'Download PNG' });
+  const link = page.getByRole('button', { name: 'Download PNG' });
   const [download] = await Promise.all([page.waitForEvent('download'), mobile ? link.tap() : link.click()]);
   assert.equal(download.suggestedFilename(), 'ninebot-postcard-2026-08.png');
   const stream = await download.createReadStream();
@@ -32,14 +32,11 @@ async function pngDownload(page, height, mobile) {
 }
 
 async function checkJournal(page, withDates) {
-  const make = page.getByRole('button', { name: 'Prepare offline ride journal' });
+  const make = page.getByRole('button', { name: 'Download ride journal (HTML)' });
   const dates = page.getByLabel('Include departure dates');
   if (withDates) await dates.check();
   else assert.equal(await dates.isChecked(), false);
-  await make.click();
-  const link = page.getByRole('link', { name: 'Download HTML' });
-  await link.waitFor();
-  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), make.click()]);
   assert.match(download.suggestedFilename(), /^ninebot-ride-journal-.*Z\.html$/);
   const dir = await mkdtemp(join(tmpdir(), 'ninebot-journal-'));
   const isolated = await page.context().browser().newContext({ javaScriptEnabled: false });
@@ -83,10 +80,8 @@ async function checkCalendar(page) {
   const format = page.getByLabel('Export format');
   await format.selectOption('ics');
   assert.equal(await page.getByLabel('Include departure dates').isVisible(), false);
-  const make = page.getByRole('button', { name: 'Prepare calendar file' });
-  await make.click();
-  const link = page.getByRole('link', { name: 'Download ICS' });
-  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  const make = page.getByRole('button', { name: 'Download calendar (ICS)' });
+  const [download] = await Promise.all([page.waitForEvent('download'), make.click()]);
   assert.match(download.suggestedFilename(), /^ninebot-ride-calendar-.*Z\.ics$/);
   const stream = await download.createReadStream();
   const body = Buffer.concat(await Array.fromAsync(stream)).toString();
@@ -96,7 +91,7 @@ async function checkCalendar(page) {
   assert.equal(new Set(unfolded.match(/^UID:.+$/gm)).size, 2);
   assert.doesNotMatch(unfolded, /synthetic|LOCATION:|GEO:|URL:|VALARM|ATTENDEE|ORGANIZER/i);
   assert.ok(body.split('\r\n').every(line => Buffer.byteLength(line) <= 75));
-  assert.equal(await page.locator('#collection-status').textContent(), 'Calendar events ready · 2 from 2 selected.');
+  assert.equal(await page.locator('#collection-status').textContent(), 'Calendar exported · 2 events from 2 selected.');
 
   const results = await page.evaluate(async () => {
     const { makeRideCalendar } = await import('/ninebot-static/ride-calendar.js');
@@ -116,6 +111,8 @@ async function checkCalendar(page) {
       { ...sample, ride_id: 'naive', start_time: '2026-09-30T16:03:00' },
       { ...sample, ride_id: 'false-date', start_time: '2026-02-30T00:00:00Z' },
       { ...sample, ride_id: 'reversed', end_time: sample.start_time },
+      { ...sample, ride_id: 'archive-conflict', warnings: ['conflicting_time_representations'] },
+      { ...sample, ride_id: 'archive-conflict' },
     ], 'account-a');
     return { a, corrected, other, rejected };
   });
@@ -126,7 +123,7 @@ async function checkCalendar(page) {
   assert.notEqual(results.a.uid, results.other.uid);
   assert.deepEqual([results.rejected.count, results.rejected.text], [0, '']);
   await format.selectOption('html');
-  assert.equal(await page.locator('#journal-download').getAttribute('href'), null);
+  assert.equal(await page.locator('a[download$=".ics"]').count(), 0);
 }
 
 export async function checkRideCollections(browser, origin, mobile = false, output) {

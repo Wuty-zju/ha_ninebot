@@ -2,7 +2,7 @@
 
 [English](history.md) · [安装与选项](guide_zh.md) · [文档入口](README.md)
 
-本文说明至 **v2.2.39 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
+本文说明至 **v2.2.40 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
 
 使用随包仪表盘卡片回放及对比已保存行程，使用 HA 原生视图查看定位、日期和趋势。回放界面处于预览阶段，档案 Action 和存储可独立使用。
 
@@ -20,15 +20,15 @@
 
 ## 保存可离线打开的骑行记录
 
-在**行程收藏**中按想阅读的顺序选车次，点**生成离线骑行记录 → 下载 HTML**。用手机或电脑打开文件即可查看、搜索或打印。逐趟列出里程、时长和耗电，合计同时注明每项有几趟提供了读数。缺少部分数值时，该项总量显示为**未知**。
+在**行程收藏**中按想阅读的顺序选车次，点**下载骑行记录（HTML）**。用手机或电脑打开文件即可查看、搜索或打印。逐趟列出里程、时长和耗电，合计同时注明每项有几趟提供了读数。缺少部分数值时，该项总量显示为**未知**。
 
-需要日期时勾选**附上出发日期**，按上海时区显示到天。文件里只有所选读数和可选的日期，车辆名称、标识、路线及精确出发时刻留在档案内。生成前会逐趟核对权限，已下载的副本可由持有人继续离线阅读。[用合成行程体验](#standalone-replay)
+需要日期时勾选**附上出发日期**，按上海时区显示到天。文件里只有所选读数和可选的日期，车辆名称、标识、路线及精确出发时刻留在档案内。下载时会逐趟读取摘要，并核对当前用户对文件中每辆车的权限。已下载的副本可由持有人继续离线阅读。[用合成行程体验](#standalone-replay)
 
 <a id="export-ride-calendar"></a>
 
 ## 把所选行程放进个人日历
 
-在**行程收藏**中选择**导出格式 → 日历（含准确起止时间）→ 生成日历文件 → 下载 ICS**。用日历应用打开文件，选择导入到哪个日历。Mac 上可在「日历」中选择「文件 → 导入」。选「在我的 Mac 上」即可将行程保存在本机。[Apple 日历导入说明](https://support.apple.com/zh-cn/guide/calendar/icl1023/mac)
+在**行程收藏**中选择**导出格式 → 日历（含准确起止时间）→ 下载日历（ICS）**。下载时 HA 会重新核对所选车辆的权限。同一趟上报的两组时间互相矛盾时，日历跳过这一趟，已知耗电仍可参与比较。用日历应用打开文件，选择导入到哪个日历。Mac 上可在「日历」中选择「文件 → 导入」。选「在我的 Mac 上」即可将行程保存在本机。[Apple 日历导入说明](https://support.apple.com/zh-cn/guide/calendar/icl1023/mac)
 
 每个事件包含已存起止时间、里程、时长和能耗，按日历自己的时区显示。事件标记为私密、空闲，文件还包含用于识别同一事件的匿名标识。生成前会逐趟复核权限，并报告成功导出的数量。同一行程出现多次只生成一个事件。起止时间缺失或互相矛盾时跳过。同一趟行程再次导出时，只要 HA 访问地址、登录用户、九号账号和车辆标识相同，就沿用同一事件标识。各日历应用自行处理重复导入。
 
@@ -195,7 +195,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 在本预览版本源码根目录运行 `node examples/ride-replay/serve.mjs`，用浏览器打开 **http://127.0.0.1:8765/replay/**。选取两辆车分别在 8 月和 9 月的行程，对比统计，再拖动回放滑块。两条行程的上游编号相同。切换行程或拖动滑块会更新当前轨迹点，每条行程的整程里程和耗电量保持不变。
 
-[独立示例](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.39/examples/ride-replay) 在本机读取随源码附带的合成路线，与仪表盘卡片共用行程选择、轨迹读取与回放统计。查看自己的档案可用 [HA 本地行程档案面板](#local-archive-replay)或仪表盘卡片。
+[独立示例](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.40/examples/ride-replay) 在本机读取随源码附带的合成路线，与仪表盘卡片共用行程选择、轨迹读取与回放统计。查看自己的档案可用 [HA 本地行程档案面板](#local-archive-replay)或仪表盘卡片。
 
 ## 行程摘要与车辆事件
 
@@ -213,7 +213,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 ## 查询 Action
 
-在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[预览版动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.39/custom_components/ninebot/services.yaml)或[正式版 2.2.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml)。
+在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[预览版动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.40/custom_components/ninebot/services.yaml)或[正式版 2.2.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml)。
 
 | Action | 范围 | 云与写入行为 |
 |---|---|---|
