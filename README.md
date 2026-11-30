@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.26](CHANGELOG.md#2226) adds a local [guess-the-ride round](docs/history.md#ride-quiz) for two to five hand-picked rides, using measurements or an unlabeled route fragment.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.27](CHANGELOG.md#2227) adds a [commute comparison guide](docs/assistant.md#compare-saved-rides) for Assist and MCP with the original selection order, usable ride count and a cited source.
 
 ## What you can do
 

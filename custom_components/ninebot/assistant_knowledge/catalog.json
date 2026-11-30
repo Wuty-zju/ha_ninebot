@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.21",
-  "source_version": "2.2.17",
+  "corpus_version": "1.2.22",
+  "source_version": "2.2.22",
   "entries": [
     {
       "id": "statistics_missing",
@@ -1381,6 +1381,55 @@
       },
       "procedure_id": null,
       "content_sha256": "61fa240e9754838e75d7571ef9c5c4838edb0268fe20a7eb1ba6d61d70a4e6bf"
+    },
+    {
+      "id": "commute_time_and_consumption",
+      "applicable_versions": {
+        "min_inclusive": "2.2.22",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-01",
+      "supersedes": [],
+      "procedure_id": "SK11",
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "29d087d1bf976325b91ac4eb26820752c202f39c",
+        "sha256": "66074d470a522d8ffb5f4bf8ea6b3e951e3faad6fb44b30008f54018611b6d45",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/29d087d1bf976325b91ac4eb26820752c202f39c/docs/assistant.md#compare-saved-rides"
+      },
+      "translations": {
+        "en": {
+          "title": "Which selected commutes were quick and efficient?",
+          "text": "Compare the selected rides by whole-ride duration and Wh/km. A ride qualifies when no other measured ride is as good on both and better on at least one. Keep tied rides and their original positions. Give the number with both readings over the number selected. Total energy in Wh, the rate in Wh/km, and the rate for the measured subset answer different questions.",
+          "keywords": [
+            "quick and efficient",
+            "commutes",
+            "quicker",
+            "trade-offs",
+            "time and energy",
+            "faster and more efficient",
+            "compare_recorded_trips",
+            "measured rides",
+            "ties"
+          ]
+        },
+        "zh-Hans": {
+          "title": "哪些通勤既快又省电",
+          "text": "按每趟的时长和平均能耗（Wh/km）一起比较。若没有其他已测车次在两项都不差且至少一项更好，就列出该趟。保留并列车次和原序号，并说明所选几趟中有几趟具备两项读数。单趟总耗电（Wh）、每公里平均能耗和有数据子集的加权均值分别回答不同的问题。",
+          "keywords": [
+            "通勤",
+            "既快又省电",
+            "省时省电",
+            "时间和能耗",
+            "兼顾用时和能耗",
+            "又快又省",
+            "并列车次",
+            "哪些行程更划算"
+          ]
+        }
+      },
+      "content_sha256": "db821387c1f05e110fe023d3e94398f6bec0469c2e4d02369bbe4a2e24518415"
     }
   ],
   "procedures": [
@@ -1908,6 +1957,59 @@
       "evidence_status": "reviewed_procedure",
       "reviewed_at": "2026-11-27",
       "content_sha256": "48fc01d35f86fba43913179c22dcb01335397af32a262fe5d824e09e9acf930c"
+    },
+    {
+      "id": "SK11",
+      "allowed_tools": [
+        "get_recorded_trips",
+        "compare_recorded_trips"
+      ],
+      "max_calls": 3,
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "29d087d1bf976325b91ac4eb26820752c202f39c",
+        "sha256": "66074d470a522d8ffb5f4bf8ea6b3e951e3faad6fb44b30008f54018611b6d45",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/29d087d1bf976325b91ac4eb26820752c202f39c/docs/assistant.md#compare-saved-rides"
+      },
+      "applicable_versions": {
+        "min_inclusive": "2.2.22",
+        "max_exclusive": "2.3.0"
+      },
+      "reviewed_at": "2026-12-01",
+      "evidence_status": "reviewed_procedure",
+      "translations": {
+        "en": {
+          "title": "Compare time and consumption for a selected set",
+          "trigger": "The rider wants a quick, efficient commute or asks to remove one ride from the comparison.",
+          "required_inputs": [
+            "Two to five selected rides or a selection reference from the last comparison.",
+            "Individual trips access on each selected vehicle."
+          ],
+          "steps": [
+            "Use the displayed ride order. Ask which rides if ambiguous. Resolve missing references from the local trip list.",
+            "Call compare_recorded_trips with the ordered references. For an exclusion, use the latest selection_ref and its one-based exclude_position.",
+            "Report time_energy_tradeoffs.choices, including ties, and eligible count over selected count. For a combined Wh/km quote the paired Wh and distance only for the scope that had both."
+          ],
+          "stop": "Stop on revoked access, expired selection or insufficient readings. Ask for a new selection when needed.",
+          "verify": "Give the positions and units. Keep a measured zero, distinguish missing Wh, and attach a returned map link only if available."
+        },
+        "zh-Hans": {
+          "title": "对比所选行程的用时和平均能耗",
+          "trigger": "用户想找一趟既快又省电的通勤，或想从刚才那组排除一趟。",
+          "required_inputs": [
+            "选中的两至五趟行程，或者上次比较得到的选择引用。",
+            "每辆所选车辆都授予单次行程权限。"
+          ],
+          "steps": [
+            "沿用页面顺序。有歧义先问；缺少引用时从本地行程列表定位。",
+            "按所选顺序调用 compare_recorded_trips。排除车次时只用最近的 selection_ref 和从一开始的 exclude_position。",
+            "按 time_energy_tradeoffs.choices 列出并列车次，说明选中几趟、有几趟可比。引用组合 Wh/km 时明确同时有耗电和里程的范围。"
+          ],
+          "stop": "撤权、选择到期或读数不足时停止。需要时请用户重新选择。",
+          "verify": "回答保留原序号和单位，区分实测零和缺耗电。仅在工具返回地图链接时附上。"
+        }
+      },
+      "content_sha256": "869164944ce75da01d53ab12f093b9902f5cb710f3c5c69782742c4f666c2f8e"
     }
   ]
 }
