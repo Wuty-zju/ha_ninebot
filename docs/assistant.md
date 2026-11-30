@@ -257,6 +257,7 @@ Since the 2.2.9 preview the dedicated URL is `/api/mcp/ninebot`. Hosts with an e
 |---|---|
 | The tool collection is missing | Confirm Core supports native tools, an account has Assistant enabled and the host selected **Ninebot**. |
 | `not_authorized` or a choice is requested | Check the authenticated administrator, selected HA device and that vehicle’s read grants. A denial establishes no fact about a trip. |
+| A query disappears during a conversation | Refresh the MCP tool list. If statistics access was withdrawn, other permitted readings, such as battery charge, remain available. Choose a current query to continue. |
 | A total is unknown | Request the exact metric and business date. Inspect its observation time, per-metric quality and coverage. |
 | Only the endpoints appear | Check the saved detail’s geometry in the map. An endpoint pair does not contain an intermediate path. |
 | The sync tool is absent or waiting | Check the vehicle’s task level, host read-only setting, review service and any `retry_after_seconds`. |
