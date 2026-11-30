@@ -54,7 +54,8 @@ export function commuteTradeoffs(rides) {
     const distance = finiteAmount(ride.distance_m), energy = finiteAmount(ride.energy_wh);
     if (duration === null || !(distance > 0) || energy === null || ride.warnings?.includes('duration_time_difference')) continue;
     const rate = finiteAmount(energy / distance);
-    if (rate !== null) measured.push({ position: index + 1, duration, rate });
+    // Match the comparison receipt when equal decimal measurements divide differently in binary.
+    if (rate !== null) measured.push({ position: index + 1, duration, rate: Number(rate.toPrecision(15)) });
   }
   const eligible = measured.map(row => row.position);
   measured.sort((a, b) => a.duration - b.duration || a.rate - b.rate);
