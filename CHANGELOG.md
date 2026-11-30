@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.38
+
+- The commute chart and Assistant compare Wh/km before display rounding. Equal rates share a marker at the same duration and keep every eligible ride in the minimum. Small measured differences retain their original order. A ride with conflicting times can still qualify for a measured energy comparison.
+- The calendar guide describes which user, account and vehicle keep the same event identifier. The history guides link to the Action fields for both preview and stable installations.
+
 ## 2.2.37
 
 - The recorded trips Action and Assistant can select rides by overlap, departure or end date. The end rule matches the weekly report, including exact midnight and overnight rides. Older departure-only calls still work.

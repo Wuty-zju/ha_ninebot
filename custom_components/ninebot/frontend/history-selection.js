@@ -55,9 +55,29 @@ function decimalFraction(value) {
   return power >= 0 ? [digits * 10n ** BigInt(power), 1n] : [digits, 10n ** BigInt(-power)];
 }
 
-function compareRates(a, b) {
+export function compareRates(a, b) {
   const difference = a.energy * b.distance - b.energy * a.distance;
   return difference === 0n ? 0 : difference < 0n ? -1 : 1;
+}
+
+/** Canonical Wh per metre from the reported decimal measurements. */
+export function rideEnergyRate(ride) {
+  const distance = finiteAmount(ride.distance_m), energy = finiteAmount(ride.energy_wh);
+  if (!(distance > 0) || energy === null) return null;
+  const [wh, whScale] = decimalFraction(energy);
+  let [metres, metreScale] = decimalFraction(distance);
+  const digits = ride.precision?.mileages;
+  if (Number.isInteger(digits) && digits >= 0 && digits <= 12) {
+    const km = Number((distance / 1000).toFixed(digits));
+    if (Math.abs(km * 1000 - distance) <= distance * 1e-15) {
+      [metres, metreScale] = decimalFraction(km);
+      metres *= 1000n;
+    }
+  }
+  const numerator = wh * metreScale, denominator = metres * whScale;
+  let a = numerator, b = denominator;
+  while (b) [a, b] = [b, a % b];
+  return { energy: numerator / a, distance: denominator / a };
 }
 
 /** Keep the original positions of rides unbeaten on both duration and Wh per metre. */
@@ -65,19 +85,9 @@ export function commuteTradeoffs(rides) {
   const measured = [];
   for (const [index, ride] of rides.entries()) {
     const duration = finiteAmount(ride.duration_s ?? (Number.isFinite(ride.duration_h) ? ride.duration_h * 3600 : null));
-    const distance = finiteAmount(ride.distance_m), energy = finiteAmount(ride.energy_wh);
-    if (duration === null || !(distance > 0) || energy === null || ride.warnings?.includes('duration_time_difference')) continue;
-    const [wh, whScale] = decimalFraction(energy);
-    let [metres, metreScale] = decimalFraction(distance);
-    const digits = ride.precision?.mileages;
-    if (Number.isInteger(digits) && digits >= 0 && digits <= 12) {
-      const km = Number((distance / 1000).toFixed(digits));
-      if (Math.abs(km * 1000 - distance) <= distance * 1e-15) {
-        [metres, metreScale] = decimalFraction(km);
-        metres *= 1000n;
-      }
-    }
-    measured.push({ position: index + 1, duration, energy: wh * metreScale, distance: metres * whScale });
+    const rate = rideEnergyRate(ride);
+    if (duration === null || !rate || ride.warnings?.includes('duration_time_difference')) continue;
+    measured.push({ position: index + 1, duration, ...rate });
   }
   const eligible = measured.map(row => row.position);
   measured.sort((a, b) => a.duration - b.duration || compareRates(a, b));

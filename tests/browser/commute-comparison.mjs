@@ -188,6 +188,29 @@ export async function checkCommuteComparison(browser, origin, output) {
       return message.domain !== 'ninebot' || (message.service !== 'get_recorded_trips' &&
         (message.service !== 'get_trip_detail' || !message.service_data.local_only || !message.service_data.include_track));
     })), []);
+    // Decimal ratios with different binary representations still share a winner and one mark.
+    const measured = await page.evaluate(async () => {
+      const { showCommutes } = await import('/ninebot-static/commute-comparison.js');
+      const make = (id, distance_m, energy_wh, warnings = []) => ({
+        ride_id: id, vehicle_label: id, start_time: '2026-09-10T08:00:00Z',
+        end_time: '2026-09-10T08:10:10Z', duration_s: 610, distance_m, energy_wh, warnings,
+      });
+      const rides = [make('A', 425, 10.2), make('B', 1275, 30.6), make('C', 1000, 24.001),
+        make('D', 1000, 24, ['duration_time_difference'])];
+      return ['en', 'zh-Hans'].map(locale => {
+        const root = document.createElement('div');
+        showCommutes(root, rides, locale, () => {});
+        return {
+          minima: [...root.querySelectorAll('.commute-highlights details')].map(group =>
+            [...group.querySelectorAll('button')].map(button => button.textContent.split(' · ')[1])),
+          markers: [...root.querySelectorAll('.commute-point')].map(point => point.textContent),
+        };
+      });
+    });
+    for (const result of measured) {
+      assert.deepEqual(result.minima, [['A', 'B', 'C'], ['A', 'B', 'D']]);
+      assert.deepEqual(result.markers, ['×2', '3']);
+    }
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpectedRequests, []);
   } finally {
