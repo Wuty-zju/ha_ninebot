@@ -178,7 +178,7 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 选择自己的目标电量和提醒动作，例如给手机发 Companion 通知。选同一辆车的主电池电量与充电状态。上报电量从低于目标升至目标或更高时，HA 会再核对充电状态和电量，然后执行所选动作。[导入充电提醒蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.32%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_target.yaml)
 
-通知正文可写「当前电量 {{ current_pct | round(1) }}%」。自动化持续运行时，同一轮充电只提醒一次。充电状态连续 30 秒为关闭后可再次提醒。重启或从未知电量恢复时，等待下一次实际越线。提醒使用本地实体更新。
+通知正文可写「当前电量 {{ current_pct | round(1) }}%」。电量越线后，如果充电状态稍后才上报，自动化最多等 30 秒，并在提醒前复核电量。自动化持续运行时，同一轮充电只提醒一次。充电状态连续 30 秒为关闭后可再次提醒。重启或从未知电量恢复时，等待下一次实际越线。提醒使用本地实体更新。
 
 ## 常见问题
 

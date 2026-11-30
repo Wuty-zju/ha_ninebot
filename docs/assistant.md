@@ -170,7 +170,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 | Native tool (`ninebot__` prefix) | Inputs | Reads |
 |---|---|---|
 | `get_vehicles` | None | Authorized HA references, labels, `allowed_reads` and local readiness flags. |
-| `get_vehicle_status` | `vehicle_ref`, optional `metric` and `pack_index` | One cached reading, a [battery pack report](#battery-pack-readings), or the status overview. |
+| `get_vehicle_status` | `vehicle_ref`, optional `metric`, `pack_index` or `target_percent` | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
 | `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `sort`, `departures_only`, `limit`, `cursor` | Lists up to 31 days, default 10 and maximum 20 rides per page. Newest first by default. For the first saved departure, set `sort: asc`, `departures_only: true`, `limit: 1`. The default includes rides already underway at midnight. |
