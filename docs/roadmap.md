@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.21 preview** | Check a day’s archived rides against daily mileage and saved page receipts. [Daily ride coverage](assistant.md#daily-coverage). [Commute comparison](history.md#commute-scatter) · [Map questions](assistant.md#ask-map-selection) |
+| **v2.2.22 preview** | Find saved commutes that trade shorter duration for lower Wh/km and compare a map selection through the Assistant. [Daily ride coverage](assistant.md#daily-coverage). [Commute comparison](history.md#commute-scatter) · [Map questions](assistant.md#ask-map-selection) |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.21 预览版**可[校对每日行程](assistant_zh.md#daily-coverage)，查明档案遇到重复页或缺页的情况。[通勤收藏](history_zh.md#commute-scatter) · [地图提问](assistant_zh.md#ask-map-selection)
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.22 预览版**可在通勤收藏和助手中按用时、平均能耗比较已选车次，也可[校对每日行程](assistant_zh.md#daily-coverage)。[通勤收藏](history_zh.md#commute-scatter) · [地图提问](assistant_zh.md#ask-map-selection)
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>
