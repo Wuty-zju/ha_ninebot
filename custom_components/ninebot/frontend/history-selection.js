@@ -67,7 +67,16 @@ export function commuteTradeoffs(rides) {
     const duration = finiteAmount(ride.duration_s ?? (Number.isFinite(ride.duration_h) ? ride.duration_h * 3600 : null));
     const distance = finiteAmount(ride.distance_m), energy = finiteAmount(ride.energy_wh);
     if (duration === null || !(distance > 0) || energy === null || ride.warnings?.includes('duration_time_difference')) continue;
-    const [wh, whScale] = decimalFraction(energy), [metres, metreScale] = decimalFraction(distance);
+    const [wh, whScale] = decimalFraction(energy);
+    let [metres, metreScale] = decimalFraction(distance);
+    const digits = ride.precision?.mileages;
+    if (Number.isInteger(digits) && digits >= 0 && digits <= 12) {
+      const km = Number((distance / 1000).toFixed(digits));
+      if (Math.abs(km * 1000 - distance) <= distance * 1e-15) {
+        [metres, metreScale] = decimalFraction(km);
+        metres *= 1000n;
+      }
+    }
     measured.push({ position: index + 1, duration, energy: wh * metreScale, distance: metres * whScale });
   }
   const eligible = measured.map(row => row.position);

@@ -5,6 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
+from math import isclose
 from time import monotonic
 from typing import Any
 from uuid import uuid4
@@ -46,8 +47,14 @@ def commute_tradeoffs(rows: list[dict[str, Any]]) -> dict[str, list[int]]:
             or "duration_time_difference" in row.get("warnings", ())
         ):
             continue
-        # The stored decimal readings are compared before division or display rounding.
-        measured[position] = (duration, Fraction(str(energy)) / Fraction(str(distance)))
+        metres = Fraction(str(distance))
+        digits = row.get("precision", {}).get("mileages")
+        if type(digits) is int and 0 <= digits <= 12:
+            # Undo only the binary tail introduced by the archive's km-to-m conversion.
+            km = round(distance / 1000, digits)
+            if isclose(km * 1000, distance, rel_tol=1e-15):
+                metres = Fraction(str(km)) * 1000
+        measured[position] = (duration, Fraction(str(energy)) / metres)
     choices = [
         position
         for position, (duration, rate) in measured.items()
