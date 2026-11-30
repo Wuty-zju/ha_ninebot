@@ -86,6 +86,7 @@ export class TripCardView {
     mapFrame.append(card.routeMap.element, placeholder, mapTools);
 
     const playback = element('section', 'playback');
+    const auxiliary = element('p', 'note auxiliary-sample');
     const chosen = element('h3', 'route-title');
     const interval = element('p', 'interval');
     const compare = element('div', 'compare-list');
@@ -132,7 +133,7 @@ export class TripCardView {
     const more = element('div', 'route-more');
     mapFrame.append(transport);
     this.questions = new RideSelectionQuestions();
-    playback.append(chosen, interval, selection, compare, metrics.node, quality, more, this.questions.element);
+    playback.append(chosen, interval, selection, compare, metrics.node, auxiliary, quality, more, this.questions.element);
     player.append(mapFrame, playback);
 
     const library = element('section', 'library');
@@ -152,7 +153,7 @@ export class TripCardView {
     card.shadowRoot.append(element('style', '', HISTORY_STYLE), shell);
     this.ui = { title, messages, activeRoute, picker, pickerTitle, choices, cancel, placeholder,
       mapTools, fit, follow, playback, chosen, interval, compare, metrics, selection, selectionLabel, keep,
-      transport, play, slider, position, restart, quality, more, heading, coverage, range, filterText, dates,
+      transport, play, slider, position, auxiliary, restart, quality, more, heading, coverage, range, filterText, dates,
       toolbar, items, pager };
   }
 
@@ -240,13 +241,13 @@ export class TripCardView {
     play.disabled = restart.disabled = slider.disabled = busy;
     slider.max = String(Math.max(0, count - 1));
     slider.value = String(index);
-    const auxiliary = formatTrackAuxiliary(point, labels);
-    const sample = auxiliary ? ` · ${auxiliary}` : '';
-    position.textContent = point ? `${index + 1} / ${count}${sample}` : '';
+    this.ui.auxiliary.textContent = formatTrackAuxiliary(point, labels);
+    this.ui.auxiliary.hidden = !this.ui.auxiliary.textContent;
+    position.textContent = point ? `${index + 1} / ${count}` : '';
     const peers = this.card.selection.replayPeers(this.card.tracks.tracks);
     const peerText = peers.map(peer => ` · ${peer.slot + 1} · ${labels.point_sequence} ${peer.point.sequence}`).join('');
     slider.setAttribute('aria-valuetext', point ?
-      `${labels.sample_position.replace('{n}', index + 1).replace('{total}', count)} · ${labels.point_sequence} ${point.sequence}${sample}${peerText}` : '');
+      `${labels.sample_position.replace('{n}', index + 1).replace('{total}', count)} · ${labels.point_sequence} ${point.sequence}${peerText}` : '');
     this.card.routeMap.highlight(point, this.routeColor(this.card.selection.primary), this.card.follow, peers);
   }
 

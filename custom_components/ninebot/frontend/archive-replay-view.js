@@ -323,7 +323,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     const peerLabels = peers.map(({ slot, point }) => ` · ${labels.active_route} ${slot + 1}, ${labels.point_sequence} ${point.sequence}`);
     const peerSamples = peers.map(({ slot, point }) => ` · ${'①②③④⑤'[slot]} #${point.sequence}`);
     scrubbing.setAttribute('aria-valuetext', point ?
-      `${labels.sample_position.replace('{n}', index + 1).replace('{total}', count)} · ${sequence}${sample}${peerLabels.join('')}` : '');
+      `${labels.sample_position.replace('{n}', index + 1).replace('{total}', count)} · ${sequence}${peerLabels.join('')}` : '');
     el('sample').textContent = point ?
       `${sequence} · ${copy.coords} ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}${sample}${peerSamples.join('')}` : '';
     map.highlight(point, ROUTE_COLORS[slot], false, peers);

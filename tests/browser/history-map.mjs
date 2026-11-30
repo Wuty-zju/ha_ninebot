@@ -222,6 +222,7 @@ try {
 
   await page.getByRole('button', { name: 'Keep current ride', exact: true }).click();
   assert.equal(await crossMonthSlider.getAttribute('aria-valuetext'), 'Point 16 of 58 · Source point sequence 17');
+  assert.match(await page.locator('.auxiliary-sample:visible').first().innerText(), /^Auxiliary track sample [-\d.]+$/);
   const afterRevocation = await page.evaluate(async () => {
     const { selection, tracks } = fixtureCard;
     const original = fixtureHass.callWS;
