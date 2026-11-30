@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Comando di sblocco inviato. Controlla il vano sottosella."
+    },
+    "statistics_period": {
+      "message": "Scegli un giorno o una settimana corrente o passata. Lascia vuoti entrambi i mesi e disattiva l’aggiornamento dal cloud."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Giorno o settimana",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Scegli un giorno o una settimana corrente o passata. Lascia vuoti entrambi i mesi e disattiva l’aggiornamento dal cloud."
         },
         "start_month": {
           "name": "Start month",

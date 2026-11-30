@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "ส่งคำสั่งปลดล็อกแล้ว โปรดตรวจสอบช่องเก็บของใต้เบาะ"
+    },
+    "statistics_period": {
+      "message": "เลือกวันหรือสัปดาห์ปัจจุบันหรือในอดีต เว้นช่องเดือนทั้งสองช่องว่างไว้และปิดการรีเฟรชจากคลาวด์"
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "วันหรือสัปดาห์",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). เลือกวันหรือสัปดาห์ปัจจุบันหรือในอดีต เว้นช่องเดือนทั้งสองช่องว่างไว้และปิดการรีเฟรชจากคลาวด์"
         },
         "start_month": {
           "name": "Start month",

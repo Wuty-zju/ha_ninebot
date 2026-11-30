@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Đã gửi lệnh mở khóa. Hãy kiểm tra cốp xe."
+    },
+    "statistics_period": {
+      "message": "Chọn ngày hoặc tuần hiện tại hay trước đó. Để trống cả hai tháng và tắt làm mới từ đám mây."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Ngày hoặc tuần",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Chọn ngày hoặc tuần hiện tại hay trước đó. Để trống cả hai tháng và tắt làm mới từ đám mây."
         },
         "start_month": {
           "name": "Start month",

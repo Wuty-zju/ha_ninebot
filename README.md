@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.40](CHANGELOG.md#2240) checks [ride export permissions](docs/history.md#offline-ride-journal) at download and keeps disputed trip times out of personal calendar files.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.41](CHANGELOG.md#2241) adds a [one-call day or week receipt](docs/history.md#shortcut-receipt) for Home Assistant, Shortcuts and the optional Assistant.
 
 ## What you can do
 

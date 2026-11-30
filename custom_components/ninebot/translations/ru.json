@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Команда разблокировки отправлена. Проверьте отсек под сиденьем."
+    },
+    "statistics_period": {
+      "message": "Выберите текущий или прошедший день либо неделю. Оставьте оба поля месяца пустыми и отключите обновление из облака."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "День или неделя",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Выберите текущий или прошедший день либо неделю. Оставьте оба поля месяца пустыми и отключите обновление из облака."
         },
         "start_month": {
           "name": "Start month",

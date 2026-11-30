@@ -2,7 +2,7 @@
 
 [English](history.md) · [安装与选项](guide_zh.md) · [文档入口](README.md)
 
-本文说明至 **v2.2.40 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
+本文说明至 **v2.2.41 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
 
 使用随包仪表盘卡片回放及对比已保存行程，使用 HA 原生视图查看定位、日期和趋势。回放界面处于预览阶段，档案 Action 和存储可独立使用。
 
@@ -195,7 +195,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 在本预览版本源码根目录运行 `node examples/ride-replay/serve.mjs`，用浏览器打开 **http://127.0.0.1:8765/replay/**。选取两辆车分别在 8 月和 9 月的行程，对比统计，再拖动回放滑块。两条行程的上游编号相同。切换行程或拖动滑块会更新当前轨迹点，每条行程的整程里程和耗电量保持不变。
 
-[独立示例](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.40/examples/ride-replay) 在本机读取随源码附带的合成路线，与仪表盘卡片共用行程选择、轨迹读取与回放统计。查看自己的档案可用 [HA 本地行程档案面板](#local-archive-replay)或仪表盘卡片。
+[独立示例](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.41/examples/ride-replay) 在本机读取随源码附带的合成路线，与仪表盘卡片共用行程选择、轨迹读取与回放统计。查看自己的档案可用 [HA 本地行程档案面板](#local-archive-replay)或仪表盘卡片。
 
 ## 行程摘要与车辆事件
 
@@ -213,7 +213,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 ## 查询 Action
 
-在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[预览版动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.40/custom_components/ninebot/services.yaml)或[正式版 2.2.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml)。
+在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[预览版动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.41/custom_components/ninebot/services.yaml)或[正式版 2.2.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml)。
 
 | Action | 范围 | 云与写入行为 |
 |---|---|---|
@@ -281,6 +281,22 @@ field_states、来源、单位、精度和 detail_context 区分缺失/null/零�
 严格的 get_statistics 日响应和 Recorder 导入仍要求历史日在结束后被观察、今日来源足够新；实体连续展示不等于历史导入已确认完整。首次添加账号仍可能在补齐索引期间未知；零里程的平均能耗没有定义，以 availability_reason: zero_distance 标明，不虚构平均值。
 
 get_statistics 分开云月总数与有条件日值；未来填充不当 0，缺月使对应完整范围汇总未知。Wh/km 为同数据集 sum(Wh)/sum(km)，不是各趟比例均值；距离为零不能算强度。日/月归零汇总不强设 total_increasing。
+
+<a id="shortcut-receipt"></a>
+
+### 在手机上查看骑行小票
+
+进入 **开发者工具 → 动作**，选择 Ninebot 的时段统计动作和车辆。在「日或周」中填写 `yesterday`（昨天）或 `last_week`（上周），起止月份留空。上周按上海日期从周一算到周日。也支持 `today`、`this_week`、具体日期（`2026-11-30`）、ISO 周（`2026-W49`）以及最多七个连续日期（`2026-11-30/2026-12-02`）。本周只统计到今天。
+
+在 **iOS 17 及以上的快捷指令**中，添加 Home Assistant 的 **Perform action**，选自己的服务器，动作填 `ninebot.get_statistics`。车辆的 HA 设备 ID 可在动作编辑器选车后切到 YAML 视图复制。将以下 JSON 填入 **Action data**。
+
+```json
+{"device_id":"你的HA设备ID","period":"yesterday","include_daily":false}
+```
+
+把动作输出交给「从输入中获取词典」，从 `summary` 取 `ride_count`（次数）、`distance_km`（公里）、`duration_s`（秒）和 `energy_wh`（瓦时），接「显示结果」或「朗读文本」。保留真实的 0；某项为空时看 `known_days`。例如七天中 `summary.known_days.energy_wh = 5` 表示五天有能耗读数，整周耗电仍未知。[Companion 快捷指令说明](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/#perform-action)
+
+小票只读一次本地档案。当前 HA 用户需要该车行程的读取权限；受限用户需要能读取已启用的 Ninebot 行程日历。`include_daily: true` 会附上每天的日期、观测时间和来源。里程可能来自服务端日图，次数、时长和耗电按行程结束日归属。汇总里有各来源提供里程的天数。需要服务端整月汇总或主动刷新时，使用起止月份参数。
 
 <a id="empty-archive-month"></a>
 

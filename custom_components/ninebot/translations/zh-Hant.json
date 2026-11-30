@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "解鎖指令已傳送，請檢查座桶狀態。"
+    },
+    "statistics_period": {
+      "message": "請選擇目前或過去的日期或週，留空起訖月份並關閉雲端重新整理。"
     }
   },
   "issues": {
@@ -1164,11 +1167,15 @@
     },
     "get_statistics": {
       "name": "取得範圍統計",
-      "description": "Return up to six months and their business-day statistics. Reads stored data by default; refresh uses the existing query cache. Missing data is not zero or proof of full history.",
+      "description": "從本機騎乘檔案讀取一天、一週或最多六個月的統計，各項讀數分別標示涵蓋情況。",
       "fields": {
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "日或週",
+          "description": "填 today、yesterday、this_week、last_week、日期（YYYY-MM-DD）或 ISO 週（YYYY-Www）。兩個日期以 / 分隔可查最多七天，起訖月份留空。"
         },
         "start_month": {
           "name": "Start month",

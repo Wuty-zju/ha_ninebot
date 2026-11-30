@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Unlock command sent. Check the seat compartment."
+    },
+    "statistics_period": {
+      "message": "Choose a current or past day or week. Leave the month fields empty and turn off cloud refresh."
     }
   },
   "issues": {
@@ -1164,11 +1167,15 @@
     },
     "get_statistics": {
       "name": "Get period statistics",
-      "description": "Return up to six months and their business-day statistics. Reads stored data by default; refresh uses the existing query cache. Missing data is not zero or proof of full history.",
+      "description": "Read one day, one week or up to six months of local ride statistics. Each metric reports its coverage.",
       "fields": {
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Day or week",
+          "description": "Use today, yesterday, this_week, last_week, YYYY-MM-DD or YYYY-Www. Enter two dates separated by / for up to seven days. Leave both months empty."
         },
         "start_month": {
           "name": "Start month",

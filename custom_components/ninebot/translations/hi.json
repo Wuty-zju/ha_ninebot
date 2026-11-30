@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "अनलॉक का निर्देश भेज दिया गया है। सीट के नीचे का डिब्बा जाँचें।"
+    },
+    "statistics_period": {
+      "message": "आज या पहले का दिन या सप्ताह चुनें। दोनों महीनों को खाली रखें और क्लाउड रिफ़्रेश बंद करें।"
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "दिन या सप्ताह",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). आज या पहले का दिन या सप्ताह चुनें। दोनों महीनों को खाली रखें और क्लाउड रिफ़्रेश बंद करें।"
         },
         "start_month": {
           "name": "Start month",

@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Orden de desbloqueo enviada. Comprueba el compartimento del asiento."
+    },
+    "statistics_period": {
+      "message": "Elige un día o una semana actual o anterior. Deja vacíos ambos meses y desactiva la actualización desde la nube."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Día o semana",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Elige un día o una semana actual o anterior. Deja vacíos ambos meses y desactiva la actualización desde la nube."
         },
         "start_month": {
           "name": "Start month",
