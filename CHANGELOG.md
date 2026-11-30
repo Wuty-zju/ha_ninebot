@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.39
+
+- The map, calendar, latest ride and Assistant keep previously saved trips visible when an older backup has a zero count but lacks an original month list. The local detail view can still open those rides.
+- A matching empty response or verified page chain updates the list. Both paging orders start again when that evidence changes the selected rides. The archive keeps the original local records and saved details.
+
 ## 2.2.38
 
 - The commute chart and Assistant compare Wh/km before display rounding. Equal rates share a marker at the same duration and keep every eligible ride in the minimum. Small measured differences retain their original order. A ride with conflicting times can still qualify for a measured energy comparison.

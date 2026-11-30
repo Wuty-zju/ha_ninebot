@@ -1,5 +1,6 @@
 """Bounded local keyset pages sharing Calendar's current selection semantics."""
 
+import json
 import secrets
 import sqlite3
 from collections import OrderedDict
@@ -13,20 +14,26 @@ from .archive_timeline import (
     ArchivedRide,
     TimelineLimitError,
     current_selection,
+    retained_months,
     valid_timed_ride,
 )
 from .archive_versions import catalog_version
-from .month_enumeration import RecordedEnumeration, recorded_enumeration
+from .month_enumeration import RecordedEnumeration, empty_list_basis, recorded_enumeration
+
 
 # The stored request month must still be an active or retained partial membership.
 # Fixed SQL only; the caller supplies vehicle and bounded archive identities.
-CURRENT_DETAIL_MAPPING = (
-    "EXISTS (SELECT 1 FROM membership dm JOIN months mo "
-    "ON mo.vehicle=dm.vehicle AND mo.month=dm.month "
-    "WHERE dm.vehicle=r.vehicle AND dm.ride=r.id "
-    "AND dm.month=json_extract(r.data,'$.query_month') "
-    "AND (dm.latest=1 OR json_extract(mo.data,'$.summary.list_complete') IS NOT 1))"
-)
+def current_detail_mapping_sql(*, named: bool = False) -> str:
+    months = ":retained_months" if named else "?"
+    return (
+        "EXISTS (SELECT 1 FROM membership dm WHERE dm.vehicle=r.vehicle AND dm.ride=r.id "
+        "AND dm.month=json_extract(r.data,'$.query_month') AND "
+        f"(dm.latest=1 OR dm.month IN (SELECT value FROM json_each({months}))))"
+    )
+
+
+def retained_month_parameter(db: sqlite3.Connection, vehicle: str) -> str:
+    return json.dumps(retained_months(db, vehicle).partial)
 
 
 def current_detail_mappings(
@@ -41,8 +48,8 @@ def current_detail_mappings(
         row[0]
         for row in db.execute(
             "SELECT r.id FROM rides r WHERE r.vehicle=? AND r.id IN "
-            f"({','.join('?' for _ in identities)}) AND {CURRENT_DETAIL_MAPPING}",
-            (vehicle, *identities),
+            f"({','.join('?' for _ in identities)}) AND {current_detail_mapping_sql()}",
+            (vehicle, *identities, retained_month_parameter(db, vehicle)),
         )
     )
 
@@ -155,15 +162,13 @@ def recorded_page(
 ) -> RecordedPage:
     """Single actor read, at most one output page; never load every ride first."""
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
-    scoped = catalog_version(db, vehicle) if sort == "desc" else None
+    membership = retained_months(db, vehicle)
+    scoped = catalog_version(db, vehicle, membership)
     if cursor and (
         cursor.owner != owner
         or cursor.vehicle != vehicle
-        or (
-            cursor.selection_version != scoped
-            if scoped is not None
-            else cursor.revision != revision
-        )
+        or cursor.selection_version != scoped
+        or (sort == "asc" and cursor.revision != revision)
         or cursor.start != start
         or cursor.end != end
         or cursor.as_of != as_of
@@ -171,7 +176,7 @@ def recorded_page(
         or cursor.date_basis != date_basis
     ):
         raise RecordedCursorMismatch
-    selection, arguments = current_selection(db, vehicle)
+    selection, arguments = current_selection(db, vehicle, membership)
     # Direction is validated by the actor; never interpolate client SQL.
     order, comparison = ("DESC", "<") if sort == "desc" else ("ASC", ">")
     date_window = {
@@ -231,14 +236,24 @@ def recorded_page(
         travel = restored_month(decoded(data))
         assert travel.summary is not None
         summary = travel.summary
+        pages = recorded_enumeration(db, vehicle, month, observed, summary.ride_count, as_of)
+        complete = summary.list_complete
+        if complete is True and summary.ride_count == 0 and summary.returned_count == 0:
+            basis = membership.empty_proofs.get(month)
+            if basis is None:
+                basis = empty_list_basis(
+                    db, vehicle, month, observed, pages_verified=pages is not None
+                )
+            if basis == "unverified" or (basis == "verified_pages" and pages is None):
+                complete = None
         months.append(
             RecordedMonth(
                 month,
                 stamp(observed),
-                summary.list_complete,
+                complete,
                 summary.ride_count,
                 summary.returned_count,
-                recorded_enumeration(db, vehicle, month, observed, summary.ride_count, as_of),
+                pages,
             )
         )
     ids = tuple(row.ride.ride_id for row in records if row.ride.ride_id is not None)
@@ -255,5 +270,11 @@ def recorded_page(
         else frozenset()
     )
     return RecordedPage(
-        tuple(records), revision, next_cursor, tuple(months), skipped, saved, scoped
+        tuple(records),
+        revision,
+        next_cursor,
+        tuple(months),
+        skipped,
+        saved,
+        scoped if sort == "desc" else None,
     )

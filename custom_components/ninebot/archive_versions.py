@@ -5,8 +5,11 @@ own transaction. Per-row revisions are local counters, so MAX(revision) is not
 an account or vehicle content version. Connection epochs reject reopen replays.
 """
 
+import hashlib
 import secrets
 import sqlite3
+
+from .archive_timeline import ArchiveReadConnection, RetainedMonths, retained_months
 
 # This fence describes ride selection/scalars and saved-detail presence. Per-page
 # receipt/coverage metadata is refreshed, not an immutable whole-archive snapshot.
@@ -51,10 +54,18 @@ def install(db: sqlite3.Connection) -> None:
     db.commit()  # TEMP metadata only; no product rows/schema/version are changed.
 
 
-def catalog_version(db: sqlite3.Connection, vehicle: str) -> str:
-    """O(1) per-vehicle fence; raw/geometry/progress writes are separate scopes."""
-    epoch = db.execute("SELECT value FROM ninebot_catalog_epoch").fetchone()[0]
+def catalog_version(
+    db: sqlite3.Connection, vehicle: str, retained: RetainedMonths | None = None
+) -> str:
+    """Fence ride selection, including a legacy zero whose proof can arrive separately."""
+    uncertain = (retained or retained_months(db, vehicle)).unverified_empty
+    epoch = (db.external_epoch if isinstance(db, ArchiveReadConnection) else None) or db.execute(
+        "SELECT value FROM ninebot_catalog_epoch"
+    ).fetchone()[0]
     row = db.execute(
         "SELECT revision FROM ninebot_catalog_versions WHERE vehicle=?", (vehicle,)
     ).fetchone()
+    if uncertain:
+        # Preserve the wire format and keep the exceptional months private.
+        epoch = hashlib.blake2s("|".join((epoch, *uncertain)).encode(), digest_size=16).hexdigest()
     return f"{epoch}:{row[0] if row else 0}"
