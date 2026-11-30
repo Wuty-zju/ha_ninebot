@@ -9,6 +9,7 @@ from typing import Any
 
 from .archive_timeline import SELECTION_BASIS
 from .assistant_views import (
+    CHARGING_METRICS,
     PACK_UNITS,
     PACK_WINDOW,
     RIDE_UNITS,
@@ -203,36 +204,97 @@ def _battery_packs(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _status_reading(payload: dict[str, Any]) -> str:
-    metric = _object(payload.get("query")).get("metric")
-    if metric == "battery_packs":
-        return _battery_packs(payload)
-    if not isinstance(metric, str) or metric not in STATUS_READINGS:
-        return ""
-    name, unit, group = STATUS_READINGS[metric]
-    data, quality = _object(payload.get("data")), _object(payload.get("quality"))
+def _reading(
+    metric: str, data: dict[str, Any], quality: dict[str, Any], zh: bool = False
+) -> tuple[str, str, dict[str, Any]] | None:
+    _, unit, group = STATUS_READINGS[metric]
     group_info = _object(_object(quality.get("groups")).get(group))
     state = _object(_object(quality.get("metrics")).get(metric)).get("status")
     if (
-        _object(payload.get("evidence")).get("source_kind") != "runtime_snapshot"
-        or metric not in data
+        metric not in data
         or metric not in _object(data.get("units"))
         or data["units"][metric] != unit
         or state not in ("available", "stale", "missing")
         or group_info.get("status") not in ("available", "stale", "missing")
     ):
-        return ""
+        return None
     value = data[metric]
     if state == "missing":
-        display = "unknown"
+        display = "未知" if zh else "unknown"
     elif state != group_info["status"]:
-        return ""
+        return None
     elif unit is None and type(value) is bool:
-        display = "yes" if value else "no"
+        display = ("是" if value else "否") if zh else ("yes" if value else "no")
     elif unit is not None and numeric(value) is not None:
-        display = f"{value} {unit}"
+        display = f"{str(value).removesuffix('.0')} {unit}"
     else:
+        return None
+    return display, state, group_info
+
+
+def _charging_report(data: dict[str, Any], quality: dict[str, Any], zh: bool) -> str:
+    labels = ("主电池电量", "正在充电", "充电功率") if zh else ("Main charge", "Charging", "Power")
+    rows = []
+    times = _object(data.get("remaining_time_sources"))
+    has_text = False
+    for group in ("status", "battery"):
+        source = _object(_object(quality.get("groups")).get(group))
+        state = source.get("status")
+        observed = _observation(source.get("received_at"))
+        eta = times.get(group)
+        if (
+            state not in ("available", "stale", "missing")
+            or eta not in ("not_observed", "not_reported", "unverified_format")
+            or (state == "missing") != (observed == "unrecorded")
+            or (state == "missing") != (eta == "not_observed")
+        ):
+            return ""
+        has_text |= eta == "unverified_format"
+        fields = []
+        for metric, label in zip(CHARGING_METRICS, labels, strict=True):
+            if STATUS_READINGS[metric][2] == group:
+                reading = _reading(metric, data, quality, zh)
+                if reading is None:
+                    return ""
+                fields.append(f"{label} {reading[0]}")
+        if zh:
+            stamp = {"available": "有效", "stale": "已过期", "missing": "尚无观测"}[state]
+            title = "车况" if group == "status" else "电池"
+        else:
+            stamp = state
+            title = "Vehicle status" if group == "status" else "Battery"
+        suffix = f" · {observed}" if observed != "unrecorded" else ""
+        rows.append(f"{title} ({stamp}{suffix}) · {', '.join(fields)}")
+    if zh:
+        rows.append(
+            "预计充满时间未知。云端返回了尚未核实的格式。" if has_text else "预计充满时间未知。"
+        )
+    else:
+        rows.append(
+            "Time to full is unknown. The reported format is unverified."
+            if has_text
+            else "Time to full is unknown."
+        )
+    return "\n".join(rows)
+
+
+def _status_reading(payload: dict[str, Any]) -> str:
+    query = _object(payload.get("query"))
+    metric = query.get("metric")
+    if metric == "battery_packs":
+        return _battery_packs(payload)
+    if _object(payload.get("evidence")).get("source_kind") != "runtime_snapshot":
         return ""
+    data, quality = _object(payload.get("data")), _object(payload.get("quality"))
+    if metric == "charging_report":
+        return _charging_report(data, quality, query.get("language") == "zh-Hans")
+    if not isinstance(metric, str) or metric not in STATUS_READINGS:
+        return ""
+    reading = _reading(metric, data, quality)
+    if reading is None:
+        return ""
+    display, state, group_info = reading
+    name, _, group = STATUS_READINGS[metric]
     return (
         f"{name}: {display} ({state}). "
         f"Local {group} snapshot observed at {_observation(group_info.get('received_at'))}."

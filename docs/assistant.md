@@ -20,6 +20,14 @@ Ask “Which of these rides was both quick and efficient?” The comparison retu
 
 If you ask how to choose a commute, **Search help** can return the comparison steps with a versioned guide citation. A question about your own rides uses **Compare selected recorded rides** with the current selection. It reports how many rides had both duration and usable Wh/km. After removing a ride, the next comparison uses the order shown in the last reply.
 
+<a id="charging-report"></a>
+
+## Check charging from your phone
+
+Ask “Is my vehicle charging, and how much power did it report?” **Vehicle status** access lets Assist or MCP get a charging report from one cached vehicle. The status reading gives the main battery percentage and charging flag. The separate battery reading gives charging power in W. Each shows its own observation time and freshness. A reported 0 W stays zero. The time to full is unknown when the time field is empty or its format is unverified.
+
+In the iOS Companion app, use **Assist prompt** with a Ninebot-enabled conversation agent. In Shortcuts, **Perform action** can call `ninebot.ask` with the same question, the selected device and a configured tool-capable AI Task. Read `answer.text` from the response. A query uses the last readings already received by Home Assistant. [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
+
 <a id="battery-pack-readings"></a>
 
 ## Read individual battery packs

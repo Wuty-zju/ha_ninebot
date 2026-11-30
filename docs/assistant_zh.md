@@ -20,6 +20,14 @@
 
 问“怎样找既快又省电的通勤”时，**检索帮助**可返回操作步骤和对应版本的指南。问自己的车次时，助手会按当前选择调用**比较所选行程**，说明选中几趟、有几趟同时具备用时和有效 Wh/km。追问“去掉第二趟”沿用上次答复里的顺序。
 
+<a id="charging-report"></a>
+
+## 在手机上查充电情况
+
+问“我的车正在充电吗？上报了多少瓦？”。开放该车的**车辆状态**权限后，Assist 和 MCP 可一起读取主电池电量、充电标志和充电功率。前两项来自车况，功率来自电池上报，两者分别显示观测时间和新鲜度。实测 0 W 保留为零。预计充满时间缺报或格式未经验证时显示未知。
+
+在 iOS 的 Companion 快捷指令里可用 **Assist prompt** 向已启用 Ninebot 的对话代理提问。也可用 **Perform action** 调用 `ninebot.ask`，传入问题、车辆以及已配置且支持工具调用的 AI Task，读取响应的 `answer.text`。查询直接使用 HA 已收到的读数。[Companion 快捷指令](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
+
 <a id="battery-pack-readings"></a>
 
 ## 查询各电池包

@@ -24,7 +24,7 @@ METRIC_UNITS = {
     "energy_intensity_wh_per_km": "Wh/km",
 }
 # Label, native unit and observation group for a single cached reading.
-STATUS_READINGS = {
+STATUS_READINGS: dict[str, tuple[str, str | None, str]] = {
     "battery_soc_percent": ("Main battery charge", "%", "status"),
     "charging": ("Charging", None, "status"),
     "powered": ("Power on", None, "status"),
@@ -36,6 +36,12 @@ STATUS_READINGS = {
     "ai_range_km": ("AI estimated range", "km", "status"),
     "emergency_soc_percent": ("Communication battery charge", "%", "battery"),
     "charging_power_w": ("Charging power", "W", "battery"),
+}
+CHARGING_METRICS = ("battery_soc_percent", "charging", "charging_power_w")
+STATUS_GROUPS = {
+    **{key: (group,) for key, (_, _, group) in STATUS_READINGS.items()},
+    "battery_packs": ("battery",),
+    "charging_report": ("status", "battery"),
 }
 PACK_UNITS = {"voltage_v": "V", "temperature_c": "°C", "cycles": None}
 PACK_WINDOW = 4
@@ -205,11 +211,39 @@ def status_view(
             quality={"groups": groups},
             evidence={"source_kind": "runtime_snapshot", "pack_order": "current_battery_report"},
         )
-    readings = values if metric is None else {metric: values[metric]}
+    if metric == "charging_report":
+        readings = {
+            key: values[key] if groups[STATUS_READINGS[key][2]]["received_at"] else None
+            for key in CHARGING_METRICS
+        }
+    else:
+        readings = values if metric is None else {metric: values[metric]}
     metrics = {
         key: {"status": "missing" if value is None else groups[STATUS_READINGS[key][2]]["status"]}
         for key, value in readings.items()
     }
+    if metric == "charging_report":
+        duration_sources = {
+            "status": status.observations.get("remain_charge_time", status.charge_remaining),
+            "battery": battery.observations.get("remain_charge_time"),
+        }
+        eta = {}
+        for group, raw in duration_sources.items():
+            if groups[group]["received_at"] is None:
+                eta[group] = "not_observed"
+            elif raw is None or isinstance(raw, str) and not raw.strip():
+                eta[group] = "not_reported"
+            else:
+                eta[group] = "unverified_format"
+        return AssistantView(
+            data={
+                **readings,
+                "units": {key: STATUS_READINGS[key][1] for key in readings},
+                "remaining_time_sources": eta,
+            },
+            quality={"groups": groups, "metrics": metrics},
+            evidence={"source_kind": "runtime_snapshot"},
+        )
     if metric is not None:
         return AssistantView(
             data={**readings, "units": {metric: STATUS_READINGS[metric][1]}},

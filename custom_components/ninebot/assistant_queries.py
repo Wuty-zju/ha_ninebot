@@ -34,7 +34,7 @@ from .assistant_policy import (
 from .assistant_views import (
     METRIC_UNITS,
     RIDE_UNITS,
-    STATUS_READINGS,
+    STATUS_GROUPS,
     AssistantView,
     archive_vehicle_label,
     detail_view,
@@ -367,13 +367,11 @@ async def _vehicle_query(
         pack_index = args.get("pack_index")
         if pack_index is not None and metric != "battery_packs":
             raise AssistantError("invalid_arguments")
-        groups = (
-            ("profile", "status", "battery")
-            if metric is None
-            else ("battery",)
-            if metric == "battery_packs"
-            else (STATUS_READINGS[metric][2],)
-        )
+        groups = ("profile", "status", "battery") if metric is None else STATUS_GROUPS[metric]
+        if metric == "charging_report":
+            query["language"] = args.get("language") or (
+                "zh-Hans" if hass.config.language.startswith("zh") else "en"
+            )
         if metric is not None:
             query["metric"] = metric
         if pack_index is not None:

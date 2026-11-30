@@ -7,7 +7,7 @@ from functools import partial
 from typing import Any
 
 from .assistant_access import VehicleAccess
-from .assistant_views import METRIC_UNITS, STATUS_READINGS
+from .assistant_views import METRIC_UNITS, STATUS_GROUPS
 from .compat import validation as vol
 from .history_actions import cursor_value
 from .recorded_actions import business_date
@@ -211,7 +211,9 @@ QUERY_SPECS = (
         "get_vehicle_status",
         "Read cached vehicle status",
         "Read cached status for the user's selected vehicle. For one reading, select its metric. "
-        "For pack voltage, temperature or cycle counts, use battery_packs. It returns up to four "
+        "For a charging check, use charging_report in the user’s language. It reports main SOC, "
+        "charging flag and measured W with separate observation times. Leave time to full unknown "
+        "when the format is unverified. For pack measurements use battery_packs, up to four "
         "packs in their current report order. Set pack_index for one numbered pack. "
         "A missing reading and a reported lack of cycle-count support are different. "
         "Omit metric for a status overview. Include group observation times "
@@ -226,7 +228,8 @@ QUERY_SPECS = (
         vol.Schema(
             {
                 **VEHICLE,
-                vol.Optional("metric"): vol.In((*STATUS_READINGS, "battery_packs")),
+                vol.Optional("metric"): vol.In(tuple(STATUS_GROUPS)),
+                vol.Optional("language"): vol.In(("en", "zh-Hans")),
                 vol.Optional("pack_index"): partial(bounded_integer, maximum=1_000_000),
             }
         ),
