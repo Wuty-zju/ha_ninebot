@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import llm
 
 from custom_components.ninebot import ride_comparison
-from custom_components.ninebot.adapters import travel
+from custom_components.ninebot.adapters import status, travel
 from custom_components.ninebot.assistant_ask import EvidenceTurn
 from custom_components.ninebot.assistant_catalog import QUERY_SPECS as SPECS
 from custom_components.ninebot.assistant_catalog import parameter_schema
@@ -374,17 +374,48 @@ async def test_composite_tool_cannot_join_permissions_across_cars(hass, assistan
     )
 
 
+async def test_yesterday_ride_coverage_uses_local_statistics_grant(hass, assistant, app_client):
+    frame = app_client.async_get_travel.return_value
+    raw = build_record(Endpoint.TRAVEL, frame, NOW, "202610", backend_version="0.1.7")
+    await assistant.co.statistics.archive.async_record_month(
+        SN, travel(frame, "202610"), NOW, "0.1.7", raw=raw, ordered=True, guard=lambda: True
+    )
+    result, error = await query(
+        hass,
+        assistant,
+        "explain_statistics",
+        metric="ride_coverage",
+        period="yesterday",
+        language="zh-Hans",
+    )
+    assert not error
+    day = result["data"]
+    assert (day["verdict"], day["pages"], day["recorded_rides"]) == ("matched", "complete", 2)
+    assert day["chart_km"] == day["recorded_km"] == 2.4
+    assert day["row_total_km"] is None
+    rendered = render_evidence_answer(
+        [{"tool": "ninebot__explain_statistics", "result": result, "error": False}]
+    )
+    assert rendered and "2026-10-06" in rendered["text"] and "本地已见 2 趟" in rendered["text"]
+    assert "ride-0" not in str(result)
+    _, error = await query(
+        hass, assistant, "explain_statistics", metric="ride_coverage", period="last_month"
+    )
+    assert error
+
+
 async def test_cached_status_keeps_zero_false_stale_and_excludes_private_fields(hass, assistant):
     snapshot = assistant.co.data[SN]
     assistant.co.data[SN] = replace(
         snapshot,
-        status=replace(
-            snapshot.status,
-            battery=0,
-            charging=False,
-            latitude=31.234567,
-            longitude=120.123456,
-            observations={"acc_raw": 1, "seat_lock_raw": 1, "private": "never-forward"},
+        status=status(
+            {
+                "dump_energy": 0,
+                "charging": 0,
+                "barrel_lock_status": 1,
+                "loc": {"acc": 1, "lat": 31.234567, "lon": 120.123456},
+                "private": "never-forward",
+            }
         ),
         battery=replace(
             snapshot.battery,

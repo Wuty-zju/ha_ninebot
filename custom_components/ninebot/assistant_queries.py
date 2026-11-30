@@ -4,7 +4,7 @@ import asyncio
 import json
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta
 from functools import partial
 from time import monotonic
@@ -18,6 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
+from .archive_runtime import ArchiveStatistics
 from .assistant import current_access, tasks_ready
 from .assistant_catalog import BY_KEY, QUERY_SPECS, RELATIVE_PERIODS, TASK_SPECS, changed_statistic
 from .assistant_errors import TOOL_ERRORS, TOOL_TIMEOUT, checked_result, tool_failure
@@ -31,6 +32,7 @@ from .assistant_policy import (
     operation_allowed,
 )
 from .assistant_views import (
+    METRIC_UNITS,
     STATUS_READINGS,
     AssistantView,
     detail_view,
@@ -49,6 +51,7 @@ from .history_actions import cursor_value
 from .history_budget import configured_budget, request_interval
 from .identity import device_sn
 from .recorded_actions import business_date
+from .ride_archive import ArchiveError, ArchiveFailure
 from .ride_comparison import (
     async_check_ride_scopes,
     async_compare_rides,
@@ -566,6 +569,51 @@ async def _explain_statistics(
     }
 
 
+async def _daily_coverage(
+    hass: HomeAssistant, scope: AssistantScope, args: dict[str, Any], now: datetime
+) -> tuple[AssistantView, dict[str, Any]]:
+    day, _, monthly = _statistic_window(args, now)
+    if monthly:
+        raise AssistantError("invalid_arguments")
+    statistics = scope.runtime.coordinator.statistics
+    if not isinstance(statistics, ArchiveStatistics) or not statistics.archive_ready:
+        raise AssistantError("local_data_missing")
+    archive = statistics.archive
+
+    def guard() -> bool:
+        scope.assert_current(hass)
+        return (
+            scope.runtime.coordinator.statistics is statistics
+            and statistics.archive_ready
+            and statistics.archive is archive
+        )
+
+    try:
+        result = await archive.async_daily_coverage(scope.sn, day, now, guard=guard)
+    except ArchiveError as err:
+        await scope.async_validate(hass)
+        code = {
+            ArchiveFailure.OWNER: "not_authorized",
+            ArchiveFailure.BUDGET: "response_too_large",
+        }.get(err.kind, "retry_later")
+        raise AssistantError(code) from None
+    if not guard():
+        raise AssistantError("not_authorized")
+    return AssistantView(
+        data={"metric": "ride_coverage", **asdict(result)},
+        evidence={
+            "source_kind": "local_day_coverage",
+            "scope": "ride_list",
+            "language": args["language"],
+        },
+    ), {
+        "period": args["period"],
+        "resolved_period": day.isoformat(),
+        "start_date": day.isoformat(),
+        "end_date": day.isoformat(),
+    }
+
+
 async def _validate_scopes(hass: HomeAssistant, scopes: list[AssistantScope]) -> None:
     for scope in scopes:
         await scope.async_validate(hass)
@@ -601,7 +649,7 @@ async def _response(
         "warnings": view.warnings,
     }
     period = query.get("resolved_period")
-    if args.get("metric") and isinstance(period, str):
+    if args.get("metric") in METRIC_UNITS and isinstance(period, str):
         response["query_context"] = {
             "device_id": args["vehicle_ref"],
             **(
@@ -707,6 +755,9 @@ async def async_query(
                 with read_slot(hass, user_id):
                     args = TOOL_SPECS[key].parameters(arguments)
                     scope = await async_authorize(hass, context, args["vehicle_ref"], operation=key)
+                    if args["metric"] == "ride_coverage":
+                        view, query = await _daily_coverage(hass, scope, args, _period_now or now)
+                        return await _response(hass, [scope], args, view, query, request_id, now)
                 # Child reads acquire their own slots; never nest active admissions.
                 view, query = await _explain_statistics(hass, scope, args, _period_now or now)
                 return await _response(hass, [scope], args, view, query, request_id, now)

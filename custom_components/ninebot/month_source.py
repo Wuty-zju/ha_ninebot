@@ -119,10 +119,14 @@ def check(db: sqlite3.Connection) -> None:
 
 def inspect(db: sqlite3.Connection, vehicle: str, month: str) -> MonthSourceCheck:
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
-    return replace(_inspect(db, vehicle, month), revision=revision)
+    check_result, _ = checked_source(db, vehicle, month)
+    return replace(check_result, revision=revision)
 
 
-def _inspect(db: sqlite3.Connection, vehicle: str, month: str) -> MonthSourceCheck:
+def checked_source(
+    db: sqlite3.Connection, vehicle: str, month: str
+) -> tuple[MonthSourceCheck, RawRecord | None]:
+    """Return the local original only when it matches the accepted month and ride IDs."""
     from .adapters import travel
 
     parent = db.execute(
@@ -134,18 +138,18 @@ def _inspect(db: sqlite3.Connection, vehicle: str, month: str) -> MonthSourceChe
         (MAX_COMPRESSED, vehicle, month),
     ).fetchone()
     if parent is None or row is None:
-        return MonthSourceCheck(month, "missing")
+        return MonthSourceCheck(month, "missing"), None
     digest, body, observed, backend, endpoint, parser = row
     if stamp(observed) != stamp(parent[1]) or backend != parent[2]:
-        return MonthSourceCheck(month, "stale", observed)
+        return MonthSourceCheck(month, "stale", observed), None
     try:
         raw = unpacked(
             body, digest, stamp(observed), month, backend, endpoint, source=Endpoint.TRAVEL
         )
     except CorruptPayload:
-        return MonthSourceCheck(month, "corrupt", observed)
+        return MonthSourceCheck(month, "corrupt", observed), None
     if backend != "0.1.7" or endpoint not in (None, *PROVIDERS) or parser != 1:
-        return MonthSourceCheck(month, "unsupported", observed, True)
+        return MonthSourceCheck(month, "unsupported", observed, True), None
     try:
         normalized = travel(raw.payload(), month)
         expected = decoded(encoded(month_data(normalized)))
@@ -166,7 +170,15 @@ def _inspect(db: sqlite3.Connection, vehicle: str, month: str) -> MonthSourceChe
         if decoded(parent[3]) != {"ids": ids}:
             differences += ("ids",)
     except (NinebotError, ValueError, KeyError, TypeError):
-        return MonthSourceCheck(month, "unverifiable", observed, True)
-    return MonthSourceCheck(
-        month, "conflict" if differences else "match", observed, True, not differences, differences
+        return MonthSourceCheck(month, "unverifiable", observed, True), None
+    return (
+        MonthSourceCheck(
+            month,
+            "conflict" if differences else "match",
+            observed,
+            True,
+            not differences,
+            differences,
+        ),
+        None if differences else raw,
     )

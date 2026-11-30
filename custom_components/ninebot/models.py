@@ -6,7 +6,7 @@ from datetime import datetime
 from .capabilities import VehicleCapabilities
 from .exceptions import ErrorKind
 from .month_summary import MonthSummary
-from .parsing import JsonScalar
+from .parsing import JsonScalar, boolean, integer
 from .ride_models import Ride
 
 
@@ -34,6 +34,15 @@ class VehicleStatus:
     capabilities: VehicleCapabilities = field(default_factory=VehicleCapabilities)
     observations: dict[str, JsonScalar] = field(default_factory=dict)
     precision: tuple[tuple[str, int], ...] = ()
+
+    @property
+    def acc_active(self) -> bool | None:
+        return boolean(self.observations.get("loc.acc"))
+
+    @property
+    def seat_latch_locked(self) -> bool | None:
+        code = integer(self.observations.get("barrel_lock_status"), 0, 1)
+        return code == 0 if code is not None else None
 
 
 @dataclass(frozen=True)

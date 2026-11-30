@@ -49,7 +49,6 @@ from .history import HistoryStore
 from .history_capacity import history_capacity_bytes
 from .history_sync import HistorySync
 from .models import Freshness, TravelMonth, VehicleSnapshot
-from .parsing import boolean, integer
 from .polling_activity import PollBudget, VehicleActivity
 from .polling_policy import MONTH_CACHE_SECONDS, TRIP_DETAIL_CACHE_SECONDS, PollingPolicy
 from .preservation import CONF_PRESERVE, HistoryPreservation
@@ -1376,7 +1375,7 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             observed_at=timing.received_monotonic,
             revision=timing.request_revision,
             charging=status.charging,
-            active=boolean(status.observations.get("loc.acc")),
+            active=status.acc_active,
             locked=status.locked,
             own_control=sn in self.pending_controls or sn in self._control_followups,
         )
@@ -1994,8 +1993,7 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             return snapshot.status.locked
         if key != "seat_lock":
             return None
-        value = integer(snapshot.status.observations.get("barrel_lock_status"), 0, 1)
-        return value == 0 if value is not None else None
+        return snapshot.status.seat_latch_locked
 
     async def _confirm_lock(
         self,

@@ -1,5 +1,5 @@
 /** Map-first ride library. The card controller owns all reads and playback. */
-import { formatEntityLabel, formatRideDuration, formatRideInterval } from './trip-format.js';
+import { formatEntityLabel, formatRideDuration, formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
 import { digits } from './trip-browser.js';
 import { hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, onRouteTap } from './route-map.js';
@@ -240,11 +240,13 @@ export class TripCardView {
     play.disabled = restart.disabled = slider.disabled = busy;
     slider.max = String(Math.max(0, count - 1));
     slider.value = String(index);
-    position.textContent = point ? `${index + 1} / ${count}` : '';
+    const auxiliary = formatTrackAuxiliary(point, labels);
+    const sample = auxiliary ? ` · ${auxiliary}` : '';
+    position.textContent = point ? `${index + 1} / ${count}${sample}` : '';
     const peers = this.card.selection.replayPeers(this.card.tracks.tracks);
     const peerText = peers.map(peer => ` · ${peer.slot + 1} · ${labels.point_sequence} ${peer.point.sequence}`).join('');
     slider.setAttribute('aria-valuetext', point ?
-      `${labels.sample_position.replace('{n}', index + 1).replace('{total}', count)} · ${labels.point_sequence} ${point.sequence}${peerText}` : '');
+      `${labels.sample_position.replace('{n}', index + 1).replace('{total}', count)} · ${labels.point_sequence} ${point.sequence}${sample}${peerText}` : '');
     this.card.routeMap.highlight(point, this.routeColor(this.card.selection.primary), this.card.follow, peers);
   }
 

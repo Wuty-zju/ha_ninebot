@@ -12,7 +12,6 @@ from .const import CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
 from .exceptions import Endpoint as FailureEndpoint
 from .exceptions import EnvelopeCode, ErrorKind
 from .models import VehicleSnapshot
-from .parsing import boolean
 from .polling_policy import DAY_OBSERVATION_MAX_AGE
 from .ride_models import GeometryKind
 from .travel import opaque_id
@@ -153,14 +152,13 @@ def status_view(
     metric: str | None = None,
 ) -> AssistantView:
     status, battery = snapshot.status, snapshot.battery
-    seat = boolean(status.observations.get("seat_lock_raw"))
     values = {
         "battery_soc_percent": numeric(status.battery),
         "charging": flag(status.charging),
         "powered": flag(status.powered),
         "vehicle_locked": flag(status.locked),
-        "seat_locked": None if seat is None else not seat,
-        "acc_active": boolean(status.observations.get("acc_raw")),
+        "seat_locked": status.seat_latch_locked,
+        "acc_active": status.acc_active,
         "precise_range_km": numeric(status.range_precise),
         "estimated_range_km": numeric(status.range_estimated),
         "ai_range_km": numeric(status.range_ai),

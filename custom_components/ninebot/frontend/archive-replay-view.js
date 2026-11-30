@@ -3,7 +3,7 @@ import { LABELS } from './labels.js';
 import { LocalTracks, hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, RouteMap, onRouteTap } from './route-map.js';
 import { digits } from './trip-browser.js';
-import { formatRideDuration, formatRideInterval } from './trip-format.js';
+import { formatRideDuration, formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
 import { replayMarkup } from './archive-replay-template.js';
 import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
@@ -315,15 +315,17 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     el('play').textContent = timer !== null ? labels.pause_points : labels.play_points;
     scrubbing.max = String(Math.max(0, count - 1));
     scrubbing.value = String(index);
+    const auxiliary = formatTrackAuxiliary(point, labels);
+    const sample = auxiliary ? ` · ${auxiliary}` : '';
     el('position').textContent = point ? `${index + 1} / ${count}` : '';
     const sequence = point ? `${labels.point_sequence} ${point.sequence}` : '';
     const peers = selection.replayPeers?.(archive.tracks) ?? [];
     const peerLabels = peers.map(({ slot, point }) => ` · ${labels.active_route} ${slot + 1}, ${labels.point_sequence} ${point.sequence}`);
     const peerSamples = peers.map(({ slot, point }) => ` · ${'①②③④⑤'[slot]} #${point.sequence}`);
     scrubbing.setAttribute('aria-valuetext', point ?
-      `${labels.sample_position.replace('{n}', index + 1).replace('{total}', count)} · ${sequence}${peerLabels.join('')}` : '');
+      `${labels.sample_position.replace('{n}', index + 1).replace('{total}', count)} · ${sequence}${sample}${peerLabels.join('')}` : '');
     el('sample').textContent = point ?
-      `${sequence} · ${copy.coords} ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}${peerSamples.join('')}` : '';
+      `${sequence} · ${copy.coords} ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}${sample}${peerSamples.join('')}` : '';
     map.highlight(point, ROUTE_COLORS[slot], false, peers);
   }
 
