@@ -2,7 +2,7 @@
 
 [English](history.md) · [安装与选项](guide_zh.md) · [文档入口](README.md)
 
-本文说明至 **v2.2.23 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
+本文说明至 **v2.2.24 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
 
 使用随包仪表盘卡片回放及对比已保存行程，使用 HA 原生视图查看定位、日期和趋势。回放界面处于预览阶段，档案 Action 和存储可独立使用。
 

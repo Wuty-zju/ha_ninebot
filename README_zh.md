@@ -16,7 +16,7 @@
 
 把九号车辆接入 Home Assistant，查看实时车况，长期保存行程，并将数据用于日常自动化。每个账号分别管理车辆、授权和本地 SQLite 档案。
 
-**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.23](CHANGELOG.md#2223) 可[核对月初第一天的行程](docs/assistant_zh.md#daily-coverage)，并能用摩托车已保存的月表校对每日里程。
+**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.24](CHANGELOG.md#2224) 支持[从一次行程的问答打开地图](docs/assistant_zh.md#open-one-ride)。获得相应定位权限后，链接十分钟内有效。
 
 ## 可以做什么
 

@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.23 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.24 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -17,6 +17,14 @@ A 1.2 km ride using 90 Wh consumes less energy in total than a 2.4 km ride using
 Choose the map link in the answer to replay that exact selection in Home Assistant. The link lasts ten minutes and is bound to the requesting HA user. Opening it requires current archive, tracker and location access on every selected vehicle. The text comparison can work with scalar access alone. Coordinates stay in the map client. [Using the replay controls](history.md#ride-keepsakes)
 
 Ask “Which of these rides was both quick and efficient?” The comparison returns the original positions of rides unbeaten on duration and Wh/km together and counts the rides with both measurements. Equally measured rides keep their places. The selection can span vehicles and dates.
+
+<a id="open-one-ride"></a>
+
+## Open one saved ride
+
+Ask “Show me the route for my ride home last Friday.” Select the vehicle and departure time if several rides match. The Assistant can resolve the ride from the local archive, read its saved detail and return **Open this ride on the map**. The panel replays the saved samples in order. Older rides with only two points show their endpoints.
+
+A single-ride map link lasts ten minutes and belongs to the signed-in Home Assistant user. The vehicle must have saved points and you must have location and tracker access. In an external MCP client, open the returned path on the Home Assistant instance you connected. For an ordinary question about distance or duration, the tool reads just the scalar detail.
 
 <a id="ask-map-selection"></a>
 
