@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.32](CHANGELOG.md#2232) adds a [charge target alert](docs/guide.md#charge-alert) and lets Assist report how many percentage points remain.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.33](CHANGELOG.md#2233) shows [which days you rode](docs/assistant.md#weekly-activity), including days with only reported mileage or incomplete records.
 
 ## What you can do
 

@@ -45,6 +45,7 @@ from .assistant_views import (
     status_view,
     sync_view,
     trips_view,
+    weekly_activity_view,
 )
 from .backup import backup_active
 from .compat import validation as vol
@@ -657,6 +658,44 @@ async def _daily_coverage(
     }
 
 
+async def _weekly_activity(
+    hass: HomeAssistant, scope: AssistantScope, args: dict[str, Any], now: datetime
+) -> tuple[AssistantView, dict[str, Any]]:
+    today = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+    period = args["period"]
+    if period in ("this_week", "last_week"):
+        anchor = today - timedelta(days=7 if period == "last_week" else 0)
+    else:
+        start, end, monthly = _statistic_window(args, now)
+        if monthly or start != end:
+            raise AssistantError("invalid_arguments")
+        anchor = start
+    monday = anchor - timedelta(days=anchor.weekday())
+    if monday.year < 2000:
+        raise AssistantError("invalid_arguments")
+    through = min(monday + timedelta(days=6), today)
+    result, attempts = await _action(
+        hass,
+        scope,
+        "get_statistics",
+        {
+            "start_month": monday.strftime("%Y%m"),
+            "end_month": through.strftime("%Y%m"),
+            "include_daily": True,
+            "refresh": False,
+        },
+    )
+    if not isinstance(rows := result.get("days"), list):
+        raise AssistantError("unsupported_capability")
+    view = weekly_activity_view(rows, monday, through, today, args["language"])
+    return view, {
+        "period": period,
+        "start_date": monday.isoformat(),
+        "end_date": through.isoformat(),
+        "local_action_attempts": attempts,
+    }
+
+
 async def _validate_scopes(hass: HomeAssistant, scopes: list[AssistantScope]) -> None:
     for scope in scopes:
         await scope.async_validate(hass)
@@ -798,6 +837,9 @@ async def async_query(
                 with read_slot(hass, user_id):
                     args = TOOL_SPECS[key].parameters(arguments)
                     scope = await async_authorize(hass, context, args["vehicle_ref"], operation=key)
+                    if args["metric"] == "weekly_activity":
+                        view, query = await _weekly_activity(hass, scope, args, _period_now or now)
+                        return await _response(hass, [scope], args, view, query, request_id, now)
                     if args["metric"] == "ride_coverage":
                         view, query = await _daily_coverage(hass, scope, args, _period_now or now)
                         return await _response(hass, [scope], args, view, query, request_id, now)

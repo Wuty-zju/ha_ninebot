@@ -361,13 +361,15 @@ QUERY_SPECS = (
         "the returned metric reason, public checklist and any permitted sync observations. "
         "For whether all trips on a day were recorded, use metric=ride_coverage and a single day. "
         "It checks saved rides, daily mileage, repeated pages and missing pages. "
+        "For a Monday-to-Sunday activity overview use metric=weekly_activity with this_week, "
+        "last_week or a date in the week. Keep reported mileage distinct from ride counts. "
         "A statistics grant suffices. Sync health requires its own grant on the same vehicle. "
         "Report only observed evidence. Up to three local reads share one deadline.",
         vol.Schema(
             {
                 **VEHICLE,
-                vol.Required("period"): PERIOD,
-                vol.Required("metric"): vol.In((*METRIC_UNITS, "ride_coverage")),
+                vol.Required("period"): vol.Any(PERIOD, vol.In(("this_week", "last_week"))),
+                vol.Required("metric"): vol.In((*METRIC_UNITS, "ride_coverage", "weekly_activity")),
                 vol.Optional("language", default="en"): vol.In(("en", "zh-Hans")),
             }
         ),

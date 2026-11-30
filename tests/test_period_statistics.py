@@ -163,8 +163,17 @@ def test_month_rollover_requires_adjacent_observation_and_handles_cross_midnight
     first = day_summary(store, "one", date(2026, 10, 1), now)
     assert (first.ride_count, first.duration_s, first.energy_wh) == (1, 240, 20)
     assert first.distance_km == 0  # Server day chart and end-day policy are separate.
-    store.update("one", current, now + timedelta(days=1))
-    assert day_summary(store, "one", date(2026, 10, 1), now + timedelta(days=1)).ride_count == 1
+    after = now + timedelta(days=1)
+    store.update("one", current, after)
+    strict = day_summary(store, "one", first.day, after)
+    assert strict.distance_km == 0 and strict.ride_count is None
+    assert strict.reason("ride_count") == "adjacent_month_not_observed"
+    cached = day_summary(store, "one", first.day, after, allow_cached=True)
+    assert cached.ride_count == 1 and not cached.rides_complete
+    assert cached.observation_state == "awaiting_day_close"
+    store.update("one", previous, after)
+    final = day_summary(store, "one", first.day, after)
+    assert final.ride_count == 1 and final.rides_complete
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")

@@ -4,7 +4,7 @@ import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -304,6 +304,76 @@ def statistics_period_complete(quality: dict[str, Any], source: object) -> bool:
     if source == "account_archive":
         return quality.get("ride_window_complete") is True
     return source == "server_month_summary" and quality.get("observed_after_period_end") is True
+
+
+def weekly_activity_view(
+    rows: list, monday: date, through: date, today: date, language: str
+) -> AssistantView:
+    """Keep daily chart distance independent of rides grouped by their end date."""
+    by_date = {
+        row["date"]: row
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("date"), str)
+    }
+    days = []
+    for offset in range((through - monday).days + 1):
+        day = monday + timedelta(days=offset)
+        row = by_date.get(day.isoformat(), {})
+        available = mapping(row.get("availability"))
+        received = timestamp(row.get("received_at"))
+        count = row.get("ride_count")
+        if (
+            type(count) is not int
+            or count < 0
+            or available.get("ride_count") != "available"
+            or row.get("ride_window_complete") is not True
+            or (day < today and row.get("period_closed") is not True)
+            or received is None
+        ):
+            count = None
+        distance = numeric(row.get("distance_km"))
+        basis = row.get("distance_basis")
+        if (
+            distance is None
+            or distance < 0
+            or available.get("distance_km") != "available"
+            or basis not in ("server_daily_chart", "returned_unique_rides")
+            or received is None
+        ):
+            distance = basis = None
+        if day == today:
+            state = "day_open"
+        elif count is not None and count > 0:
+            state = "rides_ended"
+        elif distance is not None and distance > 0:
+            state = "mileage_reported"
+        elif count == 0:
+            state = "no_ended_rides"
+        else:
+            state = "unverified"
+        days.append(
+            {
+                "date": day.isoformat(),
+                "state": state,
+                "ride_count": count,
+                "distance_km": distance,
+                "distance_basis": basis,
+                "received_at": received,
+                **(
+                    {"adjacent_received_at": timestamp(row.get("adjacent_received_at"))}
+                    if day.day == 1
+                    else {}
+                ),
+            }
+        )
+    return AssistantView(
+        data={"metric": "weekly_activity", "days": days},
+        evidence={
+            "source_kind": "local_week_activity",
+            "date_assignment": "ride_end_business_date",
+            "language": language,
+        },
+    )
 
 
 def statistics_view(

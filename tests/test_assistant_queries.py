@@ -376,6 +376,43 @@ async def test_composite_tool_cannot_join_permissions_across_cars(hass, assistan
     )
 
 
+async def test_weekly_activity_reads_one_local_range_and_distinguishes_open_days(hass, assistant):
+    original = hass.services.async_call
+    with patch.object(type(hass.services), "async_call", new=AsyncMock(wraps=original)) as call:
+        result, error = await query(
+            hass,
+            assistant,
+            "explain_statistics",
+            metric="weekly_activity",
+            period="this_week",
+            language="zh-Hans",
+        )
+    assert not error
+    assert call.await_count == 1 and call.await_args.args[1] == "get_statistics"
+    assert call.await_args.args[2]["refresh"] is False
+    assert call.await_args.kwargs["context"] is assistant.context
+    days = result["data"]["days"]
+    assert [(r["date"], r["state"], r["ride_count"]) for r in days] == [
+        ("2026-10-05", "no_ended_rides", 0),
+        ("2026-10-06", "rides_ended", 2),
+        ("2026-10-07", "day_open", 0),
+    ]
+    assert (
+        "日里程图 2.4 km"
+        in render_evidence_answer(
+            [{"tool": "ninebot__explain_statistics", "error": False, "result": result}]
+        )["text"]
+    )
+    older, error = await query(
+        hass, assistant, "explain_statistics", metric="weekly_activity", period="last_week"
+    )
+    assert not error and len(older["data"]["days"]) == 7
+    assert (
+        older["query"]["start_date"] == "2026-09-28" and older["query"]["end_date"] == "2026-10-04"
+    )
+    assert older["data"]["days"][0]["state"] == "unverified"
+
+
 async def test_yesterday_ride_coverage_uses_local_statistics_grant(hass, assistant, app_client):
     frame = app_client.async_get_travel.return_value
     raw = build_record(Endpoint.TRAVEL, frame, NOW, "202610", backend_version="0.1.7")
