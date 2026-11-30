@@ -2,6 +2,7 @@ import { LocalTracks, trackKey } from './local-tracks.js';
 import { onRouteTap } from './route-map.js';
 import { formatRideInterval } from './trip-format.js';
 import { makeRidePostcard, postcardMetrics, postcardMonth } from './ride-collection-postcard.js';
+import { showCommutes } from './commute-comparison.js';
 
 const MAX_RIDES = 100;
 const MAP_LIMIT = 5;
@@ -76,14 +77,45 @@ function option(value, title) {
   return item;
 }
 
-export function mountRideCollection(el, locale, labels, { readRide, detail, changed }) {
+export function mountRideCollection(el, locale, labels, { readRide, detail, changed, replay, onReadError }) {
   const copy = COPY[locale], count = new Intl.NumberFormat(locale);
   const monthFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', timeZone: 'UTC' });
   const labelMonth = value => monthFormat.format(new Date(`${value}-01T00:00:00Z`));
   const controls = el('collection-controls'), list = el('collection-list'), shelf = el('collection-shelf');
   const month = el('postcard-month'), mapChoice = el('postcard-map'), dialog = el('postcard-preview');
   const image = el('postcard-image'), download = el('postcard-download');
+  const comparison = el('commute-comparison');
   let scope = null, refs = [], rides = [], working = false, epoch = 0, previewUrl = null;
+  let compared = null;
+
+  function clearComparison() {
+    compared = null;
+    comparison.hidden = true;
+    comparison.replaceChildren();
+  }
+
+  function compare(saved) {
+    compared = saved;
+    showCommutes(comparison, saved, locale, playCommute);
+  }
+
+  async function playCommute(ride) {
+    if (working || !compared?.includes(ride)) return;
+    const token = start();
+    const current = () => token === epoch && compared?.includes(ride);
+    try {
+      const fresh = await readRide(ride);
+      if (!current()) return;
+      if (!fresh || !reference(fresh) || keyOf(fresh) !== keyOf(ride)) throw new Error('unavailable');
+      await replay(fresh, current);
+      if (current()) finish();
+    } catch (error) {
+      if (token !== epoch) return;
+      clearComparison();
+      finish('unavailable');
+      onReadError(error);
+    }
+  }
 
   for (const node of [controls, dialog].flatMap(root => [...root.querySelectorAll('[data-collection-copy]')])) {
     node.textContent = copy[node.dataset.collectionCopy];
@@ -145,11 +177,13 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     el('collection-clear').disabled = working || !refs.length;
     el('collection-open').disabled = shelf.disabled = working;
     controls.setAttribute('aria-busy', String(working));
+    comparison.inert = working;
     changed();
   }
 
   function clear() {
     epoch++;
+    clearComparison();
     scope = null;
     refs = [];
     rides = [];
@@ -193,6 +227,7 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
   }
 
   async function restore(next, fromShelf = false) {
+    clearComparison();
     rides = [];
     const token = start();
     const allowed = await refresh(next, token);
@@ -200,6 +235,7 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
     refs = next;
     rides = allowed;
     const persisted = !fromShelf || saveReferences(scope, 'selection', refs);
+    if (fromShelf && shelf.value === 'commute') compare(allowed);
     finish(!persisted ? 'storage' : allowed.length < next.length ? 'unavailable' : fromShelf && !next.length ? 'none' : '');
   }
 
@@ -277,8 +313,15 @@ export function mountRideCollection(el, locale, labels, { readRide, detail, chan
   }
 
   button(el('collection-open'), () => void restore(loadReferences(scope, shelf.value), true));
-  button(el('collection-save'), () => status(saveReferences(scope, shelf.value, refs.filter(ref =>
-    rides.some(ride => keyOf(ride) === keyOf(ref)))) ? 'saved' : 'storage'));
+  button(el('collection-save'), () => {
+    const saved = saveReferences(scope, shelf.value, rides.map(reference));
+    status(saved ? 'saved' : 'storage');
+    if (saved && shelf.value === 'commute') compare([...rides]);
+  });
+  shelf.addEventListener('change', clearComparison);
+  controls.addEventListener('toggle', () => {
+    if (controls.open && compared && !working) compare(compared);
+  });
   button(el('collection-clear'), () => {
     refs = [];
     rides = [];

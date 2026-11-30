@@ -7,7 +7,7 @@
 | Release | Where to start |
 |---|---|
 | **v2.2.0 stable** | [Install the stable package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) · [English handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) |
-| **v2.2.19 preview** | [Release notes and package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.19) · [Ask about rides selected on the map](assistant.md#ask-map-selection) · [Local archive](history.md#local-archive-replay) · [Ride receipts and postcards](history.md#ride-keepsakes) |
+| **v2.2.20 preview** | [Release notes and package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.20) · [Four-week commute comparison](history.md#commute-scatter) · [通勤收藏对比](history_zh.md#commute-scatter) · [Ask about rides on the map](assistant.md#ask-map-selection) |
 
 Use the guides below for the current handbook. Stable users can open the matching tagged guide above. 正式版用户可查阅[随版中文安装指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)。预览版用户可直接查看下表。
 

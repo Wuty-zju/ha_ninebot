@@ -7,6 +7,12 @@ import { recentDates } from './trip-browser.js';
 
 const MAX_VEHICLES = 5;
 const MAX_DAYS = 5 * 366;
+function stopFeeds(scope) {
+  scope?.stop?.();
+  scope?.favoriteFeeds?.forEach(stop => stop());
+  scope?.favoriteFeeds?.clear();
+}
+
 const TEXT = {
   'zh-Hans': {
     account: '账号', choose: '选择账号', accountName: '账号 {n}', vehicle: '车辆', all: '账号下的全部车辆',
@@ -159,7 +165,7 @@ export class NinebotArchivePanel extends HTMLElement {
     this._text = TEXT[locale];
     this._view = mountReplay(this.shadowRoot, locale, {
       detail: (service, data) => this._readDetail(service, data),
-      getMapHass: () => this._linked ? this._hass : null,
+      getMapHass: () => this._hass,
       getQuestionsHass: () => this._online && !this._suspended ? this._hass : null,
       readCollectionRide: ref => this._collectionRide(ref),
       onTrackError: error => this._linked ? this._linked.fail() : void this._discover(
@@ -241,7 +247,7 @@ export class NinebotArchivePanel extends HTMLElement {
     this._linked = null;
     const scope = this._scope;
     this._scope = null;
-    scope?.stop?.();
+    stopFeeds(scope);
     scope?.browser.disconnect();
     this._view?.clear();
   }
@@ -274,7 +280,7 @@ export class NinebotArchivePanel extends HTMLElement {
         devices: browser.targets.map(target => target.device_id), scope: scope.resume ? scope : null };
       if (scope.resume) {
         this._scope = null;
-        scope.stop?.();
+        stopFeeds(scope);
         scope.stop = null;
         browser.suspend();
       }
@@ -474,6 +480,22 @@ export class NinebotArchivePanel extends HTMLElement {
   async _collectionRide(ref) {
     const scope = this._scope;
     if (!this._accountCanRead(scope, ref.device_id)) throw new Error('unauthorized');
+    // A saved commute can belong to a vehicle outside the active list filter.
+    if (!scope.version.has(ref.device_id)) {
+      const others = this._accounts.get(this._account).map(row => row.device_id)
+        .filter(id => !scope.version.has(id));
+      const group = Math.floor(others.indexOf(ref.device_id) / MAX_VEHICLES);
+      scope.favoriteFeeds ??= new Map();
+      if (!scope.favoriteFeeds.has(group)) {
+        const devices = others.slice(group * MAX_VEHICLES, (group + 1) * MAX_VEHICLES);
+        const stop = watchHistory(this._hass, devices, event => {
+          if (this._scope !== scope || event.type === 'baseline') return;
+          if (event.type === 'changed') this._open(this._view.el('vehicle').value);
+          else void this._discover(event.type === 'denied' ? 'withdrawn' : 'unavailable', false);
+        }, { includeTrack: true, shared: false });
+        scope.favoriteFeeds.set(group, stop);
+      }
+    }
     const result = await this._hass.callWS({ type: 'ninebot/history/ride_summary',
       account_id: this._account, device_id: ref.device_id, query_month: ref.query_month, ride_id: ref.ride_id });
     if (!this._accountCanRead(scope, ref.device_id)) throw new Error('unauthorized');

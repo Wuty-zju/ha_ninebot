@@ -9,6 +9,14 @@ import { syntheticDetail, syntheticRide } from '/replay/synthetic-archive.mjs';
 
 const panel = document.querySelector('ninebot-archive-panel');
 const params = new URLSearchParams(location.search);
+if (params.has('native')) {
+  customElements.define('ha-map', class extends HTMLElement {
+    paths = [];
+    editableLocations = [];
+    getView() { return { zoom: 14 }; }
+    fitBounds(bounds) { this.bounds = bounds; }
+  });
+}
 const rows = [
   { account_id: 'account-a', device_id: 'synthetic-a', label: 'Synthetic A' },
   { account_id: 'account-a', device_id: 'synthetic-b', label: 'Synthetic B' },
@@ -23,7 +31,12 @@ const rides = new Map([
 ]);
 const older = id => ({ ...rides.get(id), ride_id: 'synthetic-older', detail_id: 'synthetic-older-detail',
   start_time: '2026-09-02T08:00:00Z', end_time: '2026-09-02T08:10:00Z' });
-const large = new URL(location.href).searchParams.has('large');
+const commute = params.has('commute');
+const shanghaiDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short' });
+function commuteRide(device, day, time, end, fields = {}) {
+  return { ...syntheticRide(device), query_month: day.slice(0, 7).replace('-', ''),
+    start_time: `${day}T${time}:00Z`, end_time: `${day}T${end}:00Z`, ...fields };
+}
 function rankedRides(device, count, step) {
   return Array.from({ length: count }, (_, index) => {
     const rank = (count - index - 1) * step;
@@ -32,9 +45,23 @@ function rankedRides(device, count, step) {
       end_time: '2026-09-03T08:10:00Z' };
   });
 }
-const histories = large ? new Map([
+const histories = params.has('large') ? new Map([
   ['synthetic-a', rankedRides('synthetic-a', 113, 1)],
   ['synthetic-b', rankedRides('synthetic-b', 27, 4)],
+]) : commute ? new Map([
+  ['synthetic-a', [
+    commuteRide('synthetic-a', '2026-09-10', '08:00', '08:06', { ride_id: 'short-commute',
+      distance_m: 1000, duration_s: 360, duration_h: .1, energy_wh: 120, energy_intensity_wh_per_km: 120 }),
+    commuteRide('synthetic-a', '2026-09-09', '08:00', '08:05', { ride_id: 'missing-energy',
+      distance_m: 700, duration_s: 300, duration_h: 1 / 12, average_speed_m_s: 7 / 3,
+      energy_wh: null, energy_intensity_wh_per_km: null }),
+    commuteRide('synthetic-a', '2026-08-18', '16:00', '16:10'),
+    commuteRide('synthetic-a', '2026-08-18', '15:40', '15:50', { ride_id: 'before-window' }),
+  ]],
+  ['synthetic-b', [
+    commuteRide('synthetic-b', '2026-09-15', '16:00', '16:10', { ride_id: 'after-window' }),
+    commuteRide('synthetic-b', '2026-09-14', '16:00', '16:10', { distance_m: 2400, average_speed_m_s: 4, energy_wh: 180 }),
+  ]],
 ]) : new Map();
 const continuations = new Map();
 let tokenIndex = 0;
@@ -57,7 +84,8 @@ const connection = {
 };
 const respondDetail = (ride, data) => {
   const result = syntheticDetail(ride, data, { overlap: true,
-    endpointsOnly: ride.device_id === 'synthetic-b' && params.has('endpoints') });
+    endpointsOnly: ride.device_id === 'synthetic-b' && params.has('endpoints') ||
+      commute && ride.device_id === 'synthetic-a' && ride.ride_id === base.ride_id });
   if (ride.device_id === 'synthetic-c') {
     result.ride.track = result.ride.track.map(point => ({ ...point, latitude: point.latitude + 5 }));
   }
@@ -96,7 +124,7 @@ async function callWS(message) {
   if (message.service === 'get_recorded_trips') {
     const datedRides = history ?? (data.device_id === 'synthetic-c' ? [ride, older(data.device_id)] : [ride]);
     const requestedRides = datedRides.filter(row => {
-      const date = row.start_time.slice(0, 10);
+      const date = commute ? shanghaiDate.format(new Date(row.start_time)) : row.start_time.slice(0, 10);
       return date >= data.start_date && date <= data.end_date;
     });
     let start = 0;
@@ -114,8 +142,9 @@ async function callWS(message) {
       next_cursor: next, coverage: {}, rides: requestedRides.slice(start, end).map(row => ({ ...row, detail_saved: true })) } };
   }
   if (message.service !== 'get_trip_detail' || !data.local_only || !data.include_track) throw Error('Unexpected service');
-  const requested = history?.find(row => row.ride_id === data.ride_id) ??
+  const requested = history ? history.find(row => row.ride_id === data.ride_id && row.query_month === data.query_month) :
     (data.ride_id === ride.ride_id ? ride : older(data.device_id));
+  if (!requested) throw { translation_key: 'query_detail_not_recorded' };
   await waitForRelease(message.service, data.device_id);
   return respondDetail(requested, data);
 }

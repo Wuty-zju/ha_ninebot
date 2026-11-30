@@ -64,13 +64,17 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
   const map = new RouteMap(() => showMap(false, copy.mapFailed), () => 0, chooseOnMap);
   const scrubbing = el('timeline'), picker = el('picker');
   const rideButtons = new Map(), rideChecks = new Map();
-  const collection = mountRideCollection(el, locale, labels, { readRide: readCollectionRide, detail, changed: syncCollectionRows });
+  const collection = mountRideCollection(el, locale, labels, { readRide: readCollectionRide, detail,
+    changed: syncCollectionRows, replay: playCommute, onReadError: error => {
+      clear();
+      onTrackError(error?.translation_key ?? error?.code ?? error?.message);
+    } });
   const number = new Intl.NumberFormat(locale);
   const metricUnits = new Map([['distance', 'km'], ['duration', null], ['energy', 'Wh'],
     ['energy_intensity', 'Wh/km'], ['average_speed', 'km/h']]);
   const metricRows = new Map();
   let rides = [], timer = null, comparingNext = false, epoch = 0, resetting = false;
-  let overlay = null, linked = false;
+  let overlay = null, linked = false, pendingRead = null;
 
   function valueText(key, { value, precision }) {
     if (value === null) return '—';
@@ -150,7 +154,8 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
 
   async function readTrack(ride, index = null) {
     const activeEpoch = epoch;
-    await archive.read(ride.device_id, ride);
+    pendingRead = archive.read(ride.device_id, ride);
+    await pendingRead;
     if (activeEpoch !== epoch) return;
     if (archive.error) {
       const error = archive.error;
@@ -164,6 +169,24 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     if (item && !linked) selection.update(item.summary);
     if (index !== null && key === selection.primary) selection.seek(index, archive.tracks);
     render(true);
+  }
+
+  async function playCommute(ride, current) {
+    const key = trackKey(ride.device_id, ride);
+    pause();
+    await pendingRead;
+    if (!current()) return;
+    // Keep the existing map mounted until the selected ride's local geometry is ready.
+    if (ride.detail_saved && !archive.tracks.has(key)) await readTrack(ride);
+    if (!current()) return;
+    if (!ride.detail_saved) archive.remove(key);
+    comparingNext = false;
+    selection.select(ride);
+    selection.retainPrimary();
+    selection.seek(0, archive.tracks);
+    render(true);
+    el('map-heading').focus();
+    if (selection.position(archive.tracks).count > 1) togglePlayback();
   }
 
   function changeRide(ride, index = null) {
@@ -333,6 +356,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
 
   function clear() {
     epoch++;
+    pendingRead = null;
     linked = false;
     resetting = true;
     questions?.clear();

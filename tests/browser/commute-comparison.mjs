@@ -1,0 +1,161 @@
+/** Open a hand-picked commute collection in the HA archive panel. */
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { serveReplay } from './replay-server.mjs';
+
+export async function checkCommuteComparison(browser, origin, output) {
+  const page = await browser.newPage({ viewport: { width: 900, height: 860 }, hasTouch: true,
+    timezoneId: 'America/Los_Angeles', locale: 'en-US' });
+  const errors = [], unexpectedRequests = [];
+  try {
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== origin || request.method() !== 'GET') {
+        unexpectedRequests.push(`${request.method()} ${url.href}`);
+        return route.abort();
+      }
+      return route.continue();
+    });
+    // The inclusive range is Aug 19–Sep 15 in Shanghai, where it is already Sep 15.
+    await page.clock.setFixedTime(new Date('2026-09-14T16:30:00Z'));
+    const url = origin + '/archive-test?commute&native';
+    await page.goto(url);
+    await page.getByLabel('Account', { exact: true }).selectOption('account-a');
+    await page.waitForFunction(() => fixture.subscriptions.length === 1);
+    await page.locator('#end-date').fill('2026-09-16');
+    await page.locator('#apply').click();
+    await page.waitForFunction(() => fixture.subscriptions.length === 2);
+    await page.evaluate(() => fixture.baseline());
+
+    const map = page.locator('ha-map');
+    const slider = page.getByRole('slider', { name: 'Saved points' });
+    const points = page.locator('.commute-point');
+    const overlap = page.getByRole('button', { name: '2 rides at this point' });
+    const choices = page.locator('#commute-choices').getByRole('button');
+    const comparison = page.locator('#commute-comparison');
+    const missing = page.locator('#commute-missing-energy');
+    const detailRefs = () => page.evaluate(() => fixture.requests.map(({ message }) => message)
+      .filter(({ service }) => service === 'get_trip_detail')
+      .map(({ service_data: { device_id, query_month, ride_id } }) => [device_id, query_month, ride_id]));
+    await slider.waitFor();
+    const mapElement = await map.elementHandle();
+    const selected = page.locator('#rides').getByRole('checkbox');
+    assert.equal(await selected.count(), 6, 'The archive supplies rides on both sides of the commute date window');
+    for (const checkbox of await selected.all()) await checkbox.check();
+    await page.locator('#collection-summary').click();
+    await page.locator('#collection-shelf').selectOption('commute');
+    await page.locator('#collection-save').click();
+    const before = (await detailRefs()).length;
+    await page.locator('#collection-open').click();
+    await comparison.waitFor();
+    assert.equal(await points.count(), 2, 'Three measured rides occupy two chart positions');
+    assert.match(await missing.innerText(), /Synthetic A[\s\S]*Sep 9, 2026/);
+    assert.equal((await detailRefs()).length, before, 'Opening the plot only needs ride summaries');
+
+    const highlights = comparison.locator('.commute-highlights details');
+    assert.match(await highlights.first().textContent(), /Shortest ride · 5 min.*Sep 9, 2026/);
+    assert.equal(await highlights.last().locator('button').count(), 2, 'Both rides tied at the lowest Wh/km');
+    const active = page.locator('#active');
+    const metrics = page.locator('#metrics td.current');
+    await comparison.locator('.commute-point[aria-label*="120 Wh/km"]').tap();
+    await metrics.filter({ hasText: '6 min' }).waitFor();
+    assert.equal(await choices.count(), 0);
+    const chooseRide = async (label, date, activation) => {
+      await overlap.press('Enter');
+      assert.equal(await choices.count(), 2, 'Only the two boundary rides belong to the overlapping point');
+      const choice = choices.filter({ hasText: label });
+      assert.match(await choice.innerText(), date);
+      await activation(choice);
+      await active.filter({ hasText: label }).waitFor();
+    };
+    const checkSameMap = async () => {
+      assert.equal(await map.count(), 1);
+      assert.equal(await map.evaluate((node, original) => node === original, mapElement), true);
+    };
+    await chooseRide('Synthetic A', /Aug 19, 2026/, choice => choice.press('Enter'));
+    await page.locator('#quality').filter({ hasText: 'Start and end only' }).waitFor();
+    assert.equal(await slider.isVisible(), false);
+    await checkSameMap();
+    assert.deepEqual(await metrics.allTextContents(), ['1.2 km', '10 min', '90 Wh', '75.0 Wh/km', '7.2 km/h']);
+    assert.deepEqual(await map.evaluate(node => node.paths.map(path =>
+      [path.name, path.points.map(point => point.timestamp.toISOString())])), [
+      ['Start', ['2026-08-18T16:00:00.000Z']], ['End', ['2026-08-18T16:10:00.000Z']],
+    ]);
+    assert.deepEqual(await map.evaluate(node => node.editableLocations), []);
+
+    await chooseRide('Synthetic B', /Sep 15, 2026/, choice => choice.tap());
+    await slider.waitFor();
+    await slider.press('Home');
+    await slider.press('ArrowRight');
+    assert.equal(await slider.inputValue(), '1');
+    assert.match(await page.locator('#sample').innerText(), /sequence 1.*Coordinates 30\.00210,/i);
+    const currentB = ['2.4 km', '10 min', '180 Wh', '75.0 Wh/km', '14.4 km/h'];
+    assert.deepEqual(await metrics.allTextContents(), currentB);
+    await checkSameMap();
+    assert.ok(await map.evaluate(node => node.paths.some(path => path.points.length > 1)));
+    assert.equal(await map.evaluate(node => node.editableLocations.find(marker => marker.id === 'ninebot-replay')?.location[0]),
+      30.0021);
+    await page.getByRole('button', { name: 'Play points' }).click();
+    await page.waitForFunction(() => fixture.panel.shadowRoot.getElementById('timeline').valueAsNumber > 1);
+    await page.getByRole('button', { name: 'Pause points' }).click();
+    assert.deepEqual(await metrics.allTextContents(), currentB);
+    assert.deepEqual((await detailRefs()).slice(before), [
+      ['synthetic-a', '202609', 'short-commute'],
+      ['synthetic-a', '202608', 'synthetic-ride'], ['synthetic-b', '202609', 'synthetic-ride'],
+    ]);
+    assert.equal(page.url(), url);
+
+    await overlap.press('Enter');
+    await choices.first().waitFor();
+    if (output) await page.screenshot({ path: join(output, 'commute-comparison.png'), fullPage: true });
+    await page.evaluate(() => {
+      fixture.lost.add('synthetic-b');
+      fixture.close('denied');
+      fixture.baseline(1);
+    });
+    await comparison.waitFor({ state: 'hidden' });
+    assert.equal(await points.count(), 0);
+    assert.equal(await choices.count(), 0);
+    assert.deepEqual((await missing.allTextContents()).filter(Boolean), []);
+    assert.equal(await page.locator('#collection-list').textContent(), '');
+    assert.equal(await active.textContent(), '');
+    assert.equal(await page.locator('#sample').textContent(), '');
+    assert.equal(await page.locator('#timeline').inputValue(), '0');
+    assert.equal(await map.count(), 0);
+    assert.deepEqual(await mapElement.evaluate(node => [node.paths, node.editableLocations]), [[], []]);
+    assert.deepEqual(await metrics.allTextContents(), ['—', '—', '—', '—', '—']);
+    assert.equal(await page.evaluate(() => fixture.subscriptions[1].active), false);
+    assert.deepEqual(await page.evaluate(() => fixture.requests.map(({ message }) => message).filter(message => {
+      if (message.type !== 'call_service') return !['ninebot/history/vehicles', 'ninebot/history/subscribe',
+        'ninebot/history/ride_summary'].includes(message.type);
+      return message.domain !== 'ninebot' || (message.service !== 'get_recorded_trips' &&
+        (message.service !== 'get_trip_detail' || !message.service_data.local_only || !message.service_data.include_track));
+    })), []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpectedRequests, []);
+  } finally {
+    await page.close();
+  }
+  console.log('Commute comparison passed: Shanghai dates, overlapping rides, missing energy, local replay and access withdrawal.');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require(join(process.env.BROWSER_TEST_DEPS, 'node_modules/playwright'));
+  const output = process.env.BROWSER_TEST_OUTPUT;
+  if (output) await mkdir(output, { recursive: true });
+  const { server, origin } = await serveReplay();
+  let browser;
+  try {
+    browser = await chromium.launch();
+    await checkCommuteComparison(browser, origin, output);
+  } finally {
+    try { await browser?.close(); }
+    finally { await new Promise(resolve => server.close(resolve)); }
+  }
+}

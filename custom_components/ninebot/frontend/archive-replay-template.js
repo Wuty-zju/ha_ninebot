@@ -31,6 +31,7 @@ export const replayMarkup = `
               <button id="collection-open" data-collection-copy="open" type="button"></button>
               <button id="collection-save" data-collection-copy="save" type="button"></button>
             </div>
+            <section id="commute-comparison" hidden></section>
             <ul id="collection-list" hidden></ul>
             <div class="collection-actions">
               <button id="collection-clear" data-collection-copy="clear" type="button"></button>
@@ -58,7 +59,7 @@ export const replayMarkup = `
       <section class="panel stage" aria-labelledby="map-heading">
         <div class="panel-heading stage-heading">
           <div>
-            <h2 id="map-heading" data-copy="map">Saved routes</h2>
+            <h2 id="map-heading" tabindex="-1" data-copy="map">Saved routes</h2>
             <p id="active" class="active-label" aria-live="polite"></p>
           </div>
           <div class="stage-actions">
