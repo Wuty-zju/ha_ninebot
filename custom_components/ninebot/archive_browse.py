@@ -4,7 +4,7 @@ import secrets
 import sqlite3
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from .archive_codec import decoded, restored_month, restored_ride, stamp
 from .archive_timeline import (
@@ -47,6 +47,27 @@ def current_detail_mappings(
     )
 
 
+DATE_BASES = ("overlap", "departure", "end")
+
+
+def recorded_date_basis(date_basis: object, departures_only: object = False) -> str:
+    """Resolve the public date rule and the original departure-only action option."""
+    if type(departures_only) is not bool:
+        raise ValueError("Invalid recorded date basis")
+    if date_basis is None:
+        return "departure" if departures_only else "overlap"
+    if not isinstance(date_basis, str) or date_basis not in DATE_BASES:
+        raise ValueError("Invalid recorded date basis")
+    if departures_only and date_basis != "departure":
+        raise ValueError("Conflicting recorded date rules")
+    return date_basis
+
+
+def first_observation_day(start: date, date_basis: str) -> date:
+    """Rides ending on the first may be listed under the previous month."""
+    return start - timedelta(days=1) if date_basis == "end" and start.day == 1 else start
+
+
 class RecordedCursorMismatch(Exception):
     """A read continuation no longer describes this database/scope revision."""
 
@@ -63,7 +84,7 @@ class RecordedCursor:
     after_id: str
     sort: str = "asc"
     selection_version: str | None = None
-    departures_only: bool = False
+    date_basis: str = "overlap"
 
 
 @dataclass(frozen=True)
@@ -130,7 +151,7 @@ def recorded_page(
     last_month: str,
     cursor: RecordedCursor | None,
     sort: str = "asc",
-    departures_only: bool = False,
+    date_basis: str = "overlap",
 ) -> RecordedPage:
     """Single actor read, at most one output page; never load every ride first."""
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
@@ -147,18 +168,22 @@ def recorded_page(
         or cursor.end != end
         or cursor.as_of != as_of
         or cursor.sort != sort
-        or cursor.departures_only != departures_only
+        or cursor.date_basis != date_basis
     ):
         raise RecordedCursorMismatch
     selection, arguments = current_selection(db, vehicle)
     # Direction is validated by the actor; never interpolate client SQL.
     order, comparison = ("DESC", "<") if sort == "desc" else ("ASC", ">")
-    lower_bound = "started>=?" if departures_only else "ended>?"
+    date_window = {
+        "overlap": "ended>? AND started<?",
+        "departure": "started>=? AND started<?",
+        "end": "ended>=? AND ended<?",
+    }[date_basis]
     following = f" AND (started,id){comparison}(?,?)" if cursor else ""
     after = (cursor.after_start, cursor.after_id) if cursor else ()
     rows = db.execute(
         "SELECT data,observed,started,id FROM rides "
-        f"WHERE vehicle=? AND {lower_bound} AND started<? AND ended<=? "
+        f"WHERE vehicle=? AND {date_window} AND ended<=? "
         f"AND started<>'' AND ended>started AND {selection}{following} "
         f"ORDER BY started {order},id {order} LIMIT ?",
         (vehicle, start, end, as_of, *arguments, *after, MAX_TIMELINE_RIDES + 1),
@@ -188,7 +213,7 @@ def recorded_page(
                 *position,
                 sort,
                 scoped,
-                departures_only,
+                date_basis,
             )
             break
         records.append(ArchivedRide(ride, stamp(observed)))

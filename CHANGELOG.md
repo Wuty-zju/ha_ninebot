@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.37
+
+- The recorded trips Action and Assistant can select rides by overlap, departure or end date. The end rule matches the weekly report, including exact midnight and overnight rides. Older departure-only calls still work.
+- Ask to map one day’s rides. A single ride can open directly, two to five can share a map, and a larger selection prompts a choice. Each lookup uses the local archive and the caller’s current access.
+
 ## 2.2.36
 
 - Daily statistics, weekly Assistant replies and monthly list coverage now distinguish a verified empty month from an older zero-count record that lost its ride list. A matching original or verified empty page can establish the zero. Reported daily mileage remains available independently.

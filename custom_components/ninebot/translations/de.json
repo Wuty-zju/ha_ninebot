@@ -1276,6 +1276,9 @@
         },
         "departures_only": {
           "name": "Nur Fahrten mit Abfahrt im Zeitraum"
+        },
+        "date_basis": {
+          "name": "Fahrten im Zeitraum"
         }
       }
     },
@@ -1341,6 +1344,13 @@
       "options": {
         "later": "Bestätigung zurückstellen",
         "apply": "Aufgabenberechtigungen je Fahrzeug übernehmen"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "Zeitraum überschneidet sich",
+        "departure": "Im Zeitraum begonnen",
+        "end": "Im Zeitraum beendet"
       }
     }
   }

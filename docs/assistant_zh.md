@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-**2.2.36 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+**2.2.37 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -116,6 +116,14 @@ response_variable: ninebot_answer
 
 车次未知时，回执会注明是否缺少该月记录、观测过早或行程清单不完整。部分旧档案只存了月次数 0。只有找到对应的空列表原件或已校验的空分页，才能把相关日期记为已核实零趟。
 
+<a id="day-map"></a>
+
+### 从周回顾打开某一天的地图
+
+可以接着问“把上周二那几趟放到同一张地图上”。多车时先选车，助手以**单趟行程**权限查询档案。车次按上海结束日归属，与周回顾一致。恰好零点结束的车次归入新的一天；查询月初第一天时会同时核对上月档案。
+
+助手先查最多六趟。一趟可以打开单趟回放，两至五趟可以在同一张地图比较。六趟或仍有下一页时，选择本次要看的车次。打开链接时再次核对轨迹权限。当天没有匹配记录时，回答会说明本地查到零趟；想知道记录是否齐全，可以继续问当天的覆盖情况。
+
 <a id="daily-coverage"></a>
 
 ## 昨天的行程记全了吗？
@@ -177,7 +185,7 @@ response_variable: next_answer
 | `get_vehicle_status` | 车辆，可选 `metric`、`pack_index` 或 `target_percent` | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。 |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
-| `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `sort`、`departures_only`、`limit`、`cursor` | 最多 31 天，默认每页 10 趟、上限 20 趟。默认按出发时间从近到远，包含午夜前已经出发的跨日行程。问这段日期内最早从本地查到的出发车次时，使用 `sort: asc`、`departures_only: true`、`limit: 1`。 |
+| `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `sort`、`date_basis`、`limit`、`cursor` | 最多 31 天，默认每页 10 趟、上限 20 趟。默认按出发时间从近到远，包含午夜前已经出发的跨日行程。查询时段内最早出发的一趟，使用 `date_basis: departure`、`sort: asc`、`limit: 1`。周回顾中的某一天使用 `date_basis: end`。 |
 | `compare_recorded_trips` | 初次传入 2–5 个有序 `rides`，各含 `vehicle_ref`、`query_month`、`ride_id`。追问传 `selection_ref`，可用从 1 起算的 `exclude_position` 排除一趟 | 逐趟 Wh 和 Wh/km、加权结果，以及参与计算的行程序号和里程。回放链接另行核对定位权限。 |
 | `get_trip_detail` | 车辆、`ride_id`、`query_month`，可选 `open_map` | 按行程列表给出的标识和月份读取已存读数。需要回放时可请求[地图链接](#open-one-ride)，打开已保存在本机的轨迹。 |
 | `get_sync_health` | 车辆 | 已保存的不同车次、详情及简化轨迹数量、计划进度和请求节奏。 |

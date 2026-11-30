@@ -1276,6 +1276,9 @@
         },
         "departures_only": {
           "name": "Tylko przejazdy rozpoczęte w podanym okresie"
+        },
+        "date_basis": {
+          "name": "Przejazdy do uwzględnienia"
         }
       }
     },
@@ -1341,6 +1344,13 @@
       "options": {
         "later": "Odłóż potwierdzenie",
         "apply": "Zastosuj uprawnienia osobno dla pojazdów"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "Trwające w tym okresie",
+        "departure": "Rozpoczęte w tym okresie",
+        "end": "Zakończone w tym okresie"
       }
     }
   }

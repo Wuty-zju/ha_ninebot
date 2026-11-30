@@ -172,6 +172,48 @@ async def test_departure_page_excludes_overnight_arrivals_and_binds_the_filter(a
     assert [row.ride.ride_id for row in second.records] == ["later"]
 
 
+async def test_end_date_matches_weekly_midnight_boundary_and_checks_previous_month(archive):
+    midnight = datetime(2026, 9, 30, 16, tzinfo=UTC)
+    cutoff = midnight + timedelta(days=2)
+    bounds = (SN, midnight, midnight + timedelta(days=1), cutoff)
+
+    def ride(key, start, end):
+        return replace(
+            sample(ids=(key,)).rides[0],
+            started_at=midnight + timedelta(seconds=start),
+            ended_at=midnight + timedelta(seconds=end),
+        )
+
+    previous = sample(ids=("at-midnight",), month="202609")
+    await archive.async_record_month(
+        SN,
+        replace(previous, rides=(replace(ride("at-midnight", -60, 0), query_month="202609"),)),
+        cutoff,
+    )
+    current = sample(ids=("within", "next-midnight"))
+    await archive.async_record_month(
+        SN,
+        replace(current, rides=(ride("within", 5, 605), ride("next-midnight", 86300, 86400))),
+        cutoff,
+    )
+    end_page = await archive.async_recorded_page(*bounds, limit=1, date_basis="end")
+    assert [row.ride.ride_id for row in end_page.records] == ["at-midnight"]
+    assert [row.month for row in end_page.months] == ["202609", "202610"]
+    assert end_page.next_cursor
+    more = await archive.async_recorded_page(*bounds, cursor=end_page.next_cursor, date_basis="end")
+    assert [row.ride.ride_id for row in more.records] == ["within"]
+    assert more.next_cursor is None
+    overlap = await archive.async_recorded_page(*bounds)
+    assert [row.ride.ride_id for row in overlap.records] == ["within", "next-midnight"]
+    with pytest.raises(ArchiveError) as mismatched:
+        await archive.async_recorded_page(
+            *bounds, cursor=end_page.next_cursor, date_basis="departure"
+        )
+    assert mismatched.value.kind is ArchiveFailure.CURSOR
+    with pytest.raises(ValueError):
+        await archive.async_recorded_page(*bounds, date_basis="end", departures_only=True)
+
+
 @pytest.mark.parametrize("budget,value", [("MAX_TIMELINE_RIDES", 1), ("MAX_TIMELINE_BYTES", 1)])
 async def test_scan_budget_is_explicit_and_never_pauses_writes(archive, monkeypatch, budget, value):
     await archive.async_record_month(SN, sample(), NOW)
@@ -252,6 +294,15 @@ async def call(hass, device, *, context=None, **kwargs):
         return_response=True,
         context=context,
     )
+
+
+async def test_action_rejects_conflicting_date_rules_before_reading(hass, entry, device):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    with patch.object(archive, "async_recorded_page") as read:
+        with pytest.raises(HomeAssistantError) as caught:
+            await call(hass, device, date_basis="end", departures_only=True)
+        assert caught.value.translation_key == "recorded_range"
+        read.assert_not_called()
 
 
 async def test_action_offline_pagination_no_cloud_no_large_state(hass, entry, app_client, device):

@@ -50,7 +50,16 @@ get_recorded_trips:
           options:
             - asc
             - desc
+    date_basis:
+      selector:
+        select:
+          translation_key: recorded_date_basis
+          options:
+            - overlap
+            - departure
+            - end
     departures_only:
+      advanced: true
       default: false
       selector:
         boolean:

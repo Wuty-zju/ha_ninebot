@@ -1276,6 +1276,9 @@
         },
         "departures_only": {
           "name": "Alleen ritten die binnen de periode begonnen"
+        },
+        "date_basis": {
+          "name": "Op te nemen ritten"
         }
       }
     },
@@ -1341,6 +1344,13 @@
       "options": {
         "later": "Bevestiging uitstellen",
         "apply": "Taakrechten per voertuig toepassen"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "Actief tijdens de periode",
+        "departure": "Gestart in de periode",
+        "end": "Geëindigd in de periode"
       }
     }
   }

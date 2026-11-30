@@ -29,6 +29,7 @@ PROCEDURE_TOOLS = {
     "SK09": {"task_vehicles", "preview_detail_sync", "request_detail_sync_approval", "search_help"},
     "SK10": {"task_vehicles", "get_tasks", "get_task", "search_help"},
     "SK11": {"get_recorded_trips", "compare_recorded_trips"},
+    "SK12": {"get_recorded_trips", "get_trip_detail", "compare_recorded_trips"},
 }
 
 

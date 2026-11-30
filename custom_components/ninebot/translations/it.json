@@ -1276,6 +1276,9 @@
         },
         "departures_only": {
           "name": "Solo viaggi iniziati nel periodo"
+        },
+        "date_basis": {
+          "name": "Viaggi da includere"
         }
       }
     },
@@ -1341,6 +1344,13 @@
       "options": {
         "later": "Rimanda la conferma",
         "apply": "Applica le autorizzazioni per veicolo"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "In corso nel periodo",
+        "departure": "Iniziati nel periodo",
+        "end": "Terminati nel periodo"
       }
     }
   }

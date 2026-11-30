@@ -7,6 +7,7 @@ from datetime import date, datetime
 from html import escape
 from typing import Any
 
+from .archive_browse import first_observation_day, recorded_date_basis
 from .archive_timeline import SELECTION_BASIS
 from .assistant_views import (
     CHARGING_METRICS,
@@ -569,14 +570,17 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
     start, end = _date(query.get("start_date")), _date(query.get("end_date"))
     rides, returned, limit = data.get("rides"), data.get("returned"), query.get("limit")
     cursor, has_more = data.get("next_cursor"), data.get("has_more")
-    sort, departures_only = query.get("sort"), query.get("departures_only", False)
+    sort = query.get("sort")
+    try:
+        basis = recorded_date_basis(query.get("date_basis"), query.get("departures_only", False))
+    except ValueError:
+        return ""
     if (
         not _local_archive(evidence)
         or evidence.get("selection_basis") != SELECTION_BASIS
         or sort not in ("asc", "desc")
         or evidence.get("sort") != sort
-        or type(departures_only) is not bool
-        or evidence.get("date_basis", "overlap") != ("departure" if departures_only else "overlap")
+        or evidence.get("date_basis", "overlap") != basis
         or query.get("business_timezone") != BUSINESS_TIMEZONE
         or start is None
         or end is None
@@ -594,7 +598,7 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
         or quality.get("upstream_history_complete") != "unverified"
     ):
         return ""
-    if (months := _month_observations(quality, start, end)) is None:
+    if (months := _month_observations(quality, first_observation_day(start, basis), end)) is None:
         return ""
     missing = quality.get("missing_month_count")
     if missing is not None and (type(missing) is not int or not 0 <= missing <= 3):
@@ -604,7 +608,11 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
         "Another local page is available." if has_more else "No further local page is indicated."
     )
     ordering = "earliest departure first" if sort == "asc" else "latest departure first"
-    matching = "started in the date range" if departures_only else "overlapped the date range"
+    matching = {
+        "departure": "started in the date range",
+        "end": "ended in the date range",
+        "overlap": "overlapped the date range",
+    }[basis]
     lines = [
         f"**Recorded trips for {start} through {end} ({BUSINESS_TIMEZONE})**\n",
         f"{page}: {returned} returned (limit {limit}). {remaining} "

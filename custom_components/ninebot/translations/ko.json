@@ -1276,6 +1276,9 @@
         },
         "departures_only": {
           "name": "기간 내에 출발한 주행만"
+        },
+        "date_basis": {
+          "name": "포함할 주행"
         }
       }
     },
@@ -1341,6 +1344,13 @@
       "options": {
         "later": "확인 보류",
         "apply": "차량별 작업 권한 적용"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "기간과 겹치는 주행",
+        "departure": "기간 내 시작한 주행",
+        "end": "기간 내 종료한 주행"
       }
     }
   }

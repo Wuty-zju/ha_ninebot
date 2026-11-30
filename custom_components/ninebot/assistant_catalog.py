@@ -6,6 +6,7 @@ from enum import StrEnum
 from functools import partial
 from typing import Any
 
+from .archive_browse import DATE_BASES
 from .assistant_access import VehicleAccess
 from .assistant_views import METRIC_UNITS, STATUS_GROUPS
 from .compat import validation as vol
@@ -277,8 +278,9 @@ QUERY_SPECS = (
         "get_recorded_trips",
         "List recorded trips",
         "Read one local date page (up to 31 days). For the first ride that started in a "
-        "period, use departures_only=true, sort=asc and limit=1. Default newest first, "
-        "including rides that overlap the period. Keep filters and order for the next page. "
+        "period, use date_basis=departure, sort=asc and limit=1. For rides that ended on the "
+        "day in a weekly activity report use date_basis=end. Default newest departure first, "
+        "including rides that overlap the period. Keep the date rule and order for the next page. "
         "A page is not a period total. Use returned ride_id and query_month for details.",
         vol.Schema(
             {
@@ -287,6 +289,7 @@ QUERY_SPECS = (
                 vol.Required("end_date"): business_date,
                 vol.Optional("limit", default=10): partial(bounded_integer, maximum=20),
                 vol.Optional("sort", default="desc"): vol.In(("asc", "desc")),
+                vol.Optional("date_basis"): vol.In(DATE_BASES),
                 vol.Optional("departures_only"): bool,
                 vol.Optional("cursor"): cursor_value,
             }

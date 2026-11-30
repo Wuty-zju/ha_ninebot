@@ -1276,6 +1276,9 @@
         },
         "departures_only": {
           "name": "期間内に出発した走行のみ"
+        },
+        "date_basis": {
+          "name": "対象とする走行"
         }
       }
     },
@@ -1341,6 +1344,13 @@
       "options": {
         "later": "確認を保留",
         "apply": "車両ごとのタスク権限を適用"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "期間と重なる走行",
+        "departure": "期間内に出発した走行",
+        "end": "期間内に終了した走行"
       }
     }
   }

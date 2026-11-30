@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+from .archive_browse import DATE_BASES
 from .archive_timeline import SELECTION_BASIS
 from .const import CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
 from .exceptions import Endpoint as FailureEndpoint
@@ -527,7 +528,7 @@ def trips_view(response: dict[str, Any], rides: list[dict[str, Any]]) -> Assista
             "revision": numeric(response.get("revision")),
             "selection_basis": SELECTION_BASIS,
             "sort": choice(response.get("sort"), {"asc", "desc"}, "unknown"),
-            "date_basis": choice(response.get("date_basis"), {"departure", "overlap"}, "unknown"),
+            "date_basis": choice(response.get("date_basis"), set(DATE_BASES), "unknown"),
         },
         warnings=[
             "returned_page_is_not_a_period_total",
