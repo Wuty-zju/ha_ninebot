@@ -490,7 +490,8 @@ export class NinebotArchivePanel extends HTMLElement {
         const devices = others.slice(group * MAX_VEHICLES, (group + 1) * MAX_VEHICLES);
         const stop = watchHistory(this._hass, devices, event => {
           if (this._scope !== scope || event.type === 'baseline') return;
-          void this._discover(event.type === 'denied' ? 'withdrawn' : 'stale', false);
+          if (event.type === 'changed') this._open(this._view.el('vehicle').value);
+          else void this._discover(event.type === 'denied' ? 'withdrawn' : 'unavailable', false);
         }, { includeTrack: true, shared: false });
         scope.favoriteFeeds.set(group, stop);
       }
