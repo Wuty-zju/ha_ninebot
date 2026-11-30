@@ -16,6 +16,14 @@ Use the bundled dashboard card to replay and compare saved rides, or use native 
 - **Make a monthly postcard.** From the HA sidebar, open **Ninebot Ride Archive**, choose an account and manually select the rides. Save them to **Weekend routes** or **Commute routes** on this browser. Choose the month and create the PNG. Only distance, duration and energy appear by default. Select the route sketch separately to include up to five saved shapes. Open and export check access again. This month's totals cover the selected rides with coverage shown for missing data.
 - **Compare a phone GPX locally.** In the [standalone example](#standalone-replay), choose a GPX file to add a separate dashed overlay. The browser reads the file locally and keeps it out of totals and postcard exports.
 
+<a id="offline-ride-journal"></a>
+
+## Save a printable ride journal
+
+In **Ride collections**, select the rides in the order you want to read them, then choose **Prepare offline ride journal → Download HTML**. The file opens on a phone or desktop and can be printed without a connection to Home Assistant. Each row shows distance, duration and energy. The totals show how many rides reported each measurement. A missing total is labeled **Unknown**.
+
+Choose **Include departure dates** to add each ride’s Shanghai calendar date. The file contains the selected measurements and optional dates. Vehicle names, identifiers, route shapes and exact departure times stay in the archive. The panel rechecks all selected rides before generating the file. A downloaded copy remains readable by its holder. [Try it with sample rides](#standalone-replay)
+
 <a id="ride-quiz"></a>
 
 ## Guess a ride from a clue

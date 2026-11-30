@@ -11,8 +11,7 @@ export function postcardMonth(ride) {
   return ride.query_month.replace(/^(\d{4})(\d{2})$/, '$1-$2');
 }
 
-export function postcardMetrics(rides, locale, labels) {
-  const stats = rideInsights(rides);
+export function postcardMetrics(rides, locale, labels, stats = rideInsights(rides)) {
   function measurement(key, unit, divisor = 1) {
     const { value, precision } = stats[key];
     if (value === null) return '—';

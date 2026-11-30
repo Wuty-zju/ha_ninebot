@@ -109,6 +109,7 @@ async function callWS(message) {
   }
   if (message.type === 'ninebot/history/ride_summary') {
     const row = rows.find(r => r.device_id === message.device_id && r.account_id === message.account_id);
+    if (row) await waitForRelease('ride_summary', row.device_id);
     if (!row || lost.has(row.device_id)) throw { code: 'unauthorized' };
     const value = (histories.get(row.device_id) ?? [rides.get(row.device_id)])
       .find(r => r.ride_id === message.ride_id && r.query_month === message.query_month);
