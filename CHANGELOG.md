@@ -5,7 +5,7 @@ Choose a version to see what shipped. The [user guides](docs/README.md) cover se
 ## 2.2.32
 
 - Ask how many percentage points remain to a charge target. Assist and MCP use a fresh main-battery observation. If it is stale, the last reported reading stays visible and the current gap stays unknown.
-- Import the native charge-target automation blueprint from the guide. Choose the vehicle’s main battery and charging sensor, a target and a notification action. A verified threshold crossing while charging fires once during an observed charging session.
+- Import the native charge-target automation blueprint from the guide. Choose the vehicle’s main battery and charging sensor, a target and a notification action. When charge crosses the target, the automation allows up to 30 seconds for the charging state to arrive and checks the level before sending one alert per observed charging session.
 
 ## 2.2.31
 
