@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Ontgrendelopdracht verzonden. Controleer het zadelvak."
+    },
+    "statistics_period": {
+      "message": "Kies de huidige of een eerdere dag of week. Laat beide maandvelden leeg en schakel vernieuwen vanuit de cloud uit."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Dag of week",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Kies de huidige of een eerdere dag of week. Laat beide maandvelden leeg en schakel vernieuwen vanuit de cloud uit."
         },
         "start_month": {
           "name": "Start month",

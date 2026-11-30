@@ -54,6 +54,7 @@ from .const import BUSINESS_TIMEZONE, CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESS
 from .history_actions import cursor_value
 from .history_budget import configured_budget, request_interval
 from .identity import device_sn
+from .period_statistics import business_week
 from .recorded_actions import business_date
 from .ride_archive import ArchiveError, ArchiveFailure
 from .ride_comparison import (
@@ -399,16 +400,16 @@ async def _vehicle_query(
             "start_date": start.isoformat(),
             "end_date": end.isoformat(),
         }
+        selection = (
+            {"period": start.isoformat()}
+            if daily
+            else {"start_month": start.strftime("%Y%m"), "end_month": end.strftime("%Y%m")}
+        )
         response, attempts = await _action(
             hass,
             scope,
             "get_statistics",
-            {
-                "start_month": start.strftime("%Y%m"),
-                "end_month": end.strftime("%Y%m"),
-                "include_daily": daily,
-                "refresh": False,
-            },
+            {**selection, "include_daily": daily, "refresh": False},
             retry_busy=True,
         )
         rows = response.get("days" if daily else "months", [])
@@ -680,17 +681,15 @@ async def _weekly_activity(
         if monthly or start != end:
             raise AssistantError("invalid_arguments")
         anchor = start
-    monday = anchor - timedelta(days=anchor.weekday())
+    monday, through = business_week(anchor, today)
     if monday.year < 2000:
         raise AssistantError("invalid_arguments")
-    through = min(monday + timedelta(days=6), today)
     result, attempts = await _action(
         hass,
         scope,
         "get_statistics",
         {
-            "start_month": monday.strftime("%Y%m"),
-            "end_month": through.strftime("%Y%m"),
+            "period": f"{monday.isoformat()}/{through.isoformat()}",
             "include_daily": True,
             "refresh": False,
         },

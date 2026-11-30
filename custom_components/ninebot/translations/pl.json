@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Wysłano polecenie odblokowania. Sprawdź schowek pod siedzeniem."
+    },
+    "statistics_period": {
+      "message": "Wybierz bieżący lub miniony dzień albo tydzień. Pozostaw oba pola miesiąca puste i wyłącz odświeżanie z chmury."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Dzień lub tydzień",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Wybierz bieżący lub miniony dzień albo tydzień. Pozostaw oba pola miesiąca puste i wyłącz odświeżanie z chmury."
         },
         "start_month": {
           "name": "Start month",

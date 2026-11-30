@@ -30,6 +30,10 @@ class ReaderError(ValueError):
     """A fixed local failure code, without a response body or credentials."""
 
 
+class ToolUnavailable(ReaderError):
+    """The current MCP catalog no longer exposes the requested tool."""
+
+
 def mcp_endpoint(value: str) -> str:
     """Use only the dedicated native collection and verified remote HTTPS."""
     try:
@@ -175,7 +179,16 @@ class NativeMCP:
             result = await self.session.call_tool(name, arguments)
         except Exception:
             raise ReaderError("mcp_read_failed") from None
-        return decode_result(result.model_dump(by_alias=True, exclude_none=True))
+        wire = result.model_dump(by_alias=True, exclude_none=True)
+        try:
+            return decode_result(wire)
+        except ReaderError:
+            # Core can reject a withdrawn tool before the integration produces a receipt.
+            if wire.get("isError") is True and all(
+                tool.get("name") != name for tool in await self.tools()
+            ):
+                raise ToolUnavailable("tool_no_longer_exposed") from None
+            raise
 
 
 @asynccontextmanager
@@ -228,15 +241,24 @@ async def run_reader(
             state=state,
         )
     except (ReaderError, InvalidReply, TimeoutError) as err:
+        answer = render_answer([], language)
+        reason = "deadline" if isinstance(err, TimeoutError) else "read_failed"
+        if isinstance(err, ToolUnavailable):
+            reason = "tool_no_longer_exposed"
+            answer["text"] = (
+                "当前工具列表已更新。请重新选择可用查询。"
+                if language == "zh-Hans"
+                else "The available tools have changed. Select an available query."
+            )
         return {
-            **render_answer([], language),
+            **answer,
             "outcome": "unavailable",
             "answer_mode": "verified_tool_presentation",
             "model_final_answer": "",
-            "trace": state["trace"],
+            "trace": [],
             "tool_calls": state["calls"],
             "mcp_tool_calls": state["mcp_calls"],
-            "stop_reason": "deadline" if isinstance(err, TimeoutError) else "read_failed",
+            "stop_reason": reason,
             "seconds": time.perf_counter() - started,
         }
 
@@ -376,14 +398,14 @@ async def _run_reader(
             **answer,
             "answer_mode": "verified_tool_presentation",
             "model_final_answer": draft,
-            "trace": trace,
+            "trace": [] if stop == "not_authorized" else trace,
             "tool_calls": calls,
             "mcp_tool_calls": state["mcp_calls"],
             "host_context_tool_calls": 1,
             "host_prompt_requests": 1,
             "stop_reason": stop,
             "seconds": time.perf_counter() - started,
-            "context": context,
+            **({} if stop == "not_authorized" else {"context": context}),
             "presentation_bytes": len(answer["text"].encode()),
         }
 

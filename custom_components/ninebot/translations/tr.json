@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Kilit açma komutu gönderildi. Sele altı bölmesini kontrol edin."
+    },
+    "statistics_period": {
+      "message": "Bugünü, bu haftayı veya geçmiş bir günü ya da haftayı seçin. İki ay alanını da boş bırakın ve buluttan yenilemeyi kapatın."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Gün veya hafta",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Bugünü, bu haftayı veya geçmiş bir günü ya da haftayı seçin. İki ay alanını da boş bırakın ve buluttan yenilemeyi kapatın."
         },
         "start_month": {
           "name": "Start month",

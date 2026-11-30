@@ -1,8 +1,10 @@
 """Bounded period responses from the existing ledger, never another history scan."""
 
 import math
+import re
 from calendar import monthrange
-from datetime import date, datetime
+from collections import Counter
+from datetime import date, datetime, timedelta
 from functools import partial
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -17,23 +19,26 @@ from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
 from .exceptions import NinebotError
 from .parsing import previous_month
-from .period_statistics import DAY_METRICS, MonthRideDays, day_summary
+from .period_statistics import DAY_METRICS, DaySummary, MonthRideDays, business_week, day_summary
 from .ride_archive import ArchiveError
 from .services import assert_query_scope, query_month, resolve_vehicle, validation_error
 from .statistics_store import timestamp
 from .travel_statistics import energy_statistics
 
 MAX_STATISTICS_MONTHS = 6
-STATISTICS_SCHEMA = vol.Schema(
+STATISTICS_BASE = vol.Schema(
+    {vol.Required("device_id"): cv.string, vol.Optional("include_daily", default=True): cv.boolean}
+)
+STATISTICS_SCHEMA = STATISTICS_BASE.extend(
     {
-        vol.Required("device_id"): cv.string,
-        vol.Required("start_month"): query_month,
-        vol.Required("end_month"): query_month,
-        vol.Optional("include_daily", default=True): cv.boolean,
+        vol.Optional("start_month"): query_month,
+        vol.Optional("end_month"): query_month,
+        vol.Optional("period"): cv.string,
         vol.Optional("refresh", default=False): cv.boolean,
     }
 )
-METRICS = ("distance_km", "energy_wh", "ride_count", "duration_s")
+UNITS = {"distance_km": "km", "energy_wh": "Wh", "ride_count": None, "duration_s": "s"}
+METRICS = tuple(UNITS)
 
 
 def months_between(start: str, end: str) -> tuple[str, ...]:
@@ -54,6 +59,93 @@ def finite_sum(values: list[float | int | None]) -> float | int | None:
         return total if math.isfinite(total) else None
     except OverflowError:
         return None
+
+
+def receipt_window(period: str, today: date) -> tuple[date, date]:
+    """Resolve a Shanghai calendar day or ISO week once, before reading the archive."""
+    if period in ("today", "yesterday"):
+        start = today if period == "today" else today - timedelta(days=1)
+        return start, start
+    if period in ("this_week", "last_week"):
+        anchor = today - timedelta(weeks=1) if period == "last_week" else today
+        return business_week(anchor, today)
+    try:
+        if re.fullmatch(r"20[0-9]{2}-W[0-9]{2}", period):
+            monday = date.fromisoformat(period)
+            if monday.year >= 2000 and monday <= today:
+                return business_week(monday, today)
+        else:
+            dates = period.split("/", 1)
+            if all(re.fullmatch(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}", value) for value in dates):
+                first, last = date.fromisoformat(dates[0]), date.fromisoformat(dates[-1])
+                if first <= last <= today and (last - first).days < 7:
+                    return first, last
+    except ValueError:
+        pass  # The spelling matched but the calendar date or ISO week does not exist.
+    raise validation_error("statistics_period")
+
+
+def _daily_row(summary: DaySummary, today: date) -> dict[str, Any]:
+    return {
+        "date": summary.day.isoformat(),
+        **{str(field): getattr(summary, field) for field in DAY_METRICS},
+        "distance_basis": summary.distance_basis,
+        "ride_basis": "returned_unique_rides",
+        "received_at": summary.received_at,
+        "revision": summary.revision,
+        "adjacent_received_at": summary.adjacent_received_at,
+        "adjacent_revision": summary.adjacent_revision,
+        "ride_window_complete": summary.rides_complete,
+        "completeness_basis": summary.completeness_basis,
+        "availability": {field: summary.reason(field) for field in DAY_METRICS},
+        "period_closed": summary.day < today,
+    }
+
+
+def statistics_receipt(
+    store: StatisticsReader,
+    sn: str,
+    window: tuple[date, date],
+    now: datetime,
+    include_daily: bool,
+) -> dict[str, Any]:
+    """One to seven days from the same daily projections used by monthly responses."""
+    first, last = window
+    today = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+    month_windows: dict[tuple[str, str, str], MonthRideDays] = {}
+    rows = [
+        _daily_row(
+            day_summary(
+                store, sn, first + timedelta(days=offset), now, month_windows=month_windows
+            ),
+            today,
+        )
+        for offset in range((last - first).days + 1)
+    ]
+    return {
+        "schema_version": 1,
+        "source_mode": store.source_mode,
+        "business_timezone": BUSINESS_TIMEZONE,
+        "date_assignment": "whole_ride_end_business_date",
+        "scope": {
+            "start_date": first.isoformat(),
+            "end_date": last.isoformat(),
+            "day_count": len(rows),
+        },
+        "units": {**UNITS, "energy_intensity_wh_per_km": "Wh/km"},
+        "summary": {
+            "basis": "daily_statistics",
+            **{field: finite_sum([row[field] for row in rows]) for field in METRICS},
+            "known_days": {field: sum(row[field] is not None for row in rows) for field in METRICS},
+            "distance_days_by_basis": dict(
+                Counter(row["distance_basis"] for row in rows if row["distance_km"] is not None)
+            ),
+            "closed_days": sum(row["period_closed"] for row in rows),
+            "days_with_complete_ride_lists": sum(row["ride_window_complete"] for row in rows),
+        },
+        "days": rows if include_daily else [],
+        "warnings": ["server_daily_distance_and_ride_end_date_can_differ"],
+    }
 
 
 def statistics_response(
@@ -108,22 +200,7 @@ def statistics_response(
                 if day > today:
                     break  # Future chart padding is not a known zero.
                 summary = day_summary(store, sn, day, now, month_windows=month_windows)
-                day_rows.append(
-                    {
-                        "date": day.isoformat(),
-                        **{str(field): getattr(summary, field) for field in DAY_METRICS},
-                        "distance_basis": summary.distance_basis,
-                        "ride_basis": "returned_unique_rides",
-                        "received_at": summary.received_at,
-                        "revision": summary.revision,
-                        "adjacent_received_at": summary.adjacent_received_at,
-                        "adjacent_revision": summary.adjacent_revision,
-                        "ride_window_complete": summary.rides_complete,
-                        "completeness_basis": summary.completeness_basis,
-                        "availability": {field: summary.reason(field) for field in DAY_METRICS},
-                        "period_closed": day < today,
-                    }
-                )
+                day_rows.append(_daily_row(summary, today))
     totals = {field: finite_sum([row[field] for row in month_rows]) for field in METRICS}
     return {
         "schema_version": 1,
@@ -132,7 +209,7 @@ def statistics_response(
         "business_timezone": BUSINESS_TIMEZONE,
         "date_assignment": "whole_ride_end_business_date",
         "scope": {"start_month": months[0], "end_month": months[-1], "month_count": len(months)},
-        "units": {"distance_km": "km", "energy_wh": "Wh", "duration_s": "s", "ride_count": None},
+        "units": dict(UNITS),
         "summary": {
             "basis": "server_month_summary",
             **totals,
@@ -156,9 +233,21 @@ def statistics_response(
 
 
 async def async_statistics_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    period = call.data.get("period")
+    window = None
+    if period is not None:
+        if "start_month" in call.data or "end_month" in call.data or call.data["refresh"]:
+            raise validation_error("statistics_period")
+        window = receipt_window(
+            period, dt_util.utcnow().astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+        )
+        months = months_between(window[0].strftime("%Y%m"), window[1].strftime("%Y%m"))
+    else:
+        if "start_month" not in call.data or "end_month" not in call.data:
+            raise validation_error("statistics_range")
+        months = months_between(call.data["start_month"], call.data["end_month"])
     entry, sn = resolve_vehicle(hass, call.data["device_id"], require_live=call.data["refresh"])
     co = entry.runtime_data.coordinator
-    months = months_between(call.data["start_month"], call.data["end_month"])
     if not co.statistics.available:
         raise validation_error("statistics_unavailable")
     if call.data["refresh"]:
@@ -169,15 +258,20 @@ async def async_statistics_query(hass: HomeAssistant, call: ServiceCall) -> dict
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key=err.kind.value
             ) from err
-    # Include the boundary month for rides spanning the first queried day.
+    # A first-of-month day can include a ride from the previous month's list.
+    needs_previous = window[0].day == 1 if window else call.data["include_daily"]
+    read_months = (previous_month(months[0]), *months) if needs_previous else months
     try:
-        view = await co.statistics.async_view(sn, (previous_month(months[0]), *months))
+        view = await co.statistics.async_view(sn, read_months)
     except ArchiveError as err:
         co.statistics.record_error(err)
         raise validation_error("statistics_unavailable") from err
-    response = await hass.async_add_executor_job(
-        partial(statistics_response, view, sn, months, dt_util.utcnow(), call.data["include_daily"])
-    )
+    now = dt_util.utcnow()
+    if window is not None:
+        build = partial(statistics_receipt, view, sn, window, now, call.data["include_daily"])
+    else:
+        build = partial(statistics_response, view, sn, months, now, call.data["include_daily"])
+    response = await hass.async_add_executor_job(build)
     assert_query_scope(
         hass, call.data["device_id"], entry.entry_id, sn, False, require_live=call.data["refresh"]
     )

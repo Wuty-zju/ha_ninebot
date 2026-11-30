@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.40 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.41 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -195,7 +195,7 @@ The panel shows 20 rides per page and keeps the five most recent pages in memory
 
 From a checkout of this preview, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
 
-The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.40/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
+The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.41/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
 
 ## Ride summaries and vehicle events
 
@@ -215,7 +215,7 @@ Diagnostic entities can appear in Recorder. Use explicit Recorder filters to exc
 
 ## Query Actions
 
-Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [current preview](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.40/custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
+Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [current preview](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.41/custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|
@@ -281,6 +281,40 @@ Numeric entities retain verified values for the same date/month through a short 
 Strict `get_statistics` daily responses and Recorder imports still require post-day-close observations for historical days and sufficiently fresh current-day evidence. Entity display continuity does not certify a period as complete for historical import. A first-ever account can remain unknown while its index is being filled; zero-distance average consumption is undefined, with `availability_reason: zero_distance` rather than an invented average.
 
 `get_statistics` separates server month totals from conditional daily values; omitted future padding is not a zero. Missing months invalidate the affected complete-range summary. Wh/km is matching `sum(Wh) / sum(km)`, not mean per-ride ratios; zero distance cannot produce a valid intensity. Daily/month totals reset, so they are not forced into `total_increasing` entities.
+
+<a id="shortcut-receipt"></a>
+
+### A ride receipt on your phone
+
+In **Developer tools → Actions**, choose **Ninebot: Get period statistics** and select the vehicle. Enter `yesterday` or `last_week` for **Day or week** and leave the month fields empty. Last week runs from Monday to Sunday in Shanghai. You can also use `today`, `this_week`, an ISO date (`2026-11-30`), an ISO week (`2026-W49`), or up to seven consecutive dates (`2026-11-30/2026-12-02`). An open week ends today.
+
+For an **iOS 17+ shortcut**, add Home Assistant **Perform action**, select your server, and enter `ninebot.get_statistics`. Copy the vehicle’s HA device ID from the action editor's YAML view. Set **Action data** to the following JSON.
+
+```json
+{"device_id":"YOUR_HA_DEVICE_ID","period":"yesterday","include_daily":false}
+```
+
+Pass the response to **Get Dictionary from Input**. Read `ride_count`, `distance_km`, `duration_s` and `energy_wh` from `summary`. Display them with **Show Result** or read them aloud with **Speak Text**. A blank metric means that part of the period is missing. For example, `summary.known_days.energy_wh = 5` for a seven-day scope means energy is available on five days and the week's total is unknown. Zero is a measured value. [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/#perform-action)
+
+Day and week receipts make one local archive read. The signed-in HA user needs read access to that vehicle's history; a restricted user needs access to its enabled Ninebot calendar. Set `include_daily: true` for dates, observations and source details. Mileage may come from the reported day chart; count, duration and Wh follow the day a ride ended. The receipt gives the number of distance days from each source. Use the month fields for server month totals or an explicit refresh.
+
+<a id="android-ride-glance"></a>
+
+### Yesterday’s rides on Android and Wear OS
+
+Add a **Template** widget on your Android home screen or a **Template** tile from the Companion app’s Wear OS settings. Replace the three example IDs with the count, mileage and energy sensors for one vehicle.
+
+```jinja
+{% set count = 'sensor.example_yesterday_ride_count' %}
+{% set distance = 'sensor.example_yesterday_mileage' %}
+{% set energy = 'sensor.example_yesterday_ride_energy' %}
+{% macro value(id) -%}
+  {{ ([states(id), state_attr(id, 'unit_of_measurement')] | reject('none') | join(' ')) if has_value(id) else 'Pending' }}
+{%- endmacro %}
+<b>Yesterday’s rides</b><br>Rides {{ value(count) }} · Distance {{ value(distance) }}<br>Energy {{ value(energy) }}
+```
+
+The widget follows those three entity states and their displayed units. A missing reading appears as **Pending**. Wear OS schedules tile updates. To ask about a different period, open the **Assist** tile with a conversation agent that has access to Ninebot. [Android widgets](https://companion.home-assistant.io/docs/integrations/android-widgets/#template) · [Wear OS tiles](https://companion.home-assistant.io/docs/wear-os/#tiles)
 
 <a id="empty-archive-month"></a>
 

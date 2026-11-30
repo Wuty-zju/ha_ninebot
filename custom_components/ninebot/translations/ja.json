@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "解錠指令を送信しました。シート下収納の状態を確認してください。"
+    },
+    "statistics_period": {
+      "message": "現在または過去の日・週を選んでください。開始月と終了月は空欄にし、クラウド更新はオフにしてください。"
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "日または週",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). 現在または過去の日・週を選んでください。開始月と終了月は空欄にし、クラウド更新はオフにしてください。"
         },
         "start_month": {
           "name": "Start month",

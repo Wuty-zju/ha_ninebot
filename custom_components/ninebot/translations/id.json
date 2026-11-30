@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Perintah buka kunci terkirim. Periksa bagasi bawah jok."
+    },
+    "statistics_period": {
+      "message": "Pilih hari atau minggu saat ini atau sebelumnya. Kosongkan kedua bulan dan matikan penyegaran cloud."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Hari atau minggu",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Pilih hari atau minggu saat ini atau sebelumnya. Kosongkan kedua bulan dan matikan penyegaran cloud."
         },
         "start_month": {
           "name": "Start month",

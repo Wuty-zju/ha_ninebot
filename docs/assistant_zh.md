@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-**2.2.40 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+**2.2.41 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -29,6 +29,8 @@
 问“充到 80% 还差几个百分点？”可加入自己的目标。助手依据新鲜的主电池读数计算差值。读数过期时仍给出上次上报时间，当前差值显示未知。希望达标时收到提醒，可启用[充电提醒蓝图](guide_zh.md#charge-alert)。
 
 在 iOS 的 Companion 快捷指令里可用 **Assist prompt** 向已启用 Ninebot 的对话代理提问。也可用 **Perform action** 调用 `ninebot.ask`，传入问题、车辆以及已配置且支持工具调用的 AI Task，读取响应的 `answer.text`。查询直接使用 HA 已收到的读数。[Companion 快捷指令](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
+
+手机只需要日或周的小票时，快捷指令可直接调用原生统计动作。[日／周骑行小票](history_zh.md#shortcut-receipt)
 
 <a id="battery-pack-readings"></a>
 
@@ -255,6 +257,7 @@ response_variable: next_answer
 |---|---|
 | 看不到 Ninebot 工具 | 核对 Core 的原生工具支持、账号的 Assistant 开关及宿主中选定的集合。 |
 | 提示 `not_authorized` 或需要选车 | 核对登录管理员、所选 HA 设备和该车的读取授权。拒绝读取不能推断行程是否存在。 |
+| 对话中有一项查询突然消失 | 刷新 MCP 工具列表。撤回统计授权后，仍可查询已授权的电量等车况。选择当前可用的查询即可继续。 |
 | 统计未知 | 指定指标和业务日期，再看它的观测时间、逐项质量与覆盖依据。 |
 | 地图只有起终点 | 查看已保存详情的轨迹类型。只有两个端点的记录无法还原中间路线。 |
 | 看不到申请工具或需要等待 | 检查该车任务级别、宿主只读选项、审核服务和 `retry_after_seconds`。 |

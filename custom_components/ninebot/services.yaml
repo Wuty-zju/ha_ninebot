@@ -190,13 +190,15 @@ get_statistics:
       selector:
         device:
           integration: ninebot
+    period:
+      example: "yesterday"
+      selector:
+        text:
     start_month:
-      required: true
       example: "202605"
       selector:
         text:
     end_month:
-      required: true
       example: "202610"
       selector:
         text:

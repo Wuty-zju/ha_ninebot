@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -12,8 +12,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
+from custom_components.ninebot.compat import validation as vol
 from custom_components.ninebot.models import Freshness
-from custom_components.ninebot.statistics_actions import months_between
+from custom_components.ninebot.statistics_actions import months_between, receipt_window
+from custom_components.ninebot.statistics_export import IMPORT_SCHEMA
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 NOW = datetime(2026, 10, 7, 4, tzinfo=UTC)
@@ -120,6 +122,78 @@ async def test_explicit_refresh_cache_correction_scope_and_daily_disable(
     assert co.data["SyntheticSN"] is current
     app_client.async_get_trip_detail.assert_not_awaited()
     app_client.async_control.assert_not_awaited()
+
+
+async def test_day_and_week_receipts_match_monthly_days_without_cloud_reads(
+    hass, entry, app_client, statistics_device
+):
+    co = entry.runtime_data.coordinator
+    baseline = await call(hass, statistics_device)
+    app_client.reset_mock()
+
+    async def receipt(period, **options):
+        return await hass.services.async_call(
+            "ninebot",
+            "get_statistics",
+            {"device_id": statistics_device, "period": period, **options},
+            blocking=True,
+            return_response=True,
+        )
+
+    with patch.object(co.statistics, "async_view", wraps=co.statistics.async_view) as view:
+        yesterday = await receipt("yesterday")
+        assert view.await_args.args[1] == ("202610",)
+        week = await receipt("last_week")
+        assert view.await_args.args[1] == ("202609", "202610")
+        await receipt("2026-10-01")
+        assert view.await_args.args[1] == ("202609", "202610")
+    expected = {row["date"]: row for row in baseline["days"]}
+    assert yesterday["days"] == [expected["2026-10-06"]]
+    assert yesterday["summary"]["distance_km"] == 14.8
+    assert yesterday["summary"]["distance_days_by_basis"] == {"server_daily_chart": 1}
+    assert yesterday["summary"]["ride_count"] is None
+    assert yesterday["summary"]["known_days"]["ride_count"] == 0
+    assert week["scope"] == {"start_date": "2026-09-28", "end_date": "2026-10-04", "day_count": 7}
+    assert week["days"] == [expected[row["date"]] for row in week["days"]]
+    assert week["summary"]["known_days"]["distance_km"] == 4
+    assert week["summary"]["distance_km"] is None
+    today = await receipt("today", include_daily=False)
+    assert today["days"] == [] and today["summary"]["distance_km"] == 0
+    assert today["summary"]["known_days"]["distance_km"] == 1
+    assert today["summary"]["closed_days"] == 0
+    assert today["query"] == {"refresh_requested": False, "max_month_queries": 0}
+    for args in ({"refresh": True}, {"start_month": "202610"}, {"end_month": "202610"}):
+        with pytest.raises(HomeAssistantError) as exc:
+            await receipt("yesterday", **args)
+        assert exc.value.translation_key == "statistics_period"
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+
+def test_iso_week_receipt_across_year_and_future_or_invalid_period():
+    with pytest.raises(vol.Invalid):
+        IMPORT_SCHEMA({"device_id": "vehicle", "period": "yesterday"})
+    today = date(2027, 1, 3)
+    assert receipt_window("2026-W53", today) == (date(2026, 12, 28), today)
+    assert receipt_window("last_week", today) == (date(2026, 12, 21), date(2026, 12, 27))
+    assert receipt_window("2027-01-01", today) == (date(2027, 1, 1), date(2027, 1, 1))
+    assert receipt_window("2026-12-28/2026-12-31", today) == (
+        date(2026, 12, 28),
+        date(2026, 12, 31),
+    )
+    for period in (
+        "2027-W01",
+        "2027-01-04",
+        "2026-W54",
+        "2026-11-31",
+        "202611",
+        "2026-11-30/2026-12-07",
+        "2027-01-03/2027-01-02",
+        "2026-W53/2027-01-01",
+    ):
+        with pytest.raises(HomeAssistantError) as exc:
+            receipt_window(period, today)
+        assert exc.value.translation_key == "statistics_period"
 
 
 async def test_scope_storage_unload_and_parameter_failures(

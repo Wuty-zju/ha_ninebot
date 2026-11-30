@@ -389,6 +389,7 @@ async def test_weekly_activity_reads_one_local_range_and_distinguishes_open_days
         )
     assert not error
     assert call.await_count == 1 and call.await_args.args[1] == "get_statistics"
+    assert call.await_args.args[2]["period"] == "2026-10-05/2026-10-07"
     assert call.await_args.args[2]["refresh"] is False
     assert call.await_args.kwargs["context"] is assistant.context
     days = result["data"]["days"]
@@ -886,7 +887,12 @@ async def test_period_statistics_reuse_actions_with_original_context_and_no_refr
     assert not error and result["data"]["ride_count"] == count
     assert result["data"]["units"]["duration_s"] == "s"
     assert action.await_args.kwargs["context"] is assistant.context
-    assert action.await_args.args[2]["start_month"] == month
+    action_scope = action.await_args.args[2]
+    if action_scope["include_daily"]:
+        assert action_scope["period"] == result["query"]["start_date"]
+        assert "start_month" not in action_scope
+    else:
+        assert action_scope["start_month"] == month
     assert action.await_args.args[2]["refresh"] is False
     if period[0].isdigit() and len(period) == 10:
         assert result["query"]["period"] == period

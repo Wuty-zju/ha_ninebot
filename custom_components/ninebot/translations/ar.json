@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "تم إرسال أمر فتح القفل. تحقق من الحجرة أسفل المقعد."
+    },
+    "statistics_period": {
+      "message": "اختر يوماً أو أسبوعاً حالياً أو سابقاً. اترك شهري البداية والنهاية فارغين وأوقف التحديث السحابي."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "اليوم أو الأسبوع",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). اختر يوماً أو أسبوعاً حالياً أو سابقاً. اترك شهري البداية والنهاية فارغين وأوقف التحديث السحابي."
         },
         "start_month": {
           "name": "Start month",

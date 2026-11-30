@@ -31,10 +31,16 @@ from homeassistant.util import dt as dt_util
 
 from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
-from .services import assert_query_scope, resolve_vehicle, validation_error
-from .statistics_actions import METRICS, STATISTICS_SCHEMA, async_statistics_query
+from .services import assert_query_scope, query_month, resolve_vehicle, validation_error
+from .statistics_actions import METRICS, STATISTICS_BASE, async_statistics_query
 
-IMPORT_SCHEMA = STATISTICS_SCHEMA.extend({vol.Optional("refresh", default=False): False})
+IMPORT_SCHEMA = STATISTICS_BASE.extend(
+    {
+        vol.Required("start_month"): query_month,
+        vol.Required("end_month"): query_month,
+        vol.Optional("refresh", default=False): False,
+    }
+)
 MAX_SERIES_POINTS = 12_000
 MAX_PENDING_IMPORTS = 2
 UNITS: dict[str, tuple[str | None, str | None]] = {

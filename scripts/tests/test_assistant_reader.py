@@ -10,7 +10,9 @@ from unittest.mock import AsyncMock, patch
 
 from scripts.assistant_reader import (
     ROSTER,
+    NativeMCP,
     ReaderError,
+    ToolUnavailable,
     decode_result,
     mcp_endpoint,
     native_mcp,
@@ -224,8 +226,32 @@ class ReaderTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(result["outcome"], "denied")
         self.assertEqual(result["evidence_request_ids"], [])
+        self.assertEqual(result["trace"], [])
+        self.assertNotIn("context", result)
         self.assertNotIn("2026-11-05", result["text"])
         self.assertEqual(len(model.inputs), 2)
+
+    async def test_native_error_rechecks_discovery_without_retrying_or_forwarding_text(self):
+        name = "ninebot__get_statistics"
+        failure = {"isError": True, "content": [{"type": "text", "text": "private server text"}]}
+        session = SimpleNamespace(
+            call_tool=AsyncMock(return_value=SimpleNamespace(model_dump=lambda **_: failure)),
+            list_tools=AsyncMock(),
+        )
+        backend = NativeMCP(session)
+        for catalog, expected in (
+            ([descriptor(ROSTER)], ToolUnavailable),
+            ([descriptor(name)], ReaderError),
+        ):
+            session.list_tools.return_value = SimpleNamespace(
+                model_dump=lambda rows=catalog, **_: {"tools": rows}
+            )
+            with self.assertRaises(expected) as caught:
+                await backend.call(name, {})
+            self.assertEqual(type(caught.exception), expected)
+            self.assertNotIn("private server text", str(caught.exception))
+        self.assertEqual(session.call_tool.await_count, 2)
+        self.assertEqual(session.list_tools.await_count, 2)
 
     async def test_unexposed_control_and_oversized_call_batch_never_reach_mcp(self):
         for requests in (

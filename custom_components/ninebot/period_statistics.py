@@ -2,7 +2,7 @@
 
 import math
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -22,6 +22,12 @@ DAY_METRICS: tuple[DayMetric, ...] = (
     "energy_wh",
     "energy_intensity_wh_per_km",
 )
+
+
+def business_week(anchor: date, today: date) -> tuple[date, date]:
+    """A Monday-based business week, through the last day that has started."""
+    monday = anchor - timedelta(days=anchor.weekday())
+    return monday, min(monday + timedelta(days=6), today)
 
 
 @dataclass(frozen=True)

@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Команду розблокування надіслано. Перевірте відсік під сидінням."
+    },
+    "statistics_period": {
+      "message": "Виберіть поточний або минулий день чи тиждень. Залиште обидва поля місяця порожніми й вимкніть оновлення з хмари."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "День або тиждень",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Виберіть поточний або минулий день чи тиждень. Залиште обидва поля місяця порожніми й вимкніть оновлення з хмари."
         },
         "start_month": {
           "name": "Start month",

@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "Entriegelungsbefehl gesendet. Sitzfach prüfen."
+    },
+    "statistics_period": {
+      "message": "Wähle einen aktuellen oder vergangenen Tag oder eine Woche. Lass beide Monatsfelder leer und deaktiviere die Cloud-Aktualisierung."
     }
   },
   "issues": {
@@ -1169,6 +1172,10 @@
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Tag oder Woche",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Wähle einen aktuellen oder vergangenen Tag oder eine Woche. Lass beide Monatsfelder leer und deaktiviere die Cloud-Aktualisierung."
         },
         "start_month": {
           "name": "Start month",

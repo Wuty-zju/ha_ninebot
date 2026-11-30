@@ -986,6 +986,9 @@
     },
     "seat_unlock_sent": {
       "message": "解锁指令已发送，请检查座桶状态。"
+    },
+    "statistics_period": {
+      "message": "请选择当前或过去的日期或周，留空起止月份并关闭云端刷新。"
     }
   },
   "issues": {
@@ -1164,11 +1167,15 @@
     },
     "get_statistics": {
       "name": "获取范围统计",
-      "description": "返回最多6个月及对应业务日的已存统计。默认不查询云；刷新受原有缓存限制。缺报不是零，不代表全量历史。",
+      "description": "从本地骑行档案读取一天、一周或最多六个月的统计，各项读数分别标明覆盖情况。",
       "fields": {
         "device_id": {
           "name": "车辆",
           "description": "当前账户的车辆设备。"
+        },
+        "period": {
+          "name": "日或周",
+          "description": "填 today、yesterday、this_week、last_week、日期（YYYY-MM-DD）或 ISO 周（YYYY-Www）。两个日期以 / 分隔可查最多七天，起止月份留空。"
         },
         "start_month": {
           "name": "开始月份",

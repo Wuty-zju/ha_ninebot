@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.40 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.41 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -29,6 +29,8 @@ Ask “Is my vehicle charging, and how much power did it report?” **Vehicle st
 Ask “How many percentage points to 80%?” to include a target. The tool calculates the gap from a fresh main-battery reading. An older observation stays visible with its time, while the current gap stays unknown. To be notified when the threshold is crossed, set up the [charge alert](guide.md#charge-alert).
 
 In the iOS Companion app, use **Assist prompt** with a Ninebot-enabled conversation agent. In Shortcuts, **Perform action** can call `ninebot.ask` with the same question, the selected device and a configured tool-capable AI Task. Read `answer.text` from the response. A query uses the last readings already received by Home Assistant. [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
+
+For a day or week on your phone, a shortcut can also call the native statistics action directly and display a receipt. [Day and week receipt](history.md#shortcut-receipt)
 
 <a id="battery-pack-readings"></a>
 
@@ -255,6 +257,7 @@ Since the 2.2.9 preview the dedicated URL is `/api/mcp/ninebot`. Hosts with an e
 |---|---|
 | The tool collection is missing | Confirm Core supports native tools, an account has Assistant enabled and the host selected **Ninebot**. |
 | `not_authorized` or a choice is requested | Check the authenticated administrator, selected HA device and that vehicle’s read grants. A denial establishes no fact about a trip. |
+| A query disappears during a conversation | Refresh the MCP tool list. If statistics access was withdrawn, other permitted readings, such as battery charge, remain available. Choose a current query to continue. |
 | A total is unknown | Request the exact metric and business date. Inspect its observation time, per-metric quality and coverage. |
 | Only the endpoints appear | Check the saved detail’s geometry in the map. An endpoint pair does not contain an intermediate path. |
 | The sync tool is absent or waiting | Check the vehicle’s task level, host read-only setting, review service and any `retry_after_seconds`. |
