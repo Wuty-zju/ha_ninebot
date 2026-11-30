@@ -41,9 +41,13 @@ function fold(line) {
 export async function makeRideCalendar(rides, scope, locale, labels, now = new Date()) {
   const intervals = new Map();
   for (const ride of rides) {
+    const key = JSON.stringify([scope, ride.device_id, ride.ride_id]);
+    if (ride.warnings?.includes('conflicting_time_representations')) {
+      intervals.set(key, { conflicting: true });
+      continue;
+    }
     const start = instant(ride.start_time), end = instant(ride.end_time);
     if (start === null || end === null || end <= start) continue;
-    const key = JSON.stringify([scope, ride.device_id, ride.ride_id]);
     const previous = intervals.get(key);
     if (!previous) intervals.set(key, { ride, start, end, conflicting: false });
     else if (start !== previous.start || end !== previous.end) previous.conflicting = true;

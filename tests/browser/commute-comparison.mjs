@@ -138,8 +138,9 @@ export async function checkCommuteComparison(browser, origin, output) {
     await choices.first().waitFor();
     if (output) await page.screenshot({ path: join(output, 'commute-comparison.png'), fullPage: true });
     // An unavailable row prevents exporting the collection as if every ride was authorized.
-    const journal = page.getByRole('button', { name: 'Prepare offline ride journal' });
-    const journalLink = page.locator('#journal-download');
+    const journal = page.getByRole('button', { name: 'Download ride journal (HTML)' });
+    const downloads = [];
+    page.on('download', file => downloads.push(file.suggestedFilename()));
     const beforeSummary = await page.evaluate(() => fixture.requests.length);
     await page.evaluate(() => fixture.hold('synthetic-b', 'ride_summary'));
     await journal.click();
@@ -147,14 +148,14 @@ export async function checkCommuteComparison(browser, origin, output) {
       message.type === 'ninebot/history/ride_summary' && message.device_id === 'synthetic-b'), beforeSummary);
     await page.evaluate(() => { fixture.lost.add('synthetic-b'); fixture.release('synthetic-b', 'ride_summary'); });
     await page.locator('#collection-status').filter({ hasText: 'Some saved rides are unavailable' }).waitFor();
-    assert.equal(await journalLink.getAttribute('href'), null);
+    assert.equal(downloads.length, 0);
     await page.evaluate(() => fixture.lost.delete('synthetic-b'));
     await page.locator('#collection-open').click();
     await comparison.waitFor();
     // Start a private round and withdraw one of its vehicles before its detail arrives.
     for (const checkbox of (await selected.all()).slice(2)) await checkbox.uncheck();
-    await journal.click();
-    await journalLink.waitFor();
+    await Promise.all([page.waitForEvent('download'), journal.click()]);
+    assert.equal(downloads.length, 1);
     const pending = (await detailRefs()).length;
     await page.evaluate(() => fixture.hold('synthetic-b'));
     await page.getByRole('button', { name: 'Guess by route shape' }).click();
@@ -166,7 +167,7 @@ export async function checkCommuteComparison(browser, origin, output) {
       fixture.release('synthetic-b');
     });
     await quiz.waitFor({ state: 'hidden' });
-    assert.equal(await journalLink.getAttribute('href'), null);
+    assert.equal(downloads.length, 1);
     assert.equal(await page.locator('#quiz-choices').textContent(), '');
     assert.equal(await page.locator('#quiz-clue').textContent(), '');
     assert.equal(await page.locator('#quiz-result').textContent(), '');
@@ -210,6 +211,37 @@ export async function checkCommuteComparison(browser, origin, output) {
     for (const result of measured) {
       assert.deepEqual(result.minima, [['A', 'B', 'C'], ['A', 'B', 'D']]);
       assert.deepEqual(result.markers, ['×2', '3']);
+    }
+    // Withdraw a vehicle after its scalar reads finish and before the file is handed to the browser.
+    for (const format of ['journal', 'postcard']) {
+      await page.reload();
+      await page.getByLabel('Account', { exact: true }).selectOption('account-a');
+      await page.waitForFunction(() => fixture.subscriptions.length > 0);
+      await page.evaluate(() => fixture.baseline());
+      await slider.waitFor();
+      await page.locator('#collection-summary').click();
+      const first = page.locator('#rides').getByRole('checkbox').first();
+      if (!(await first.isChecked())) await first.check();
+      await page.waitForFunction(() => document.querySelector('ninebot-archive-panel').shadowRoot
+        .querySelector('#journal-create').disabled === false);
+      let save = journal;
+      if (format === 'postcard') {
+        await page.getByRole('button', { name: 'Create postcard' }).click();
+        save = page.getByRole('button', { name: 'Download PNG' });
+        await save.waitFor();
+      }
+      await page.evaluate(() => fixture.hold('all', 'export_access'));
+      const beforeExport = await page.evaluate(() => fixture.requests.length);
+      await save.click();
+      await page.waitForFunction(n => fixture.requests.slice(n).some(({ message }) =>
+        message.type === 'ninebot/history/vehicles'), beforeExport);
+      await page.evaluate(() => {
+        fixture.lost.add('synthetic-a'); fixture.lost.add('synthetic-b');
+        fixture.release('all', 'export_access');
+      });
+      await page.waitForFunction(n => fixture.requests.slice(n).filter(({ message }) =>
+        message.type === 'ninebot/history/vehicles').length > 1, beforeExport);
+      assert.equal(downloads.length, 1);
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpectedRequests, []);

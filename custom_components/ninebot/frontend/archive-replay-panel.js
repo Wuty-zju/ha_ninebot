@@ -168,6 +168,7 @@ export class NinebotArchivePanel extends HTMLElement {
       getMapHass: () => this._hass,
       getQuestionsHass: () => this._online && !this._suspended ? this._hass : null,
       readCollectionRide: ref => this._collectionRide(ref),
+      confirmCollectionExport: refs => this._confirmExport(refs),
       onTrackError: error => this._linked ? this._linked.fail() : void this._discover(
         ['unauthorized', 'query_coordinates', 'query_device'].includes(error) ? 'withdrawn' : 'unavailable', false),
     });
@@ -475,6 +476,15 @@ export class NinebotArchivePanel extends HTMLElement {
   _accountCanRead(scope, device) {
     return Boolean(scope?.version && this._scope === scope && this._online && !this._suspended &&
       this._accounts.get(this._account)?.some(vehicle => vehicle.device_id === device));
+  }
+
+  async _confirmExport(refs) {
+    const scope = this._scope, account = this._account;
+    const devices = [...new Set(refs.map(ref => ref.device_id))];
+    if (!devices.length || !devices.every(id => this._accountCanRead(scope, id))) return false;
+    const result = await this._hass.callWS({ type: 'ninebot/history/vehicles' });
+    const authorized = new Set(accountGroups(result?.vehicles).get(account)?.map(row => row.device_id));
+    return this._account === account && devices.every(id => this._accountCanRead(scope, id) && authorized.has(id));
   }
 
   async _collectionRide(ref) {

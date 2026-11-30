@@ -37,7 +37,7 @@ export function replayLocale(language) {
 
 /** Shared full-page replay. Every private projection is owned by one mounted view. */
 export function mountReplay(root, locale, { detail, synthetic = false, onTrackError = () => {},
-  readCollectionRide, getMapHass = () => null, getQuestionsHass }) {
+  readCollectionRide, confirmCollectionExport, getMapHass = () => null, getQuestionsHass }) {
   const copy = REPLAY_COPY[locale], labels = LABELS[locale];
   root.innerHTML = replayMarkup;
   const el = id => root.querySelector('#' + id);
@@ -64,7 +64,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
   const map = new RouteMap(() => showMap(false, copy.mapFailed), () => 0, chooseOnMap);
   const scrubbing = el('timeline'), picker = el('picker');
   const rideButtons = new Map(), rideChecks = new Map();
-  const collection = mountRideCollection(el, locale, labels, { readRide: readCollectionRide, detail,
+  const collection = mountRideCollection(el, locale, labels, { readRide: readCollectionRide, confirmExport: confirmCollectionExport, detail,
     changed: syncCollectionRows, replay: playCommute, onReadError: error => {
       clear();
       onTrackError(error?.translation_key ?? error?.code ?? error?.message);

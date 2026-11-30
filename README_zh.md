@@ -16,7 +16,7 @@
 
 把九号车辆接入 Home Assistant，查看实时车况，长期保存行程，并将数据用于日常自动化。每个账号分别管理车辆、授权和本地 SQLite 档案。
 
-**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.39](CHANGELOG.md#2239) 让[旧档案里已保存的行程](docs/history_zh.md#empty-archive-month)继续可查，收到可核对的空月清单后再更新。
+**正式版** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) 适合日常使用。**预览版** · [v2.2.40](CHANGELOG.md#2240) 在[下载收藏行程](docs/history_zh.md#offline-ride-journal)时核对车辆权限，已存时间互相矛盾的车次会跳过日历导出。
 
 ## 可以做什么
 

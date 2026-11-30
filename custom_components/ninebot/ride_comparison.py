@@ -122,14 +122,15 @@ async def async_archive_ride_row(
         distance / 1000 if distance is not None else None, ride.energy_raw, basis="ride_metrics"
     )
     conflict = "duration_time_difference" in ride.issues
+    disputed_clock = "conflicting_time_representations" in ride.issues
     return {
         "device_id": device_id,
         "vehicle_label": vehicle_label,
         "ride_id": ride_id,
         "query_month": ride.query_month,
         "source": ride.source.value,
-        "start_time": iso(ride.started_at),
-        "end_time": iso(ride.ended_at),
+        "start_time": None if disputed_clock else iso(ride.started_at),
+        "end_time": None if disputed_clock else iso(ride.ended_at),
         "distance_m": distance,
         "duration_s": ride.duration_s,
         "max_speed_m_s": ride.server_max_speed_m_s,
@@ -138,7 +139,11 @@ async def async_archive_ride_row(
         "energy_intensity_wh_per_km": energy["energy_intensity_wh_per_km"],
         "detail_saved": ride_id in saved,
         "precision": {k: v for k, v in ride.precision if k in {"mileages", "ec"}},
-        "warnings": ["duration_time_difference"] if conflict else [],
+        "warnings": [
+            issue
+            for issue in ("duration_time_difference", "conflicting_time_representations")
+            if issue in ride.issues
+        ],
     }
 
 

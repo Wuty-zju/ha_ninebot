@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.40
+
+- Download a printable ride journal or calendar in one step. Before handing a file to the browser, the Home Assistant panel checks that the current user can still read every selected vehicle. Saving a postcard from its preview uses the same check.
+- An older favorite can carry conflicting clock readings. The Assistant keeps its measured duration, distance and energy available. Calendar export omits the disputed event, and an optional journal date is shown as unknown.
+
 ## 2.2.39
 
 - The map, calendar, latest ride and Assistant keep previously saved trips visible when an older backup has a zero count but lacks an original month list. The local detail view can still open those rides.
