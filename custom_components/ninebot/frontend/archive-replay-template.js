@@ -32,6 +32,10 @@ export const replayMarkup = `
               <button id="collection-save" data-collection-copy="save" type="button"></button>
             </div>
             <section id="commute-comparison" hidden></section>
+            <div class="collection-actions" id="quiz-start" hidden>
+              <button id="quiz-numbers" type="button" data-collection-copy="quizNumbers"></button>
+              <button id="quiz-shape" type="button" data-collection-copy="quizShape"></button>
+            </div>
             <ul id="collection-list" hidden></ul>
             <div class="collection-actions">
               <button id="collection-clear" data-collection-copy="clear" type="button"></button>
@@ -113,6 +117,18 @@ export const replayMarkup = `
       <div class="collection-actions postcard-actions">
         <a id="postcard-download" data-collection-copy="download"></a>
         <button id="postcard-close" data-collection-copy="close" type="button"></button>
+      </div>
+    </dialog>
+    <dialog id="ride-quiz" aria-labelledby="quiz-title">
+      <h2 id="quiz-title" tabindex="-1"></h2>
+      <canvas id="quiz-sketch" width="600" height="260" role="img" hidden></canvas>
+      <p id="quiz-clue"></p>
+      <p id="quiz-result" role="status"></p>
+      <div id="quiz-choices"></div>
+      <div class="collection-actions">
+        <button id="quiz-reveal" type="button" hidden></button>
+        <button id="quiz-replay" type="button" hidden></button>
+        <button id="quiz-close" type="button"></button>
       </div>
     </dialog>
     <template id="ride-template">

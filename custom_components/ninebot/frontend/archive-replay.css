@@ -290,6 +290,12 @@ dialog > button { margin-top: .7rem; }
 .collection-note { color: var(--muted); font-size: .8rem; line-height: 1.4; }
 #collection-status:empty, #postcard-note:empty { display: none; }
 #postcard-preview { width: min(33rem, calc(100% - 1rem)); }
+#ride-quiz { width: min(28rem, calc(100% - 1rem)); }
+#quiz-sketch { width: 100%; height: auto; color: var(--accent); background: var(--soft); }
+#quiz-choices { display: grid; gap: .35rem; margin-block: .6rem; }
+#quiz-choices button { text-align: start; overflow-wrap: anywhere; }
+#quiz-clue, #quiz-result { margin-block: .5rem; }
+#quiz-clue:empty, #quiz-result:empty { display: none; }
 #postcard-image { display: block; width: 100%; max-height: 58vh; object-fit: contain; border-radius: .4rem; }
 #postcard-note { margin-top: .6rem; }
 #postcard-preview .postcard-actions { margin-top: .65rem; }

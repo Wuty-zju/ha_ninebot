@@ -88,7 +88,7 @@ export class LocalTracks {
   remove(key) {
     if (!this.busy) { this.tracks.delete(key); this.changed(); }
   }
-  async read(device, ride, { refresh = false } = {}) {
+  async read(device, ride, { refresh = false, firstChunkOnly = false } = {}) {
     if (this.busy || typeof device !== 'string' || !device || !ride?.ride_id ||
         !/^20\d{4}$/.test(ride.query_month)) return;
     const key = trackKey(device, ride), prior = this.tracks.get(key);
@@ -133,7 +133,7 @@ export class LocalTracks {
             end_time: summary.end_time ?? ride.end_time,
             device_id: device, vehicle_label: ride.vehicle_label ?? device },
           valid_read: item.valid_read + chunk.points.length, capped: item.capped || step > 1 };
-        if (item.complete) break;
+        if (item.complete || firstChunkOnly) break;
       }
       this.tracks.delete(key);
       while (this.tracks.size >= MAX_TRACKS) this.tracks.delete(this.tracks.keys().next().value);
