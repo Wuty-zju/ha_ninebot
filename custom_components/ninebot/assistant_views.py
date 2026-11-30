@@ -13,6 +13,7 @@ from .const import CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
 from .exceptions import Endpoint as FailureEndpoint
 from .exceptions import EnvelopeCode, ErrorKind
 from .models import Battery, VehicleSnapshot
+from .parsing import boolean
 from .polling_policy import DAY_OBSERVATION_MAX_AGE
 from .ride_models import GeometryKind
 from .travel import opaque_id
@@ -217,6 +218,19 @@ def status_view(
                 else [],
                 "cached_pack_count": battery.returned_pack_count if observed else None,
                 "units": PACK_UNITS.copy(),
+                "equipment": {
+                    "chemistry": battery.battery_type if observed else None,
+                    "find_my_supported": boolean(
+                        battery.observations.get("battery_find_my_support")
+                    )
+                    if observed
+                    else None,
+                    "cycle_count_supported": boolean(
+                        battery.observations.get("have_bms_cycle_support")
+                    )
+                    if observed
+                    else None,
+                },
             },
             quality={"groups": groups},
             evidence={"source_kind": "runtime_snapshot", "pack_order": "current_battery_report"},

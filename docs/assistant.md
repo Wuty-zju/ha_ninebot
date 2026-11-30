@@ -38,6 +38,8 @@ Ask “What temperature did my second battery pack report?” or “Which packs 
 
 Each row gives the available voltage in volts, temperature in °C, and cycle count when counting is supported. The reply includes the local observation time and marks a stale reading. An explicit empty list contains zero packs. If the report omitted the list, the count is unknown. The query uses the cached battery report.
 
+The same report includes the main battery chemistry and the vehicle’s reported support for Apple Find My and cycle counting. A missing flag stays unknown. Pack counts follow the returned list. A pack can carry its own cycle-count reading, while Find My support describes a feature and gives no location or pairing state.
+
 <a id="open-one-ride"></a>
 
 ## Open one saved ride

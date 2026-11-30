@@ -62,6 +62,20 @@ RIDE_LABELS = {
     "energy_intensity_wh_per_km": "Energy intensity",
 }
 STATUS = frozenset(("available", "missing", "partial", "stale"))
+READING_STATE_ZH = {"available": "有效", "stale": "已过期", "missing": "尚无观测"}
+READING_NAMES_ZH = {
+    "battery_soc_percent": "主电池电量",
+    "charging": "正在充电",
+    "powered": "车辆上电",
+    "vehicle_locked": "车辆已锁定",
+    "seat_locked": "座桶锁舌已锁定",
+    "acc_active": "ACC 电门开启",
+    "precise_range_km": "精准续航",
+    "estimated_range_km": "预估续航",
+    "ai_range_km": "AI 预估续航",
+    "emergency_soc_percent": "应急通信电池电量",
+    "charging_power_w": "充电功率",
+}
 PINNED_GUIDE = re.compile(
     r"https://github\.com/Wuty-zju/ha_ninebot/blob/[a-f0-9]{40}/docs/[a-z_]+\.md#[a-z0-9-]+"
 )
@@ -143,8 +157,34 @@ def _observation(value: Any) -> str:
     return "unrecorded"
 
 
+def _battery_equipment(equipment: dict[str, Any], zh: bool) -> str:
+    labels = {
+        "lead_acid": "铅酸" if zh else "lead-acid",
+        "lithium": "锂" if zh else "lithium",
+        "unrecognized": "未识别的类型" if zh else "unrecognized type",
+    }
+    chemistry = equipment.get("chemistry")
+    unknown = "未知" if zh else "unknown"
+    name = labels.get(chemistry, unknown) if isinstance(chemistry, str) else unknown
+    parts = [f"主电池类型 {name}" if zh else f"Main battery type {name}"]
+    for key, title in (
+        ("find_my_supported", "Find My"),
+        ("cycle_count_supported", "整车循环计数" if zh else "vehicle cycle counting"),
+    ):
+        value = equipment.get(key)
+        word = unknown
+        if value is True:
+            word = "支持" if zh else "supported"
+        elif value is False:
+            word = "不支持" if zh else "unsupported"
+        parts.append(f"{title} {word}")
+    return " · ".join(parts)
+
+
 def _battery_packs(payload: dict[str, Any]) -> str:
     data = _object(payload.get("data"))
+    query = _object(payload.get("query"))
+    zh = query.get("language") == "zh-Hans"
     group = _object(_object(_object(payload.get("quality")).get("groups")).get("battery"))
     source = _object(payload.get("evidence"))
     count, rows, state = data.get("cached_pack_count"), data.get("packs"), group.get("status")
@@ -158,17 +198,30 @@ def _battery_packs(payload: dict[str, Any]) -> str:
     ):
         return ""
     if state == "missing":
+        if count is not None or rows:
+            return ""
         return (
-            "No battery report has been observed yet. The pack count is unknown."
-            if count is None and not rows
-            else ""
+            "尚无电池回报，电池组数未知。"
+            if zh
+            else "No battery report has been observed yet. The pack count is unknown."
         )
     observed = _observation(group.get("received_at"))
-    if count is None and not rows:
-        return f"Battery report ({state}), observed at {observed}. No pack list was reported."
-    if type(count) is not int or count < 0 or observed == "unrecorded":
+    if observed == "unrecorded":
         return ""
-    selected = _object(payload.get("query")).get("pack_index")
+    intro = (
+        f"电池回报（{READING_STATE_ZH[state]}）· {observed}"
+        if zh
+        else f"Battery report ({state}), observed at {observed}."
+    )
+    equipment = _object(data.get("equipment"))
+    extra = [_battery_equipment(equipment, zh)] if equipment else []
+    if count is None and not rows:
+        return "\n".join(
+            [intro + (" · 未上报电池列表。" if zh else " No pack list was reported."), *extra]
+        )
+    if type(count) is not int or count < 0:
+        return ""
+    selected = query.get("pack_index")
     if selected is not None and (type(selected) is not int or selected < 1):
         return ""
     indices = (
@@ -178,16 +231,28 @@ def _battery_packs(payload: dict[str, Any]) -> str:
     )
     if [_object(row).get("index") for row in rows] != indices:
         return ""
-    lines = [f"Battery report ({state}), observed at {observed}. Packs reported: {count}."]
+    lines = [intro + (f" · 上报 {count} 组" if zh else f" Packs reported: {count}."), *extra]
     for row in rows:
         readings = []
-        for key, label in (("voltage_v", "voltage"), ("temperature_c", "temperature")):
+        for key, label in (
+            ("voltage_v", "电压" if zh else "voltage"),
+            ("temperature_c", "温度" if zh else "temperature"),
+        ):
             value = numeric(row.get(key))
             readings.append(
-                f"{label} {value} {PACK_UNITS[key]}" if value is not None else f"{label} unknown"
+                f"{label} {value} {PACK_UNITS[key]}"
+                if value is not None
+                else f"{label} {'未知' if zh else 'unknown'}"
             )
         supported, cycles = row.get("cycle_supported"), numeric(row.get("cycles"))
-        if supported is True:
+        if zh:
+            cycle_text = "循环计数支持未知"
+            if supported is False:
+                cycle_text = "不支持循环计数"
+            elif supported is True:
+                cycle_text = f"循环 {cycles} 次" if cycles is not None else "支持循环计数，次数未知"
+            readings.append(cycle_text)
+        elif supported is True:
             readings.append(
                 f"cycles {cycles}"
                 if cycles is not None
@@ -197,11 +262,23 @@ def _battery_packs(payload: dict[str, Any]) -> str:
             readings.append(
                 "cycle counting unsupported" if supported is False else "cycle support unknown"
             )
-        lines.append(f"- Pack {row['index']}: {', '.join(readings)}.")
+        lines.append(
+            f"第 {row['index']} 组 · {'，'.join(readings)}"
+            if zh
+            else f"- Pack {row['index']}: {', '.join(readings)}."
+        )
     if selected is not None and not rows:
-        lines.append(f"Pack {selected} does not appear in this report.")
+        lines.append(
+            f"本次回报没有第 {selected} 组。"
+            if zh
+            else f"Pack {selected} does not appear in this report."
+        )
     elif len(rows) < count and selected is None:
-        lines.append("Select a pack by its position in this report for the remaining readings.")
+        lines.append(
+            "按本次上报序号可查看其余电池组。"
+            if zh
+            else "Select a pack by its position in this report for the remaining readings."
+        )
     return "\n".join(lines)
 
 
@@ -261,7 +338,7 @@ def _charging_report(
                     return ""
                 fields.append(f"{label} {reading[0]}")
         if zh:
-            stamp = {"available": "有效", "stale": "已过期", "missing": "尚无观测"}[state]
+            stamp = READING_STATE_ZH[state]
             title = "车况" if group == "status" else "电池"
         else:
             stamp = state
@@ -327,11 +404,18 @@ def _status_reading(payload: dict[str, Any]) -> str:
         )
     if not isinstance(metric, str) or metric not in STATUS_READINGS:
         return ""
-    reading = _reading(metric, data, quality)
+    zh = query.get("language") == "zh-Hans"
+    reading = _reading(metric, data, quality, zh)
     if reading is None:
         return ""
     display, state, group_info = reading
     name, _, group = STATUS_READINGS[metric]
+    if zh:
+        observed = _observation(group_info.get("received_at"))
+        source = "车辆状态" if group == "status" else "电池"
+        suffix = f" · {observed}" if observed != "unrecorded" else ""
+        label = READING_NAMES_ZH.get(metric, name)
+        return f"{label} {display}（{READING_STATE_ZH[state]}）· {source}回报{suffix}"
     return (
         f"{name}: {display} ({state}). "
         f"Local {group} snapshot observed at {_observation(group_info.get('received_at'))}."

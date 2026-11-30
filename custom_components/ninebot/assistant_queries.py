@@ -372,14 +372,13 @@ async def _vehicle_query(
         if target is not None and metric != "charging_report":
             raise AssistantError("invalid_arguments")
         groups = ("profile", "status", "battery") if metric is None else STATUS_GROUPS[metric]
-        if metric == "charging_report":
+        if metric is not None:
             query["language"] = args.get("language") or (
                 "zh-Hans" if hass.config.language.startswith("zh") else "en"
             )
-            if target is not None:
-                query["target_percent"] = target
-        if metric is not None:
             query["metric"] = metric
+        if target is not None:
+            query["target_percent"] = target
         if pack_index is not None:
             query["pack_index"] = pack_index
         return status_view(
