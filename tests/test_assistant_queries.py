@@ -465,6 +465,60 @@ async def test_cached_status_keeps_zero_false_stale_and_excludes_private_fields(
         assert render_evidence_answer([receipt]) is None
 
 
+async def test_charging_report_uses_two_independent_observations_and_keeps_eta_private(
+    hass, assistant
+):
+    snapshot = assistant.co.data[SN]
+    earlier = NOW - timedelta(minutes=35)
+    assistant.co.data[SN] = replace(
+        snapshot,
+        status=status({"charging": 1, "dump_energy": 0, "remain_charge_time": "   "}),
+        battery=batteries({"charging_power": 0, "remain_charge_time": "private upstream text"}),
+        battery_freshness=replace(snapshot.battery_freshness, succeeded_at=earlier),
+    )
+
+    async def read(language):
+        response, error = await query(
+            hass, assistant, "get_vehicle_status", metric="charging_report", language=language
+        )
+        assert not error
+        rows = [{"tool": "ninebot__get_vehicle_status", "result": response, "error": False}]
+        return response, render_evidence_answer(rows)["text"]
+
+    with patch.object(assistant.co, "fresh", side_effect=lambda _, group: group == "status"):
+        result, answer = await read("zh-Hans")
+    assert set(result["quality"]["groups"]) == {"status", "battery"}
+    assert result["quality"]["metrics"]["charging_power_w"]["status"] == "stale"
+    assert result["data"]["remaining_time_sources"] == {
+        "status": "not_reported",
+        "battery": "unverified_format",
+    }
+    assert "主电池电量 0 %" in answer and "正在充电 是" in answer and "充电功率 0 W" in answer
+    assert NOW.isoformat() in answer and earlier.isoformat() in answer and "已过期" in answer
+    assert "预计充满时间未知" in answer and "private upstream text" not in json.dumps(result)
+    assistant.co.data[SN] = replace(
+        snapshot,
+        status=status({"charging": 0, "dump_energy": 50, "remain_charge_time": 0}),
+        battery=batteries({"charging_power": 100}),
+        battery_freshness=replace(snapshot.battery_freshness, succeeded_at=None),
+    )
+    with patch.object(assistant.co, "fresh", side_effect=lambda _, group: group == "status"):
+        result, answer = await read("en")
+    assert "Charging no" in answer and "Power unknown" in answer and "100 W" not in answer
+    assert result["data"]["remaining_time_sources"] == {
+        "status": "unverified_format",
+        "battery": "not_observed",
+    }
+    assert "Time to full is unknown" in answer
+    result["quality"]["groups"]["battery"]["status"] = "available"
+    assert (
+        render_evidence_answer(
+            [{"tool": "ninebot__get_vehicle_status", "result": result, "error": False}]
+        )
+        is None
+    )
+
+
 async def test_pack_reading_uses_report_order_and_separate_cycle_support(hass, assistant):
     snapshot = assistant.co.data[SN]
     rows = [

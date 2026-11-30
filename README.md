@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.27](CHANGELOG.md#2227) adds a [commute comparison guide](docs/assistant.md#compare-saved-rides) for Assist and MCP with the original selection order, usable ride count and a cited source.
+**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.28](CHANGELOG.md#2228) adds a [phone charging check](docs/assistant.md#charging-report) with the reported battery percentage, charging flag, power and the time for each source.
 
 ## What you can do
 

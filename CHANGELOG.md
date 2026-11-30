@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.28
+
+- Ask about charging to see the main battery percentage, charging flag and power together. The read-only vehicle-status tool reports when the status and battery snapshots were received and marks stale readings. Measured zero stays zero.
+- The time to full stays unknown when the sources omit it or return an unverified format. English and Simplified Chinese replies are available to Assist and MCP. The phone guide shows how to request the same report from Companion Shortcuts.
+
 ## 2.2.27
 
 - Ask how to find a commute that is both quick and efficient. Public help returns a bilingual, versioned reference. Its optional checklist explains how to use the local comparison tool, preserve the original selection order, and report ties and the number of rides with both measurements.
