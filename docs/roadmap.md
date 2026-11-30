@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.26 preview** | Recognize [hand-picked rides](history.md#ride-quiz) from their readings or a route fragment, then replay the answer on the same map. |
+| **v2.2.27 preview** | The [Assistant](assistant.md#compare-saved-rides) can look up a bilingual checklist for a quick, efficient commute and preserve a citation when its optional checklist exceeds the response budget. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.26 预览版**从两至五趟所选行程的[读数或轮廓猜行程](history_zh.md#ride-quiz)，揭晓后可在同图回放。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.27 预览版**可检索[通勤用时与平均能耗比较指引](assistant_zh.md#compare-saved-rides)，使用受控的本地查询并说明可比范围。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>
