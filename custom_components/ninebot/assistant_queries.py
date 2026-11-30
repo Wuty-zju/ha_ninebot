@@ -18,6 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
+from .archive_browse import recorded_date_basis
 from .archive_runtime import ArchiveStatistics
 from .assistant import current_access, tasks_ready
 from .assistant_catalog import BY_KEY, QUERY_SPECS, RELATIVE_PERIODS, TASK_SPECS, changed_statistic
@@ -438,9 +439,21 @@ async def _vehicle_query(
             raise AssistantError("invalid_arguments")
         data: dict[str, Any] = {
             name: args[name]
-            for name in ("start_date", "end_date", "limit", "cursor", "sort", "departures_only")
+            for name in (
+                "start_date",
+                "end_date",
+                "limit",
+                "cursor",
+                "sort",
+                "date_basis",
+                "departures_only",
+            )
             if name in args
         }
+        try:
+            basis = recorded_date_basis(args.get("date_basis"), args.get("departures_only", False))
+        except ValueError as err:
+            raise AssistantError("invalid_arguments") from err
         response, attempts = await _action(
             hass, scope, "get_recorded_trips", data, retry_busy=False
         )
@@ -449,9 +462,7 @@ async def _vehicle_query(
             raise AssistantError("unsupported_capability")
         if len(rides) > args["limit"]:
             raise AssistantError("response_too_large")
-        if response.get("sort") != args["sort"] or response.get("date_basis") != (
-            "departure" if args.get("departures_only") else "overlap"
-        ):
+        if response.get("sort") != args["sort"] or response.get("date_basis") != basis:
             raise AssistantError("unsupported_capability")
         if response.get("next_cursor") is not None:
             cursor_value(response["next_cursor"])

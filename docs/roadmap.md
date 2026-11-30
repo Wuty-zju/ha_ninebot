@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.36 preview** | Read [daily and weekly ride counts](assistant.md#weekly-activity) with their evidence, including incomplete older archives. |
+| **v2.2.37 preview** | Open [one day from the weekly report](assistant.md#day-map) using the same ride dates and current replay permissions. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.36 预览版**可查看带依据的[每日车次和每周回顾](assistant_zh.md#weekly-activity)，区分已确认零趟和旧档案中的缺口。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.37 预览版**可从[周回顾查看单日地图](assistant_zh.md#day-map)，按结束日期选车次、按当前权限打开。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

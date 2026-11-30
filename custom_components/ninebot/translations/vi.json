@@ -1276,6 +1276,9 @@
         },
         "departures_only": {
           "name": "Chỉ các chuyến đi bắt đầu trong khoảng ngày đã chọn"
+        },
+        "date_basis": {
+          "name": "Chuyến đi được đưa vào"
         }
       }
     },
@@ -1341,6 +1344,13 @@
       "options": {
         "later": "Xác nhận sau",
         "apply": "Áp dụng quyền tác vụ theo từng phương tiện"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "Diễn ra trong khoảng thời gian",
+        "departure": "Bắt đầu trong khoảng thời gian",
+        "end": "Kết thúc trong khoảng thời gian"
       }
     }
   }

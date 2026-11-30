@@ -1276,6 +1276,9 @@
         },
         "departures_only": {
           "name": "仅显示所选日期内出发的行程"
+        },
+        "date_basis": {
+          "name": "按哪个日期筛选"
         }
       }
     },
@@ -1341,6 +1344,13 @@
       "options": {
         "later": "暂缓确认",
         "apply": "应用逐车任务权限"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "与日期范围重叠",
+        "departure": "在日期范围内出发",
+        "end": "在日期范围内结束"
       }
     }
   }

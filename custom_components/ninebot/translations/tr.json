@@ -1276,6 +1276,9 @@
         },
         "departures_only": {
           "name": "Yalnızca tarih aralığında başlayan sürüşler"
+        },
+        "date_basis": {
+          "name": "Dahil edilecek sürüşler"
         }
       }
     },
@@ -1341,6 +1344,13 @@
       "options": {
         "later": "Onayı ertele",
         "apply": "Görev izinlerini araç bazında uygula"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "Bu dönemle kesişenler",
+        "departure": "Bu dönemde başlayanlar",
+        "end": "Bu dönemde bitenler"
       }
     }
   }

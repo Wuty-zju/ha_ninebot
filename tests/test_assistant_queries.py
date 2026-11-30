@@ -1494,6 +1494,20 @@ async def test_recorded_pages_are_local_bounded_and_cursor_replay_is_explicit(
     earliest["evidence"]["date_basis"] = "overlap"
     assert render_evidence_answer([row]) is None
 
+    day, error = await query(
+        hass,
+        assistant,
+        "get_recorded_trips",
+        start_date="2026-10-06",
+        end_date="2026-10-06",
+        date_basis="end",
+        limit=6,
+    )
+    assert not error and day["evidence"]["date_basis"] == day["query"]["date_basis"] == "end"
+    assert len(day["data"]["rides"]) == 2 and day["data"]["next_cursor"] is None
+    selected = {"tool": "ninebot__get_recorded_trips", "result": day, "error": False}
+    assert "ended in the date range" in render_evidence_answer([selected])["text"]
+
 
 async def test_recorded_empty_page_preserves_known_month_observation(hass, assistant, freezer):
     later = NOW + timedelta(days=1)
