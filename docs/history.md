@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.20 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.21 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -145,7 +145,7 @@ If a saved ride has no detail yet, enable [detail preservation](#enable-preserva
 
 When Home Assistant supplies its Map Tiles integration and compatible map frontend, the card uses the default HA basemap and its light/dark styling. Tile requests follow Home Assistant's normal map service. On older frontends, a bundled [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) view shows and replays the routes without a basemap. [Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
 
-Enable **Show vehicle location** to display saved coordinates. The card plots them in their original coordinate system, which has yet to be verified. Per-point speed and the fourth trail column (`distance_delta_raw`) remain available through the detail Action with their raw values and unverified units.
+Enable **Show vehicle location** to display saved coordinates. The card plots them in their original coordinate system, which has yet to be verified. The playback cursor shows the fourth trail column as **Auxiliary track sample** when a value is present, including zero. Its physical meaning and unit remain unverified. The detail Action retains the original `distance_delta_raw` key.
 
 The card clears private tracks on a user, connection or vehicle-filter change, loss of archive access, or removal from the dashboard. A date edit keeps selected routes only while the local archive subscription is active. List pages expire when the archive changes. Track geometry stays in browser memory for the open card. GPS returned by an explicit Action can also appear in automation traces.
 
