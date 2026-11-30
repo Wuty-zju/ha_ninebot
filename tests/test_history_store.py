@@ -1482,6 +1482,27 @@ async def test_month_first_day_closes_only_with_both_months_observed_after_day_e
     assert (after.verdict, after.recorded_rides, after.chart_km) == ("matched", 0, 0)
 
 
+@pytest.mark.parametrize("retain_original", [True, False])
+async def test_old_zero_month_needs_membership_evidence_on_upgrade(store, retain_original):
+    previous = {"times": 0, "total_mileages": 0, "detail": [0] * 30}
+    # Before 2.2.23 a missing list key produced the same normalized row as null.
+    previous_projection = travel({**previous, "list": None}, "202609")
+    original = build_record(Endpoint.TRAVEL, previous, NOW, "202609", backend_version="0.1.7")
+    await store.async_record_month(
+        SN, previous_projection, NOW, "0.1.7", raw=original if retain_original else None
+    )
+    current = {"times": 0, "list": [], "total_mileages": 0, "detail": [0] * 31}
+    raw = build_record(Endpoint.TRAVEL, current, NOW, "202610", backend_version="0.1.7")
+    await store.async_record_month(SN, travel(current, "202610"), NOW, "0.1.7", raw=raw)
+    result = await store.async_daily_coverage(SN, date(2026, 10, 1), NOW, guard=lambda: True)
+    assert (result.verdict, result.pages, result.page_month) == (
+        "unverified",
+        "unverified",
+        "202609",
+    )
+    assert result.chart_km == 0
+
+
 @pytest.mark.parametrize("reported", ["202609", "not-a-month", 202609])
 async def test_contradictory_body_month_is_retained_as_gap_without_indexing(store, reported):
     payload = {"month": reported, "times": 1, "list": [{"travel_id": "wrong-month-ride"}]}
