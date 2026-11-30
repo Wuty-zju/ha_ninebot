@@ -56,6 +56,9 @@ export async function checkCommuteComparison(browser, origin, output) {
     assert.match(await missing.innerText(), /Synthetic A[\s\S]*Sep 9, 2026/);
     assert.equal((await detailRefs()).length, before, 'Opening the plot only needs ride summaries');
 
+    const highlights = comparison.locator('.commute-highlights details');
+    assert.match(await highlights.first().textContent(), /Shortest ride · 5 min.*Sep 9, 2026/);
+    assert.equal(await highlights.last().locator('button').count(), 2, 'Both rides tied at the lowest Wh/km');
     const active = page.locator('#active');
     const metrics = page.locator('#metrics td.current');
     const chooseRide = async (label, date, activation) => {

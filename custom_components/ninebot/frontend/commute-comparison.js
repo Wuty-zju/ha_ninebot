@@ -9,6 +9,7 @@ const COPY = {
     duration: 'Duration (min)', energy: 'Average consumption (Wh/km)',
     hint: 'Shorter rides are on the left. Lower energy use per kilometre is at the bottom.',
     choices: 'Choose a ride at this point', all: 'Rides on the chart',
+    shortest: 'Shortest ride', lowest: 'Lowest Wh/km',
     missing: 'Energy not recorded', other: 'Missing duration or usable distance',
     undated: 'Saved rides without a start date: {n}', overlap: '{n} rides at this point',
   },
@@ -17,6 +18,7 @@ const COPY = {
     duration: '行程时长（分钟）', energy: '平均能耗（Wh/km）',
     hint: '越靠左，用时越短。越靠下，每公里越省电。',
     choices: '选择此处的行程', all: '图中行程',
+    shortest: '用时最短', lowest: '平均能耗最低',
     missing: '缺少耗电量的行程', other: '缺少时长或有效里程的行程',
     undated: '另有 {n} 趟收藏缺少出发日期', overlap: '此处有 {n} 趟行程',
   },
@@ -80,6 +82,17 @@ export function showCommutes(root, rides, locale, replay) {
   const range = node('p', `${start} – ${end}`, 'collection-note');
   root.replaceChildren(title, range, coverage);
   root.hidden = false;
+  const highlights = node('div', undefined, 'commute-highlights');
+  for (const [key, label] of [['minutes', copy.shortest], ['intensity', copy.lowest]]) {
+    const known = rows.filter(row => row[key] !== null);
+    if (!known.length) continue;
+    const best = Math.min(...known.map(row => row[key]));
+    const display = key === 'minutes' ? formatRideDuration(best * 60, null, locale) : `${number.format(best)} Wh/km`;
+    const detail = node('details', undefined, 'commute-list');
+    detail.append(node('summary', label + ' · ' + display), ...known.filter(row => row[key] === best).map(rideButton));
+    highlights.append(detail);
+  }
+  if (highlights.childElementCount) root.append(highlights);
   if (points.length) {
     const maxX = axisMax(points.map(row => row.minutes)), maxY = axisMax(points.map(row => row.intensity));
     const plane = node('div', undefined, 'commute-plane');
