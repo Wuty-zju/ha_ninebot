@@ -477,9 +477,14 @@ async def test_charging_report_uses_two_independent_observations_and_keeps_eta_p
         battery_freshness=replace(snapshot.battery_freshness, succeeded_at=earlier),
     )
 
-    async def read(language):
+    async def read(language, **options):
         response, error = await query(
-            hass, assistant, "get_vehicle_status", metric="charging_report", language=language
+            hass,
+            assistant,
+            "get_vehicle_status",
+            metric="charging_report",
+            language=language,
+            **options,
         )
         assert not error
         rows = [{"tool": "ninebot__get_vehicle_status", "result": response, "error": False}]
@@ -510,6 +515,18 @@ async def test_charging_report_uses_two_independent_observations_and_keeps_eta_p
         "battery": "not_observed",
     }
     assert "Time to full is unknown" in answer
+    with patch.object(assistant.co, "fresh", side_effect=lambda _, group: group == "status"):
+        below, answer = await read("zh-Hans", target_percent=80)
+        assert below["data"]["remaining_to_target_pp"] == 30 and "还差 30 个百分点" in answer
+        reached, answer = await read("en", target_percent=50)
+        assert reached["data"]["remaining_to_target_pp"] == 0 and "meets the 50% target" in answer
+    with patch.object(assistant.co, "fresh", return_value=False):
+        stale, answer = await read("en", target_percent=80)
+        assert stale["data"]["remaining_to_target_pp"] is None and "waiting for a fresh" in answer
+    invalid, error = await query(
+        hass, assistant, "get_vehicle_status", metric="powered", target_percent=80
+    )
+    assert error and invalid["error"]["code"] == "invalid_arguments"
     result["quality"]["groups"]["battery"]["status"] = "available"
     assert (
         render_evidence_answer(

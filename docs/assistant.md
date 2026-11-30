@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.31 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.32 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -25,6 +25,8 @@ If you ask how to choose a commute, **Search help** can return the comparison st
 ## Check charging from your phone
 
 Ask “Is my vehicle charging, and how much power did it report?” **Vehicle status** access lets Assist or MCP get a charging report from one cached vehicle. The status reading gives the main battery percentage and charging flag. The separate battery reading gives charging power in W. Each shows its own observation time and freshness. A reported 0 W stays zero. The time to full is unknown when the time field is empty or its format is unverified.
+
+Ask “How many percentage points to 80%?” to include a target. The tool calculates the gap from a fresh main-battery reading. An older observation stays visible with its time, while the current gap stays unknown. To be notified when the threshold is crossed, set up the [charge alert](guide.md#charge-alert).
 
 In the iOS Companion app, use **Assist prompt** with a Ninebot-enabled conversation agent. In Shortcuts, **Perform action** can call `ninebot.ask` with the same question, the selected device and a configured tool-capable AI Task. Read `answer.text` from the response. A query uses the last readings already received by Home Assistant. [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
 
@@ -160,7 +162,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 | Native tool (`ninebot__` prefix) | Inputs | Reads |
 |---|---|---|
 | `get_vehicles` | None | Authorized HA references, labels, `allowed_reads` and local readiness flags. |
-| `get_vehicle_status` | `vehicle_ref`, optional `metric` and `pack_index` | One cached reading, a [battery pack report](#battery-pack-readings), or the status overview. |
+| `get_vehicle_status` | `vehicle_ref`, optional `metric`, `pack_index` or `target_percent` | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
 | `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `sort`, `departures_only`, `limit`, `cursor` | Lists up to 31 days, default 10 and maximum 20 rides per page. Newest first by default. For the first saved departure, set `sort: asc`, `departures_only: true`, `limit: 1`. The default includes rides already underway at midnight. |

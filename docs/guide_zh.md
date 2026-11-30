@@ -2,7 +2,7 @@
 
 [English](guide.md) · [文档入口](README.md) · [历史与地图](history_zh.md)
 
-本文说明至 **v2.2.31 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)为准。
+本文说明至 **v2.2.32 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)为准。
 
 ## 环境要求
 
@@ -11,7 +11,7 @@
 | Home Assistant | **2026.1.0 及以上**，使用兼容的 64 位主机或容器。HA 2026.11+ 使用 Marketplace，较早的受支持版本可使用 HACS。 |
 | 车辆与账号 | 官方九号 App 中能看到车辆，且能用密码登录。 |
 | 网络 | HA 主机需能连接九号云服务。已验证中国大陆 App 服务。 |
-| 版本 | 首次使用可选 **v2.2.0 正式版**。要试用[本地行程档案面板](history_zh.md#local-archive-replay)或[同时换车、月份和指标的追问](assistant_zh.md#compound-statistics)，请明确选用 **v2.2.31 预览版**。 |
+| 版本 | 首次使用可选 **v2.2.0 正式版**。要试用[本地行程档案面板](history_zh.md#local-archive-replay)或[同时换车、月份和指标的追问](assistant_zh.md#compound-statistics)，请明确选用 **v2.2.32 预览版**。 |
 
 已安装的用户请先备份 HA 配置和私有存储。[升级前检查](migration_zh.md#升级前)
 
@@ -171,6 +171,14 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 锁舌复位时座桶盖仍可能打开。现有数据没有经核实的独立开盖／关盖字段，因此暂不推断盖子位置或创建“座桶状态”实体。五秒显示窗口不代表盖子已打开。新操作、卸载、认证失效、限流或读取错误会结束后续观察。
 
 历史同步与暂停位于设备诊断区域；同步按钮也会恢复已暂停的任务。运行、暂停及等待额度通过图标与同步状态属性显示。同步状态、最近成功时间和原始解析视图仅在显示诊断实体开启时显示；日历仍由独立开关控制。诊断分类不等于Recorder排除，可按需配置Recorder过滤。
+
+<a id="charge-alert"></a>
+
+## 充电达标提醒
+
+选择自己的目标电量和提醒动作，例如给手机发 Companion 通知。选同一辆车的主电池电量与充电状态。上报电量从低于目标升至目标或更高时，HA 会再核对充电状态和电量，然后执行所选动作。[导入充电提醒蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.32%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_target.yaml)
+
+通知正文可写「当前电量 {{ current_pct | round(1) }}%」。电量越线后，如果充电状态稍后才上报，自动化最多等 30 秒，并在提醒前复核电量。自动化持续运行时，同一轮充电只提醒一次。充电状态连续 30 秒为关闭后可再次提醒。重启或从未知电量恢复时，等待下一次实际越线。提醒使用本地实体更新。
 
 ## 常见问题
 

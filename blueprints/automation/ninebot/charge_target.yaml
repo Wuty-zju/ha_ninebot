@@ -1,0 +1,87 @@
+blueprint:
+  name: Ninebot charge target reached
+  description: >-
+    Run an action when a vehicle reports that its main battery has reached
+    your charge target while charging. Choose both entities from the same vehicle.
+    In a notification message, current_pct is the observed charge and target_pct
+    is the level you selected.
+  domain: automation
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    primary:
+      name: Main battery level
+      selector:
+        entity:
+          filter:
+            - integration: ninebot
+              domain: sensor
+              device_class: battery
+    charging:
+      name: Charging state
+      selector:
+        entity:
+          filter:
+            - integration: ninebot
+              domain: binary_sensor
+              device_class: battery_charging
+    goal:
+      name: Charge target
+      default: 80
+      selector:
+        number:
+          min: 1
+          max: 100
+          step: 1
+          mode: box
+          unit_of_measurement: "%"
+    notify:
+      name: Action when the target is reached
+      description: Choose a notification to your phone or another Home Assistant action.
+      selector:
+        action:
+
+mode: single
+max_exceeded: silent
+variables:
+  soc_entity: !input primary
+  charging_entity: !input charging
+  target_pct: !input goal
+  stable_off_seconds: 30
+
+triggers:
+  - trigger: state
+    entity_id: !input primary
+    from: null
+
+actions:
+  - condition: template
+    value_template: >-
+      {{ trigger is defined and trigger.platform == 'state' and
+         trigger.from_state is not none and trigger.to_state is not none and
+         device_id(soc_entity) is not none and device_id(soc_entity) == device_id(charging_entity) and
+         is_number(trigger.from_state.state) and is_number(trigger.to_state.state) and
+         0 <= (trigger.from_state.state | float) < (target_pct | float)
+         <= (trigger.to_state.state | float) <= 100 }}
+  - wait_template: "{{ is_state(charging_entity, 'on') }}"
+    timeout: "00:00:30"
+    continue_on_timeout: false
+  - condition: template
+    value_template: >-
+      {{ is_state(charging_entity, 'on') and is_number(states(soc_entity)) and
+         (target_pct | float) <= (states(soc_entity) | float) <= 100 }}
+  - variables:
+      current_pct: "{{ states(soc_entity) | float }}"
+  - sequence: !input notify
+    continue_on_error: true
+  - repeat:
+      sequence:
+        - wait_template: "{{ is_state(charging_entity, 'off') }}"
+        - delay:
+            seconds: "{{ stable_off_seconds }}"
+      until:
+        - condition: template
+          value_template: >-
+            {{ is_state(charging_entity, 'off') and
+               (as_timestamp(now()) - as_timestamp(states[charging_entity].last_changed))
+               >= stable_off_seconds }}

@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.31 preview** | Browse a [long local archive](history.md#coverage-and-statistics) without rebuilding every month summary on each read. |
+| **v2.2.32 preview** | Ask how far your charge is from a chosen target or [receive a local alert](guide.md#charge-alert) when it is reached. |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.31 预览版**查询[大型本地档案](history_zh.md#覆盖与统计)时，只读取可能影响当前选中车次的月份。
+正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.32 预览版**可以询问主电池距离自选目标的差值，也可用[原生达标提醒](guide_zh.md#charge-alert)接收通知。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

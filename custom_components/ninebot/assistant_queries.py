@@ -367,11 +367,16 @@ async def _vehicle_query(
         pack_index = args.get("pack_index")
         if pack_index is not None and metric != "battery_packs":
             raise AssistantError("invalid_arguments")
+        target = args.get("target_percent")
+        if target is not None and metric != "charging_report":
+            raise AssistantError("invalid_arguments")
         groups = ("profile", "status", "battery") if metric is None else STATUS_GROUPS[metric]
         if metric == "charging_report":
             query["language"] = args.get("language") or (
                 "zh-Hans" if hass.config.language.startswith("zh") else "en"
             )
+            if target is not None:
+                query["target_percent"] = target
         if metric is not None:
             query["metric"] = metric
         if pack_index is not None:
@@ -382,6 +387,7 @@ async def _vehicle_query(
             {group: failure(scope.sn, group) for group in groups} if callable(failure) else None,
             metric=metric,
             pack_index=pack_index,
+            target_percent=target,
         ), query
     if key == "get_statistics":
         start, end, monthly = _statistic_window(args, period_now or now)

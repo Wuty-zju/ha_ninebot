@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-**2.2.31 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+**2.2.32 预览版。** 你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -25,6 +25,8 @@
 ## 在手机上查充电情况
 
 问“我的车正在充电吗？上报了多少瓦？”。开放该车的**车辆状态**权限后，Assist 和 MCP 可一起读取主电池电量、充电标志和充电功率。前两项来自车况，功率来自电池上报，两者分别显示观测时间和新鲜度。实测 0 W 保留为零。预计充满时间缺报或格式未经验证时显示未知。
+
+问“充到 80% 还差几个百分点？”可加入自己的目标。助手依据新鲜的主电池读数计算差值。读数过期时仍给出上次上报时间，当前差值显示未知。希望达标时收到提醒，可启用[充电提醒蓝图](guide_zh.md#charge-alert)。
 
 在 iOS 的 Companion 快捷指令里可用 **Assist prompt** 向已启用 Ninebot 的对话代理提问。也可用 **Perform action** 调用 `ninebot.ask`，传入问题、车辆以及已配置且支持工具调用的 AI Task，读取响应的 `answer.text`。查询直接使用 HA 已收到的读数。[Companion 快捷指令](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
 
@@ -160,7 +162,7 @@ response_variable: next_answer
 | 原生工具（统一前缀 `ninebot__`） | 参数 | 读取内容 |
 |---|---|---|
 | `get_vehicles` | 无 | 已授权的 HA 车辆引用、名称、`allowed_reads` 和本地数据是否就绪。 |
-| `get_vehicle_status` | 车辆，可选 `metric` 和 `pack_index` | 读取一项车况、[电池包读数](#battery-pack-readings)或整车概览。 |
+| `get_vehicle_status` | 车辆，可选 `metric`、`pack_index` 或 `target_percent` | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。 |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
 | `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `sort`、`departures_only`、`limit`、`cursor` | 最多 31 天，默认每页 10 趟、上限 20 趟。默认按出发时间从近到远，包含午夜前已经出发的跨日行程。问这段日期内最早从本地查到的出发车次时，使用 `sort: asc`、`departures_only: true`、`limit: 1`。 |

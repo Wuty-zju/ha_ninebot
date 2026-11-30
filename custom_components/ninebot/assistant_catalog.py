@@ -212,9 +212,10 @@ QUERY_SPECS = (
         "Read cached vehicle status",
         "Read cached status for the user's selected vehicle. For one reading, select its metric. "
         "For a charging check, use charging_report in the user’s language. It reports main SOC, "
-        "charging flag and measured W with separate observation times. Leave time to full unknown "
-        "when the format is unverified. For pack measurements use battery_packs, up to four "
-        "packs in their current report order. Set pack_index for one numbered pack. "
+        "charging flag and measured W with separate observation times. For a user-specified "
+        "charge level add target_percent (1–100) to see the remaining percentage points. "
+        "Leave time to full unknown when the format is unverified. For up to four packs in "
+        "report order use battery_packs. Set pack_index for one numbered pack. "
         "A missing reading and a reported lack of cycle-count support are different. "
         "Omit metric for a status overview. Include group observation times "
         "from quality.groups.<group>.received_at and each group's freshness in the answer. "
@@ -231,6 +232,7 @@ QUERY_SPECS = (
                 vol.Optional("metric"): vol.In(tuple(STATUS_GROUPS)),
                 vol.Optional("language"): vol.In(("en", "zh-Hans")),
                 vol.Optional("pack_index"): partial(bounded_integer, maximum=1_000_000),
+                vol.Optional("target_percent"): partial(bounded_integer, maximum=100),
             }
         ),
         operation=Operation.STATUS,
