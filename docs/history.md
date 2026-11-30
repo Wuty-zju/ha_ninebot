@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.25 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.26 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -15,6 +15,14 @@ Use the bundled dashboard card to replay and compare saved rides, or use native 
 - **Receive a ride receipt.** [Import the Companion automation blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.18%2Fblueprints%2Fautomation%2Fninebot%2Fride_receipt.yaml), select the vehicle’s Ninebot ride event entity and enter your phone’s `notify.mobile_app_…` action. One fresh completion sends distance, duration and available Wh. Tap the notification to open that ride. A timely correction uses the same notification tag; on platforms that support notification replacement it updates the existing receipt. Late history and startup catch-up do not send new arrival alerts.
 - **Make a monthly postcard.** From the HA sidebar, open **Ninebot Ride Archive**, choose an account and manually select the rides. Save them to **Weekend routes** or **Commute routes** on this browser. Choose the month and create the PNG. Only distance, duration and energy appear by default. Select the route sketch separately to include up to five saved shapes. Open and export check access again. This month's totals cover the selected rides with coverage shown for missing data.
 - **Compare a phone GPX locally.** In the [standalone example](#standalone-replay), choose a GPX file to add a separate dashed overlay. The browser reads the file locally and keeps it out of totals and postcard exports.
+
+<a id="ride-quiz"></a>
+
+## Guess a ride from a clue
+
+In **Ride collections**, select two to five rides. Choose **Guess by numbers** for a clue using the recorded distance, duration and energy. **Guess by route shape** adds an unlabeled fragment from the selected ride when it has a continuous set of samples. The browser draws it locally. A ride with only endpoints uses its measurements.
+
+Pick a vehicle and departure time, or press **Reveal ride**. **Replay this ride** opens the corresponding record on the same map. The panel checks access when opening a round, revealing the ride and starting replay. Switching accounts or losing access clears the round. You can also try this with the [standalone sample](development.md#reuse-selection-and-playback-in-another-frontend).
 
 <a id="commute-scatter"></a>
 

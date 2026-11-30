@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.26
+
+- Select two to five rides in Ride collections to play a round using distance, duration and energy, or choose an unlabeled route sketch. The sketch uses one local sample chunk and draws in the browser. Rides with only endpoints use their recorded measurements.
+- Reveal the archived ride and open its existing replay map. The panel checks access again at reveal and replay, and clears the round when access or account changes. The same experience works in the standalone sample.
+
 ## 2.2.25
 
 - Ask for a pack’s voltage, temperature or cycle count using the existing Vehicle status permission. Assist and MCP return the selected pack’s last local observation and its freshness.
