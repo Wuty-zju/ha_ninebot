@@ -447,6 +447,23 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
                 f"ride positions {order}) used {energy:.6g} Wh over {distance:.6g} km "
                 f"({intensity:.6g} Wh/km, weighted by distance)."
             )
+    tradeoffs = _object(data.get("time_energy_tradeoffs"))
+    eligible, choices = tradeoffs.get("eligible"), tradeoffs.get("choices")
+    if (
+        isinstance(eligible, list)
+        and isinstance(choices, list)
+        and all(type(p) is int and 1 <= p <= len(rides) for p in eligible)
+        and all(type(p) is int and p in eligible for p in choices)
+    ):
+        if choices:
+            order = ", ".join(str(p) for p in choices)
+            lines.append(
+                f"Time and energy together: ride positions {order} "
+                f"({len(eligible)}/{len(rides)} rides comparable). Each is unbeaten "
+                "on recorded duration and Wh/km together."
+            )
+        elif not eligible:
+            lines.append("No selected rides have a reliable duration and measured Wh/km together.")
     link = data.get("map_url")
     sections += ["", *lines, "Source: local ride archive."]
     if isinstance(link, str) and re.fullmatch(r"/ninebot-archive\?view=[0-9a-f]{32}", link):

@@ -5,6 +5,7 @@ import json
 import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -787,6 +788,12 @@ async def compare_sample(hass, assistant, *, energy=120, distance=2.4, coordinat
     return selections, result
 
 
+def test_commute_time_and_energy_shared_with_map():
+    path = Path(__file__).parent / "fixtures/assistant/commute-tradeoffs.json"
+    case = json.loads(path.read_text())
+    assert ride_comparison.commute_tradeoffs(case["rides"]) == case["expected"]
+
+
 @pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)
 async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, assistant):
     selections, payload = await compare_sample(hass, assistant)
@@ -803,6 +810,7 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
         "energy_intensity_wh_per_km": [2],
     }
     assert combined["energy_wh"] == 210
+    assert payload["data"]["time_energy_tradeoffs"] == {"eligible": [1, 2], "choices": [2]}
     assert combined["energy_intensity_wh_per_km"] == pytest.approx(210 / 3.6)
     assert payload["quality"]["known"] == {"energy_wh": 2, "energy_intensity_wh_per_km": 2}
     turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=assistant.context))
@@ -810,6 +818,7 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
     answer = turn.response()["answer"]["text"]
     assert "Lowest total energy: ride 1." in answer
     assert "Lowest average energy per distance: ride 2." in answer
+    assert "ride positions 2 (2/2 rides comparable)" in answer
     url = payload["data"]["map_url"]
     assert re.fullmatch(r"/ninebot-archive\?view=[a-f0-9]{32}", url)
     assert f"]({url})" in answer

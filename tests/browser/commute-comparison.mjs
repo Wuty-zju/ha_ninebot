@@ -60,6 +60,10 @@ export async function checkCommuteComparison(browser, origin, output) {
     const highlights = comparison.locator('.commute-highlights details');
     assert.match(await highlights.first().textContent(), /Shortest ride · 5 min.*Sep 9, 2026/);
     assert.equal(await highlights.last().locator('button').count(), 2, 'Both rides tied at the lowest Wh/km');
+    const tradeoffs = comparison.locator('#commute-tradeoffs');
+    await tradeoffs.locator('summary').click();
+    assert.match(await tradeoffs.textContent(), /Among 3 of 4 rides/);
+    assert.equal(await tradeoffs.getByRole('button').count(), 3);
     const active = page.locator('#active');
     const metrics = page.locator('#metrics td.current');
     await comparison.locator('.commute-point[aria-label*="120 Wh/km"]').tap();

@@ -28,6 +28,39 @@ MAX_VIEWS = 64
 METRICS = {"energy_wh": "Wh", "energy_intensity_wh_per_km": "Wh/km"}
 
 
+def commute_tradeoffs(rows: list[dict[str, Any]]) -> dict[str, list[int]]:
+    """Compare at most five selected rides in their displayed order, before rounding."""
+    measured = {}
+    for position, row in enumerate(rows, 1):
+        duration = numeric(row.get("duration_s"))
+        distance = numeric(row.get("distance_m"))
+        energy = numeric(row.get("energy_wh"))
+        if (
+            duration is None
+            or duration < 0
+            or distance is None
+            or distance <= 0
+            or energy is None
+            or energy < 0
+            or "duration_time_difference" in row.get("warnings", ())
+        ):
+            continue
+        rate = numeric(energy / distance)
+        if rate is not None:
+            measured[position] = (duration, rate)
+    choices = [
+        position
+        for position, (duration, rate) in measured.items()
+        if not any(
+            other_duration <= duration
+            and other_rate <= rate
+            and (other_duration < duration or other_rate < rate)
+            for other_duration, other_rate in measured.values()
+        )
+    ]
+    return {"eligible": list(measured), "choices": choices}
+
+
 async def async_archive_ride_row(
     archive: RideArchive,
     sn: str,
@@ -283,6 +316,7 @@ async def async_compare_rides(
             "rides": rows,
             "units": METRICS,
             "lowest_ride_positions": lowest,
+            "time_energy_tradeoffs": commute_tradeoffs(rows),
             "combined": {"energy_wh": energy, "energy_intensity_wh_per_km": intensity},
             "known_subset": {
                 "positions": positions,

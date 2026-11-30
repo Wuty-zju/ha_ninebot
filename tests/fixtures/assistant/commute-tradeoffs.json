@@ -1,0 +1,13 @@
+{
+  "rides": [
+    {"duration_s": 360, "distance_m": 1200, "energy_wh": 90},
+    {"duration_s": 600, "distance_m": 2400, "energy_wh": 120},
+    {"duration_s": 600, "distance_m": 1200, "energy_wh": 60},
+    {"duration_s": 620, "distance_m": 1200, "energy_wh": 60},
+    {"duration_s": 300, "distance_m": 1200, "energy_wh": null},
+    {"duration_s": 630, "distance_m": 1000, "energy_wh": 0},
+    {"duration_s": 200, "distance_m": 0, "energy_wh": 0},
+    {"duration_s": 100, "distance_m": 1000, "energy_wh": 0, "warnings": ["duration_time_difference"]}
+  ],
+  "expected": {"eligible": [1, 2, 3, 4, 6], "choices": [1, 2, 3, 6]}
+}

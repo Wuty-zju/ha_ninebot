@@ -46,6 +46,33 @@ export function rideInsights(rides) {
   };
 }
 
+/** Keep the original positions of rides unbeaten on both duration and Wh per metre. */
+export function commuteTradeoffs(rides) {
+  const measured = [];
+  for (const [index, ride] of rides.entries()) {
+    const duration = finiteAmount(ride.duration_s ?? (Number.isFinite(ride.duration_h) ? ride.duration_h * 3600 : null));
+    const distance = finiteAmount(ride.distance_m), energy = finiteAmount(ride.energy_wh);
+    if (duration === null || !(distance > 0) || energy === null || ride.warnings?.includes('duration_time_difference')) continue;
+    const rate = finiteAmount(energy / distance);
+    if (rate !== null) measured.push({ position: index + 1, duration, rate });
+  }
+  const eligible = measured.map(row => row.position);
+  measured.sort((a, b) => a.duration - b.duration || a.rate - b.rate);
+  const choices = new Set();
+  let bestAtShorterTime = Infinity;
+  for (let begin = 0; begin < measured.length;) {
+    const { duration, rate } = measured[begin];
+    let end = begin;
+    while (end < measured.length && measured[end].duration === duration) {
+      if (rate < bestAtShorterTime && measured[end].rate === rate) choices.add(measured[end].position);
+      end++;
+    }
+    bestAtShorterTime = Math.min(bestAtShorterTime, rate);
+    begin = end;
+  }
+  return { eligible, choices: eligible.filter(position => choices.has(position)) };
+}
+
 export class HistorySelection {
   #index = 0;
 
