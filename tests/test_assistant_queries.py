@@ -411,6 +411,13 @@ async def test_weekly_activity_reads_one_local_range_and_distinguishes_open_days
         older["query"]["start_date"] == "2026-09-28" and older["query"]["end_date"] == "2026-10-04"
     )
     assert older["data"]["days"][0]["state"] == "unverified"
+    assert older["data"]["days"][0]["ride_count_reason"] == "missing_month"
+    assert (
+        "month record missing"
+        in render_evidence_answer(
+            [{"tool": "ninebot__explain_statistics", "result": older, "error": False}]
+        )["text"]
+    )
 
 
 async def test_yesterday_ride_coverage_uses_local_statistics_grant(hass, assistant, app_client):

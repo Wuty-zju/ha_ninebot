@@ -133,6 +133,7 @@ class ArchiveMonth:
     missing_ids: tuple[str, ...]
     known_ride_count: int
     statistics_rides: tuple[Ride, ...] | None = None
+    empty_list_basis: str | None = None
 
     @property
     def complete(self) -> bool:
@@ -2313,12 +2314,31 @@ class RideArchive:
 
         def read() -> "DailyCoverage":
             return check_day(
-                self._db(), vehicle, self._statistics_months(vehicle, window), day, now
+                self._db(),
+                vehicle,
+                self._statistics_months(vehicle, window, verify_empty=False),
+                day,
+                now,
             )
 
         return await self._run(read, guard=guard)
 
-    def _statistics_months(self, vehicle: str, months: tuple[str, ...]) -> tuple[ArchiveMonth, ...]:
+    def _empty_list_basis(self, vehicle: str, archived: ArchiveMonth) -> str:
+        from .month_source import checked_source
+
+        db = self._db()
+        month = archived.travel.month
+        observed = utc_string(archived.received_at)
+        _, raw = checked_source(db, vehicle, month)
+        if raw is not None and "list" in raw.payload():
+            return "upstream_complete"
+        if recorded_enumeration(db, vehicle, month, observed, 0, observed) is not None:
+            return "verified_pages"
+        return "unverified"
+
+    def _statistics_months(
+        self, vehicle: str, months: tuple[str, ...], *, verify_empty: bool = True
+    ) -> tuple[ArchiveMonth, ...]:
         result = []
         count = size = 0
         for month in months:
@@ -2327,8 +2347,18 @@ class RideArchive:
                 continue
             # A complete response supersedes omitted IDs. A partial omission
             # is not deletion; historical memberships remain eligible facts.
-            assert archived.travel.summary is not None
-            latest = " AND m.latest=1" if archived.travel.summary.list_complete is True else ""
+            summary = archived.travel.summary
+            assert summary is not None
+            # Older normalized empty months can have lost the list altogether.
+            # A chart or a count of zero alone does not establish which rides were returned.
+            basis = (
+                self._empty_list_basis(vehicle, archived)
+                if verify_empty and summary.ride_count == 0 and not archived.returned_ids
+                else None
+            )
+            latest = (
+                " AND m.latest=1" if summary.list_complete is True and basis != "unverified" else ""
+            )
             rides = []
             for data in self._db().execute(
                 "SELECT r.data FROM rides r JOIN membership m "
@@ -2341,7 +2371,7 @@ class RideArchive:
                 if count > MAX_TIMELINE_RIDES or size > MAX_TIMELINE_BYTES:
                     raise ArchiveError(ArchiveFailure.BUDGET)
                 rides.append(replace(restored_ride(decoded(data[0])), query_month=month))
-            result.append(replace(archived, statistics_rides=tuple(rides)))
+            result.append(replace(archived, statistics_rides=tuple(rides), empty_list_basis=basis))
         return tuple(result)
 
     async def async_projection(

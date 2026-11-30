@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.35 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.36 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -113,6 +113,8 @@ If multiple vehicles match, `needs_input` can return `next_step.choices`. Pick t
 With **Summary statistics** access, ask “Which days did I ride last week?” The Assistant reads the local archive once and returns one row per Shanghai date, Monday to Sunday. This week ends at today’s observations. Each row distinguishes rides that ended that day, a confirmed zero, mileage reported without a matching count, and a gap in the records. The current day stays open.
 
 The native tool is `explain_statistics` with `metric: weekly_activity` and `period: last_week`, `this_week` or a date in that week. A ride crossing midnight counts on its end date. The daily mileage chart can assign distance differently. Ask about an individual day’s coverage to check the page receipts and mileage sources.
+
+A gap now includes the available reason, such as a missing month, an observation taken too early or an incomplete ride list. Older archives can report zero without an original list. A matching month response or verified empty page is required to count a confirmed quiet day.
 
 <a id="daily-coverage"></a>
 

@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.36
+
+- Daily statistics, weekly Assistant replies and monthly list coverage now distinguish a verified empty month from an older zero-count record that lost its ride list. A matching original or verified empty page can establish the zero. Reported daily mileage remains available independently.
+- The weekly receipt explains missing counts. Local multi-day statistics group rides by their Shanghai end date once per ordinary month window. The first day still reconciles both months and handles corrections to the same ride.
+
 ## 2.2.35
 
 - Choose Calendar in the ride collection to save an iCalendar file for the selected trips. Events carry recorded start and end times, distance, duration and energy, with an opaque identity per ride. They are marked private and free.

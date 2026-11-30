@@ -17,7 +17,7 @@ from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
 from .exceptions import NinebotError
 from .parsing import previous_month
-from .period_statistics import DAY_METRICS, day_summary
+from .period_statistics import DAY_METRICS, MonthRideDays, day_summary
 from .ride_archive import ArchiveError
 from .services import assert_query_scope, query_month, resolve_vehicle, validation_error
 from .statistics_store import timestamp
@@ -102,11 +102,12 @@ def statistics_response(
             }
         )
         if include_daily:
+            month_windows: dict[tuple[str, str, str], MonthRideDays] = {}
             for day_number in range(1, last_day.day + 1):
                 day = date(year, month_number, day_number)
                 if day > today:
                     break  # Future chart padding is not a known zero.
-                summary = day_summary(store, sn, day, now)
+                summary = day_summary(store, sn, day, now, month_windows=month_windows)
                 day_rows.append(
                     {
                         "date": day.isoformat(),
