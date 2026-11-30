@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.21
+
+- Ask [whether yesterday’s rides were recorded](docs/assistant.md#daily-coverage). The Assistant reconciles the local list with daily mileage and distinguishes a repeated page, missing pages and conflicting totals.
+- Read ACC power and the seat latch through the Assistant using the same status fields as the vehicle integration.
+- Both archive maps label the fourth track value **Auxiliary track sample** and retain its original numeric value.
+
 ## 2.2.20
 
 - Compare the last four weeks of [saved commutes](docs/history.md#commute-scatter) by duration and Wh/km. Expand the shortest time or lowest consumption to see all matching rides. Rides with missing energy have their own list.

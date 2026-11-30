@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.20 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**2.2.21 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -74,6 +74,20 @@ Read `outcome` first. With `evidence` or `partial`, read `results` or display `{
 If multiple vehicles match, `needs_input` can return `next_step.choices`. Pick the intended HA device and repeat the question with its `device_id`. This also works for identically named vehicles. With an explicit target, the tool call is bound to that vehicle. The query Action is read-only and supports an explicit selection outside the first discovery page. A denied call discards private evidence.
 
 <a id="daily-follow-ups"></a>
+<a id="daily-coverage"></a>
+
+## Were all of yesterday’s rides recorded?
+
+Give the Assistant **Summary statistics** access to the vehicle and ask “Were all of yesterday’s rides recorded?” The local check groups distinct rides by their end date in Shanghai time. It compares their distance with the saved cloud daily chart and, when available, the daily total repeated on individual ride rows. A repeated total contributes once. The tool is `explain_statistics` with `metric: ride_coverage` and a single date or `yesterday`.
+
+| Answer | What the archive shows |
+|---|---|
+| Mileage matches | The month’s ride IDs are accounted for, an observation covers the end of the day, and the daily totals agree at their reported precision. A verified empty day can show zero. |
+| Repeated page or missing pages | A repeat returned no new ride IDs. A missing page means the saved list falls short of the reported count. The month-level gap can leave the requested day uncertain even when its mileage matches. |
+| Mileage differs or coverage is unverified | The available totals disagree, or the archive lacks sufficient identity, time or source evidence. For an open day the answer remains provisional. |
+
+The reply gives observed ride count, kilometres and the local receipt time. A trip may have a complete list entry and an endpoint-only route. The check reads the local archive without fetching details. With **Vehicle status** access you can also ask whether ACC is on or the seat latch is locked. These readings describe accessory power and the latch respectively.
+
 <a id="statistics-follow-ups"></a>
 <a id="compound-statistics"></a>
 
