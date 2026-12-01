@@ -59,26 +59,41 @@ export class RecorderTimeline {
   }
   clear() {
     this.request = null;
+    // A previously sent Recorder read still occupies the HA connection until it settles.
     this.window = this.key = null;
     this.active = false;
+    this.byDevice = new Map();
     this.tracks = [];
     this.state = 'idle';
     this.time = 0;
   }
   select(window) {
     const key = window && JSON.stringify([window.start, window.end,
-      [...window.vehicles].map(([id, route]) => [id, route.key, route.slot])]);
-    if (this.key === key) return;
+      [...window.vehicles.keys()].sort()]);
+    if (this.key === key) {
+      this.window = window;
+      if (window && this.byDevice.size && [...window.vehicles.values()].some((route, index) => {
+        const previous = this.tracks[index];
+        return previous.key !== route.key || previous.slot !== route.slot || previous.title !== route.ride.vehicle_label;
+      })) this.present();
+      return;
+    }
     const resume = this.active;
     this.clear();
     this.window = window;
     this.key = key;
     if (resume && window) this.start();
   }
+  present() {
+    this.tracks = [...this.window.vehicles].map(([device, route]) =>
+      ({ ...this.byDevice.get(device), key: route.key, slot: route.slot,
+        title: route.ride.vehicle_label, summary: route.ride }));
+  }
   start() {
     const window = this.window;
     if (!window || this.active) return;
     this.active = true;
+    if (this.state === 'loading' || this.state === 'ready' || this.state === 'empty') return;
     this.state = 'loading';
     this.time = window.start;
     const request = this.request = {};
@@ -89,7 +104,9 @@ export class RecorderTimeline {
       });
     }).then(reply => {
       if (request !== this.request) return;
-      this.tracks = observedTracks(window, reply);
+      const tracks = observedTracks(window, reply);
+      this.byDevice = new Map([...window.vehicles.keys()].map((device, index) => [device, tracks[index]]));
+      this.present();
       this.state = this.tracks.some(track => track.points.length) ? 'ready' : 'empty';
       // The first available observation can follow the trip's recorded start.
       if (this.state === 'ready') this.time = Math.min(...this.tracks.filter(t => t.points.length).map(t => t.points[0].at));
@@ -105,9 +122,6 @@ export class RecorderTimeline {
   toggle() {
     if (this.active) {
       this.active = false;
-      this.request = null;
-      this.tracks = [];
-      this.state = 'idle';
     } else this.start();
     this.changed();
   }

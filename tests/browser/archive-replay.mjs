@@ -14,7 +14,7 @@ const currentC = ['3.4 km', '10 min', '90 Wh', '26.5 Wh/km', '20.4 km/h'];
 async function checkCleared(page) {
   assert.equal(await page.locator('#workspace').isVisible(), false);
   assert.equal(await page.locator('#rides button').count(), 0);
-  assert.equal(await page.locator('.leaflet-container, .ninebot-route-pin').count(), 0);
+  assert.equal(await page.locator('ha-map, .leaflet-container, .ninebot-route-pin').count(), 0);
   assert.equal(await page.locator('#timeline').inputValue(), '0');
   assert.equal(await page.locator('#sample').textContent(), '');
   assert.equal(await page.locator('#choices').textContent(), '');
@@ -56,7 +56,7 @@ export async function checkArchivePaginationAndResume() {
   await wait(() => subscriptions.length === 2, 'No dated scope');
   fixture.baseline();
   await waitForPage(1);
-  await wait(() => el('sample').textContent, 'Initial route did not load');
+  await wait(() => el('quality').textContent.includes('coordinates'), 'Initial archive geometry did not load');
 
   const ids = [];
   const record = () => {
@@ -76,10 +76,8 @@ export async function checkArchivePaginationAndResume() {
   await waitForPage(3);
   record();
   el('rides').querySelectorAll('.ride')[1].click();
-  await wait(() => !el('compare').disabled && el('sample').textContent, 'Selected route did not load');
-  el('timeline').value = '2';
-  el('timeline').dispatchEvent(new Event('input'));
-  const sample = el('sample').textContent, active = browser(), listCount = lists().length, detailCount = details().length;
+  await wait(() => !el('compare').disabled && el('quality').textContent.includes('coordinates'), 'Selected route did not load');
+  const title = el('active').textContent, active = browser(), listCount = lists().length, detailCount = details().length;
   visibility(true);
   window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
   check(cleared() && !subscriptions.at(-1).active, 'Background retained routes or the old permission feed');
@@ -91,7 +89,7 @@ export async function checkArchivePaginationAndResume() {
     'The retired feed restored private data');
   fixture.baseline();
   await waitForPage(3);
-  await wait(() => el('sample').textContent === sample, 'Resume did not restore the selected saved point');
+  await wait(() => el('active').textContent === title && el('quality').textContent.includes('coordinates'), 'Resume did not restore the selected route');
   check(el('account').value === 'account-a' && el('start-date').value === '2026-09-01' &&
     browser() === active && lists().length === listCount && details().length === detailCount + 1,
   'Resume reread saved pages or lost the current filters');
@@ -137,7 +135,7 @@ export async function checkArchiveReplay(browser, origin, output) {
       return route.continue();
     });
     const account = page.getByLabel('Account', { exact: true });
-    await page.goto(origin + '/archive-test', { timeout: 60000 });
+    await page.goto(origin + '/archive-test?native', { timeout: 60000 });
     await openArchiveFilters(page);
     await account.selectOption('account-a');
     await page.waitForFunction(() => fixture.subscriptions.length === 1);
@@ -150,12 +148,11 @@ export async function checkArchiveReplay(browser, origin, output) {
     await page.waitForFunction(() => fixture.subscriptions.length === 2);
     await checkCleared(page);
     await page.evaluate(() => fixture.baseline());
-    await page.locator('.leaflet-container').waitFor();
+    await page.locator('ha-map').waitFor({ state: 'attached' });
     assert.deepEqual(await page.locator('td.current').allTextContents(), currentA);
-    const slider = page.getByRole('slider', { name: 'Saved points' });
-    await slider.press('ArrowRight');
-    assert.match(await page.locator('#sample').textContent(), /Coordinates 30.00010,/);
-    assert.deepEqual(await page.locator('td.current').allTextContents(), currentA);
+    assert.equal(await page.getByRole('button', { name: 'Play points' }).count(), 0);
+    const firstLatitude = () => page.locator('ha-map').evaluate(map => map.paths[0].points[0].point[0]);
+    assert.equal(await firstLatitude(), 30);
     if (output) await page.screenshot({ path: join(output, 'local-archive-panel.png'), fullPage: true });
 
     await page.getByRole('button', { name: 'Recorded time' }).click();
@@ -169,6 +166,12 @@ export async function checkArchiveReplay(browser, origin, output) {
     assert.match(await clock.getAttribute('aria-valuetext'), /No position/);
     await scrub('45');
     assert.doesNotMatch(await clock.getAttribute('aria-valuetext'), /No position/);
+    assert.equal(await page.evaluate(() => fixture.requests.filter(({ message }) =>
+      message.type === 'ninebot/history/positions').length), 1);
+    await page.getByRole('button', { name: 'Recorded time' }).click();
+    await page.getByRole('button', { name: 'Recorded time' }).click();
+    await clock.waitFor();
+    assert.equal(await clock.inputValue(), '45');
     assert.equal(await page.evaluate(() => fixture.requests.filter(({ message }) =>
       message.type === 'ninebot/history/positions').length), 1);
     await page.getByRole('button', { name: 'Recorded time' }).click();
@@ -193,15 +196,15 @@ export async function checkArchiveReplay(browser, origin, output) {
     assert.deepEqual(obsolete, { pages: 0, streams: 0, page: null, active: false });
     await page.waitForFunction(() => fixture.subscriptions.length === 3);
     await page.evaluate(() => fixture.baseline());
-    await page.locator('.leaflet-container').waitFor();
-    assert.match(await page.locator('#sample').textContent(), /Coordinates 35.00000,/);
+    await page.locator('ha-map').waitFor({ state: 'attached' });
+    assert.equal(await firstLatitude(), 35);
     assert.deepEqual(await page.locator('td.current').allTextContents(), currentC);
     await page.evaluate(() => {
       fixture.release('synthetic-b');
       fixture.baseline(1);
     });
     assert.equal(await page.locator('#rides button').filter({ hasText: 'Synthetic B' }).count(), 0);
-    assert.match(await page.locator('#sample').textContent(), /Coordinates 35.00000,/);
+    assert.equal(await firstLatitude(), 35);
     assert.deepEqual(await page.locator('td.current').allTextContents(), currentC);
 
     await page.evaluate(() => { fixture.hold('synthetic-c'); });
@@ -224,12 +227,12 @@ export async function checkArchiveReplay(browser, origin, output) {
     await account.selectOption('account-a');
     await page.waitForFunction(() => fixture.subscriptions.length === 4);
     await page.evaluate(() => fixture.baseline());
-    await page.locator('.leaflet-container').waitFor();
+    await page.locator('ha-map').waitFor({ state: 'attached' });
     await page.evaluate(() => fixture.replaceUser());
     await checkCleared(page);
     await page.waitForFunction(() => fixture.subscriptions.length === 5);
     await page.evaluate(() => fixture.baseline());
-    await page.locator('.leaflet-container').waitFor();
+    await page.locator('ha-map').waitFor({ state: 'attached' });
     await page.evaluate(() => fixture.disconnect());
     await checkCleared(page);
     assert.equal(await account.locator('option').count(), 1);
