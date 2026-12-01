@@ -116,11 +116,11 @@ try {
   await click(ui + 'play');
   await waitFor('fixtureCard.index > 0 && fixtureCard.playback');
   await js(ui + 'slider.scrollIntoView({block:"center",behavior:"instant"})');
-  const box = await js('const s = ' + ui + 'slider,r=s.getBoundingClientRect();' +
-    'return [r.left, r.top, r.width, r.height, Number(s.value)/Number(s.max)]');
   // WebDriver uses a single pointer on both platforms. Mobile Safari delivers a finger gesture.
-  await js('window.replayInputs = []; for (const name of ["pointerdown","input","change"]) ' +
-    ui + 'slider.addEventListener(name, e => replayInputs.push([e.type, e.isTrusted, e.pointerType]))');
+  const box = await js('const s = ' + ui + 'slider, r=s.getBoundingClientRect(); window.replayInputs=[];' +
+    'for (const name of ["pointerdown","pointerup","pointercancel","input","change"]) ' +
+    's.addEventListener(name, e => replayInputs.push([e.type, e.isTrusted, e.pointerType]));' +
+    'return [r.left, r.top, r.width, r.height, s.valueAsNumber/Number(s.max)]');
   const [left, top, width, height, fraction] = box;
   const move = (fraction, duration) => ({ type: 'pointerMove', duration,
     x: Math.round(left + width * fraction), y: Math.round(top + height / 2), origin: 'viewport' });
