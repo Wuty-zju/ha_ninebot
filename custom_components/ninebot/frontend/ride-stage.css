@@ -112,3 +112,26 @@
 .archive-atlas .stage-feature button { min-height: 44px; }
 .archive-atlas .stage-feature h2 { font-size: 1.12rem; }
 @media (max-width: 600px) { .archive-atlas .archive-frame { border-radius: 0; border-inline: 0; } }
+
+ha-card:has(> .ride-stage) { display: block; overflow: clip; border-radius: var(--ha-card-border-radius, 12px); }
+.stage-custom-title { margin: 0; padding: 12px 18px 0; font: 600 1rem/1.35 var(--primary-font-family, system-ui, sans-serif); }
+.stage-custom-title[hidden] { display: none; }
+.ride-stage .stage-map { --replay-surface: transparent; background-image: linear-gradient(90deg, var(--ride-line) 1px, transparent 1px), linear-gradient(var(--ride-line) 1px, transparent 1px); background-size: 48px 48px; }
+.stage-sheet .stage-filter-fields { display: grid; gap: 8px; margin: 8px 0; }
+.stage-sheet details.filters summary small { display: block; color: var(--ride-muted); font-weight: 400; }
+.stage-sheet .vehicle-filters, .stage-sheet .date-fields, .stage-sheet .quick, .stage-sheet .pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.stage-sheet .date-fields label { display: grid; gap: 4px; font-size: .8rem; }
+.stage-sheet .vehicle-filter { display: inline-flex; align-items: center; min-height: 44px; }
+.stage-sheet .route-chip { display: flex; align-items: center; gap: 6px; margin-block: 4px; }
+.stage-sheet .route-chip .focus-track { display: inline-flex; align-items: center; flex: 1; gap: 8px; text-align: start; }
+.stage-sheet .swatch { border: 2px solid var(--route-color); border-radius: 50%; min-width: 24px; text-align: center; }
+.stage-sheet .chip-text small { display: block; color: var(--ride-muted); }
+.stage-sheet .selection-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stage-sheet .overlay, .stage-sheet .remove-track { min-width: 44px; }
+.stage-sheet .route-note, .stage-sheet .ride-questions { color: var(--ride-muted); font-size: .88rem; }
+.stage-sheet .ride-questions h3 { font-size: 1rem; }
+.stage-sheet .ride-questions ol { padding-inline-start: 1.5rem; }
+.stage-sheet .ride-questions input { width: 100%; }
+.stage-feature.route-picker { padding: 16px; }
+.stage-feature .pin-choices { display: grid; gap: 5px; margin-block: 10px; }
+.stage-feature button { min-height: 44px; font: inherit; color: inherit; border: 1px solid var(--divider-color, GrayText); border-radius: 8px; padding: 6px 10px; background: var(--card-background-color, Canvas); }
