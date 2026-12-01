@@ -59,7 +59,7 @@ export class RecorderTimeline {
   }
   clear() {
     this.request = null;
-    this.pending = null;
+    // A previously sent Recorder read still occupies the HA connection until it settles.
     this.window = this.key = null;
     this.active = false;
     this.byDevice = new Map();

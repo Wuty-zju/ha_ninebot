@@ -3,10 +3,35 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { commuteTradeoffs, HistorySelection, rideInsights } from '../../custom_components/ninebot/frontend/history-selection.js';
 import { trackKey } from '../../custom_components/ninebot/frontend/local-tracks.js';
+import { RecorderTimeline } from '../../custom_components/ninebot/frontend/recorder-timeline.js';
 import { syntheticRide } from '../../examples/ride-replay/synthetic-archive.mjs';
 
 const ride = device_id => ({ device_id, ride_id: 'shared-id', query_month: '202610',
   distance_m: 1200, vehicle_label: device_id, trail: 'private-raw', account: 'secret' });
+
+test('changing Recorder windows waits for the old read and discards its positions', async () => {
+  const windows = [], received = [], firstRead = Promise.withResolvers();
+  const route = { key: 'ride', slot: 0, ride: { device_id: 'one', vehicle_label: 'One' } };
+  const windowAt = start => ({ start, end: start + 60, vehicles: new Map([['one', route]]) });
+  const timeline = new RecorderTimeline(async request => {
+    const start = Date.parse(request.start_time) / 1000;
+    windows.push(start);
+    if (start === 100) await firstRead.promise;
+    return { source: 'recorder', gap_seconds: 30, vehicles: { one: [[start, start, 20, 100]] } };
+  }, () => { if (timeline.tracks.length) received.push(timeline.time); }, () => assert.fail('unexpected denial'));
+  timeline.select(windowAt(100));
+  timeline.toggle();
+  await Promise.resolve();
+  timeline.select(windowAt(200));
+  timeline.select(windowAt(300));
+  await Promise.resolve();
+  assert.deepEqual(windows, [100]);
+  assert.deepEqual(timeline.tracks, []);
+  firstRead.resolve();
+  await timeline.pending;
+  assert.deepEqual(windows, [100, 300]);
+  assert.deepEqual(received, [300]);
+});
 
 test('time and energy choices keep ties in selection order and count only eligible rides', () => {
   const sample = JSON.parse(readFileSync(new URL('../fixtures/assistant/commute-tradeoffs.json', import.meta.url)));
