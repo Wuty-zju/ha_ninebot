@@ -18,6 +18,7 @@ from .assistant_views import (
     archive_counts_view,
     monthly_records_view,
     numeric,
+    riding_days_view,
     statistics_period_complete,
 )
 from .battery import charge_gap_points
@@ -885,6 +886,61 @@ def _daily_coverage(payload: dict[str, Any]) -> str:
     return " · ".join(parts)
 
 
+def _riding_days(payload: dict[str, Any]) -> str:
+    query = _object(payload.get("query"))
+    zh = _object(payload.get("evidence")).get("language") == "zh-Hans"
+    view = riding_days_view(
+        payload.get("data"),
+        query.get("resolved_period"),
+        query.get("through_date"),
+        "zh-Hans" if zh else "en",
+    )
+    if view is None:
+        return ""
+    row = view.data
+    active, idle = row["active_days"], row["idle_days"]
+    low, high = row["longest_confirmed_days"], row["longest_possible_days"]
+    lines = [
+        f"{row['start_date']} – {row['end_date']} · "
+        + ("按上海行程结束日" if zh else "Shanghai ride end dates")
+    ]
+    lines.append(
+        f"有行程 {active} 天，确认无行程 {idle} 天"
+        if zh
+        else f"{active} riding days, {idle} confirmed days without an ended ride"
+    )
+    span = f" ({row['confirmed_start']} – {row['confirmed_end']})" if low else ""
+    streak = (
+        f"已确认最长连续 {low} 天" if zh else f"Longest confirmed streak of {low} days"
+    ) + span
+    if high != low:
+        streak += (
+            f"，按现有覆盖最多可能 {high} 天"
+            if zh
+            else f", with up to {high} possible across unresolved dates"
+        )
+    lines.append(streak)
+    if row["unknown_days"] or row["pending_days"]:
+        lines.append(
+            f"趟数待核对 {row['unknown_days']} 天，仍待观察 {row['pending_days']} 天"
+            if zh
+            else f"{row['unknown_days']} days lack full ride counts. "
+            f"{row['pending_days']} open days have no confirmed ride yet"
+        )
+    if row["mileage_only_days"]:
+        lines.append(
+            f"其中 {row['mileage_only_days']} 天有里程，趟数待核对"
+            if zh
+            else f"Mileage without a confirmed ride count on {row['mileage_only_days']} days"
+        )
+    stamp = _observation(row["observed_at"])
+    lines.append(
+        ("本地行程档案" if zh else "Local ride archive")
+        + (f" · {stamp}" if stamp != "unrecorded" else "")
+    )
+    return "\n".join(lines)
+
+
 def _monthly_records(payload: dict[str, Any]) -> str:
     period = _object(payload.get("query")).get("resolved_period")
     if not isinstance(period, str) or not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", period):
@@ -1152,6 +1208,8 @@ def render_evidence_answer(
             match _object(payload.get("evidence")).get("source_kind"):
                 case "local_month_records":
                     text = _monthly_records(payload)
+                case "local_riding_days":
+                    text = _riding_days(payload)
                 case "local_week_energy_comparison":
                     text = _weekly_energy(payload)
                 case "local_day_coverage":

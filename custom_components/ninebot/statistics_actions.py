@@ -111,6 +111,96 @@ def _daily_row(summary: DaySummary, today: date) -> dict[str, Any]:
     }
 
 
+def observed_ride_dates(
+    store: StatisticsReader, sn: str, month: str, as_of: datetime
+) -> dict[date, datetime]:
+    """Retain dated positive membership even when whole-day totals are still waiting."""
+    zone = ZoneInfo(BUSINESS_TIMEZONE)
+    newest: dict[str, tuple[datetime, date | None]] = {}
+    for source in (previous_month(month), month):
+        record = store.month(sn, source)
+        if record is None or (sampled := timestamp(record.received_at)) > as_of:
+            continue
+        rides, complete = store.month_rides(sn, source)
+        reported = set(record.returned_ids)
+        for ride in rides:
+            if (
+                ride.source_month != source
+                or (not complete and ride.ride_id not in reported)
+                or not ride.ended_at
+                or "ended_at" not in ride.current_fields
+            ):
+                continue
+            ended = timestamp(ride.ended_at)
+            witnessed = max(sampled, timestamp(ride.received_at))
+            if ended > witnessed or witnessed > as_of:
+                continue
+            day = ended.astimezone(zone).date()
+            existing = newest.get(ride.ride_id)
+            if existing is None or witnessed > existing[0]:
+                newest[ride.ride_id] = (witnessed, day)
+            elif witnessed == existing[0] and existing[1] != day:
+                newest[ride.ride_id] = (witnessed, None)
+    days: dict[date, datetime] = {}
+    for observed, end_day in newest.values():
+        if end_day is not None and end_day.strftime("%Y%m") == month:
+            days[end_day] = max(observed, days.get(end_day, observed))
+    return days
+
+
+def riding_days(rows: list[dict[str, Any]], as_of: datetime) -> dict[str, Any]:
+    """Bounds on consecutive days with an ended ride, within the requested month."""
+    active = idle = unknown = pending = mileage_only = 0
+    confirmed_run = possible_run = longest = possible = 0
+    first = last = None
+    for index, row in enumerate(rows):
+        count = row["ride_count"] if row["ride_window_complete"] else None
+        if row["observed_ended_ride"]:
+            active += 1
+            confirmed_run += 1
+        else:
+            confirmed_run = 0
+            if not row["period_closed"]:
+                pending += 1
+            elif count == 0:
+                idle += 1
+            else:
+                unknown += 1
+                if row["distance_km"] is not None and row["distance_km"] > 0:
+                    mileage_only += 1
+        possible_run = (
+            0
+            if not row["observed_ended_ride"] and row["period_closed"] and count == 0
+            else possible_run + 1
+        )
+        possible = max(possible, possible_run)
+        if confirmed_run > longest:
+            longest = confirmed_run
+            first, last = rows[index + 1 - longest]["date"], row["date"]
+    observations = (
+        timestamp(stamp)
+        for row in rows
+        for stamp in (row["received_at"], row["adjacent_received_at"], row.get("ride_observed_at"))
+        if stamp
+    )
+    observed = max((at for at in observations if at <= as_of), default=None)
+    return {
+        "basis": "whole_ride_end_business_date",
+        "start_date": rows[0]["date"],
+        "end_date": rows[-1]["date"],
+        "active_days": active,
+        "idle_days": idle,
+        "unknown_days": unknown,
+        "pending_days": pending,
+        "mileage_only_days": mileage_only,
+        "longest_confirmed_days": longest,
+        "longest_possible_days": possible,
+        "confirmed_start": first,
+        "confirmed_end": last,
+        "observed_at": observed.isoformat() if observed else None,
+    }
+
+
 def statistics_receipt(
     store: StatisticsReader,
     sn: str,
@@ -315,13 +405,19 @@ def statistics_response(
             }
         )
         if include_daily:
+            observations = observed_ride_dates(store, sn, month, now) if len(months) == 1 else {}
             month_windows: dict[tuple[str, str, str], MonthRideDays] = {}
             for day_number in range(1, last_day.day + 1):
                 day = date(year, month_number, day_number)
                 if day > today:
                     break  # Future chart padding is not a known zero.
                 summary = day_summary(store, sn, day, now, month_windows=month_windows)
-                day_rows.append(_daily_row(summary, today))
+                row = _daily_row(summary, today)
+                if len(months) == 1:
+                    observed = observations.get(day)
+                    row["observed_ended_ride"] = observed is not None
+                    row["ride_observed_at"] = observed.isoformat() if observed else None
+                day_rows.append(row)
     totals = {field: finite_sum([row[field] for row in month_rows]) for field in METRICS}
     return {
         "schema_version": 1,
@@ -344,6 +440,7 @@ def statistics_response(
             "missing_months": [row["month"] for row in month_rows if row["received_at"] is None],
         },
         "months": month_rows,
+        **({"riding_days": riding_days(day_rows, now)} if len(months) == 1 and day_rows else {}),
         **(
             {
                 "ride_records": month_ride_records(

@@ -139,6 +139,7 @@ class ArchiveMonth:
     statistics_rides: tuple[Ride, ...] | None = None
     empty_list_basis: str | None = None
     verified_page_rides: int | None = None
+    ride_observations: tuple[tuple[str, str], ...] = ()
 
     @property
     def complete(self) -> bool:
@@ -2378,17 +2379,19 @@ class RideArchive:
                 " AND m.latest=1" if summary.list_complete is True and basis != "unverified" else ""
             )
             rides = []
-            for data in self._db().execute(
-                "SELECT r.data FROM rides r JOIN membership m "
+            observations = []
+            for ride_id, body, observed in self._db().execute(
+                "SELECT r.id,r.data,r.observed FROM rides r JOIN membership m "
                 "ON m.vehicle=r.vehicle AND m.ride=r.id "
                 f"WHERE m.vehicle=? AND m.month=?{latest}",
                 (vehicle, month),
             ):
                 count += 1
-                size += len(data[0].encode())
+                size += len(body.encode())
                 if count > MAX_TIMELINE_RIDES or size > MAX_TIMELINE_BYTES:
                     raise ArchiveError(ArchiveFailure.BUDGET)
-                rides.append(replace(restored_ride(decoded(data[0])), query_month=month))
+                rides.append(replace(restored_ride(decoded(body)), query_month=month))
+                observations.append((ride_id, observed))
             verified = None
             if (
                 verify_month
@@ -2412,6 +2415,7 @@ class RideArchive:
                     statistics_rides=tuple(rides),
                     empty_list_basis=basis,
                     verified_page_rides=verified,
+                    ride_observations=tuple(observations),
                 )
             )
         return tuple(result)

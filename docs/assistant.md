@@ -126,6 +126,8 @@ A gap now includes the available reason, such as a missing month, an observation
 
 Ask “How long was my longest ride last month?” The statistics tool can check both the longest duration and the longest distance; they may belong to different rides. Use `explain_statistics` with `metric: monthly_ride_records` and a month. A local automation can call `ninebot.get_statistics` with the same start and end month and `include_ride_records: true`. The result gives the largest measured values, ties and coverage. A whole-month record requires a closed month, a verified ride list and a valid reading for every ride. An incomplete archive gives the best observed value among saved rides.
 
+Ask “How many days did I ride this month, and what was my longest streak?” Use the same statistics tool with `metric: monthly_riding_days`, or request one month from `ninebot.get_statistics` with `include_daily: true`. One saved, identifiable ride ending on a Shanghai date confirms a riding day even when the monthly list has a gap. A verified closed day with zero rides breaks the streak. The answer gives the longest confirmed run and its dates. When unresolved days could extend it, the answer also gives the upper bound. Today's open date stays pending until a ride is observed.
+
 <a id="day-map"></a>
 
 ### Open a day from the weekly report

@@ -1640,3 +1640,24 @@ async def test_matching_reported_body_month_keeps_normal_history_projection(stor
     assert receipt.verified and receipt.stop is None
     month = await store.async_month(SN, "202610")
     assert month is not None and month.travel.rides[0].ride_id == "matching-month-ride"
+
+
+async def test_riding_day_from_late_detail_starts_at_its_own_receipt(store):
+    from custom_components.ninebot.archive_statistics import ArchiveStatisticsView
+    from custom_components.ninebot.statistics_actions import observed_ride_dates
+    from custom_components.ninebot.travel import parse_ride
+
+    month = "202610"
+    await store.async_record_month(
+        SN, travel({"times": 2, "list": [{"travel_id": "late"}]}, month), NOW
+    )
+    later = NOW + timedelta(days=1)
+    ride = parse_ride(
+        {"travel_id": "late", "end_time_format": "2026-10-10 05:00:00"},
+        month,
+        source=Endpoint.TRIP_DETAIL,
+    )
+    await store.async_record_detail(SN, ride, later)
+    view = ArchiveStatisticsView.from_months(SN, await store.async_statistics_months(SN, (month,)))
+    assert not observed_ride_dates(view, SN, month, NOW)
+    assert observed_ride_dates(view, SN, month, later) == {date(2026, 10, 10): later}

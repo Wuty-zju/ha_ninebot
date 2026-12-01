@@ -19,7 +19,9 @@ from custom_components.ninebot.statistics_actions import (
     month_ride_records,
     months_between,
     receipt_window,
+    riding_days,
     statistics_receipt,
+    statistics_response,
     weekly_energy_comparison,
 )
 from custom_components.ninebot.statistics_export import IMPORT_SCHEMA
@@ -453,3 +455,68 @@ async def test_real_script_response_variable_is_a_usable_public_contract(
         row.unique_id.endswith("history_mileage")
         for row in er.async_entries_for_config_entry(registry, entry.entry_id)
     )
+
+
+def test_riding_streak_counts_confirmed_end_dates_through_gaps(hass):
+    store = TravelStatisticsStore(hass, "synthetic")
+    store.update(
+        "one",
+        travel(
+            {
+                "times": 3,
+                "total_mileages": 6,
+                "detail": [1, 2, 3] + [0] * 28,
+                "list": [
+                    {"travel_id": "one", "end_time_format": "2026-10-02 17:00:00"},
+                    {"travel_id": "two", "end_time_format": "2026-10-03 11:00:00"},
+                ],
+            },
+            "202610",
+        ),
+        NOW,
+    )
+    response = statistics_response(store, "one", ("202610",), NOW, True)
+    days = response["riding_days"]
+    assert days["active_days"] == days["longest_confirmed_days"] == 2
+    assert (days["confirmed_start"], days["confirmed_end"]) == ("2026-10-02", "2026-10-03")
+    assert (days["idle_days"], days["unknown_days"], days["pending_days"]) == (0, 4, 1)
+    assert days["mileage_only_days"] == 1 and days["longest_possible_days"] == 7
+    assert response["days"][1]["ride_count"] is None and response["days"][1]["observed_ended_ride"]
+    assert "riding_days" not in statistics_response(store, "one", ("202610",), NOW, False)
+    # A verified idle date splits even the possible streak. Zero on an open date may still change.
+    rows = response["days"]
+    for index, count in ((3, 0), (4, 1), (5, 0), (6, 0)):
+        rows[index].update(
+            ride_window_complete=True, ride_count=count, observed_ended_ride=count > 0
+        )
+    rows[0]["adjacent_received_at"] = (NOW + timedelta(days=1)).isoformat()
+    split = riding_days(rows, NOW)
+    assert split["observed_at"] == NOW.isoformat()
+    assert (split["active_days"], split["idle_days"], split["pending_days"]) == (3, 2, 1)
+    assert (split["longest_confirmed_days"], split["longest_possible_days"]) == (2, 3)
+
+
+def test_ridden_day_survives_an_aging_receipt_and_the_first_missing_month(hass):
+    store = TravelStatisticsStore(hass, "scope")
+
+    def sample(month, ride_id, end, received):
+        store.update(
+            "one",
+            travel({"times": 2, "list": [{"travel_id": ride_id, "end_time_format": end}]}, month),
+            received,
+        )
+
+    at = datetime(2026, 10, 6, 10, tzinfo=UTC)
+    sample("202610", "late", "2026-10-06 17:00:00", at)
+    for clock in (at + timedelta(hours=5), at + timedelta(days=1)):
+        report = statistics_response(store, "one", ("202610",), clock, True)
+        day = report["days"][5]
+        assert day["observed_ended_ride"] and day["ride_count"] is day["energy_wh"] is None
+        assert report["riding_days"]["active_days"] == 1
+    at = datetime(2026, 11, 1, 1, tzinfo=UTC)
+    sample("202610", "overnight", "2026-11-01 00:03:00", at)
+    report = statistics_response(store, "one", ("202611",), at + timedelta(hours=1), True)
+    assert report["days"][0]["observed_ended_ride"] and report["days"][0]["ride_count"] is None
+    assert report["riding_days"]["observed_at"] == at.isoformat()
+    earlier = statistics_response(store, "one", ("202611",), at - timedelta(minutes=1), True)
+    assert earlier["riding_days"]["active_days"] == 0
