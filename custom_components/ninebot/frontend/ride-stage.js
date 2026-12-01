@@ -1,6 +1,6 @@
 /** Shared presentation for the dashboard, HA archive and standalone ride viewer. */
 import { formatRideDuration } from './trip-format.js';
-import { LABELS } from './labels.js';
+import { LABELS, rideLocale } from './labels.js';
 import { digits } from './trip-browser.js';
 import { onRouteTap, SPEED_COLORS } from './route-map.js';
 import { relativeSpeedPaths } from './local-tracks.js';
@@ -38,11 +38,10 @@ const phrases = {
 };
 const localized = new Map();
 export function stageCopy(locale) {
-  const language = String(locale).split('-')[0];
-  const key = /^(zh-(Hant|TW|HK|MO))/i.test(locale) ? 'zh-Hant' : language;
+  const localeKey = rideLocale(locale);
+  const key = localeKey === 'zh-Hant' ? localeKey : localeKey.split('-')[0];
   if (COPY[key]) return COPY[key];
   if (!phrases[key]) return COPY.en;
-  const localeKey = LABELS[locale] ? locale : key;
   if (!localized.has(localeKey)) {
     const labels = LABELS[localeKey];
     const [rides, details, close, date, compared, noTiles] = phrases[key];

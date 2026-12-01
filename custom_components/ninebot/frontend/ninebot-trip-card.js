@@ -1,5 +1,5 @@
 /** Ride selection and Recorder time on one persistent map. */
-import { LABELS } from './labels.js';
+import { LABELS, rideLocale } from './labels.js';
 import { invokeHistory, watchHistory } from './history-network.js';
 import { FleetBrowser } from './fleet-browser.js';
 import { LocalTracks, trackKey } from './local-tracks.js';
@@ -266,8 +266,7 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   labels() {
-    const locale = this.browser.hass?.language ?? 'en';
-    return LABELS[locale] ?? (locale.startsWith('zh') ? LABELS['zh-Hans'] : LABELS[locale.split('-')[0]]) ?? LABELS.en;
+    return LABELS[rideLocale(this.browser.hass?.language)];
   }
   get busy() { return this.browser.busy || this.tracks.busy; }
   get activeRide() { return this.selection.selected.get(this.selection.primary); }

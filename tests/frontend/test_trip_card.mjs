@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TripBrowser, safeRide, digits, businessDates, samplePolyline, NinebotTripCard }
   from '../../custom_components/ninebot/frontend/ninebot-trip-card.js';
-import { LABELS } from '../../custom_components/ninebot/frontend/labels.js';
+import { LABELS, rideLocale } from '../../custom_components/ninebot/frontend/labels.js';
 import { TripCardView } from '../../custom_components/ninebot/frontend/trip-card-view.js';
 import { HistorySelection } from '../../custom_components/ninebot/frontend/history-selection.js';
 import { trackKey } from '../../custom_components/ninebot/frontend/local-tracks.js';
@@ -139,6 +139,13 @@ test('raw/sample bounds and units stay separate; source precision survives', () 
 
 test('all 21 locale labels populated, date/time and metric precision valid', () => {
   assert.equal(Object.keys(LABELS).length, 21);
+  for (const [input, expected] of [
+    ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-Hans-HK', 'zh-Hans'],
+    ['zh-CN', 'zh-Hans'], ['de-AT', 'de'], ['pt-br', 'pt-BR'], ['invalid!', 'en'],
+  ]) {
+    assert.equal(rideLocale(input), expected);
+    assert.strictEqual(NinebotTripCard.prototype.labels.call({ browser: { hass: { language: input } } }), LABELS[expected]);
+  }
   for (const labels of Object.values(LABELS)) {
     assert.deepEqual(Object.keys(labels).sort(), Object.keys(LABELS.en).sort());
     assert.ok(Object.values(labels).every(value => typeof value === 'string' && value));
