@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.51
+
+- A charging session that Home Assistant observes from start to finish can send a receipt with the elapsed time and the change in main battery percentage. The **Ninebot charging receipt** automation blueprint lets you choose a vehicle event and a notification action.
+
 ## 2.2.50
 
 - Choose **Relative speed · slow → fast** on a detailed saved ride to see where its speed samples were relatively slower or faster. The map keeps route numbers and overlap selection when comparing vehicles. Endpoint-only rides retain their two recorded positions.
