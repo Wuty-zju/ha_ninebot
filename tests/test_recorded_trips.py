@@ -493,18 +493,54 @@ async def test_action_departure_hours_counts_each_page_in_shanghai(hass, entry, 
     assert first["date_basis"] == "departure" and first["range"]["time_zone"] == "Asia/Shanghai"
     assert "rides" not in first
     assert first["departure_hours"] == [0] * 7 + [2] + [0] * 16
+    assert first["coverage"]["has_unplaced_departures"] is False
     assert first["pagination"] == {"returned": 2, "has_more": True}
     last = await call(
         hass, device, projection="departure_hours", cursor=first["next_cursor"], **filters
     )
     assert last["departure_hours"] == [1] + [0] * 23
+    assert "has_unplaced_departures" not in last["coverage"]
     assert last["next_cursor"] is None
     fallback = await call(hass, device, **filters)
     assert fallback["date_basis"] == "overlap" and "departure_hours" not in fallback
     assert len(fallback["rides"]) == 2
+    assert "has_unplaced_departures" not in fallback["coverage"]
     with pytest.raises(HomeAssistantError) as error:
         await call(hass, device, projection="departure_hours", date_basis="end", **filters)
     assert error.value.translation_key == "departure_hour_basis"
+
+
+async def test_hourly_coverage_counts_possible_untimed_departures_only_in_scope(archive):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
+    tomorrow = midnight + timedelta(days=1)
+
+    async def coverage():
+        page = await archive.async_recorded_page(
+            SN, midnight, tomorrow, NOW, date_basis="departure", check_departure_coverage=True
+        )
+        return page.has_unplaced_departures
+
+    month = sample(ids=("prior",))
+    # A missing departure that ended before this day cannot affect its hours.
+    prior = replace(month.rides[0], started_at=None, ended_at=midnight - timedelta(seconds=1))
+    await archive.async_record_month(SN, replace(month, rides=(prior,)), NOW)
+    assert await coverage() is False
+    for index, (start, end, expected) in enumerate(
+        (
+            (tomorrow, None, False),
+            (midnight, None, True),
+            (midnight + timedelta(hours=1), midnight, True),
+            (None, tomorrow, True),
+            (None, None, True),
+        ),
+        start=1,
+    ):
+        fresh = sample(ids=(f"untimed-{index}",))
+        ride = replace(fresh.rides[0], started_at=start, ended_at=end)
+        await archive.async_record_month(
+            SN, replace(fresh, rides=(ride,)), NOW + timedelta(seconds=index)
+        )
+        assert await coverage() is expected
 
 
 async def test_action_scope_revision_expiry_range_and_unload(

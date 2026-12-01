@@ -113,6 +113,7 @@ class RecordedPage:
     skipped_conflicting_times: int
     saved_detail_ids: frozenset[str] = frozenset()
     selection_version: str | None = None
+    has_unplaced_departures: bool | None = None
 
 
 class RecordedCursors:
@@ -159,6 +160,7 @@ def recorded_page(
     cursor: RecordedCursor | None,
     sort: str = "asc",
     date_basis: str = "overlap",
+    check_departure_coverage: bool = False,
 ) -> RecordedPage:
     """Single actor read, at most one output page; never load every ride first."""
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
@@ -177,6 +179,34 @@ def recorded_page(
     ):
         raise RecordedCursorMismatch
     selection, arguments = current_selection(db, vehicle, membership)
+    # The timeline query below can only return rows with two usable index times.
+    # For an hourly report, look for a selected ride that could belong to the
+    # requested dates but cannot be counted. A missing start needs month membership.
+    unplaced = None
+    if check_departure_coverage and cursor is None:
+        unplaced = (
+            db.execute(
+                "SELECT 1 FROM rides WHERE vehicle=? AND started>=? AND started<? "
+                f"AND (ended IS NULL OR ended<=started) AND {selection} "
+                "UNION ALL SELECT 1 FROM membership m JOIN rides r "
+                "ON r.vehicle=m.vehicle AND r.id=m.ride WHERE m.vehicle=? "
+                "AND m.month BETWEEN ? AND ? AND (m.latest=1 OR m.month IN "
+                "(SELECT value FROM json_each(?))) AND r.started='' "
+                "AND (r.ended IS NULL OR r.ended>?) LIMIT 1",
+                (
+                    vehicle,
+                    start,
+                    end,
+                    *arguments,
+                    vehicle,
+                    first_month,
+                    last_month,
+                    json.dumps(membership.partial),
+                    start,
+                ),
+            ).fetchone()
+            is not None
+        )
     # Direction is validated by the actor; never interpolate client SQL.
     order, comparison = ("DESC", "<") if sort == "desc" else ("ASC", ">")
     date_window = {
@@ -279,4 +309,5 @@ def recorded_page(
         skipped,
         saved,
         scoped if sort == "desc" else None,
+        unplaced,
     )

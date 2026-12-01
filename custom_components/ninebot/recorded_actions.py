@@ -121,6 +121,7 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             cursor=cursor,
             sort=sort,
             date_basis=basis,
+            check_departure_coverage=hourly,
         )
     except ValueError:
         raise validation_error("recorded_range") from None
@@ -221,5 +222,10 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             "future_and_ongoing_excluded": True,
             "requires_valid_start_end": True,
             "skipped_conflicting_times_this_page": page.skipped_conflicting_times,
+            **(
+                {"has_unplaced_departures": page.has_unplaced_departures}
+                if page.has_unplaced_departures is not None
+                else {}
+            ),
         },
     }

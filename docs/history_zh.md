@@ -36,7 +36,7 @@
 
 导入脚本蓝图，为一辆九号车创建脚本，选择截至昨天的 1–31 个完整上海日期，默认 7 天。脚本读取本地档案，默认只向调用方返回次数。[导入蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [蓝图源码](../blueprints/script/ninebot/departure_hours.yaml)
 
-为已保存的脚本指定响应变量，即可在其他动作中复用统计。状态为 `observed` 或 `partial` 时，返回总趟数 `observed_rides`、24 个小时的次数 `departure_hours` 和所有并列最常出发的小时 `peak_hours`（0–23）。档案覆盖有依据且无行程时，总趟数为零，`peak_hours` 为空数组。状态为 `insufficient_evidence` 或 `range_too_large` 时，返回日期范围和状态。
+为已保存的脚本指定响应变量，即可在其他动作中复用统计。状态为 `observed` 或 `partial` 时，返回总趟数 `observed_rides`、24 个小时的次数 `departure_hours` 和所有并列最常出发的小时 `peak_hours`（0–23）。档案覆盖有依据且无行程时，总趟数为零，`peak_hours` 为空数组。状态为 `insufficient_evidence` 或 `range_too_large` 时，返回日期范围和状态。已存行程可能落在所选日期但缺少有效起止时刻时，报告标为部分覆盖。如果没有可归入小时的出发记录，则显示依据不足。按小时查询的第一页会在 `coverage.has_unplaced_departures` 返回整段的核对结果。
 
 如需运行后查看图表，启用 **Also show the chart in Home Assistant Notifications**（同时在此 Home Assistant 的通知中显示图表），并在 **Notification language** 中选择简体中文或英文。同一 Home Assistant 实例中的其他用户可以看到这条通知。通知列出所有并列的高峰时段，并注明覆盖是否不足。超过 500 趟时请缩短日期范围。
 

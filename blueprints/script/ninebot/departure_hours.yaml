@@ -71,6 +71,7 @@ sequence:
             next_cursor: "{{ page.next_cursor }}"
             covered: >-
               {% set proof = namespace(complete=covered and page.coverage.all_observed_lists_complete
+                                       and not page.coverage.get('has_unplaced_departures', false)
                                        and page.coverage.skipped_conflicting_times_this_page == 0) %}
               {% for month in page.months %}
                 {% set receipt = as_datetime(month.received_at) + timedelta(hours=8) %}
