@@ -23,7 +23,7 @@ from .period_statistics import DAY_METRICS, DaySummary, MonthRideDays, business_
 from .ride_archive import ArchiveError
 from .services import assert_query_scope, query_month, resolve_vehicle, validation_error
 from .statistics_store import timestamp
-from .travel_statistics import energy_statistics
+from .travel_statistics import energy_change, energy_statistics
 
 MAX_STATISTICS_MONTHS = 6
 STATISTICS_BASE = vol.Schema(
@@ -34,6 +34,7 @@ STATISTICS_SCHEMA = STATISTICS_BASE.extend(
         vol.Optional("start_month"): query_month,
         vol.Optional("end_month"): query_month,
         vol.Optional("period"): cv.string,
+        vol.Optional("compare_previous_week", default=False): cv.boolean,
         vol.Optional("refresh", default=False): cv.boolean,
     }
 )
@@ -155,6 +156,50 @@ def statistics_receipt(
     }
 
 
+def weekly_energy_comparison(
+    store: StatisticsReader,
+    sn: str,
+    window: tuple[date, date],
+    now: datetime,
+    include_daily: bool,
+) -> dict[str, Any]:
+    """Compare two closed Monday–Sunday periods from the same immutable local view."""
+    first, last = window
+    week = timedelta(days=7)
+    previous = statistics_receipt(store, sn, (first - week, last - week), now, True)
+    selected = statistics_receipt(store, sn, window, now, True)
+
+    def measures(receipt: dict[str, Any]) -> dict[str, Any]:
+        summary = receipt["summary"]
+        paired = summary["energy_intensity_coverage"]
+        observations = {
+            row[key]
+            for row in receipt["days"]
+            for key in ("received_at", "adjacent_received_at")
+            if row[key] is not None
+        }
+        return {
+            **receipt["scope"],
+            "energy_wh": summary["energy_wh"],
+            "energy_known_days": summary["known_days"]["energy_wh"],
+            "energy_intensity_wh_per_km": summary["energy_intensity_wh_per_km"],
+            "paired_days": paired["covered_days"],
+            "paired_distance_km": paired["distance_km"],
+            "paired_energy_wh": paired["energy_wh"],
+            "source_observations": sorted(observations),
+        }
+
+    periods = {"previous": measures(previous), "selected": measures(selected)}
+    difference = {
+        key: energy_change(periods["previous"][key], periods["selected"][key])
+        for key in ("energy_wh", "energy_intensity_wh_per_km")
+    }
+    selected["comparison"] = {"periods": periods, "difference": difference}
+    if not include_daily:
+        selected["days"] = []
+    return selected
+
+
 def statistics_response(
     store: StatisticsReader,
     sn: str,
@@ -241,18 +286,29 @@ def statistics_response(
 
 async def async_statistics_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     period = call.data.get("period")
+    compare = call.data.get("compare_previous_week", False)
     window = None
+    if compare and period is None:
+        raise validation_error("statistics_period")
     if period is not None:
         if "start_month" in call.data or "end_month" in call.data or call.data["refresh"]:
             raise validation_error("statistics_period")
-        window = receipt_window(
-            period, dt_util.utcnow().astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
-        )
-        months = months_between(window[0].strftime("%Y%m"), window[1].strftime("%Y%m"))
+        today = dt_util.utcnow().astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+        window = receipt_window(period, today)
+        first, last = window
+        if compare:
+            if first.weekday() != 0 or (last - first).days != 6 or last >= today:
+                raise validation_error("statistics_period")
+            first -= timedelta(days=7)
+            if first.year < 2000:
+                raise validation_error("statistics_period")
+        months = months_between(first.strftime("%Y%m"), last.strftime("%Y%m"))
+        needs_previous = first.day == 1
     else:
         if "start_month" not in call.data or "end_month" not in call.data:
             raise validation_error("statistics_range")
         months = months_between(call.data["start_month"], call.data["end_month"])
+        needs_previous = call.data["include_daily"]
     entry, sn = resolve_vehicle(hass, call.data["device_id"], require_live=call.data["refresh"])
     co = entry.runtime_data.coordinator
     if not co.statistics.available:
@@ -266,7 +322,6 @@ async def async_statistics_query(hass: HomeAssistant, call: ServiceCall) -> dict
                 translation_domain=DOMAIN, translation_key=err.kind.value
             ) from err
     # A first-of-month day can include a ride from the previous month's list.
-    needs_previous = window[0].day == 1 if window else call.data["include_daily"]
     read_months = (previous_month(months[0]), *months) if needs_previous else months
     try:
         view = await co.statistics.async_view(sn, read_months)
@@ -275,7 +330,8 @@ async def async_statistics_query(hass: HomeAssistant, call: ServiceCall) -> dict
         raise validation_error("statistics_unavailable") from err
     now = dt_util.utcnow()
     if window is not None:
-        build = partial(statistics_receipt, view, sn, window, now, call.data["include_daily"])
+        project = weekly_energy_comparison if compare else statistics_receipt
+        build = partial(project, view, sn, window, now, call.data["include_daily"])
     else:
         build = partial(statistics_response, view, sn, months, now, call.data["include_daily"])
     response = await hass.async_add_executor_job(build)

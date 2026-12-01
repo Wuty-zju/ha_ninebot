@@ -19,6 +19,7 @@ from custom_components.ninebot.statistics_actions import (
     months_between,
     receipt_window,
     statistics_receipt,
+    weekly_energy_comparison,
 )
 from custom_components.ninebot.statistics_export import IMPORT_SCHEMA
 from custom_components.ninebot.statistics_store import TravelStatisticsStore
@@ -176,6 +177,42 @@ async def test_day_and_week_receipts_match_monthly_days_without_cloud_reads(
         assert exc.value.translation_key == "statistics_period"
     app_client.async_get_travel.assert_not_awaited()
     app_client.async_get_trip_detail.assert_not_awaited()
+
+
+def test_week_energy_comparison_keeps_total_and_rate_independently_comparable(hass):
+    now = datetime(2026, 10, 20, tzinfo=UTC)
+    selected = date(2026, 10, 12), date(2026, 10, 18)
+
+    def compare(previous):
+        store = TravelStatisticsStore(hass, "synthetic")
+        rides = [
+            {
+                "travel_id": str(day),
+                "start_time_format": f"2026-10-{day:02} 08:00:00",
+                "end_time_format": f"2026-10-{day:02} 08:10:00",
+                "duration": 600,
+                **metrics,
+            }
+            for day, metrics in [(6, previous), (13, {"ec": 120, "mileages": 8})]
+            if metrics
+        ]
+        store.update("one", travel({"times": len(rides), "list": rides}, "202610"), now)
+        result = weekly_energy_comparison(store, "one", selected, now, False)
+        assert result["days"] == []
+        return result["comparison"]
+
+    full = compare({"ec": 60, "mileages": 2})
+    assert full["difference"] == {
+        "energy_wh": {"selected_minus_previous": 60, "lower": "previous"},
+        "energy_intensity_wh_per_km": {"selected_minus_previous": -15, "lower": "selected"},
+    }
+    assert full["periods"]["selected"]["paired_distance_km"] == 8
+    partial = compare({"mileages": 2})
+    assert partial["periods"]["previous"]["energy_known_days"] == 6
+    assert partial["difference"]["energy_wh"]["selected_minus_previous"] is None
+    empty = compare(None)
+    assert empty["difference"]["energy_wh"]["selected_minus_previous"] == 120
+    assert empty["difference"]["energy_intensity_wh_per_km"]["lower"] is None
 
 
 def test_compact_receipt_weights_only_matched_ride_totals(hass):

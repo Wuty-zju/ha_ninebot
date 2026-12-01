@@ -47,6 +47,7 @@ from .assistant_views import (
     sync_view,
     trips_view,
     weekly_activity_view,
+    weekly_energy_view,
 )
 from .backup import backup_active
 from .compat import validation as vol
@@ -669,7 +670,7 @@ async def _daily_coverage(
     }
 
 
-async def _weekly_activity(
+async def _weekly_statistics(
     hass: HomeAssistant, scope: AssistantScope, args: dict[str, Any], now: datetime
 ) -> tuple[AssistantView, dict[str, Any]]:
     today = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
@@ -682,7 +683,10 @@ async def _weekly_activity(
             raise AssistantError("invalid_arguments")
         anchor = start
     monday, through = business_week(anchor, today)
-    if monday.year < 2000:
+    compare = args["metric"] == "weekly_energy_comparison"
+    if monday.year < 2000 or (
+        compare and (through >= today or (monday - timedelta(days=7)).year < 2000)
+    ):
         raise AssistantError("invalid_arguments")
     result, attempts = await _action(
         hass,
@@ -690,13 +694,19 @@ async def _weekly_activity(
         "get_statistics",
         {
             "period": f"{monday.isoformat()}/{through.isoformat()}",
-            "include_daily": True,
+            "include_daily": not compare,
             "refresh": False,
+            **({"compare_previous_week": True} if compare else {}),
         },
     )
-    if not isinstance(rows := result.get("days"), list):
-        raise AssistantError("unsupported_capability")
-    view = weekly_activity_view(rows, monday, through, today, args["language"])
+    if compare:
+        view = weekly_energy_view(result, monday, through, args["language"])
+        if view is None:
+            raise AssistantError("unsupported_capability")
+    else:
+        if not isinstance(rows := result.get("days"), list):
+            raise AssistantError("unsupported_capability")
+        view = weekly_activity_view(rows, monday, through, today, args["language"])
     return view, {
         "period": period,
         "start_date": monday.isoformat(),
@@ -846,8 +856,10 @@ async def async_query(
                 with read_slot(hass, user_id):
                     args = TOOL_SPECS[key].parameters(arguments)
                     scope = await async_authorize(hass, context, args["vehicle_ref"], operation=key)
-                    if args["metric"] == "weekly_activity":
-                        view, query = await _weekly_activity(hass, scope, args, _period_now or now)
+                    if args["metric"] in ("weekly_activity", "weekly_energy_comparison"):
+                        view, query = await _weekly_statistics(
+                            hass, scope, args, _period_now or now
+                        )
                         return await _response(hass, [scope], args, view, query, request_id, now)
                     if args["metric"] == "ride_coverage":
                         view, query = await _daily_coverage(hass, scope, args, _period_now or now)

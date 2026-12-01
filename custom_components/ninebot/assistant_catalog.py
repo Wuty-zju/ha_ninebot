@@ -367,13 +367,18 @@ QUERY_SPECS = (
         "It checks saved rides, daily mileage, repeated pages and missing pages. "
         "For a Monday-to-Sunday activity overview use metric=weekly_activity with this_week, "
         "last_week or a date in the week. Keep reported mileage distinct from ride counts. "
+        "For energy use versus the preceding week use metric=weekly_energy_comparison with "
+        "last_week or a date in an already ended week. Read the Wh and Wh/km comparisons "
+        "separately, including each period's coverage. "
         "A statistics grant suffices. Sync health requires its own grant on the same vehicle. "
         "Report only observed evidence. Up to three local reads share one deadline.",
         vol.Schema(
             {
                 **VEHICLE,
                 vol.Required("period"): vol.Any(PERIOD, vol.In(("this_week", "last_week"))),
-                vol.Required("metric"): vol.In((*METRIC_UNITS, "ride_coverage", "weekly_activity")),
+                vol.Required("metric"): vol.In(
+                    (*METRIC_UNITS, "ride_coverage", "weekly_activity", "weekly_energy_comparison")
+                ),
                 vol.Optional("language", default="en"): vol.In(("en", "zh-Hans")),
             }
         ),

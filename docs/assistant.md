@@ -116,6 +116,8 @@ With **Summary statistics** access, ask “Which days did I ride last week?” T
 
 The native tool is `explain_statistics` with `metric: weekly_activity` and `period: last_week`, `this_week` or a date in that week. A ride crossing midnight counts on its end date. The daily mileage chart can assign distance differently. Ask about an individual day’s coverage to check the page receipts and mileage sources.
 
+Ask “Did I use less energy per kilometre last week than the week before?” Use `explain_statistics` with `metric: weekly_energy_comparison` and `period: last_week`, or give a date in a completed week. Both weeks come from one local archive read. The answer gives total Wh, weighted Wh/km, coverage and the signed change for each measure. A verified week with no riding has 0 Wh and no rate. A week with missing energy has an unknown total.
+
 A gap now includes the available reason, such as a missing month, an observation taken too early or an incomplete ride list. Older archives can report zero without an original list. A matching month response or verified empty page is required to count a confirmed quiet day.
 
 <a id="day-map"></a>

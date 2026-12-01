@@ -1177,6 +1177,9 @@
           "name": "اليوم أو الأسبوع",
           "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). اختر يوماً أو أسبوعاً حالياً أو سابقاً. اترك شهري البداية والنهاية فارغين وأوقف التحديث السحابي."
         },
+        "compare_previous_week": {
+          "name": "مقارنة استهلاك الطاقة بالأسبوع السابق"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."

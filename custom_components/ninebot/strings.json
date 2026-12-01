@@ -1177,6 +1177,9 @@
           "name": "Day or week",
           "description": "Use today, yesterday, this_week, last_week, YYYY-MM-DD or YYYY-Www. Enter two dates separated by / for up to seven days. Leave both months empty."
         },
+        "compare_previous_week": {
+          "name": "Compare energy use with the previous week"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."

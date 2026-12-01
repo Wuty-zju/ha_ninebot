@@ -30,6 +30,18 @@ def energy_statistics(
     }
 
 
+def energy_change(previous: float | None, selected: float | None) -> dict[str, Any]:
+    """Signed week-over-week change for two complete values in the same unit."""
+    if previous is None or selected is None:
+        return {"selected_minus_previous": None, "lower": None}
+    if math.isclose(previous, selected, rel_tol=1e-12, abs_tol=1e-12):
+        return {"selected_minus_previous": 0, "lower": "equal"}
+    return {
+        "selected_minus_previous": selected - previous,
+        "lower": "selected" if selected < previous else "previous",
+    }
+
+
 def ride_signature(ride: Ride) -> str:
     """Compare only stable normalized metrics, not raw aliases or query month."""
     return hashlib.sha256(

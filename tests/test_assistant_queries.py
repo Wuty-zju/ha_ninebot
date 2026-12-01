@@ -376,6 +376,35 @@ async def test_composite_tool_cannot_join_permissions_across_cars(hass, assistan
     )
 
 
+async def test_week_energy_comparison_honors_the_original_scope_and_reports_gaps(hass, assistant):
+    with patch.object(
+        type(hass.services), "async_call", new=AsyncMock(wraps=hass.services.async_call)
+    ) as call:
+        result, error = await query(
+            hass,
+            assistant,
+            "explain_statistics",
+            metric="weekly_energy_comparison",
+            period="last_week",
+            language="zh-Hans",
+        )
+    assert not error and call.await_count == 1
+    assert call.await_args.kwargs["context"] is assistant.context
+    assert call.await_args.args[2]["compare_previous_week"] is True
+    periods = result["data"]["periods"]
+    assert periods["previous"]["start_date"] == "2026-09-21"
+    assert periods["selected"]["end_date"] == "2026-10-04"
+    assert result["data"]["difference"]["energy_wh"]["lower"] is None
+    answer = render_evidence_answer(
+        [{"tool": "ninebot__explain_statistics", "error": False, "result": result}]
+    )
+    assert "2026-09-21" in answer["text"] and "Wh/km 无法比较" in answer["text"]
+    _, error = await query(
+        hass, assistant, "explain_statistics", metric="weekly_energy_comparison", period="this_week"
+    )
+    assert error
+
+
 async def test_weekly_activity_reads_one_local_range_and_distinguishes_open_days(hass, assistant):
     original = hass.services.async_call
     with patch.object(type(hass.services), "async_call", new=AsyncMock(wraps=original)) as call:
