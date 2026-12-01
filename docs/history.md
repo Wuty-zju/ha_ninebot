@@ -24,13 +24,19 @@ In **Ride collections**, select the rides in the order you want to read them, th
 
 Choose **Include departure dates** to add each ride’s Shanghai calendar date. The file contains the selected measurements and optional dates. Vehicle names, identifiers, route shapes and exact departure times stay in the archive. At download, the panel checks each selected ride and confirms the current user still has access to every vehicle in the file. A downloaded copy remains readable by its holder. [Try it with sample rides](#standalone-replay)
 
+## Download a ride ledger
+
+In the dashboard map’s date filters, choose one vehicle and up to 31 days, then select **Download rides (CSV)**. Each row represents a saved ride that ended in that range, using Shanghai dates. Open the file in Numbers, Excel or another spreadsheet to compare distance, energy and average Wh/km. A missing measurement leaves its cell empty. A measured zero appears as 0.
+
+The ledger includes exact start and end times, reported ride duration and elapsed clock time in separate columns. Vehicle identifiers and coordinates stay in Home Assistant. The export reads up to 500 rows in five local pages. If the archive changes during the read or a row has inconsistent dates, download again after checking the range. A selection over the limit needs a shorter range.
+
 <a id="export-ride-calendar"></a>
 
 ## Add selected rides to a personal calendar
 
 In **Ride collections**, choose **Export format → Calendar with exact ride times → Download calendar (ICS)**. Home Assistant checks the selected vehicles again at download. A ride with conflicting clock readings is omitted from the calendar; its recorded energy can still be compared. Open the file in a calendar app and choose its destination. On a Mac, choose **File → Import** in Calendar. To keep the events on the Mac, choose an **On My Mac** calendar. [Apple Calendar import](https://support.apple.com/guide/calendar/icl1023/mac)
 
-Each event carries its recorded start and end, distance, duration and energy. Your calendar displays the time in its own timezone. The file carries these readings and an opaque event identifier. Events are marked private and free. The browser rechecks access to the selection and reports how many events have usable intervals. Repeated references to the same ride produce one event. Conflicting times are skipped. Re-exporting the same ride keeps its event identifier when the HA address, signed-in HA user, Ninebot account and vehicle identity are the same. Calendar applications handle repeated imports according to their own rules.
+Each event carries its recorded start and end, distance, duration and energy. When the reported riding time differs from the interval between departure and arrival, the event lists both. Your calendar displays the time in its own timezone. The file carries these readings and an opaque event identifier. Events are marked private and free. The browser rechecks access to the selection and reports how many events have usable intervals. Repeated references to the same ride produce one event. Conflicting times are skipped. Re-exporting the same ride keeps its event identifier when the HA address, signed-in HA user, Ninebot account and vehicle identity are the same. Calendar applications handle repeated imports according to their own rules.
 
 Calendar export uses HTTPS or localhost. The existing **Ride calendar** option adds a calendar entity to the HA sidebar for continuous local browsing. The downloaded file is a snapshot of your selection. [HA calendar](https://www.home-assistant.io/integrations/calendar/)
 
