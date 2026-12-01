@@ -1,9 +1,8 @@
 blueprint:
   name: Ninebot departures by hour
   description: >
-    See the hours when completed rides started. The script reads the local archive
-    and posts a chart in Home Assistant Notifications for the selected completed
-    dates in Asia/Shanghai.
+    Read the local archive for the selected completed Shanghai dates and return
+    hourly departure counts to the caller. A shared Home Assistant chart is optional.
   domain: script
   homeassistant:
     min_version: 2026.1.0
@@ -22,12 +21,28 @@ blueprint:
           max: 31
           step: 1
           mode: box
+    show_notification:
+      name: Also show the chart in Home Assistant Notifications
+      description: Other users of this Home Assistant instance can see this notification.
+      default: false
+      selector:
+        boolean:
+    language:
+      name: Notification language
+      description: Choose the language for the chart notification.
+      default: en
+      selector:
+        select:
+          options:
+            - {value: en, label: English}
+            - {value: zh-Hans, label: 简体中文}
 
 mode: single
 sequence:
   - variables:
       vehicle_id: !input vehicle
       days: !input days
+      show_notification: !input show_notification
       shanghai_today: "{{ (utcnow() + timedelta(hours=8)).date().isoformat() }}"
       start_date: "{{ (as_datetime(shanghai_today) - timedelta(days=days | int)).date().isoformat() }}"
       end_date: "{{ (as_datetime(shanghai_today) - timedelta(days=1)).date().isoformat() }}"
@@ -82,28 +97,41 @@ sequence:
           {{ dict(scope, status='observed' if covered else 'partial', observed_rides=total,
                   departure_hours=hour_counts, peak_hours=peak.hours) }}
         {% endif %}
-  - action: persistent_notification.create
-    data:
-      notification_id: "ninebot_departure_hours_{{ vehicle_id }}"
-      title: "{{ device_attr(vehicle_id, 'name_by_user') or device_attr(vehicle_id, 'name') or 'Ninebot' }} departures by hour"
-      message: |-
-        Shanghai dates {{ start_date }} to {{ end_date }}.
-        {% if report.status == 'range_too_large' %}
-        More than 500 departures matched. Choose fewer days to see the full chart.
-        {% elif report.status == 'insufficient_evidence' %}
-        The archive has insufficient evidence to tell whether there were departures.
-        {% elif report.observed_rides == 0 %}
-        No completed rides with valid timestamps were recorded in the archive for these dates.
-        {% else %}
-        {% if report.status == 'partial' %}
-        Archive coverage is incomplete. The chart shows the departures already recorded.
-        {% endif %}
+  - if:
+      - condition: template
+        value_template: "{{ show_notification }}"
+    then:
+      - variables:
+          report_language: !input language
+          zh: "{{ report_language == 'zh-Hans' }}"
+          vehicle_name: "{{ device_attr(vehicle_id, 'name_by_user') or device_attr(vehicle_id, 'name') or 'Ninebot' }}"
+      - action: persistent_notification.create
+        data:
+          notification_id: "ninebot_departure_hours_{{ vehicle_id }}"
+          title: "{{ vehicle_name }} {{ '出发时段' if zh else 'departures by hour' }}"
+          message: |-
+            {% if zh %}
+            上海日期 {{ start_date }} 至 {{ end_date }}。
+            {% else %}
+            Shanghai dates {{ start_date }} to {{ end_date }}.
+            {% endif %}
+            {% if report.status == 'range_too_large' %}
+            {{ '符合条件的行程超过 500 趟。请缩短日期范围后查看完整图表。' if zh else 'More than 500 departures matched. Choose fewer days to see the full chart.' }}
+            {% elif report.status == 'insufficient_evidence' %}
+            {{ '档案证据不足，无法确认这段时间是否有出发记录。' if zh else 'The archive has insufficient evidence to tell whether there were departures.' }}
+            {% elif report.observed_rides == 0 %}
+            {{ '本地档案在所选日期记录了 0 趟起止时间有效的已结束行程。' if zh else 'No completed rides with valid timestamps were recorded in the archive for these dates.' }}
+            {% else %}
+            {% if report.status == 'partial' %}
+            {{ '档案覆盖不完整。图表只统计已保存的出发记录。' if zh else 'Archive coverage is incomplete. The chart shows the departures already recorded.' }}
+            {% endif %}
+            {{ '出发最多的时段' if zh else 'Busiest hours' }} · {% for hour in report.peak_hours %}{{ '%02d:00' | format(hour) }}{{ '' if loop.last else ('、' if zh else ', ') }}{% endfor %}
 
-        ```text
-        {% for count in hour_counts %}
-        {{ '%02d:00  %3d' | format(loop.index0, count) }}  {{ '█' * ((count * 12 + peak_count - 1) // peak_count) }}
-        {% endfor %}
-        ```
-        {% endif %}
+            ```text
+            {% for count in hour_counts %}
+            {{ '%02d:00  %3d' | format(loop.index0, count) }}  {{ '█' * ((count * 12 + peak_count - 1) // peak_count) }}
+            {% endfor %}
+            ```
+            {% endif %}
   - stop: Departure hours reported
     response_variable: report
