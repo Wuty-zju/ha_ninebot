@@ -48,6 +48,7 @@ class DaySummary:
     energy_intensity_wh_per_km: float | None = None
     observation_state: str = "unavailable"
     ride_distance_km: float | None = None
+    observed_ended_ride: bool = False
 
     def reason(self, metric: DayMetric) -> str:
         return dict(self.availability).get(metric, "available")
@@ -101,6 +102,7 @@ class DaySummaryCache:
 @dataclass(frozen=True)
 class MonthRideDays:
     by_day: dict[date, list[StoredRide]]
+    observed_dates: set[date]
     complete: bool
     completeness_basis: str
 
@@ -127,8 +129,10 @@ def _group_ride_days(
     basis: str,
     sampled: datetime,
     wanted: date | None,
+    reported: set[tuple[str, str]] | None,
 ) -> MonthRideDays:
     by_day: dict[date, list[StoredRide]] = {}
+    observed_dates: set[date] = set()
     zone = ZoneInfo(BUSINESS_TIMEZONE)
     for row in rows:
         if row.ended_at is None or "ended_at" not in row.current_fields:
@@ -141,7 +145,9 @@ def _group_ride_days(
         end_day = ended.astimezone(zone).date()
         if wanted is None or end_day == wanted:
             by_day.setdefault(end_day, []).append(row)
-    return MonthRideDays(by_day, complete, basis)
+            if reported is None or (row.source_month, row.ride_id) in reported:
+                observed_dates.add(end_day)
+    return MonthRideDays(by_day, observed_dates, complete, basis)
 
 
 def day_summary(
@@ -203,6 +209,11 @@ def day_summary(
     window = cache.get(key) if cache is not None else None
     if window is None:
         rows, complete = store.month_rides(sn, record.month)
+        reported = (
+            {(record.month, key) for key in record.returned_ids}
+            if not complete or day.day == 1
+            else None
+        )
         completeness_basis = store.month_completeness_basis(sn, record.month)
         if day.day == 1:
             # The chosen end-date policy needs the adjacent month at rollover;
@@ -215,6 +226,15 @@ def day_summary(
             ):
                 completeness_basis = "local_reconciled"
             adjacent_at = timestamp(previous_record.received_at) if previous_record else None
+            if (
+                reported is not None
+                and previous_record
+                and adjacent_at is not None
+                and adjacent_at <= sampled
+            ):
+                reported.update(
+                    (previous_record.month, key) for key in previous_record.returned_ids
+                )
             previous_observed = False
             if previous_complete and adjacent_at is not None and adjacent_at <= now:
                 adjacent_day = adjacent_at.astimezone(zone).date()
@@ -228,7 +248,12 @@ def day_summary(
             unique = {row.ride_id: row for row in (*previous_rows, *rows)}
             rows = tuple(unique.values())
         window = _group_ride_days(
-            rows, complete, completeness_basis, sampled, None if cache is not None else day
+            rows,
+            complete,
+            completeness_basis,
+            sampled,
+            None if cache is not None else day,
+            reported,
         )
         if cache is not None:
             cache[key] = window
@@ -309,4 +334,5 @@ def day_summary(
         intensity,
         observation_state,
         ride_distance_km,
+        day in window.observed_dates or bool(complete and selected),
     )

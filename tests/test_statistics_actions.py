@@ -19,7 +19,9 @@ from custom_components.ninebot.statistics_actions import (
     month_ride_records,
     months_between,
     receipt_window,
+    riding_days,
     statistics_receipt,
+    statistics_response,
     weekly_energy_comparison,
 )
 from custom_components.ninebot.statistics_export import IMPORT_SCHEMA
@@ -453,3 +455,40 @@ async def test_real_script_response_variable_is_a_usable_public_contract(
         row.unique_id.endswith("history_mileage")
         for row in er.async_entries_for_config_entry(registry, entry.entry_id)
     )
+
+
+def test_riding_streak_counts_confirmed_end_dates_through_gaps(hass):
+    store = TravelStatisticsStore(hass, "synthetic")
+    store.update(
+        "one",
+        travel(
+            {
+                "times": 3,
+                "total_mileages": 6,
+                "detail": [1, 2, 3] + [0] * 28,
+                "list": [
+                    {"travel_id": "one", "end_time_format": "2026-10-02 17:00:00"},
+                    {"travel_id": "two", "end_time_format": "2026-10-03 11:00:00"},
+                ],
+            },
+            "202610",
+        ),
+        NOW,
+    )
+    response = statistics_response(store, "one", ("202610",), NOW, True)
+    days = response["riding_days"]
+    assert days["active_days"] == days["longest_confirmed_days"] == 2
+    assert (days["confirmed_start"], days["confirmed_end"]) == ("2026-10-02", "2026-10-03")
+    assert (days["idle_days"], days["unknown_days"], days["pending_days"]) == (0, 4, 1)
+    assert days["mileage_only_days"] == 1 and days["longest_possible_days"] == 7
+    assert response["days"][1]["ride_count"] is None and response["days"][1]["observed_ended_ride"]
+    assert "riding_days" not in statistics_response(store, "one", ("202610",), NOW, False)
+    # A verified idle date splits even the possible streak. Zero on an open date may still change.
+    rows = response["days"]
+    for index, count in ((3, 0), (4, 1), (5, 0), (6, 0)):
+        rows[index].update(
+            ride_window_complete=True, ride_count=count, observed_ended_ride=count > 0
+        )
+    split = riding_days(rows)
+    assert (split["active_days"], split["idle_days"], split["pending_days"]) == (3, 2, 1)
+    assert (split["longest_confirmed_days"], split["longest_possible_days"]) == (2, 3)

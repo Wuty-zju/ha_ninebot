@@ -447,6 +447,87 @@ def weekly_energy_view(
     )
 
 
+def riding_days_view(
+    raw: object, period: object, through: object, language: str
+) -> AssistantView | None:
+    row = mapping(raw)
+    if not isinstance(period, str) or not isinstance(through, str):
+        return None
+    try:
+        start, end = date.fromisoformat(period + "-01"), date.fromisoformat(through)
+    except (TypeError, ValueError):
+        return None
+    size = (end - start).days + 1
+    if (
+        not 1 <= size <= 31
+        or end.month != start.month
+        or end.isoformat() != through
+        or row.get("basis") != "whole_ride_end_business_date"
+        or row.get("start_date") != start.isoformat()
+        or row.get("end_date") != through
+    ):
+        return None
+    names = (
+        "active_days",
+        "idle_days",
+        "unknown_days",
+        "pending_days",
+        "mileage_only_days",
+        "longest_confirmed_days",
+        "longest_possible_days",
+    )
+    counts: dict[str, int] = {}
+    for key in names:
+        n = row.get(key)
+        if type(n) is not int or not 0 <= n <= size:
+            return None
+        counts[key] = n
+    active, idle, unknown, pending, mileage, low, high = (counts[key] for key in names)
+    if (
+        active + idle + unknown + pending != size
+        or pending > 1
+        or mileage > unknown
+        or not (0 <= low <= active and low <= high <= active + unknown + pending)
+        or bool(active) != bool(low)
+        or (not unknown and not pending and high != low)
+    ):
+        return None
+    first, last = row.get("confirmed_start"), row.get("confirmed_end")
+    if low:
+        if not isinstance(first, str) or not isinstance(last, str):
+            return None
+        try:
+            a, b = date.fromisoformat(first), date.fromisoformat(last)
+        except (TypeError, ValueError):
+            return None
+        if (
+            not start <= a <= b <= end
+            or a.isoformat() != first
+            or b.isoformat() != last
+            or (b - a).days + 1 != low
+        ):
+            return None
+    elif first is not None or last is not None:
+        return None
+    observed = timestamp(row.get("observed_at"))
+    if (active or idle or mileage) and not observed:
+        return None
+    return AssistantView(
+        data={
+            "metric": "monthly_riding_days",
+            "basis": "whole_ride_end_business_date",
+            "start_date": start.isoformat(),
+            "end_date": through,
+            **counts,
+            "confirmed_start": first,
+            "confirmed_end": last,
+            "observed_at": observed,
+        },
+        evidence={"source_kind": "local_riding_days", "language": language},
+        quality={"partial": bool(unknown or pending)},
+    )
+
+
 def monthly_records_view(raw: object, month: str, language: str) -> AssistantView | None:
     row = mapping(raw)
     if row.get("month") != month or row.get("basis") != "reported_month_membership":

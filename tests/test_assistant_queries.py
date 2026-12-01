@@ -377,6 +377,42 @@ async def test_composite_tool_cannot_join_permissions_across_cars(hass, assistan
     )
 
 
+async def test_riding_days_use_one_authorized_local_read_and_bound_the_answer(hass, assistant):
+    from custom_components.ninebot.assistant_evidence import _riding_days
+
+    with patch.object(
+        type(hass.services), "async_call", new=AsyncMock(wraps=hass.services.async_call)
+    ) as call:
+        result, error = await query(
+            hass,
+            assistant,
+            "explain_statistics",
+            metric="monthly_riding_days",
+            period="this_month",
+            language="zh-Hans",
+        )
+    assert not error and call.await_count == 1
+    assert call.await_args.kwargs["context"] is assistant.context
+    arguments = call.await_args.args[2]
+    assert arguments["include_daily"] and not arguments["refresh"]
+    assert result["query"]["through_date"] == "2026-10-07"
+    assert "ride_id" not in str(result["data"])
+    answer = render_evidence_answer(
+        [{"tool": "ninebot__explain_statistics", "error": False, "result": result}]
+    )
+    assert "按上海行程结束日" in answer["text"] and "本地行程档案" in answer["text"]
+    for key, value in (
+        ("longest_possible_days", 32),
+        ("confirmed_end", "2030-01-01"),
+        ("idle_days", True),
+        ("basis", "cloud_guess"),
+        ("end_date", None),
+    ):
+        assert not _riding_days({**result, "data": {**result["data"], key: value}})
+    for period in (None, "2026-14", "2027-01"):
+        assert not _riding_days({**result, "query": {**result["query"], "resolved_period": period}})
+
+
 async def test_monthly_records_explain_the_local_scope_without_exposing_a_trip(hass, assistant):
     with patch.object(
         type(hass.services), "async_call", new=AsyncMock(wraps=hass.services.async_call)

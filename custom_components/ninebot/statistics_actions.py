@@ -108,6 +108,58 @@ def _daily_row(summary: DaySummary, today: date) -> dict[str, Any]:
         "completeness_basis": summary.completeness_basis,
         "availability": {field: summary.reason(field) for field in DAY_METRICS},
         "period_closed": summary.day < today,
+        "observed_ended_ride": summary.observed_ended_ride,
+    }
+
+
+def riding_days(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Bounds on consecutive days with an ended ride, within the requested month."""
+    active = idle = unknown = pending = mileage_only = 0
+    confirmed_run = possible_run = longest = possible = 0
+    first = last = None
+    for index, row in enumerate(rows):
+        count = row["ride_count"] if row["ride_window_complete"] else None
+        if row["observed_ended_ride"]:
+            active += 1
+            confirmed_run += 1
+        else:
+            confirmed_run = 0
+            if not row["period_closed"]:
+                pending += 1
+            elif count == 0:
+                idle += 1
+            else:
+                unknown += 1
+                if row["distance_km"] is not None and row["distance_km"] > 0:
+                    mileage_only += 1
+        possible_run = 0 if row["period_closed"] and count == 0 else possible_run + 1
+        possible = max(possible, possible_run)
+        if confirmed_run > longest:
+            longest = confirmed_run
+            first, last = rows[index + 1 - longest]["date"], row["date"]
+    return {
+        "basis": "whole_ride_end_business_date",
+        "start_date": rows[0]["date"],
+        "end_date": rows[-1]["date"],
+        "active_days": active,
+        "idle_days": idle,
+        "unknown_days": unknown,
+        "pending_days": pending,
+        "mileage_only_days": mileage_only,
+        "longest_confirmed_days": longest,
+        "longest_possible_days": possible,
+        "confirmed_start": first,
+        "confirmed_end": last,
+        "observed_at": max(
+            (
+                stamp
+                for row in rows
+                for stamp in (row["received_at"], row["adjacent_received_at"])
+                if stamp
+            ),
+            key=timestamp,
+            default=None,
+        ),
     }
 
 
@@ -344,6 +396,7 @@ def statistics_response(
             "missing_months": [row["month"] for row in month_rows if row["received_at"] is None],
         },
         "months": month_rows,
+        **({"riding_days": riding_days(day_rows)} if len(months) == 1 and day_rows else {}),
         **(
             {
                 "ride_records": month_ride_records(

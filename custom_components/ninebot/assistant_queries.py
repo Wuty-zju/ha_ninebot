@@ -41,6 +41,7 @@ from .assistant_views import (
     detail_view,
     mapping,
     monthly_records_view,
+    riding_days_view,
     safe_label,
     statistics_period_complete,
     statistics_view,
@@ -862,11 +863,12 @@ async def async_query(
                             hass, scope, args, _period_now or now
                         )
                         return await _response(hass, [scope], args, view, query, request_id, now)
-                    if args["metric"] == "monthly_ride_records":
-                        first, _, monthly = _statistic_window(args, _period_now or now)
+                    if args["metric"] in ("monthly_ride_records", "monthly_riding_days"):
+                        first, last, monthly = _statistic_window(args, _period_now or now)
                         if not monthly:
                             raise AssistantError("invalid_arguments")
                         month = first.strftime("%Y%m")
+                        wants_days = args["metric"] == "monthly_riding_days"
                         result, attempts = await _action(
                             hass,
                             scope,
@@ -874,19 +876,29 @@ async def async_query(
                             {
                                 "start_month": month,
                                 "end_month": month,
-                                "include_daily": False,
-                                "include_ride_records": True,
+                                "include_daily": wants_days,
+                                "include_ride_records": not wants_days,
                                 "refresh": False,
                             },
                         )
-                        records = monthly_records_view(
-                            result.get("ride_records"), month, args["language"]
+                        records = (
+                            riding_days_view(
+                                result.get("riding_days"),
+                                first.isoformat()[:7],
+                                last.isoformat(),
+                                args["language"],
+                            )
+                            if wants_days
+                            else monthly_records_view(
+                                result.get("ride_records"), month, args["language"]
+                            )
                         )
                         if records is None:
                             raise AssistantError("unsupported_capability")
                         query = {
                             "period": args["period"],
                             "resolved_period": first.isoformat()[:7],
+                            **({"through_date": last.isoformat()} if wants_days else {}),
                             "local_action_attempts": attempts,
                         }
                         return await _response(hass, [scope], args, records, query, request_id, now)
