@@ -24,6 +24,7 @@ body, :host {
 .archive-atlas #archive-controls :is(input, select), .archive-atlas .collection-field select { max-width: 100%; }
 .archive-atlas #pages { justify-content: space-between; }
 .archive-atlas #collection-controls { margin-block-start: 16px; border-block-start: 1px solid var(--line); }
+.archive-atlas #collection-controls:not([open]) ~ #rides .ride-check { display: none; }
 .archive-atlas #collection-total { float: inline-end; font-variant-numeric: tabular-nums; }
 .archive-atlas .ride-check input, .archive-atlas .postcard-map-choice input { accent-color: var(--accent); }
 .archive-atlas .postcard-map-choice { display: flex; align-items: center; gap: 6px; min-height: 44px; }
