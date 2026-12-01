@@ -145,7 +145,7 @@ try {
   assert.deepEqual(state.cursor, state.point);
   assert.equal(state.position, (state.index + 1) + ' / ' + state.count);
   assert.equal(state.value, 'Point ' + (state.index + 1) + ' of ' + state.count +
-    ' · Source point sequence ' + state.sequence + ' · 2 · Source point sequence ' + state.sequence);
+    ' · Source point sequence ' + state.sequence + ' · Compared ride 2 · Source point sequence ' + state.sequence);
   assert.equal(state.stableMap, true);
   assert.equal(state.announcement, announcement);
   assert.equal(state.requests, readCount);

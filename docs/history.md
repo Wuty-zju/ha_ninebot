@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.45 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.46 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -150,7 +150,7 @@ limit: 40
 1. Open the date above the map and choose **Yesterday** for rides that overlap the previous Shanghai calendar day. This shortcut is available on the dashboard and in the HA archive. Select a ride to return to the map. **Filters** lets you choose another range or vehicle. The dashboard shows departure dates and times in your Home Assistant time zone.
 2. To overlay rides, turn on **Compare rides** in the picker and use **+** or **−** beside a ride. Up to five rides can share the map. Tap overlapping route markers to pick by vehicle and departure time. Switching routes preserves the viewport.
 3. Open **⋯** to compare the current ride with the selected total, focus a route, keep only the current ride or ask about the selection.
-4. Press **Play** or drag the slider to a saved sample. Dragging pauses playback. The slider gives the sample index and its source sequence when available. Gaps break the line and the whole-ride readings stay visible.
+4. Press **Play** or drag the slider to a saved sample. Dragging pauses playback. The slider gives the current ride's sample position and source sequence. When another route has a point at that position, its sequence is labelled with that route's map number. Gaps break the line and the whole-ride readings stay visible.
 5. **Follow replay** keeps the cursor in view. **Show all routes** fits the selection. When the local archive changes, choose **Read latest** to update it.
 
 The comparison uses the summaries for the selected rides, including those with only a point, endpoints or no coordinates. The selected column includes the current ride. With a single ride, the card shows one value column.
