@@ -1,8 +1,9 @@
 /** Bounded, date-filtered ride receipts for a spreadsheet; one vehicle per file. */
+import { durationDiffers, rideInstant } from './trip-format.js';
+
 const pageSize = 100;
 const maxRows = 500;
 const day = /^\d{4}-\d\d-\d\d$/;
-const instant = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/;
 const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' });
 const columns = ['business_date', 'start_time', 'end_time', 'distance_km', 'reported_duration_s',
   'elapsed_s', 'energy_wh', 'average_wh_per_km', 'time_quality'];
@@ -23,15 +24,13 @@ function scalar(value) {
 }
 
 function csvRow(ride, start, end) {
-  if (!instant.test(ride.start_time) || !instant.test(ride.end_time)) throw new Error('read_error');
-  const from = Date.parse(ride.start_time), to = Date.parse(ride.end_time);
-  if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) throw new Error('read_error');
+  const from = rideInstant(ride.start_time), to = rideInstant(ride.end_time);
+  if (from === null || to === null || to < from) throw new Error('read_error');
   const date = dayFormat.format(to);
   if (date < start || date > end) throw new Error('read_error');
   const distance = scalar(ride.distance_m), duration = scalar(ride.duration_s);
   const elapsed = (to - from) / 1000;
-  const differs = ride.warnings?.includes('duration_time_difference') ||
-    (duration !== '' && Math.abs(duration - elapsed) > 1);
+  const differs = durationDiffers(ride, elapsed);
   // Only validated ISO times, numbers and fixed words enter the file.
   return [date, ride.start_time, ride.end_time, distance === '' ? '' : distance / 1000, duration,
     elapsed, scalar(ride.energy_wh), scalar(ride.energy_intensity_wh_per_km),

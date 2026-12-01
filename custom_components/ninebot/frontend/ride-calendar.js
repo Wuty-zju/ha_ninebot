@@ -1,19 +1,8 @@
 /** Selected archived intervals as RFC 5545 events. All formatting happens on this device. */
 import { postcardMetrics } from './ride-collection-postcard.js';
+import { durationDiffers, formatRideDuration, rideInstant } from './trip-format.js';
 
 const encoder = new TextEncoder();
-
-function instant(value) {
-  // Archive timestamps carry an offset. Calendar clients must never apply the browser timezone here.
-  const parts = typeof value === 'string' &&
-    /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.exec(value);
-  if (!parts) return null;
-  const [, year, month, day, hour, minute, second] = parts.map(Number);
-  const parsed = Date.parse(value);
-  if (!Number.isFinite(parsed) || month < 1 || month > 12 || day < 1 ||
-      day > new Date(Date.UTC(year, month, 0)).getUTCDate() || hour > 23 || minute > 59 || second > 59) return null;
-  return Math.floor(parsed / 1000);
-}
 
 function utc(seconds) {
   return new Date(seconds * 1000).toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
@@ -46,8 +35,10 @@ export async function makeRideCalendar(rides, scope, locale, labels, now = new D
       intervals.set(key, { conflicting: true });
       continue;
     }
-    const start = instant(ride.start_time), end = instant(ride.end_time);
-    if (start === null || end === null || end <= start) continue;
+    const from = rideInstant(ride.start_time), to = rideInstant(ride.end_time);
+    if (from === null || to === null) continue;
+    const start = Math.floor(from / 1000), end = Math.floor(to / 1000);
+    if (end <= start) continue;
     const previous = intervals.get(key);
     if (!previous) intervals.set(key, { ride, start, end, conflicting: false });
     else if (start !== previous.start || end !== previous.end) previous.conflicting = true;
@@ -63,8 +54,13 @@ export async function makeRideCalendar(rides, scope, locale, labels, now = new D
     const input = encoder.encode(JSON.stringify(['ninebot-calendar-v1', location.origin, key]));
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', input));
     const uid = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
-    const facts = postcardMetrics([ride], locale, labels)
-      .map(([label, value]) => label + ' ' + (value === '—' ? unknown : value)).join('\n');
+    const elapsed = end - start;
+    const split = !Number.isFinite(ride.duration_s) || durationDiffers(ride, elapsed);
+    const reported = locale === 'zh-Hans' ? '上报骑行时长' : 'Reported ride duration';
+    const between = locale === 'zh-Hans' ? '起止间隔' : 'Time between start and end';
+    const metrics = postcardMetrics([ride], locale, split ? { ...labels, duration: reported } : labels);
+    if (split) metrics.push([between, formatRideDuration(elapsed, null, locale)]);
+    const facts = metrics.map(([label, value]) => label + ' ' + (value === '—' ? unknown : value)).join('\n');
     lines.push('BEGIN:VEVENT', 'UID:' + uid + '@ninebot.invalid', 'DTSTAMP:' + stamp,
       'DTSTART:' + utc(start), 'DTEND:' + utc(end), 'SUMMARY:' + title, 'DESCRIPTION:' + textValue(facts),
       'CLASS:PRIVATE', 'TRANSP:TRANSPARENT', 'END:VEVENT');

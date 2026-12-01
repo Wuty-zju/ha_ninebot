@@ -51,3 +51,23 @@ test('CSV discards partially collected rows after revocation, revision change, d
   await assert.rejects(run(async () => page([ride(String(++count), null)], 'p' + count)), /ledger_limit/);
   assert.equal(count, 5);
 });
+
+test('calendar keeps a reliable interval and labels the separately reported ride duration', async () => {
+  const { makeRideCalendar } = await import('../../custom_components/ninebot/frontend/ride-calendar.js');
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('http://example.invalid') });
+  try {
+    const sample = { ...ride('example', 0), device_id: device };
+    const { file, count } = await makeRideCalendar([sample], 'account', 'en',
+      { distance: 'Distance', duration: 'Duration', energy: 'Energy' }, new Date('2026-11-01T12:00:00Z'));
+    const text = (await file.text()).replaceAll('\r\n ', '');
+    assert.equal(count, 1);
+    assert.match(text, /DTSTART:20260930T155800Z\r\nDTEND:20260930T162800Z/);
+    assert.match(text, /Reported ride duration 10 min/);
+    assert.match(text, /Time between start and end 30 min/);
+    assert.doesNotMatch(text, /private|synthetic/);
+  } finally {
+    if (saved) Object.defineProperty(globalThis, 'location', saved);
+    else delete globalThis.location;
+  }
+});
