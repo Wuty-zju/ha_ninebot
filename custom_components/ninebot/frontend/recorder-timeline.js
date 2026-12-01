@@ -70,7 +70,6 @@ export function recordedButton(button, timeline, copy) {
 
 export function renderRecordedRail(stage, timeline, map, locale, zone, colors, follow = false) {
   const { slider, transport, position, timelineTitle } = stage.parts;
-  stage.playback(false, false, '');
   const ready = timeline.active && timeline.state === 'ready';
   transport.hidden = !ready;
   if (!ready) {

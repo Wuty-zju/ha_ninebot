@@ -9,11 +9,11 @@ const COPY = {
   en: { rides: 'Choose a ride', details: 'Ride details', close: 'Close', noRide: 'Choose a ride',
     date: 'Date unavailable', compared: 'rides on the map', compare: 'Compare rides',
     noTiles: 'No basemap', distance: 'Distance', duration: 'Duration', energy: 'Energy',
-    filters: 'Dates and vehicles', synthetic: 'Sample rides', shortDetails: 'Details', play: 'Play', pause: 'Pause' },
+    filters: 'Dates and vehicles', synthetic: 'Sample rides', shortDetails: 'Details' },
   zh: { rides: '选择行程', details: '行程详情', close: '关闭', noRide: '选择行程', date: '日期待补',
     compared: '趟同图', compare: '比较行程', noTiles: '无底图',
     distance: '里程', duration: '时长', energy: '耗电', filters: '日期与车辆', synthetic: '示例行程',
-    shortDetails: '详情', play: '播放', pause: '暂停' },
+    shortDetails: '详情' },
 };
 
 const phrases = {
@@ -47,7 +47,7 @@ export function stageCopy(locale) {
     const [rides, details, close, date, compared, noTiles] = phrases[key];
     localized.set(localeKey, { rides, details, close, date, compared, noTiles, noRide: rides, shortDetails: details,
       compare: labels.compare, distance: labels.distance, duration: labels.duration, energy: labels.energy,
-      filters: labels.filters, play: labels.play_points, pause: labels.pause_points });
+      filters: labels.filters });
   }
   return localized.get(localeKey);
 }
@@ -57,8 +57,6 @@ const icons = {
   down: '<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>',
   details: '<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  play: '<path d="M7.5 4.8v14.4L19 12Z" fill="currentColor" stroke-linejoin="round"/>',
-  pause: '<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4" stroke-linecap="round"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/>',
   fit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
 };
@@ -118,10 +116,9 @@ const markup = `
     </div>
     <div class="stage-strip">
       <dl class="stage-readings">${metrics.map(k => `<div><dt data-label="${k}"></dt><dd data-reading="${k}">—</dd></div>`).join('')}</dl>
-      <button type="button" class="stage-action" data-part="play"><span data-play-icon>${stageIcon('play')}</span><span data-pause-icon>${stageIcon('pause')}</span><span class="stage-action-label"></span></button>
-      <button type="button" class="stage-action" data-part="summary" aria-haspopup="dialog" hidden>${stageIcon('info')}<span class="stage-action-label"></span></button>
+      <button type="button" class="stage-action" data-part="summary" aria-haspopup="dialog" disabled>${stageIcon('info')}<span class="stage-action-label"></span></button>
     </div>
-    <div class="stage-rail" data-part="transport">
+    <div class="stage-rail" data-part="transport" hidden>
       <label class="stage-sr" data-part="sliderLabel"><span data-part="timelineTitle"></span><input data-part="slider" type="range" min="0" max="0" step="1" value="0"></label>
       <span data-part="position" class="stage-position"></span>
       <div data-part="railEnd"></div>
@@ -241,15 +238,6 @@ export class RideStage {
     p.summary.disabled = !ride;
   }
 
-  playback(available, playing, label) {
-    const p = this.parts;
-    p.play.hidden = p.transport.hidden = !available;
-    p.summary.hidden = available;
-    p.play.dataset.playing = String(playing);
-    p.play.setAttribute('aria-label', label);
-    p.play.title = label;
-    p.play.lastElementChild.textContent = stageCopy(this.locale)[playing ? 'pause' : 'play'];
-  }
 }
 
 export function stageStyles(root) {

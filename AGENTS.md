@@ -10,7 +10,7 @@ The installable integration is `custom_components/ninebot/`. Pick the user-visib
 | Login or control | Account isolation, pinned dependency, authenticated loopback, password in request body, per-vehicle consent, bounded confirmation and observed state. |
 | Historical acquisition | Source month, vehicle and ride identity, verified page and durable checkpoint. Retain the highest-quality saved geometry. |
 | Assistant tools | Operation schema, source projection, original HA context, target-specific permission and final ownership check. Public help carries its version and permanent citation. |
-| Map and replay | One map, shared selection and the active sample. Compare authoritative ride scalars. Keep incomplete tracks and missing measurements visible. Honor location access and clear geometry when access is withdrawn. |
+| Map and replay | The dashboard and sidebar share a map selection and a clock backed by timestamped Recorder positions. Archived route colors use relative samples. Compare measured whole-ride values separately. Clear positions on an access or tracker change and mark gaps in the time window. |
 | Measurement semantics | `ec` is Wh and `charging_power` is W. Preserve unknown enum values, point units and coordinate system. Trip maximum, whole-ride average and a raw point sample have different meanings. |
 
 ## Make the change reviewable
