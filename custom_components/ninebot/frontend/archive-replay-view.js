@@ -4,7 +4,7 @@ import { LocalTracks, hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, RouteMap, onRouteTap } from './route-map.js';
 import { formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
 import { mountArchiveScene } from './archive-replay-scene.js';
-import { rideDate, rideReading } from './ride-stage.js';
+import { includeRideDay, rideDate, rideReading } from './ride-stage.js';
 import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
 
@@ -114,21 +114,26 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
       route.ride.start_time, route.ride.end_time, locale)}`;
   }
 
+  function closeRoutePicker() {
+    picker.close();
+    stage.parts.pick.focus({ preventScroll: true });
+  }
+
   function chooseOnMap(keys) {
     if (picker.open || archive.busy) return;
     const { routes } = selection.snapshot(archive.tracks);
     const matches = routes.filter(route => keys.includes(route.key));
     const activate = route => {
-      picker.close();
       comparingNext = false;
       changeRide(route.ride);
-      stage.parts.pick.focus({ preventScroll: true });
+      closeRoutePicker();
     };
     if (matches.length === 1) activate(matches[0]);
     else if (matches.length > 1) {
       const choices = matches.map(route => {
         const button = makeRideButton(route.ride, () => activate(route));
         setRideState(button, route, route.key === selection.primary);
+        button.autofocus = route.key === selection.primary;
         return button;
       });
       el('choices').replaceChildren(...choices);
@@ -382,14 +387,22 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
           rows.push(heading);
         }
         lastDay = day;
-        button.querySelector('.ride-time').textContent = [
+        const timeLabel = button.querySelector('.ride-time');
+        timeLabel.textContent = [
           rideDate(ride.start_time, locale, 'Asia/Shanghai', 'time'),
           rideReading('distance', { value: ride.distance_m, precision: ride.precision?.mileages ?? 0 }, locale),
         ].join(' · ');
+        includeRideDay(timeLabel, day);
         rideButtons.set(key, button);
         rows.push(readCollectionRide && collectionScope ? makeRideRow(ride, button) : button);
       }
       el('rides').replaceChildren(...rows);
+      if (!rows.length) {
+        const empty = document.createElement('p');
+        empty.className = 'note';
+        empty.textContent = copy.noRides;
+        el('rides').append(empty);
+      }
       syncCollectionRows();
     }
     collection.setScope(collectionScope);
@@ -435,8 +448,12 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
   onRouteTap(el('fit'), () => map.fit());
   el('play').addEventListener('click', togglePlayback);
   onRouteTap(el('play'), togglePlayback);
-  el('cancel').addEventListener('click', () => picker.close());
-  onRouteTap(el('cancel'), () => picker.close());
+  el('cancel').addEventListener('click', closeRoutePicker);
+  onRouteTap(el('cancel'), closeRoutePicker);
+  picker.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeRoutePicker();
+  });
   el('more-points').addEventListener('click', () => {
     if (!archive.busy && selection.primary) {
       pause();
@@ -471,5 +488,6 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     el('archive-controls').closest('details').open = true;
     stage.open('library');
   }
-  return { el, openFilters, clear, setPage, setLinkedRides, setOverlay, pause, readTrack, status, bookmark, updateQuestions };
+  return { el, openLibrary: () => stage.open('library'), openFilters, clear, setPage, setLinkedRides, setOverlay,
+    pause, readTrack, status, bookmark, updateQuestions };
 }

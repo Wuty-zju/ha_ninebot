@@ -174,7 +174,8 @@ test('editing dates does not reread on ordinary HA updates until explicitly appl
 
 
 test('recent windows and month navigation cross year/month and leap-day boundaries', async () => {
-  const { recentDates, monthDates } = await import('../../custom_components/ninebot/frontend/trip-browser.js');
+  const { recentDates, monthDates, yesterdayDates } = await import('../../custom_components/ninebot/frontend/trip-browser.js');
+  assert.deepEqual(yesterdayDates(new Date('2026-12-31T16:01:00Z')), ['2026-12-31', '2026-12-31']);
   assert.deepEqual(recentDates(7, new Date('2026-01-02T16:00:00Z')), ['2025-12-28', '2026-01-03']);
   assert.deepEqual(monthDates('2024-03-31', -1), ['2024-02-01', '2024-02-29']);
   assert.deepEqual(monthDates('2026-12-01', 1), ['2027-01-01', '2027-01-31']);

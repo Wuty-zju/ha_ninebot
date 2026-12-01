@@ -251,6 +251,24 @@ export async function checkCommuteComparison(browser, origin, output) {
         message.type === 'ninebot/history/vehicles').length > 1, beforeExport);
       assert.equal(downloads.length, 1);
     }
+    // Sep 11 in Shanghai, Sep 10 in the browser. The saved Sep 10 ride belongs to A.
+    await page.clock.setFixedTime(new Date('2026-09-10T17:00:00Z'));
+    await page.goto(url);
+    await page.getByLabel('Account', { exact: true }).selectOption('account-a');
+    await page.waitForFunction(() => fixture.subscriptions.length === 1);
+    await page.evaluate(() => fixture.baseline());
+    await slider.waitFor();
+    await openRideSheet(page, 'library');
+    const yesterday = page.getByRole('button', { name: 'Yesterday', exact: true });
+    await yesterday.click();
+    const found = page.locator('#rides').getByRole('button', { name: /Synthetic A.*September 10, 2026/ });
+    await found.waitFor();
+    assert.equal(await page.evaluate(() => fixture.subscriptions.length), 1);
+    assert.equal(await page.locator('#rides button').count(), 1);
+    const listReads = () => page.evaluate(() => fixture.requests.filter(({ message }) => message.service === 'get_recorded_trips').length);
+    const once = await listReads();
+    await yesterday.click();
+    assert.equal(await listReads(), once);
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpectedRequests, []);
   } finally {
