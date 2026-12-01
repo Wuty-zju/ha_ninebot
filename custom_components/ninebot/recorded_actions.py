@@ -121,7 +121,7 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             cursor=cursor,
             sort=sort,
             date_basis=basis,
-            check_departure_coverage=hourly,
+            check_departure_coverage=basis == "departure",
         )
     except ValueError:
         raise validation_error("recorded_range") from None
