@@ -1846,9 +1846,9 @@
       "procedure_id": null,
       "source": {
         "path": "docs/history.md",
-        "commit": "e675ffb4effedd07de474a66854cfb8fcea19937",
+        "commit": "10324e36d9210e190428a641091704146abcbe37",
         "sha256": "011e1f3ae2716a02e04a0a7613861f5c75b03d3f89d443668a2752d1483ea18d",
-        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/e675ffb4effedd07de474a66854cfb8fcea19937/docs/history.md#departure-hours"
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/10324e36d9210e190428a641091704146abcbe37/docs/history.md#departure-hours"
       },
       "translations": {
         "en": {
@@ -1875,7 +1875,7 @@
           ]
         }
       },
-      "content_sha256": "96d916710c753d56d8bb06f3e2eaec41f62f5ac1d0cc206b2d0bbbc81b847740"
+      "content_sha256": "03f37b0398c1ae01085621ddc8e35d174ae18c5c7d6951d0a44bbcf5481fb75d"
     },
     {
       "id": "weekly_summary_automation",
@@ -1889,9 +1889,9 @@
       "procedure_id": null,
       "source": {
         "path": "docs/history.md",
-        "commit": "e675ffb4effedd07de474a66854cfb8fcea19937",
+        "commit": "10324e36d9210e190428a641091704146abcbe37",
         "sha256": "011e1f3ae2716a02e04a0a7613861f5c75b03d3f89d443668a2752d1483ea18d",
-        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/e675ffb4effedd07de474a66854cfb8fcea19937/docs/history.md#weekly-ride-summary"
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/10324e36d9210e190428a641091704146abcbe37/docs/history.md#weekly-ride-summary"
       },
       "translations": {
         "en": {
@@ -1917,7 +1917,7 @@
           ]
         }
       },
-      "content_sha256": "4e21deaa1e9f5af964fbeb9731e522ca62ec191f88186617f0a4ee64c0460beb"
+      "content_sha256": "03ebc77f6f2d4c640b35d42de1716ee396c6e2a8c614ef62e7ca6dd926089d13"
     }
   ],
   "procedures": [
