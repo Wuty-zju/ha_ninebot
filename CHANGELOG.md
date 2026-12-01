@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.61
+
+- Ask Assist or MCP whether selected rides overlapped in time. Each pair reports its shared interval on the Shanghai clock, including across midnight. Rides that just touch have zero overlap, and incomplete timestamps stay unknown. The comparison uses the existing local archive and each vehicle’s current permission.
+
 ## 2.2.60
 
 - Find a vehicle’s first saved departure date across the local ride archive. The native action returns a Shanghai date and the number of years on its calendar anniversary. It performs one scoped archive query without coordinates or cloud requests.
