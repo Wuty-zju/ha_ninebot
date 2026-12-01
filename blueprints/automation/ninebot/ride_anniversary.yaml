@@ -3,7 +3,8 @@ blueprint:
   description: >-
     Celebrate the first departure saved in one vehicle’s local archive.
     Choose a separate Text helper for this vehicle to remember the last year
-    celebrated. The action receives the archive date and anniversary years.
+    celebrated. Your action receives anniversary_years on the anniversary in
+    Home Assistant’s local calendar, along with the original archive receipt.
   domain: automation
   homeassistant:
     min_version: 2026.1.0
@@ -20,7 +21,7 @@ blueprint:
         time:
     last_year:
       name: Last celebrated year
-      description: Choose an empty Text helper dedicated to this vehicle.
+      description: Choose a new Text helper with default length and pattern for this vehicle.
       selector:
         entity:
           filter:
@@ -35,6 +36,7 @@ mode: single
 max_exceeded: silent
 variables:
   year_helper: !input last_year
+  notice_date: "{{ now().date().isoformat() }}"
 triggers:
   - trigger: time
     at: !input check_time
@@ -43,16 +45,24 @@ actions:
     data:
       device_id: !input vehicle
     response_variable: receipt
+  - variables:
+      anniversary_years: >-
+        {% set first = receipt.first_departure_date %}
+        {{ (notice_date[:4] | int - first[:4] | int)
+           if receipt.status == 'found' and first is string and first[5:] == notice_date[5:] else 0 }}
   - condition: template
     value_template: >-
-      {{ receipt.status == 'found' and receipt.anniversary_years_today is integer
-         and receipt.anniversary_years_today > 0 and has_value(year_helper)
-         and (states(year_helper) == '' or
-              (states(year_helper) | regex_match('^[0-9]{4}$') and
-               states(year_helper) | int < receipt.as_of_date[:4] | int)) }}
+      {% set previous = states(year_helper) %}
+      {% set lo = state_attr(year_helper, 'min') %}
+      {% set hi = state_attr(year_helper, 'max') %}
+      {{ anniversary_years is integer and anniversary_years > 0
+         and lo is number and hi is number and lo <= 4 <= hi
+         and state_attr(year_helper, 'pattern') in [none, '', '.*']
+         and (previous in ['', 'unknown'] or
+              (previous | regex_match('^[0-9]{4}$') and previous | int < notice_date[:4] | int)) }}
   - sequence: !input celebrate
   - action: input_text.set_value
     target:
       entity_id: !input last_year
     data:
-      value: "{{ receipt.as_of_date[:4] }}"
+      value: "{{ notice_date[:4] }}"

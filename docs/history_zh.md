@@ -285,7 +285,7 @@ field_states、来源、单位、精度和 detail_context 区分缺失/null/零�
 
 自动化可以调用 `ninebot.get_first_ride_date`，读取返回的 `first_departure_date`。每逢同月同日，`anniversary_years_today` 给出已满周年数。2 月 29 日的行程仅在闰年的 2 月 29 日匹配。没有有效行程时，返回 `status: no_valid_record` 和空日期。这一日期描述本地骑行记录，购车、激活和绑定各有各自的时间。
 
-需要周年提醒时，在**设置 → 设备与服务 → 辅助元素**为这辆车创建一个空的**文本**辅助元素。导入蓝图，选好车辆和辅助元素，再选择手机通知或音箱播报。在动作中可用 `{{ receipt.anniversary_years_today }}` 填入周年数。动作执行成功后记下已提醒的年份，当年再补入更早的行程不会重复提醒。[导入首骑周年提醒蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.60%2Fblueprints%2Fautomation%2Fninebot%2Fride_anniversary.yaml)
+需要周年提醒时，在**设置 → 设备与服务 → 辅助元素**为这辆车创建一个空的**文本**辅助元素。导入蓝图，选好车辆和辅助元素，再选择手机通知或音箱播报。提醒按 HA 本地日历的月、日发送，动作中用 `{{ anniversary_years }}` 填入周年数。动作执行成功后记下已提醒的年份，当年再补入更早的行程不会重复提醒。[导入首骑周年提醒蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.60%2Fblueprints%2Fautomation%2Fninebot%2Fride_anniversary.yaml)
 
 ## 覆盖与统计
 

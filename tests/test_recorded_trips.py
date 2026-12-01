@@ -560,23 +560,56 @@ async def test_native_first_ride_date_filters_scalar_output_and_rechecks_access(
 async def test_ride_anniversary_runs_once_per_local_year(hass):
     from homeassistant.components.blueprint.schemas import BLUEPRINT_SCHEMA
     from homeassistant.helpers.template import Template
+    from homeassistant.setup import async_setup_component
     from homeassistant.util.yaml import load_yaml
 
     config = BLUEPRINT_SCHEMA(load_yaml("blueprints/automation/ninebot/ride_anniversary.yaml"))
-    predicate = Template(config["actions"][1]["value_template"], hass)
+
     helper = "input_text.ride_anniversary"
-    for previous, years, expected in (
-        ("", 3, True),
-        ("2025", 3, True),
-        ("2026", 3, False),
-        ("2027", 3, False),
-        ("unavailable", 3, False),
-        ("edited", 3, False),
-        ("", None, False),
+    assert await async_setup_component(
+        hass, "input_text", {"input_text": {"ride_anniversary": {"name": "Ride anniversary"}}}
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(helper).state == "unknown"
+    predicate = Template(config["actions"][2]["value_template"], hass)
+    years_template = Template(config["actions"][1]["variables"]["anniversary_years"], hass)
+    receipt = {
+        "status": "found",
+        "first_departure_date": "2023-11-01",
+        "as_of_date": "2026-11-02",
+        "anniversary_years_today": None,
+    }
+    local = {"receipt": receipt, "notice_date": "2026-11-01"}
+    values = {
+        **local,
+        "year_helper": helper,
+        "anniversary_years": years_template.async_render(local),
+    }
+    assert values["anniversary_years"] == 3 and predicate.async_render(values) is True
+    assert predicate.async_render({**values, "year_helper": "input_text.missing"}) is False
+    await hass.services.async_call(
+        "input_text", "set_value", {"entity_id": helper, "value": "2026"}, blocking=True
+    )
+    assert predicate.async_render(values) is False
+    attributes = dict(hass.states.get(helper).attributes)
+    for previous, expected in (
+        ("", True),
+        ("2025", True),
+        ("2027", False),
+        ("unavailable", False),
+        ("edited", False),
     ):
-        hass.states.async_set(helper, previous)
-        receipt = {"status": "found", "anniversary_years_today": years, "as_of_date": "2026-10-08"}
-        assert predicate.async_render({"receipt": receipt, "year_helper": helper}) is expected
+        hass.states.async_set(helper, previous, attributes)
+        assert predicate.async_render(values) is expected
+    hass.states.async_set(helper, "", {**attributes, "max": 3})
+    assert predicate.async_render(values) is False
+    assert years_template.async_render({**local, "notice_date": "2026-11-02"}) == 0
+    assert (
+        years_template.async_render(
+            {**local, "receipt": {"status": "no_valid_record", "first_departure_date": None}}
+        )
+        == 0
+    )
 
 
 async def test_user_permissions_before_reads_and_detail_cloud(hass, entry, app_client, device):
