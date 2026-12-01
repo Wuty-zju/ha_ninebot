@@ -462,6 +462,7 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
                 snapshot.status.locked,
                 self.lock_state(sn, "seat_lock"),
             ),
+            battery_percent=snapshot.status.battery,
         )
 
     def _due(self, sn: str, group: str, stamp: float) -> bool:

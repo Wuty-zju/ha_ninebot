@@ -1,0 +1,35 @@
+blueprint:
+  name: Ninebot charging receipt
+  description: >-
+    Run an action when Home Assistant has observed both ends of a charging session.
+    Choose the vehicle state event for one vehicle. Your action can use
+    receipt.start_percent, receipt.end_percent, receipt.change_percentage_points
+    and receipt.observed_duration_s. A missing battery reading is null.
+  domain: automation
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle_event:
+      name: Vehicle state event
+      selector:
+        entity:
+          filter:
+            - integration: ninebot
+              domain: event
+    on_receipt:
+      name: Action after charging
+      description: Choose a phone notification, announcement or another Home Assistant action.
+      selector:
+        action:
+
+mode: queued
+max: 5
+triggers:
+  - trigger: event
+    event_type: ninebot_charge_receipt
+    event_data:
+      entity_id: !input vehicle_event
+actions:
+  - variables:
+      receipt: "{{ trigger.event.data }}"
+  - sequence: !input on_receipt

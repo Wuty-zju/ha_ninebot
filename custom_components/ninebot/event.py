@@ -21,7 +21,7 @@ from .ride_presentation import ride_time_range
 from .ride_receipt import EVENT_RIDE_RECEIPT, receipt_locator, receipt_tag
 from .ride_reports import RideReportCursor
 from .runtime import NinebotConfigEntry
-from .vehicle_events import TRANSITIONS, StatusEventCursor
+from .vehicle_events import EVENT_CHARGE_RECEIPT, TRANSITIONS, StatusEventCursor
 
 # The account broker owns wire admission; command observers remain replaceable.
 PARALLEL_UPDATES = 0
@@ -258,6 +258,27 @@ class NinebotVehicleEvent(NinebotObservedEvent):
         sample = self.coordinator.status_observation(self.sn)
         changes = self._cursor.observe(sample, max_gap_s=self.coordinator.polling.max_age("status"))
         if sample is not None and changes:
+            if self._cursor.completed_charge:
+                start, end = self._cursor.completed_charge
+                before, after = start.battery_percent, end.battery_percent
+                self.hass.bus.async_fire(
+                    EVENT_CHARGE_RECEIPT,
+                    {
+                        "entity_id": self.entity_id,
+                        "started_at": start.received_at.isoformat(),
+                        "ended_at": end.received_at.isoformat(),
+                        "observed_duration_s": int(
+                            (end.received_at - start.received_at).total_seconds()
+                        ),
+                        "start_percent": before,
+                        "end_percent": after,
+                        "change_percentage_points": (
+                            round(after - before, 10)
+                            if before is not None and after is not None
+                            else None
+                        ),
+                    },
+                )
             for change in changes:
                 self._trigger_event(
                     change,

@@ -2,7 +2,7 @@
 
 [English](guide.md) · [文档入口](README.md) · [历史与地图](history_zh.md)
 
-本文说明至 **v2.2.41 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)为准。
+本文对应[当前预览版](../CHANGELOG.md)。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)为准。
 
 ## 环境要求
 
@@ -11,7 +11,7 @@
 | Home Assistant | **2026.1.0 及以上**，使用兼容的 64 位主机或容器。HA 2026.11+ 使用 Marketplace，较早的受支持版本可使用 HACS。 |
 | 车辆与账号 | 官方九号 App 中能看到车辆，且能用密码登录。 |
 | 网络 | HA 主机需能连接九号云服务。已验证中国大陆 App 服务。 |
-| 版本 | 首次使用可选 **v2.2.0 正式版**。要试用[本地行程档案面板](history_zh.md#local-archive-replay)或[同时换车、月份和指标的追问](assistant_zh.md#compound-statistics)，请明确选用 **v2.2.41 预览版**。 |
+| 版本 | 首次使用可选 **v2.2.0 正式版**。要试用[本地行程档案面板](history_zh.md#local-archive-replay)或[同时换车、月份和指标的追问](assistant_zh.md#compound-statistics)，请选择[相应预览版本](../CHANGELOG.md)。 |
 
 已安装的用户请先备份 HA 配置和私有存储。[升级前检查](migration_zh.md#升级前)
 
@@ -179,6 +179,12 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 选择自己的目标电量和提醒动作，例如给手机发 Companion 通知。选同一辆车的主电池电量与充电状态。上报电量从低于目标升至目标或更高时，HA 会再核对充电状态和电量，然后执行所选动作。[导入充电提醒蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.32%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_target.yaml)
 
 通知正文可写「当前电量 {{ current_pct | round(1) }}%」。电量越线后，如果充电状态稍后才上报，自动化最多等 30 秒，并在提醒前复核电量。自动化持续运行时，同一轮充电只提醒一次。充电状态连续 30 秒为关闭后可再次提醒。重启或从未知电量恢复时，等待下一次实际越线。提醒使用本地实体更新。
+
+### 充电结束小票
+
+开启账号的车辆事件后，可以在每次观察到一轮充电结束时，把观测时长和主电池起止电量发到手机。导入蓝图，选这辆车的**车辆状态事件**及自己的通知动作。也可以在自动化中直接订阅 `ninebot_charge_receipt`，用事件实体 ID 选车。[导入充电小票](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.51%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_receipt.yaml)
+
+例如，两次充电状态转折相隔 48 分钟，电量从 42% 到 80%，小票记录 48 分钟和 +38 个百分点。通知模板可使用 `receipt.observed_duration_s`、`receipt.start_percent`、`receipt.end_percent`、`receipt.change_percentage_points`。缺少任一端的电量时，变化量留空。轮询只能确定观察到转折的时间，实际插拔时刻可能略早。重启、换车或状态采集中断后，从下一段完整观测重新计数。
 
 ## 常见问题
 
