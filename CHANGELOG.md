@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.49
+
+- Compare two completed weeks in Home Assistant, Assist or an MCP client. A single local query reports total energy, weighted Wh/km and the change in each. Where records are partial, the answer gives the measured days for each figure.
+
 ## 2.2.48
 
 - The Home Assistant ride archive can replay one or more vehicles at the same observed time. Select a ride, choose **Recorded time**, and drag across its duration. Positions come from local Recorder history. Gaps remain visible, and scrubbing uses the observations already loaded.

@@ -18,6 +18,7 @@ from .parsing import boolean
 from .polling_policy import DAY_OBSERVATION_MAX_AGE
 from .ride_models import GeometryKind
 from .travel import opaque_id
+from .travel_statistics import energy_change
 
 METRIC_UNITS = {
     "distance_km": "km",
@@ -398,6 +399,57 @@ def weekly_activity_view(
         evidence={
             "source_kind": "local_week_activity",
             "date_assignment": "ride_end_business_date",
+            "language": language,
+        },
+    )
+
+
+def weekly_energy_view(
+    result: dict[str, Any], first: date, last: date, language: str
+) -> AssistantView | None:
+    """Project only signed-off dates, numeric measurements and source timestamps."""
+    comparison = mapping(result.get("comparison"))
+    raw_periods = mapping(comparison.get("periods"))
+    periods = {}
+    for key, offset in (("previous", timedelta(days=7)), ("selected", timedelta(0))):
+        row = mapping(raw_periods.get(key))
+        start, end = (first - offset).isoformat(), (last - offset).isoformat()
+        if row.get("start_date") != start or row.get("end_date") != end:
+            return None
+        energy_days, paired_days = row.get("energy_known_days"), row.get("paired_days")
+        if (
+            type(energy_days) is not int
+            or type(paired_days) is not int
+            or not 0 <= paired_days <= energy_days <= 7
+        ):
+            return None
+        dates = row.get("source_observations")
+        if not isinstance(dates, list) or len(dates) > 14:
+            return None
+        periods[key] = {
+            "start_date": start,
+            "end_date": end,
+            "energy_wh": numeric(row.get("energy_wh")) if energy_days == 7 else None,
+            "energy_known_days": energy_days,
+            "energy_intensity_wh_per_km": numeric(row.get("energy_intensity_wh_per_km"))
+            if paired_days == 7
+            else None,
+            "paired_days": paired_days,
+            "paired_distance_km": numeric(row.get("paired_distance_km")),
+            "paired_energy_wh": numeric(row.get("paired_energy_wh")),
+            "source_observations": [
+                value for raw in dates if (value := timestamp(raw)) is not None
+            ],
+        }
+    differences = {
+        key: energy_change(numeric(periods["previous"][key]), numeric(periods["selected"][key]))
+        for key in ("energy_wh", "energy_intensity_wh_per_km")
+    }
+    return AssistantView(
+        data={"metric": "weekly_energy_comparison", "periods": periods, "difference": differences},
+        evidence={
+            "source_kind": "local_week_energy_comparison",
+            "date_assignment": "whole_ride_end_business_date",
             "language": language,
         },
     )

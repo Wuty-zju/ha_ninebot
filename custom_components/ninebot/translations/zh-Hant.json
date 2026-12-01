@@ -1177,6 +1177,9 @@
           "name": "日或週",
           "description": "填 today、yesterday、this_week、last_week、日期（YYYY-MM-DD）或 ISO 週（YYYY-Www）。兩個日期以 / 分隔可查最多七天，起訖月份留空。"
         },
+        "compare_previous_week": {
+          "name": "與前一週比較耗電量和平均能耗"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."

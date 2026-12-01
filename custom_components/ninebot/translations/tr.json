@@ -1177,6 +1177,9 @@
           "name": "Gün veya hafta",
           "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Bugünü, bu haftayı veya geçmiş bir günü ya da haftayı seçin. İki ay alanını da boş bırakın ve buluttan yenilemeyi kapatın."
         },
+        "compare_previous_week": {
+          "name": "Enerji tüketimini önceki haftayla karşılaştır"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."

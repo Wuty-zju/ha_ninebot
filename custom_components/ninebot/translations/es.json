@@ -1177,6 +1177,9 @@
           "name": "Día o semana",
           "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Elige un día o una semana actual o anterior. Deja vacíos ambos meses y desactiva la actualización desde la nube."
         },
+        "compare_previous_week": {
+          "name": "Comparar el consumo de energía con la semana anterior"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."

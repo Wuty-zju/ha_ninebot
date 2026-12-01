@@ -3,7 +3,7 @@
 import json
 import math
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from html import escape
 from typing import Any
 
@@ -884,6 +884,67 @@ def _daily_coverage(payload: dict[str, Any]) -> str:
     return " · ".join(parts)
 
 
+def _weekly_energy(payload: dict[str, Any]) -> str:
+    data, query, evidence = (_object(payload.get(key)) for key in ("data", "query", "evidence"))
+    first, last = _date(query.get("start_date")), _date(query.get("end_date"))
+    if (
+        data.get("metric") != "weekly_energy_comparison"
+        or evidence.get("date_assignment") != "whole_ride_end_business_date"
+        or first is None
+        or last is None
+        or first.weekday() != 0
+        or (last - first).days != 6
+    ):
+        return ""
+    zh = evidence.get("language") == "zh-Hans"
+    lines = ["按行程结束日统计（上海时间）" if zh else "Rides by end date (Shanghai time)"]
+    observations: set[str] = set()
+    periods = _object(data.get("periods"))
+    for name, offset in (("previous", timedelta(days=7)), ("selected", timedelta(0))):
+        row = _object(periods.get(name))
+        if (first - offset).isoformat() != row.get("start_date") or (
+            last - offset
+        ).isoformat() != row.get("end_date"):
+            return ""
+        readings = []
+        for metric, count_key, unit in (
+            ("energy_wh", "energy_known_days", "Wh"),
+            ("energy_intensity_wh_per_km", "paired_days", "Wh/km"),
+        ):
+            count, value = row.get(count_key), numeric(row.get(metric))
+            if (
+                type(count) is not int
+                or not 0 <= count <= 7
+                or (value is not None and (value < 0 or count != 7))
+            ):
+                return ""
+            number = f"{value:g}" if value is not None else ("未知" if zh else "unknown")
+            readings.append(f"{number} {unit} ({count}/7)")
+        lines.append(f"{first - offset} – {last - offset} · " + " · ".join(readings))
+        stamps = row.get("source_observations")
+        if isinstance(stamps, list):
+            observations.update(
+                stamp for raw in stamps[:14] if (stamp := _observation(raw)) != "unrecorded"
+            )
+    changes = _object(data.get("difference"))
+    parts = []
+    for key, unit in (("energy_wh", "Wh"), ("energy_intensity_wh_per_km", "Wh/km")):
+        diff = numeric(_object(changes.get(key)).get("selected_minus_previous"))
+        parts.append(
+            f"{diff:+g} {unit}"
+            if diff is not None
+            else f"{unit} " + ("无法比较" if zh else "unavailable")
+        )
+    lines.append(
+        ("所选周比前周 " if zh else "Selected week minus previous week ") + " · ".join(parts)
+    )
+    lines.append(
+        ("本地行程档案" if zh else "Local ride archive")
+        + ((" · " + ", ".join(sorted(observations))) if observations else "")
+    )
+    return "\n".join(lines)
+
+
 def _weekly_activity(payload: dict[str, Any]) -> str:
     data, query, evidence = (_object(payload.get(key)) for key in ("data", "query", "evidence"))
     start, end = _date(query.get("start_date")), _date(query.get("end_date"))
@@ -1043,6 +1104,8 @@ def render_evidence_answer(
             text = _history_health(payload)
         elif tool == "ninebot__explain_statistics":
             match _object(payload.get("evidence")).get("source_kind"):
+                case "local_week_energy_comparison":
+                    text = _weekly_energy(payload)
                 case "local_day_coverage":
                     text = _daily_coverage(payload)
                 case "local_week_activity":

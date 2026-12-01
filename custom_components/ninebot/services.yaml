@@ -194,6 +194,10 @@ get_statistics:
       example: "yesterday"
       selector:
         text:
+    compare_previous_week:
+      default: false
+      selector:
+        boolean:
     start_month:
       example: "202605"
       selector:
