@@ -898,7 +898,7 @@ def _weekly_energy(payload: dict[str, Any]) -> str:
         return ""
     zh = evidence.get("language") == "zh-Hans"
     lines = ["按行程结束日统计（上海时间）" if zh else "Rides by end date (Shanghai time)"]
-    observations = set()
+    observations: set[str] = set()
     periods = _object(data.get("periods"))
     for name, offset in (("previous", timedelta(days=7)), ("selected", timedelta(0))):
         row = _object(periods.get(name))

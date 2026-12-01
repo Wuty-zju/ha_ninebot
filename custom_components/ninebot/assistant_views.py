@@ -417,12 +417,14 @@ def weekly_energy_view(
         if row.get("start_date") != start or row.get("end_date") != end:
             return None
         energy_days, paired_days = row.get("energy_known_days"), row.get("paired_days")
-        if any(
-            type(count) is not int or not 0 <= count <= 7 for count in (energy_days, paired_days)
+        if (
+            type(energy_days) is not int
+            or type(paired_days) is not int
+            or not 0 <= paired_days <= energy_days <= 7
         ):
             return None
         dates = row.get("source_observations")
-        if paired_days > energy_days or not isinstance(dates, list) or len(dates) > 14:
+        if not isinstance(dates, list) or len(dates) > 14:
             return None
         periods[key] = {
             "start_date": start,
@@ -440,7 +442,7 @@ def weekly_energy_view(
             ],
         }
     differences = {
-        key: energy_change(periods["previous"][key], periods["selected"][key])
+        key: energy_change(numeric(periods["previous"][key]), numeric(periods["selected"][key]))
         for key in ("energy_wh", "energy_intensity_wh_per_km")
     }
     return AssistantView(
