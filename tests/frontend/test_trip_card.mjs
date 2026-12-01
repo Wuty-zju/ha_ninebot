@@ -205,6 +205,6 @@ test('loading a new comparison keeps active cached routes and evicts an inactive
         assert.equal(cache.size, 4);
         assert.ok(cache.has(activeKey));
       } } };
-  await NinebotTripCard.prototype.readRoute.call(fake, fresh);
+  await NinebotTripCard.prototype.readPermittedRoute.call(fake, fresh, key, false, () => true);
   assert.deepEqual(removed, ['old-a']);
 });

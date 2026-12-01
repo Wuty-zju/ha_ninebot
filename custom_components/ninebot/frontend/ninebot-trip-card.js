@@ -1,6 +1,6 @@
 /** Ride selection and local sample replay on a single persistent map surface. */
 import { LABELS } from './labels.js';
-import { watchHistory } from './history-network.js';
+import { invokeHistory, watchHistory } from './history-network.js';
 import { FleetBrowser } from './fleet-browser.js';
 import { LocalTracks, trackKey } from './local-tracks.js';
 import { RouteMap } from './route-map.js';
@@ -23,7 +23,9 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
       if (keys.length === 1) this.activate(keys[0]);
       else if (keys.length) this.view.chooseRoute(keys);
     });
-    this.tracks = new LocalTracks((service, data) => this.browser.invoke(service, data), () => this.render());
+    this.locations = new Map();
+    this.tracks = new LocalTracks((service, data, current) =>
+      invokeHistory(this.browser.hass, service, data, current), () => this.render());
     this.browser = new FleetBrowser(() => this.historyChanged(), () => this.clearPrivate(), () => {
       if (!this.feedReady || this.busy) return false;
       this.stopPlayback();
@@ -33,10 +35,15 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
       return true;
     });
     this.visibility = () => {
-      if (document.hidden || this.pageHidden) {
-        this.stopPlayback();
-        this.view?.questions.clear();
-      } else this.view?.updateQuestions();
+      const hidden = document.hidden || this.pageHidden;
+      if (hidden && !this.suspended) {
+        this.suspended = true;
+        this.resumeKeys = { primary: this.selection.primary, selected: [...this.selection.selected.keys()] };
+        this.browser.disconnect();
+      } else if (!hidden && this.suspended) {
+        this.suspended = false;
+        this.browser.connect();
+      }
     };
     this.pagehide = () => { this.pageHidden = true; this.visibility(); };
     this.pageshow = () => { this.pageHidden = false; this.visibility(); };
@@ -51,6 +58,9 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
   clearRoutes() {
     this.pendingUpdates = false;
     this.resetting = true;
+    for (const scope of this.locations.values()) { scope.finish?.(null); scope.stop?.(); }
+    this.locations.clear();
+    this.routeQueue = null;
     this.view?.dismissRouteChoices();
     this.view?.questions.clear();
     this.follow = false;
@@ -66,7 +76,17 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     const { browser } = this;
     if (!browser) return;
     const first = browser.page?.rides[0];
-    if (!browser.busy && first && !this.selection.primary) this.choose(first);
+    if (!browser.busy && first && !this.selection.primary) {
+      const restore = this.resumeKeys;
+      this.resumeKeys = null;
+      const rows = restore && browser.page.rides.filter(ride =>
+        restore.selected.includes(trackKey(ride.device_id, ride)));
+      if (rows?.length) {
+        for (const ride of rows) this.selection.select(ride, true);
+        this.selection.activate(restore.primary, this.tracks.tracks);
+        for (const ride of rows) if (ride.detail_saved) void this.readRoute(ride);
+      } else this.choose(first);
+    }
     if (!browser.busy && browser.page) this.ensureWatch();
     this.render();
   }
@@ -159,6 +179,11 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   async refreshLocal() {
+    for (const [device, scope] of this.locations) {
+      if (!scope.problem || scope.problem === 'feed_retrying') continue;
+      scope.stop?.();
+      this.locations.delete(device);
+    }
     if (this.browser.awaitApply && !this.pendingUpdates && !this.awaitingBaseline) {
       await this.browser.read();
       return;
@@ -176,9 +201,13 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     this.render();
   }
 
-  setConfig(config) { this.browser.configure(config); }
+  setConfig(config) {
+    this.resumeKeys = null;
+    this.browser.configure(config);
+  }
   set hass(hass) {
     const oldLanguage = this.browser.hass?.language;
+    if (this.browser.hass?.user?.id !== hass.user?.id || this.browser.hass?.connection !== hass.connection) this.resumeKeys = null;
     this.browser.setHass(hass);
     if (this.isConnected) this.bindConnection();
     if (oldLanguage !== hass.language) this.render();
@@ -189,7 +218,8 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     window.addEventListener('pagehide', this.pagehide);
     window.addEventListener('pageshow', this.pageshow);
     this.bindConnection();
-    this.browser.connect();
+    if (document.hidden) this.visibility();
+    else this.browser.connect();
     this.render();
   }
   disconnectedCallback() {
@@ -197,6 +227,8 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     window.removeEventListener('pagehide', this.pagehide);
     window.removeEventListener('pageshow', this.pageshow);
     this.pageHidden = false;
+    this.suspended = false;
+    this.resumeKeys = null;
     this.unbindConnection();
     this.browser.disconnect();
     this.shadowRoot.replaceChildren();
@@ -255,10 +287,52 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     this.selection.remove(key);
   }
 
+  locationPermit(device) {
+    if (!this.browser.hass?.connection?.subscribeMessage || !this.browser.hass.user?.id) return null;
+    let scope = this.locations.get(device);
+    if (scope) return scope.grant ?? scope.initial;
+    scope = {};
+    scope.initial = new Promise(resolve => { scope.finish = resolve; });
+    this.locations.set(device, scope);
+    scope.stop = watchHistory(this.browser.hass, [device], event => {
+      if (this.locations.get(device) !== scope) return;
+      if (event.type === 'baseline' || event.type === 'changed') {
+        if (scope.grant) return;
+        scope.problem = null;
+        scope.grant = {};
+        if (scope.finish) scope.finish(scope.grant);
+        else for (const ride of this.selection.selected.values()) {
+          if (ride.device_id === device && ride.detail_saved) void this.readRoute(ride);
+        }
+      } else {
+        scope.grant = null;
+        scope.problem = event.type === 'denied' ? 'denied' : 'feed_' + event.type;
+        scope.finish?.(null);
+        scope.initial = null;
+        this.tracks.forgetDevice(device);
+      }
+      scope.finish = null;
+    }, { includeTrack: true });
+    return scope.grant ?? scope.initial;
+  }
+
   async readRoute(ride = this.activeRide, continuation = false) {
-    if (!ride || this.busy || !this.browser.active || ride.detail_saved === false) return;
+    if (!ride || !this.browser.active || ride.detail_saved === false) return;
     const key = trackKey(ride.device_id, ride);
     if (!this.selection.selected.has(key)) return;
+    const epoch = this.browser.epoch;
+    const grant = await this.locationPermit(ride.device_id);
+    const current = () => this.browser.current(epoch) && this.selection.selected.has(key) &&
+      Boolean(grant) && this.locations.get(ride.device_id)?.grant === grant;
+    if (!current()) return;
+    const next = (this.routeQueue ?? Promise.resolve()).then(async () => {
+      if (current()) await this.readPermittedRoute(ride, key, continuation, current);
+    });
+    this.routeQueue = next.catch(() => {});
+    await next;
+  }
+
+  async readPermittedRoute(ride, key, continuation, current) {
     const previous = this.tracks.tracks.get(key);
     if (!continuation) this.selection.seek(0, this.tracks.tracks);
     this.stopPlayback();
@@ -267,9 +341,8 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
       const inactive = [...this.tracks.tracks.keys()].find(cached => !this.selection.selected.has(cached));
       if (inactive) this.tracks.remove(inactive);
     }
-    const epoch = this.browser.epoch;
-    await this.tracks.read(ride.device_id, ride, { refresh: previous?.stale === true });
-    if (this.browser.current(epoch) && !previous && this.activeTrack?.key === key) this.routeMap.fit();
+    await this.tracks.read(ride.device_id, ride, { refresh: previous?.stale === true, current });
+    if (current() && !previous && this.activeTrack?.key === key) this.routeMap.fit();
   }
 
   stopPlayback() {

@@ -43,6 +43,8 @@ if (params.has('native')) {
 }
 window.fixtureSaved = true;
 window.fixtureFeeds = new Set();
+window.fixtureTrackFeeds = new Map();
+window.fixtureTrackDenied = new Set();
 const connectionListeners = new Map();
 const connection = {
   connected: true,
@@ -50,9 +52,16 @@ const connection = {
   removeEventListener(type, callback) { connectionListeners.get(type)?.delete(callback); },
   fire(type) { this.connected = type === 'ready'; for (const callback of connectionListeners.get(type) ?? []) callback(); },
   async subscribeMessage(callback, message) {
-    fixtureRequests.push(message); fixtureFeeds.add(callback);
-    queueMicrotask(() => callback({ schema_version: 1, type: 'baseline', vehicles: message.device_ids.map(device_id => ({ device_id, selection_version: 'a'.repeat(32) + ':1' })) }));
-    return () => { fixtureFeeds.delete(callback); };
+    fixtureRequests.push(message);
+    const device = message.include_track && message.device_ids[0];
+    if (device) fixtureTrackFeeds.set(device, callback);
+    else fixtureFeeds.add(callback);
+    queueMicrotask(() => callback(device && fixtureTrackDenied.has(device) ?
+      { type: 'closed', reason: 'denied' } : { schema_version: 1, type: 'baseline', vehicles: message.device_ids.map(device_id => ({ device_id, selection_version: 'a'.repeat(32) + ':1' })) }));
+    return () => {
+      if (device && fixtureTrackFeeds.get(device) === callback) fixtureTrackFeeds.delete(device);
+      else fixtureFeeds.delete(callback);
+    };
   },
 };
 window.fixtureConnectionListeners = connectionListeners;
