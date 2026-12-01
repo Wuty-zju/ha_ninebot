@@ -1177,6 +1177,9 @@
           "name": "Dag of week",
           "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Kies de huidige of een eerdere dag of week. Laat beide maandvelden leeg en schakel vernieuwen vanuit de cloud uit."
         },
+        "include_ride_records": {
+          "name": "Langste ritafstand en ritduur opnemen"
+        },
         "compare_previous_week": {
           "name": "Energieverbruik vergelijken met de voorgaande week"
         },

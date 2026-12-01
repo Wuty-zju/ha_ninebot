@@ -1177,6 +1177,9 @@
           "name": "日または週",
           "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). 現在または過去の日・週を選んでください。開始月と終了月は空欄にし、クラウド更新はオフにしてください。"
         },
+        "include_ride_records": {
+          "name": "1回の走行の最長距離と最長時間を含める"
+        },
         "compare_previous_week": {
           "name": "前の週と消費電力量を比較"
         },
