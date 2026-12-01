@@ -66,6 +66,7 @@ export class TripCardView {
     const shell = element('ha-card');
     card.shadowRoot.append(shell);
     this.stage = new RideStage(shell, this.language);
+    this.stage.onSpeedChange = () => this.renderMap(card.labels());
     stageStyles(card.shadowRoot);
     const p = this.stage.parts;
     const title = element('h2', 'stage-custom-title');
@@ -508,8 +509,9 @@ export class TripCardView {
     const rendered = visible ? mapped : [];
     const slots = rendered.map(route => route.slot);
     const notesText = ui.quality.textContent;
+    const speedTrack = this.stage.speedLayer(visible ? track : null, labels);
     void card.routeMap.update(rendered.map(route => route.track), card.browser.hass, labels, slots,
-      rendered.map(route => this.routeTitle(route.key))).then(() => {
+      rendered.map(route => this.routeTitle(route.key)), speedTrack).then(() => {
       this.stage.parts.basemap.hidden = !card.routeMap.renderer?.container || !card.selection.primary;
       this.updatePlayback();
       if (visible && card.routeMap.renderer?.simplified && ui.quality.textContent === notesText && !track?.capped) {

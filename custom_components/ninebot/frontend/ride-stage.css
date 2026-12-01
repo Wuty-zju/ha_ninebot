@@ -40,6 +40,13 @@
 .stage-map .stage-message { position: absolute; inset: 0; margin: 0; padding: 20px; display: grid; place-items: center; text-align: center; font-size: .95rem; color: var(--ride-muted); }
 .stage-map-tools { position: absolute; z-index: 2; inset-block-start: 12px; inset-inline-end: 12px; display: flex; gap: 4px; }
 .stage-map-tools button { background: var(--ride-paper); border: 1px solid var(--ride-line); }
+.stage-speed { position: absolute; inset-block-end: 21px; inset-inline-start: 50%; transform: translateX(-50%);
+  z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 92%;
+  padding: 0 11px; background: var(--ride-paper); border: 1px solid var(--ride-line); border-radius: 22px;
+  font-size: .76rem !important; line-height: 1.2; }
+.stage-speed:dir(rtl) { transform: translateX(50%); }
+.stage-speed > :first-child { width: 27px; height: 5px; border-radius: 3px; flex: none; }
+.stage-speed[aria-pressed=false] > :first-child { filter: grayscale(1); opacity: .55; }
 .stage-map-note { position: absolute; inset-block-start: 13px; inset-inline-start: 54px; pointer-events: none; z-index: 1; padding: 3px 7px; border-radius: 4px; color: var(--ride-muted); background: var(--ride-paper); font-size: .68rem; }
 .stage-strip { display: flex; gap: 10px; align-items: center; padding: 14px 16px; }
 .stage-readings { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }

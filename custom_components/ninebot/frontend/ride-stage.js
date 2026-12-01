@@ -2,7 +2,8 @@
 import { formatRideDuration } from './trip-format.js';
 import { LABELS } from './labels.js';
 import { digits } from './trip-browser.js';
-import { onRouteTap } from './route-map.js';
+import { onRouteTap, SPEED_COLORS } from './route-map.js';
+import { relativeSpeedPaths } from './local-tracks.js';
 
 const COPY = {
   en: { rides: 'Choose a ride', details: 'Ride details', close: 'Close', noRide: 'Choose a ride',
@@ -112,6 +113,9 @@ const markup = `
       <div class="stage-message" data-part="placeholder"></div>
       <div class="stage-map-tools" data-part="tools"></div>
       <span class="stage-map-note" data-part="basemap" hidden></span>
+      <button type="button" class="stage-speed" data-part="speed" aria-pressed="true" hidden>
+        <span aria-hidden="true"></span><span></span>
+      </button>
     </div>
     <div class="stage-strip">
       <dl class="stage-readings">${metrics.map(k => `<div><dt data-label="${k}"></dt><dd data-reading="${k}">—</dd></div>`).join('')}</dl>
@@ -140,6 +144,14 @@ export class RideStage {
     this.parts = Object.fromEntries([...this.element.querySelectorAll('[data-part]')].map(n => [n.dataset.part, n]));
     this.readings = Object.fromEntries([...this.element.querySelectorAll('[data-reading]')].map(n => [n.dataset.reading, n]));
     const { pick, info, summary, close, sheet } = this.parts;
+    this.speedEnabled = true;
+    const speed = this.parts.speed;
+    speed.firstElementChild.style.backgroundImage = `linear-gradient(to right, ${SPEED_COLORS.join(', ')})`;
+    speed.addEventListener('click', () => {
+      this.speedEnabled = !this.speedEnabled;
+      speed.setAttribute('aria-pressed', String(this.speedEnabled));
+      this.onSpeedChange?.();
+    });
     pick.addEventListener('click', () => this.open('library', pick));
     info.addEventListener('click', () => this.open('details', info));
     summary.addEventListener('click', () => this.open('details', summary));
@@ -171,6 +183,13 @@ export class RideStage {
     }
     this.parts.summary.lastElementChild.textContent = copy.shortDetails;
     this.parts.basemap.textContent = copy.noTiles;
+  }
+
+  speedLayer(track, labels) {
+    const control = this.parts.speed;
+    control.hidden = !relativeSpeedPaths(track).length;
+    control.lastElementChild.textContent = labels.relative_speed;
+    return control.hidden || !this.speedEnabled ? null : track;
   }
 
   open(page, trigger = this.parts.pick) {
