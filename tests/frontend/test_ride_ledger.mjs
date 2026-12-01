@@ -71,3 +71,37 @@ test('calendar keeps a reliable interval and labels the separately reported ride
     else delete globalThis.location;
   }
 });
+
+
+test('a catalog notification before the last CSV page arrives retires only that export', async () => {
+  const { NinebotTripCard } = await import('../../custom_components/ninebot/frontend/ninebot-trip-card.js');
+  const { TripCardView } = await import('../../custom_components/ninebot/frontend/trip-card-view.js');
+  const { FleetBrowser } = await import('../../custom_components/ninebot/frontend/fleet-browser.js');
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let finish, download = 0;
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+    hidden: false, body: { append() {} },
+    createElement: () => ({ click() { download++; }, remove() {} }),
+  } });
+  try {
+    const browser = { start, end, epoch: 3, current: epoch => epoch === browser.epoch,
+      hass: { user: { id: 'tester' }, connection: {}, connected: true },
+      selected: new Set([0]), resolved: new Map([[0, device]]), streams: [{device, revision: version}],
+      page: {}, pages: new Map(), busy: false, forgetPages: FleetBrowser.prototype.forgetPages,
+      invoke: () => new Promise(resolve => { finish = resolve; }) };
+    const card = { browser, labels: () => ({}), render() {}, tracks: { tracks: new Map() } };
+    const view = Object.create(TripCardView.prototype);
+    view.card = card; card.view = view;
+    const delivery = view.exportLedger(device);
+    NinebotTripCard.prototype.historyUpdate.call(card, { type: 'changed',
+      vehicles: [{ device_id: device, selection_version: version + '1' }] });
+    assert.equal(browser.epoch, 3);
+    assert.equal(view.ledger.current(), false);
+    finish(page([ride('retired', 0)]));
+    await delivery;
+    assert.equal(download, 0);
+  } finally {
+    if (old) Object.defineProperty(globalThis, 'document', old);
+    else delete globalThis.document;
+  }
+});

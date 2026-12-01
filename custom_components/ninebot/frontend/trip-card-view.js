@@ -265,15 +265,28 @@ export class TripCardView {
     ui.toolbar.replaceChildren(fragment, dates, quick, refresh, ledger, note);
   }
 
+  updateLedgerScope(event) {
+    const state = this.ledger;
+    if (!state?.pending) return;
+    const row = event.vehicles?.find(item => item.device_id === state.device);
+    const changed = event.type === 'changed' && (row || !event.vehicles?.length);
+    const replaced = event.type === 'baseline' && (!row || row.selection_version !== state.revision);
+    if (changed || replaced || ['denied', 'unavailable', 'retrying'].includes(event.type)) {
+      state.retired = true;
+    }
+  }
+
   async exportLedger(device) {
     const browser = this.card.browser, { start, end, epoch, hass } = browser;
     const index = [...browser.selected][0], actor = hass?.user?.id, connection = hass?.connection;
-    const current = () => browser.current(epoch) && !document.hidden && !this.card.suspended &&
+    const state = { device, revision: browser.streams.find(row => row.device === device)?.revision,
+      pending: true, retired: false, message: '' };
+    const current = () => !state.retired && browser.current(epoch) && !document.hidden && !this.card.suspended &&
       browser.hass?.connected !== false && !!actor && browser.hass?.user?.id === actor &&
       browser.hass?.connection === connection && browser.start === start && browser.end === end &&
       browser.selected.size === 1 && browser.selected.has(index) && browser.resolved.get(index) === device;
     if (!current() || !device || (this.ledger?.pending && this.ledger.current())) return;
-    const state = { current, pending: true, message: '' };
+    state.current = current;
     this.ledger = state;
     this.card.render();
     try {
