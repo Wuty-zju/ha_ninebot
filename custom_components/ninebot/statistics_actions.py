@@ -112,7 +112,7 @@ def _daily_row(summary: DaySummary, today: date) -> dict[str, Any]:
     }
 
 
-def riding_days(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def riding_days(rows: list[dict[str, Any]], as_of: datetime) -> dict[str, Any]:
     """Bounds on consecutive days with an ended ride, within the requested month."""
     active = idle = unknown = pending = mileage_only = 0
     confirmed_run = possible_run = longest = possible = 0
@@ -137,6 +137,13 @@ def riding_days(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if confirmed_run > longest:
             longest = confirmed_run
             first, last = rows[index + 1 - longest]["date"], row["date"]
+    observations = (
+        timestamp(stamp)
+        for row in rows
+        for stamp in (row["received_at"], row["adjacent_received_at"])
+        if stamp
+    )
+    observed = max((at for at in observations if at <= as_of), default=None)
     return {
         "basis": "whole_ride_end_business_date",
         "start_date": rows[0]["date"],
@@ -150,16 +157,7 @@ def riding_days(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "longest_possible_days": possible,
         "confirmed_start": first,
         "confirmed_end": last,
-        "observed_at": max(
-            (
-                stamp
-                for row in rows
-                for stamp in (row["received_at"], row["adjacent_received_at"])
-                if stamp
-            ),
-            key=timestamp,
-            default=None,
-        ),
+        "observed_at": observed.isoformat() if observed else None,
     }
 
 
@@ -396,7 +394,7 @@ def statistics_response(
             "missing_months": [row["month"] for row in month_rows if row["received_at"] is None],
         },
         "months": month_rows,
-        **({"riding_days": riding_days(day_rows)} if len(months) == 1 and day_rows else {}),
+        **({"riding_days": riding_days(day_rows, now)} if len(months) == 1 and day_rows else {}),
         **(
             {
                 "ride_records": month_ride_records(

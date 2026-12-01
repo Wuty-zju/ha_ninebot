@@ -489,6 +489,8 @@ def test_riding_streak_counts_confirmed_end_dates_through_gaps(hass):
         rows[index].update(
             ride_window_complete=True, ride_count=count, observed_ended_ride=count > 0
         )
-    split = riding_days(rows)
+    rows[0]["adjacent_received_at"] = (NOW + timedelta(days=1)).isoformat()
+    split = riding_days(rows, NOW)
+    assert split["observed_at"] == NOW.isoformat()
     assert (split["active_days"], split["idle_days"], split["pending_days"]) == (3, 2, 1)
     assert (split["longest_confirmed_days"], split["longest_possible_days"]) == (2, 3)
