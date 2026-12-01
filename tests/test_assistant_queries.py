@@ -401,6 +401,8 @@ async def test_riding_days_use_one_authorized_local_read_and_bound_the_answer(ha
         [{"tool": "ninebot__explain_statistics", "error": False, "result": result}]
     )
     assert "按上海行程结束日" in answer["text"] and "本地行程档案" in answer["text"]
+    english = _riding_days({**result, "evidence": {**result["evidence"], "language": "en"}})
+    assert "Local ride archive" in english
     for key, value in (
         ("longest_possible_days", 32),
         ("confirmed_end", "2030-01-01"),
