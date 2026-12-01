@@ -24,7 +24,7 @@ export function mountArchiveScene(root, locale, synthetic) {
   p.library.innerHTML = `<details class="archive-filter"><summary>${copy.filters}</summary><div id="archive-controls"></div></details>
     <div class="archive-compare"><button id="compare" type="button" aria-pressed="false"></button>
       <button id="keep-ride" type="button" hidden></button></div>
-    ${collectionMarkup}<div id="rides" class="rides"></div>
+    ${collectionMarkup}<div id="rides" class="rides" role="group" aria-label="${copy.rides}" tabindex="-1"></div>
     <nav id="pages" hidden><button id="previous" type="button"></button><span id="page"></span><button id="next" type="button"></button></nav>
     `;
   p.details.innerHTML = `<section id="statistics">

@@ -170,6 +170,10 @@ export class NinebotArchivePanel extends HTMLElement {
       getQuestionsHass: () => this._online && !this._suspended ? this._hass : null,
       readCollectionRide: ref => this._collectionRide(ref),
       confirmCollectionExport: refs => this._confirmExport(refs),
+      chooseComparisonDates: () => {
+        this._view.openFilters();
+        this._view.el('start-date').focus();
+      },
       onTrackError: error => this._linked ? this._linked.fail() : void this._discover(
         ['unauthorized', 'query_coordinates', 'query_device'].includes(error) ? 'withdrawn' : 'unavailable', false),
     });
@@ -230,10 +234,14 @@ export class NinebotArchivePanel extends HTMLElement {
         this._view.status(this._text.invalid);
         return;
       }
-      this._dates = dates;
       const browser = this._scope?.browser;
+      if (browser?.busy) return;
+      this._dates = dates;
       if (browser && browser.start === dates[0] && browser.end === dates[1] && !browser.error) return;
-      this._open(el('vehicle').value);
+      if (this._scope?.version && browser.active && this._view.isComparing()) {
+        el('rides').focus({ preventScroll: true });
+        void browser.readRange(...dates);
+      } else this._open(el('vehicle').value);
     });
   }
 
@@ -418,7 +426,7 @@ export class NinebotArchivePanel extends HTMLElement {
       savedScope?.browser.disconnect();
       scope.browser = new FleetBrowser(() => this._browseChanged(scope), () => {
         if (this._scope === scope) this._view.clear();
-      });
+      }, () => this._scope === scope && scope.version && this._view.isComparing());
     }
     scope.version = null;
     this._scope = scope;
@@ -470,6 +478,7 @@ export class NinebotArchivePanel extends HTMLElement {
     if (this._scope !== scope || !scope.version) return;
     const { browser } = scope, page = browser.page;
     this._view.el('yesterday').disabled = browser.busy;
+    this._view.el('apply').disabled = browser.busy;
     if (browser.error === 'denied') {
       void this._discover('withdrawn', false);
       return;
@@ -479,7 +488,11 @@ export class NinebotArchivePanel extends HTMLElement {
       this._view.status(browser.error === 'cursor_error' ? this._text.cursorExpired : REPLAY_COPY[this._locale].loadFailed);
       return;
     }
-    if (!page) return;
+    const collectionScope = JSON.stringify([this._user, this._account]);
+    if (!page) {
+      if (browser.busy && this._view.isComparing()) this._view.setPage([], { busy: true, collectionScope });
+      return;
+    }
     if (!this._listMatches(scope)) {
       this._view.clear();
       this._view.status(this._text.stale);
@@ -491,7 +504,7 @@ export class NinebotArchivePanel extends HTMLElement {
       number: browser.pageNumber, previous: browser.pages.has(browser.pageNumber - 1),
       next: Boolean(page.next_cursor || browser.pages.has(browser.pageNumber + 1)),
       busy: browser.busy, note: partial ? this._text.coverage : '', restore,
-      collectionScope: JSON.stringify([this._user, this._account]),
+      collectionScope,
     });
   }
 

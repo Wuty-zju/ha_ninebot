@@ -269,6 +269,47 @@ export async function checkCommuteComparison(browser, origin, output) {
     const once = await listReads();
     await yesterday.click();
     assert.equal(await listReads(), once);
+    await found.click();
+    await slider.focus();
+    await slider.press('ArrowRight');
+    await slider.press('ArrowRight');
+    const position = await slider.inputValue(), firstMap = await map.elementHandle();
+    assert.equal(position, '2');
+    const firstDetails = await detailRefs();
+    await openRideSheet(page, 'library');
+    await page.getByRole('button', { name: 'Compare another ride' }).click();
+    assert.ok(await page.locator('#start-date').evaluate(node => node.matches(':focus')));
+    await page.locator('#start-date').fill('2026-09-09');
+    await page.locator('#end-date').fill('2026-09-09'); // The first ride is outside the new window.
+    await page.locator('#apply').click();
+    const other = page.locator('#rides').getByRole('button', { name: /Synthetic A.*September 9, 2026/ });
+    await other.waitFor();
+    assert.ok(await other.evaluate(node => node.matches(':focus')));
+    assert.deepEqual(await detailRefs(), firstDetails);
+    assert.equal(await slider.inputValue(), position);
+    assert.equal(await page.evaluate(() => fixture.subscriptions.length), 1);
+    await other.click();
+    await openRideSheet(page, 'details');
+    const totals = await page.locator('#metrics td.selected').allTextContents();
+    assert.match(totals[0], /1\.7 km/);
+    assert.match(totals[2], /1\/2/);
+    assert.ok(await map.evaluate((node, initial) => node === initial, firstMap));
+
+    await openRideSheet(page, 'library');
+    await page.getByRole('button', { name: 'Compare another ride' }).click();
+    await page.locator('#start-date').fill('2026-09-08');
+    await page.evaluate(() => fixture.hold('synthetic-a', 'get_recorded_trips'));
+    await page.locator('#apply').click();
+    await page.waitForFunction(() => fixture.panel.shadowRoot.querySelector('#rides').getAttribute('aria-busy') === 'true');
+    assert.equal(await page.locator('#rides button').count(), 0);
+    await page.evaluate(() => {
+      fixture.lost.add('synthetic-a');
+      fixture.close('denied');
+      fixture.release('synthetic-a', 'get_recorded_trips');
+    });
+    await map.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('#rides button').count(), 0);
+    assert.equal(await page.locator('#sample').textContent(), '');
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpectedRequests, []);
   } finally {
