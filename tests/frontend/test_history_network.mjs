@@ -1,8 +1,32 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { invokeHistory, watchHistory } from '../../custom_components/ninebot/frontend/history-network.js';
+import { readRecordedPositions } from '../../custom_components/ninebot/frontend/recorder-timeline.js';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const data = { device_id: 'a', ride_id: 'ride', local_only: true, point_offset: 0 };
+
+test('map and dashboard share a Recorder read and recheck each caller before delivery', async () => {
+  const sent = [], release = Promise.withResolvers();
+  const hass = { user: { id: 'reader' }, connection: {}, callWS: async ({ start_time }) => {
+    sent.push(start_time);
+    if (start_time === 'first') await release.promise;
+    return { window: start_time };
+  } };
+  const data = { start_time: 'first', end_time: 'end', device_ids: ['b', 'a'] };
+  let allowed = true;
+  const first = readRecordedPositions(hass, data, () => allowed);
+  const shared = readRecordedPositions(hass, { ...data, device_ids: ['a', 'b'] }, () => true);
+  const next = readRecordedPositions(hass, { ...data, start_time: 'second' }, () => true);
+  const dropped = readRecordedPositions(hass, { ...data, start_time: 'dropped' }, () => allowed);
+  const rejected = Promise.all([assert.rejects(first, /unauthorized/), assert.rejects(dropped, /unauthorized/)]);
+  await tick();
+  assert.deepEqual(sent, ['first']);
+  allowed = false;
+  release.resolve();
+  assert.deepEqual(await Promise.all([shared, next]), [{ window: 'first' }, { window: 'second' }]);
+  await rejected;
+  assert.deepEqual(sent, ['first', 'second']);
+});
 
 test('only pure local identical in-flight details share one request and never cache resolved GPS', async () => {
   let calls = 0, resolve;
