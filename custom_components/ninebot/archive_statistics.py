@@ -130,6 +130,10 @@ class ArchiveStatisticsView:
 
     blocked_metrics: dict[tuple[str, str], tuple[str, ...]] = field(default_factory=dict)
     completeness_bases: dict[tuple[str, str], str] = field(default_factory=dict)
+    verified_memberships: frozenset[tuple[str, str]] = frozenset()
+
+    def has_verified_pages(self, sn: str, month: str) -> bool:
+        return (vehicle_key(sn), month) in self.verified_memberships
 
     def month(self, sn: str, month: str) -> StoredMonth | None:
         return self.records.get((vehicle_key(sn), month))
@@ -146,6 +150,7 @@ class ArchiveStatisticsView:
     @classmethod
     def from_months(cls, sn: str, months: tuple[ArchiveMonth, ...]) -> "ArchiveStatisticsView":
         records, selections, blocked_metrics, bases = {}, {}, {}, {}
+        verified = set()
         for archived in months:
             travel = archived.travel
             summary = travel.summary
@@ -181,10 +186,9 @@ class ArchiveStatisticsView:
                 complete, blocked = reconciled_metrics(archived, rows)
                 if complete:
                     basis = "local_reconciled"
-                # The page proof covers every indexed ID in this same read. Retired extras
-                # in membership must not enter a record claimed for the whole month.
-                if archived.verified_page_rides == len(rows) == len({row.ride_id for row in rows}):
-                    complete, basis = True, "verified_pages"
+            # A complete inventory can prove individual records independently of daily totals.
+            if archived.verified_page_rides == len(rows) == len({row.ride_id for row in rows}):
+                verified.add(key)
             selections[key] = rows, complete
             blocked_metrics[key] = blocked
             bases[key] = basis
@@ -193,4 +197,5 @@ class ArchiveStatisticsView:
             selections=selections,
             blocked_metrics=blocked_metrics,
             completeness_bases=bases,
+            verified_memberships=frozenset(verified),
         )

@@ -14,7 +14,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
-from .archive_statistics import StatisticsReader
+from .archive_statistics import ArchiveStatisticsView, StatisticsReader
 from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
 from .exceptions import NinebotError
@@ -221,17 +221,16 @@ def month_ride_records(
     rows, complete = store.month_rides(sn, month) if valid else ((), False)
     unique = {row.ride_id: row for row in rows}
     basis = store.month_completeness_basis(sn, month) if valid else "missing_month"
+    if valid and isinstance(store, ArchiveStatisticsView) and store.has_verified_pages(sn, month):
+        basis = "verified_pages"
     reported = record.ride_count if valid and record else None
-    exact = (
-        complete
-        and len(rows) == len(unique) == reported
-        and (
-            basis == "verified_pages"
-            or (
-                basis == "upstream_complete"
-                and record is not None
-                and set(record.returned_ids) == unique.keys()
-            )
+    exact = len(rows) == len(unique) == reported and (
+        basis == "verified_pages"
+        or (
+            complete
+            and basis == "upstream_complete"
+            and record is not None
+            and set(record.returned_ids) == unique.keys()
         )
     )
     metrics: dict[str, Any] = {}
@@ -248,12 +247,7 @@ def month_ride_records(
                 known.append(value)
         maximum = max(known) if known else None
         value = maximum / 1000 if maximum is not None and unit == "km" else maximum
-        certified = (
-            observed_after_end
-            and exact
-            and store.month_metric_complete(sn, month, field)
-            and len(known) == len(unique)
-        )
+        certified = observed_after_end and exact and len(known) == len(unique)
         metrics["distance_km" if unit == "km" else "duration_s"] = {
             "observed_max": value,
             "observed_ties": known.count(maximum) if maximum is not None else 0,
