@@ -86,6 +86,27 @@ class ScopeTests(unittest.TestCase):
             self.plan("custom_components/ninebot/async_utils.py")["tests"],
         )
 
+    def test_charge_inputs_keep_their_runtime_consumers(self):
+        plan = self.plan("custom_components/ninebot/battery.py")
+        self.assertNotIn("unmapped-runtime", plan["reasons"])
+        self.assertTrue(
+            {
+                "tests/test_battery.py",
+                "tests/test_setup_entities.py",
+                "tests/test_debug_and_model_options.py",
+                "tests/test_assistant_queries.py",
+                "tests/test_services.py",
+                "tests/test_vehicle_events.py",
+            }
+            <= set(plan["tests"])
+        )
+        blueprint = self.plan("blueprints/automation/ninebot/departure_charge.yaml")
+        self.assertIn("tests/test_vehicle_events.py", blueprint["tests"])
+        self.assertIn("services", self.plan("custom_components/ninebot/services.yaml")["reasons"])
+        self.assertIn(
+            "unmapped-runtime", self.plan("custom_components/ninebot/new_backend.py")["reasons"]
+        )
+
     def test_documentation_does_not_request_a_runtime_environment(self):
         plan = self.plan("README.md", "docs/guide.md")
         self.assertEqual(plan["tests"], [])
