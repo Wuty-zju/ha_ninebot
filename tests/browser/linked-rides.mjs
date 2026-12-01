@@ -57,7 +57,7 @@ export async function checkLinkedRides(browser, origin) {
     assert.equal(await page.locator('td.selected').first().innerText(), '3.6 km');
     assert.match(await page.locator('td.selected').nth(2).innerText(), /1\s*\/\s*2/);
     assert.equal(await map.evaluate(map => map.paths.filter(path => path.points.length === 1).length), 2);
-    assert.equal(await map.evaluate(map => map.editableLocations.filter(x => x.id.startsWith('route-')).length === 2), false);
+    assert.equal(await map.evaluate(map => map.editableLocations.some(x => x.id.startsWith('ninebot-peer-'))), false);
     await page.goto(origin + '/archive-test?native&receipt=r1.' + 'a'.repeat(32) + '.' + 'b'.repeat(40));
     await baseline();
     await map.waitFor({ state: 'attached' });
