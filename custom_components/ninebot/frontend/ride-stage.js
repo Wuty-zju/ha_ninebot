@@ -2,6 +2,7 @@
 import { formatRideDuration } from './trip-format.js';
 import { LABELS } from './labels.js';
 import { digits } from './trip-browser.js';
+import { onRouteTap } from './route-map.js';
 
 const COPY = {
   en: { rides: 'Choose a ride', details: 'Ride details', close: 'Close', noRide: 'Choose a ride',
@@ -142,7 +143,9 @@ export class RideStage {
     pick.addEventListener('click', () => this.open('library', pick));
     info.addEventListener('click', () => this.open('details', info));
     summary.addEventListener('click', () => this.open('details', summary));
-    close.addEventListener('click', () => this.close());
+    const dismiss = () => this.close();
+    close.addEventListener('click', dismiss);
+    onRouteTap(close, dismiss);
     sheet.addEventListener('close', () => this.finishClose());
     sheet.addEventListener('cancel', event => {
       event.preventDefault();

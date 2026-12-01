@@ -33,7 +33,7 @@ async function waitFor(expression) {
     await delay(150);
   }
   const snapshot = await js('const c=window.fixtureCard;return {ride:c?.activeRide?.vehicle_label,'
-    + 'busy:c?.busy,events:window.userEvents,picker:c?.view?.ui.picker.open}');
+    + 'busy:c?.busy,events:window.userEvents,picker:c?.view?.ui.picker.open,sliderEvents:window.replayInputs}');
   throw new Error('Timed out: ' + expression + ' ' + JSON.stringify(snapshot));
 }
 const dom = 'fixtureCard.shadowRoot';
@@ -118,22 +118,28 @@ try {
   assert.match(label, /1 · Synthetic A/);
   const announcement = await js('return ' + ui + 'activeRoute.textContent');
   assert.match(announcement, /Current ride · 1 · Synthetic A/);
+  const range = await js('const s=' + ui + 'slider; window.replayInputs=[];'
+    + 'for (const name of ["pointerdown","pointerup","pointercancel","input","change"]) '
+    + 's.addEventListener(name,e=>replayInputs.push([e.type,e.isTrusted,e.pointerType,!!fixtureCard.playback]),true);'
+    + 'return s');
+  const move = (x, duration) => ({ type: 'pointerMove', x: Math.round(x), y: 0, duration, origin: range });
+  const gesture = async actions => {
+    await request('POST', '/actions', { actions: [{ type: 'pointer', id: 'reader',
+      parameters: { pointerType: platform === 'iOS' ? 'touch' : 'mouse' }, actions }] });
+    await request('DELETE', '/actions');
+  };
   await click(ui + 'play');
   await waitFor('fixtureCard.index > 0 && fixtureCard.playback');
-  await js(ui + 'slider.scrollIntoView({block:"center",behavior:"instant"})');
-  // WebDriver uses a single pointer on both platforms. Mobile Safari delivers a finger gesture.
-  const box = await js('const s = ' + ui + 'slider, r=s.getBoundingClientRect(); window.replayInputs=[];' +
-    'for (const name of ["pointerdown","pointerup","pointercancel","input","change"]) ' +
-    's.addEventListener(name, e => replayInputs.push([e.type, e.isTrusted, e.pointerType]));' +
-    'return [r.left, r.top, r.width, r.height, s.valueAsNumber/Number(s.max)]');
-  const [left, top, width, height, fraction] = box;
-  const move = (fraction, duration) => ({ type: 'pointerMove', duration,
-    x: Math.round(left + width * fraction), y: Math.round(top + height / 2), origin: 'viewport' });
-  await request('POST', '/actions', { actions: [{ type: 'pointer', id: 'reader',
-    parameters: { pointerType: platform === 'iOS' ? 'touch' : 'mouse' },
-    actions: [move((10 + (width - 20) * fraction) / width, 0),
-      { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 220 },
-      move(.7, 300), { type: 'pointerUp', button: 0 }] }] });
+  await gesture([move(0, 0), { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }]);
+  await waitFor('!fixtureCard.playback && replayInputs.some(([name,trusted,,playing])=>name==="pointerdown"&&trusted&&playing)');
+  // Measure a stationary thumb. While playing it advances every 100 ms between WebDriver calls.
+  const [width, start, max] = await js('const s=' + ui + 'slider; replayInputs.length=0;'
+    + 'return [s.getBoundingClientRect().width,s.valueAsNumber,Number(s.max)]');
+  const target = start / max > .55 ? .35 : .75;
+  const offset = fraction => (fraction - .5) * (width - 20);
+  await gesture([move(offset(start / max), 0), { type: 'pointerDown', button: 0 },
+    { type: 'pause', duration: 220 }, move(offset(target), 300), { type: 'pointerUp', button: 0 }]);
+  await waitFor('replayInputs.some(([name,trusted])=>name==="input"&&trusted) && fixtureCard.index !== ' + start);
   const state = await js('const c=fixtureCard,u=c.view.ui,i=c.index,p=c.activeTrack.points[i],'
     + 'xy=c.routeMap.renderer.focus.getLatLng();return {index:i,count:c.activeTrack.points.length,'
     + 'sequence:p.sequence,cursor:[xy.lat,xy.lng],point:[p.latitude,p.longitude],position:u.position.textContent,'
@@ -141,6 +147,7 @@ try {
     + 'stableMap:initialMap===c.routeMap.renderer.map,announcement:u.activeRoute.textContent,inputs:replayInputs}');
   assert.ok(state.inputs.some(([name, trusted]) => name === 'input' && trusted), JSON.stringify(state));
   assert.ok(state.index > 16 && state.index < state.count - 1, JSON.stringify(state));
+  assert.equal(Math.sign(state.index - start), Math.sign(target * max - start));
   assert.equal(state.playing, false);
   assert.deepEqual(state.cursor, state.point);
   assert.equal(state.position, (state.index + 1) + ' / ' + state.count);
