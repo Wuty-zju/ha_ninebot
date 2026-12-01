@@ -320,6 +320,31 @@ async def test_distinct_devices_and_subscription_capacity_are_bounded(hass, loca
     assert len(ws.feeds(hass)) == 1
 
 
+async def test_legacy_registry_starts_a_window_when_the_tracker_is_first_observed(
+    hass, entry, replay_local
+):
+    device, _, coordinator = replay_local
+    registry = ws.er.async_get(hass)
+    source_rows = ws.er.async_entries_for_device(registry, device)
+    epoch = datetime(1970, 1, 1, tzinfo=UTC)
+    rows = [
+        attr.evolve(row, created_at=epoch, modified_at=epoch)
+        if row.domain == "device_tracker"
+        else row
+        for row in source_rows
+    ]
+    later = NOW + timedelta(minutes=5)
+    with patch.object(ws.er, "async_entries_for_device", return_value=rows):
+        with patch.object(ws.dt_util, "utcnow", return_value=NOW):
+            first = ws.tracker_binding(hass, device, entry.entry_id, "SyntheticSN")
+        with patch.object(ws.dt_util, "utcnow", return_value=later):
+            assert first is not None and first.since == NOW
+            assert ws.tracker_binding(hass, device, entry.entry_id, "SyntheticSN") == first
+            coordinator._ownership["SyntheticSN"] = coordinator._ownership.get("SyntheticSN", 0) + 1
+            replacement = ws.tracker_binding(hass, device, entry.entry_id, "SyntheticSN")
+            assert replacement is not None and replacement.since == later
+
+
 async def test_replay_subscription_drops_cached_positions_when_tracker_is_replaced(
     hass, replay_local
 ):

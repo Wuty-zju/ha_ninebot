@@ -18,6 +18,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.util import dt as dt_util
 
 from .assistant import POLICY_CHANGED
 from .assistant_catalog import ride_selections
@@ -78,11 +79,21 @@ def tracker_binding(
         and row.disabled_by is None
     ]
     allowed = (*legacy_uids(sn, "location"), scoped_uid(entry, sn, "location"))
+    windows = entry.runtime_data.legacy_tracker_windows
     if len(rows) != 1 or (row := rows[0]).unique_id not in allowed:
+        windows.pop(sn, None)
         return None
-    return TrackerBinding(
-        row.entity_id, row.id, row.unique_id, max(row.created_at, row.modified_at)
-    )
+    since = max(row.created_at, row.modified_at)
+    if since.year < 2000:
+        co = entry.runtime_data.coordinator
+        signature = (row.entity_id, row.id, row.unique_id, co._generation, co._ownership.get(sn, 0))
+        previous = windows.get(sn)
+        if previous is None or previous[0] != signature:
+            previous = windows[sn] = (signature, dt_util.utcnow())
+        since = previous[1]
+    else:
+        windows.pop(sn, None)
+    return TrackerBinding(row.entity_id, row.id, row.unique_id, since)
 
 
 @dataclass(frozen=True)

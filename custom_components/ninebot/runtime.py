@@ -3,6 +3,7 @@
 from asyncio import Lock
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -42,6 +43,10 @@ class RuntimeData:
     assistant_options_source: Mapping[str, Any] | None = None
     applied_options: dict[str, Any] | None = None
     applied_data: dict[str, Any] | None = None
+    # Old HA registries can lack timestamps. Keep each observed binding until entry unload.
+    legacy_tracker_windows: dict[str, tuple[tuple[str, str, str, int, int], datetime]] = field(
+        default_factory=dict
+    )
 
 
 type NinebotConfigEntry = ConfigEntry[RuntimeData]

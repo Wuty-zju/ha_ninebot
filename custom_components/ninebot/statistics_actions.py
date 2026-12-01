@@ -329,14 +329,12 @@ def month_ride_records(
     for row in unique.values():
         observed = timestamp(row.received_at)
         if row.source_month == month and observed <= now:
-            measurements.append(row)
-            if latest is None or observed > latest:
-                latest = observed
+            measurements.append((row, observed))
 
     metrics: dict[str, Any] = {}
     for field, unit in (("distance_m", "km"), ("duration_s", "s")):
         known = []
-        for row in measurements:
+        for row, observed in measurements:
             value = row.distance_m if field == "distance_m" else measured_duration(row)
             if (
                 field in row.current_fields
@@ -345,6 +343,8 @@ def month_ride_records(
                 and value >= 0
             ):
                 known.append(value)
+                if latest is None or observed > latest:
+                    latest = observed
         maximum = max(known) if known else None
         value = maximum / 1000 if maximum is not None and unit == "km" else maximum
         certified = observed_after_end and exact and len(known) == len(unique)

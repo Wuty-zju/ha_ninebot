@@ -292,6 +292,20 @@ async def test_month_record_waits_for_the_detail_measurement(tmp_path):
         assert after["month_received_at"] == listed.isoformat()
         assert after["metrics"]["distance_km"]["month_max"] == 6
         assert after["metrics"]["duration_s"]["month_max"] == 600
+        await archive.async_record_month(
+            "two", travel({"times": 1, "list": [{"travel_id": "energy-only"}]}, month), listed
+        )
+        await archive.async_record_detail(
+            "two",
+            parse_ride({"travel_id": "energy-only", "ec": 70}, month, source=Endpoint.TRIP_DETAIL),
+            detailed,
+        )
+        energy_view = ArchiveStatisticsView.from_months(
+            "two", await archive.async_statistics_months("two", (month,))
+        )
+        empty = month_ride_records(energy_view, "two", month, detailed, True)
+        assert empty["received_at"] == listed.isoformat()
+        assert all(item["observed_max"] is None for item in empty["metrics"].values())
     finally:
         await archive.async_close()
 
