@@ -235,6 +235,7 @@ Use Developer Tools → Actions or a response-capable automation/script. Identif
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|
+| `ninebot.get_first_ride_date` | Earliest saved departure and its calendar anniversary. | Local read of one vehicle. Returns Shanghai dates. |
 | `ninebot.get_recorded_trips` | Date-scoped pages, `limit` 1–100, earliest departure first. Set `sort: desc` for newest first. Choose `date_basis: overlap` (default), `departure` or `end`. The end rule matches the weekly report. Existing calls using `departures_only: true` select departures. Continue a page using its original rule and order. | No cloud; returns scalars, receipts, precision, provenance, coverage and `detail_saved`. |
 | `ninebot.get_trips` | One month's rides; page/limit and optional details | Local-first; explicit refresh or missing data can query cloud. Returned rows do not prove full pagination. |
 | `ninebot.get_trip_detail` | Ride ID plus verified query month; optional point chunks | Local-first by default; `local_only: true` guarantees no cloud fallback. |

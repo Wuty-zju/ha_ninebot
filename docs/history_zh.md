@@ -233,6 +233,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 | Action | 范围 | 云与写入行为 |
 |---|---|---|
+| get_first_ride_date | 查询单车本地全档案的首趟出发日及周年数。 | 本机只读，按上海日期归属。 |
 | get_recorded_trips | 按日期分页，每页 1–100 条，默认从早到晚。`sort: desc` 可从近到远；`date_basis` 可选 `overlap`（默认，有重叠）、`departure`（出发日）或 `end`（结束日，与周回顾一致）。已有调用的 `departures_only: true` 继续按出发日筛选。翻页沿用原日期规则和顺序。 | 纯本地标量、收据、精度、来源、覆盖、detail_saved。 |
 | get_trips | 单月 page/limit、可选详情 | 本地优先，缺数据或显式 refresh 可抓云；返回页不证明全量分页。 |
 | get_trip_detail | ID、已验证 query_month、点分块 | 默认本地优先；local_only: true 才保证无云 fallback。 |
