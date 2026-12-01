@@ -338,6 +338,21 @@ def select_geometry(previous: Ride, candidate: Ride) -> tuple[bool, str]:
         return False, "retained_previous_missing_geometry"
     if new.server_simplified is True and old.kind is GeometryKind.SAMPLED_UNVERIFIED:
         return False, "retained_previous_server_simplified"
+    if (
+        old.server_simplified is True
+        and old.scan_complete
+        and old.valid_point_count in (1, 2)
+        and len(previous.track_points) == old.valid_point_count
+        and new.server_simplified is False
+        and new.scan_complete
+        and new.invalid_point_count == 0
+        and (new.valid_point_count or 0) - (new.consecutive_duplicate_count or 0)
+        > len(previous.track_points)
+    ):
+        # A repeated fix while stopped is compatible with a detailed route.
+        endpoints = {(p.latitude, p.longitude) for p in previous.track_points}
+        if any((p.latitude, p.longitude) not in endpoints for p in candidate.track_points):
+            return True, "accepted_candidate"
     if new.scan_complete and (
         (new.invalid_point_count or 0) > (old.invalid_point_count or 0)
         or (new.consecutive_duplicate_count or 0) > (old.consecutive_duplicate_count or 0)
