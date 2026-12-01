@@ -131,12 +131,12 @@ export class LocalTracks {
   clear() {
     this.epoch++; this.readingDevice = null; this.busy = false; this.error = null; this.tracks.clear(); this.changed();
   }
-  forgetDevice(device, error = null) {
+  forgetDevice(device) {
     if (this.readingDevice === device) {
       this.epoch++; this.readingDevice = null; this.busy = false;
     }
     for (const [key, track] of this.tracks) if (track.summary.device_id === device) this.tracks.delete(key);
-    this.error = error;
+    this.error = null;
     this.changed();
   }
   remove(key) {
@@ -194,7 +194,9 @@ export class LocalTracks {
       this.tracks.set(key, { ...item, key, label: String(ride.vehicle_label ?? device).slice(0, 128), ride_id: ride.ride_id });
     } catch (error) {
       if (this.epoch === epoch && current()) {
-        this.forgetDevice(device, error?.translation_key ?? error?.code ?? error?.message ?? 'track_read_failed');
+        // A failed Action does not establish which vehicle permissions are still valid.
+        this.tracks.clear();
+        this.error = error?.translation_key ?? error?.code ?? error?.message ?? 'track_read_failed';
       }
     } finally {
       if (this.epoch === epoch) { this.readingDevice = null; this.busy = false; this.changed(); }
