@@ -132,14 +132,15 @@ def observed_ride_dates(
             ):
                 continue
             ended = timestamp(ride.ended_at)
-            if ended > sampled or timestamp(ride.received_at) > as_of:
+            witnessed = max(sampled, timestamp(ride.received_at))
+            if ended > witnessed or witnessed > as_of:
                 continue
             day = ended.astimezone(zone).date()
             existing = newest.get(ride.ride_id)
-            if existing is None or sampled > existing[0]:
-                newest[ride.ride_id] = (sampled, day)
-            elif sampled == existing[0] and existing[1] != day:
-                newest[ride.ride_id] = (sampled, None)
+            if existing is None or witnessed > existing[0]:
+                newest[ride.ride_id] = (witnessed, day)
+            elif witnessed == existing[0] and existing[1] != day:
+                newest[ride.ride_id] = (witnessed, None)
     days: dict[date, datetime] = {}
     for observed, end_day in newest.values():
         if end_day is not None and end_day.strftime("%Y%m") == month:

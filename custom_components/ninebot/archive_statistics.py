@@ -26,7 +26,7 @@ class StatisticsReader(Protocol):
     def month_completeness_basis(self, sn: str, month: str) -> str: ...
 
 
-def statistical_ride(ride: Ride, month: ArchiveMonth) -> StoredRide:
+def statistical_ride(ride: Ride, month: ArchiveMonth, observed: str | None = None) -> StoredRide:
     """Retained valid facts are usable; invalid time claims never become facts."""
     values = {
         "started_at": ride.started_at.isoformat() if ride.started_at else None,
@@ -52,7 +52,7 @@ def statistical_ride(ride: Ride, month: ArchiveMonth) -> StoredRide:
     return StoredRide(
         ride.ride_id,
         month.travel.month,
-        month.received_at.isoformat(),
+        observed or month.received_at.isoformat(),
         started_at=ride.started_at.isoformat() if ride.started_at else None,
         ended_at=ride.ended_at.isoformat() if ride.ended_at else None,
         distance_m=ride.distance_m,
@@ -175,7 +175,11 @@ class ArchiveStatisticsView:
             candidates = (
                 travel.rides if archived.statistics_rides is None else archived.statistics_rides
             )
-            rows = tuple(statistical_ride(ride, archived) for ride in candidates)
+            observations = dict(archived.ride_observations)
+            rows = tuple(
+                statistical_ride(ride, archived, observations.get(ride.ride_id or ""))
+                for ride in candidates
+            )
             complete = archived.complete
             blocked: tuple[str, ...] = ()
             basis = "upstream_complete" if complete else "incomplete"
