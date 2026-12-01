@@ -188,7 +188,7 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 ### 出门前检查电量
 
-选择车辆、出门时间、星期和主电池目标电量，低于目标时运行你指定的动作。例如，目标 80%、当前 60%，相差 20 个百分点。选择手机通知动作，就能在出门前收到提醒。[导入出门前电量检查](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.65%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+选择车辆、出门时间、星期和主电池目标电量，低于目标时运行你指定的动作。例如，目标 80%、当前 60%，相差 20 个百分点。选择手机通知动作，就能在出门前收到提醒。[导入出门前电量检查](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
 
 想在出门时再查一次，可在 **Additional triggers（附加触发条件）** 中选择 **标签** 并选中门边的 NFC 标签。用 Companion 扫描时，会在已选星期运行同一次电量检查。只用定时提醒时留空即可。[配置 HA 标签](https://www.home-assistant.io/integrations/tag/)
 
@@ -204,7 +204,7 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 ## 到达区域后执行动作
 
-例如骑车到家后打开玄关灯，先启用车辆位置显示，再选择这辆车的**定位实体**、**家**区域和开灯动作。也可以选择其他 Home Assistant 区域，调整停留时间，或改用自己的 Companion 通知。默认停留 30 秒。[导入区域到达蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.65%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)
+例如骑车到家后打开玄关灯，先启用车辆位置显示，再选择这辆车的**定位实体**、**家**区域和开灯动作。也可以选择其他 Home Assistant 区域，调整停留时间，或改用自己的 Companion 通知。默认停留 30 秒。[导入区域到达蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)
 
 从五分钟内更新的有效区域外位置进入后，Home Assistant 才开始计时。离开区域或定位失效会取消等待。重启后或从定位不可用恢复时，自动化会等到下一次观测到从外面进入。区域判断在 Home Assistant 内使用已有的定位更新。
 
