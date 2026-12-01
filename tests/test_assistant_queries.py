@@ -410,6 +410,54 @@ async def test_monthly_records_explain_the_local_scope_without_exposing_a_trip(h
         hass, assistant, "explain_statistics", metric="monthly_ride_records", period="yesterday"
     )
     assert error and invalid["error"]["code"] == "invalid_arguments"
+    with patch.object(
+        type(hass.services), "async_call", new=AsyncMock(return_value={"months": []})
+    ):
+        legacy, error = await query(
+            hass,
+            assistant,
+            "explain_statistics",
+            metric="monthly_ride_records",
+            period="this_month",
+        )
+    assert error and legacy["error"]["code"] == "unsupported_capability"
+
+
+def test_month_record_answers_distinguish_a_verified_empty_month_from_missing_readings():
+    from custom_components.ninebot.assistant_evidence import _monthly_records
+
+    metric = {
+        "complete": True,
+        "observed_max": None,
+        "month_max": None,
+        "observed_ties": 0,
+        "known_rides": 0,
+    }
+    data = {
+        "basis": "reported_month_membership",
+        "month": "202610",
+        "observed_rides": 0,
+        "reported_rides": 0,
+        "membership_verified": True,
+        "observed_after_month_end": True,
+        "metrics": {"distance_km": metric, "duration_s": metric},
+    }
+    payload = {
+        "data": data,
+        "query": {"resolved_period": "2026-10"},
+        "evidence": {"language": "zh-Hans"},
+    }
+    assert "已确认无行程" in _monthly_records(payload)
+    assert not _monthly_records({**payload, "query": {"resolved_period": "2026-11"}})
+    assert not _monthly_records({**payload, "query": {"resolved_period": "2026-10-01"}})
+    data["membership_verified"] = False
+    assert not _monthly_records(payload)
+    metric["complete"] = False
+    data["reported_rides"] = None
+    answer = _monthly_records(payload)
+    assert "尚无可用读数" in answer and "已确认无行程" not in answer
+    data["reported_rides"] = True
+    assert not _monthly_records(payload)
 
 
 async def test_week_energy_comparison_honors_the_original_scope_and_reports_gaps(hass, assistant):

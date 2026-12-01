@@ -70,6 +70,26 @@ async def call(hass, device, **data):
     )
 
 
+async def test_month_records_reject_cross_months_periods_and_cloud_refresh(
+    hass, statistics_device, app_client
+):
+    app_client.async_get_travel.reset_mock()
+    for extra in (
+        {"start_month": "202609", "end_month": "202610"},
+        {"period": "yesterday"},
+        {"start_month": "202610", "end_month": "202610", "refresh": True},
+    ):
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                "ninebot",
+                "get_statistics",
+                {"device_id": statistics_device, "include_ride_records": True, **extra},
+                blocking=True,
+                return_response=True,
+            )
+    app_client.async_get_travel.assert_not_awaited()
+
+
 async def test_cached_series_sources_real_zero_gaps_and_read_only_current_state(
     hass, entry, app_client, statistics_device
 ):
