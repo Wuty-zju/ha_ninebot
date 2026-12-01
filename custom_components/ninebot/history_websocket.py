@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from functools import partial
 from time import monotonic
 from typing import Any, cast
@@ -17,6 +18,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.util import dt as dt_util
 
 from .assistant import POLICY_CHANGED
 from .assistant_catalog import ride_selections
@@ -24,6 +26,7 @@ from .assistant_views import archive_vehicle_label
 from .compat import validation as vol
 from .const import DOMAIN
 from .coordinator import NinebotCoordinator
+from .identity import legacy_uids, scoped_uid
 from .recorder_positions import GAP_SECONDS, MAX_WINDOW, PositionWindowFull, read_positions
 from .ride_archive import ArchiveError
 from .ride_comparison import (
@@ -53,6 +56,47 @@ DEVICE_IDS = vol.All([vol.All(str, vol.Length(min=1, max=128))], vol.Length(min=
 
 
 @dataclass(frozen=True)
+class TrackerBinding:
+    entity_id: str
+    registry_id: str
+    unique_id: str
+    since: datetime
+
+
+def tracker_binding(
+    hass: HomeAssistant, device: str, entry_id: str, sn: str
+) -> TrackerBinding | None:
+    """Identify this vehicle's current tracker independently of its reusable entity name."""
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None:
+        return None
+    rows = [
+        row
+        for row in er.async_entries_for_device(er.async_get(hass), device)
+        if row.domain == "device_tracker"
+        and row.platform == DOMAIN
+        and row.config_entry_id == entry_id
+        and row.disabled_by is None
+    ]
+    allowed = (*legacy_uids(sn, "location"), scoped_uid(entry, sn, "location"))
+    windows = entry.runtime_data.legacy_tracker_windows
+    if len(rows) != 1 or (row := rows[0]).unique_id not in allowed:
+        windows.pop(sn, None)
+        return None
+    since = max(row.created_at, row.modified_at)
+    if since.year < 2000:
+        co = entry.runtime_data.coordinator
+        signature = (row.entity_id, row.id, row.unique_id, co._generation, co._ownership.get(sn, 0))
+        previous = windows.get(sn)
+        if previous is None or previous[0] != signature:
+            previous = windows[sn] = (signature, dt_util.utcnow())
+        since = previous[1]
+    else:
+        windows.pop(sn, None)
+    return TrackerBinding(row.entity_id, row.id, row.unique_id, since)
+
+
+@dataclass(frozen=True)
 class Scope:
     device: str
     entry: str
@@ -60,6 +104,7 @@ class Scope:
     coordinator: NinebotCoordinator
     generation: int
     ownership: int
+    tracker: TrackerBinding | None = None
 
 
 def history_call(hass: HomeAssistant, context: Context, device: str) -> ServiceCall:
@@ -198,6 +243,10 @@ class HistoryFeed:
         assert_query_scope(
             self.hass, scope.device, scope.entry, scope.sn, self.include_track, require_live=False
         )
+        if self.include_track and scope.tracker != tracker_binding(
+            self.hass, scope.device, scope.entry, scope.sn
+        ):
+            raise Unauthorized(context=self.context)
         co = scope.coordinator
         if (
             not co.statistics.archive_ready
@@ -361,7 +410,17 @@ async def async_subscribe_history(
             entry, sn = resolve_vehicle(hass, device, require_live=False)
             co = entry.runtime_data.coordinator
             feed.scopes.append(
-                Scope(device, entry.entry_id, sn, co, co._generation, co._ownership.get(sn, 0))
+                Scope(
+                    device,
+                    entry.entry_id,
+                    sn,
+                    co,
+                    co._generation,
+                    co._ownership.get(sn, 0),
+                    tracker_binding(hass, device, entry.entry_id, sn)
+                    if feed.include_track
+                    else None,
+                )
             )
         for scope in feed.scopes:
             feed.listeners.append(
@@ -610,34 +669,26 @@ async def async_history_positions(
         return
     context = connection.context(message)
 
-    async def scopes() -> dict[str, tuple[Scope, str]]:
+    async def scopes() -> dict[str, tuple[Scope, TrackerBinding]]:
         user = await hass.auth.async_get_user(connection.user.id)
         result = {}
-        registry = er.async_get(hass)
         for device in devices:
             entry, sn = resolve_vehicle(hass, device, require_live=False)
             check_user_history_access(
                 hass, history_call(hass, context, device), user, entry.entry_id, include_track=True
             )
             assert_query_scope(hass, device, entry.entry_id, sn, True, require_live=False)
-            trackers = [
-                row.entity_id
-                for row in er.async_entries_for_device(registry, device)
-                if row.domain == "device_tracker"
-                and row.platform == DOMAIN
-                and row.config_entry_id == entry.entry_id
-                and row.disabled_by is None
-            ]
+            tracker = tracker_binding(hass, device, entry.entry_id, sn)
             if (
-                len(trackers) != 1
+                tracker is None
                 or user is None
-                or not user.permissions.check_entity(trackers[0], POLICY_READ)
+                or not user.permissions.check_entity(tracker.entity_id, POLICY_READ)
             ):
                 raise Unauthorized(context=context)
             co = entry.runtime_data.coordinator
             result[device] = (
                 Scope(device, entry.entry_id, sn, co, co._generation, co._ownership.get(sn, 0)),
-                trackers[0],
+                tracker,
             )
         return result
 
@@ -649,7 +700,11 @@ async def async_history_positions(
     try:
         before = await scopes()
         records = await get_instance(hass).async_add_executor_job(
-            read_positions, hass, start, end, [tracker for _, tracker in before.values()]
+            read_positions,
+            hass,
+            start,
+            end,
+            {tracker.entity_id: tracker.since for _, tracker in before.values()},
         )
         if before != await scopes():
             raise Unauthorized(context=context)
@@ -658,7 +713,9 @@ async def async_history_positions(
             {
                 "source": "recorder",
                 "gap_seconds": GAP_SECONDS,
-                "vehicles": {device: records[tracker] for device, (_, tracker) in before.items()},
+                "vehicles": {
+                    device: records[tracker.entity_id] for device, (_, tracker) in before.items()
+                },
             },
         )
     except Unauthorized:

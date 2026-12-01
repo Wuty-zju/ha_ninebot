@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+import attr
 import pytest
 from homeassistant.core import State
 from homeassistant.helpers import device_registry as dr
@@ -12,7 +13,7 @@ from homeassistant.helpers import device_registry as dr
 from custom_components.ninebot import history_websocket as ws
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.const import CONF_COORDINATES
-from custom_components.ninebot.recorder_positions import timeline
+from custom_components.ninebot.recorder_positions import read_positions, timeline
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
@@ -43,18 +44,53 @@ def test_position_history_preserves_stationary_observations_and_breaks():
     ]
 
 
+def test_recorder_reads_only_observations_since_each_binding(hass):
+    left, right = "device_tracker.left", "device_tracker.right"
+    recent = NOW + timedelta(seconds=20)
+    past = NOW - timedelta(minutes=20)
+    end = NOW + timedelta(minutes=1)
+
+    def states(entity):
+        return [
+            State(entity, "home", {"latitude": 0, "longitude": 1}, last_updated=t, last_changed=t)
+            for t in (NOW, recent)
+        ]
+
+    with patch(
+        "custom_components.ninebot.recorder_positions.history.get_significant_states",
+        return_value={left: states(left), right: states(right)},
+    ) as read:
+        result = read_positions(hass, past, end, {left: NOW, right: recent})
+        assert read.call_args.args == (hass, NOW, end, [left, right])
+        assert result[left][0][:2] == [NOW.timestamp(), recent.timestamp()]
+        assert result[right][0][:2] == [recent.timestamp(), recent.timestamp()]
+        assert read_positions(hass, past, NOW, {left: recent}) == {left: []}
+        assert read.call_count == 1
+
+
 async def test_position_history_checks_access_again_after_recorder_read(hass, replay_local):
     device, client, _ = replay_local
     hass.config.components.add("recorder")
     user = SimpleNamespace(is_active=True, permissions=Mock())
     user.permissions.access_all_entities.return_value = True
     user.permissions.check_entity.return_value = True
-    revoke = False
+    mutation = None
+    rebound = False
+    current_entries = ws.er.async_entries_for_device
+
+    def entries(*args):
+        return [
+            attr.evolve(row, id="1" * 32) if rebound and row.domain == "device_tracker" else row
+            for row in current_entries(*args)
+        ]
 
     async def read(_func, _hass, _start, _end, trackers):
-        if revoke:
+        nonlocal rebound
+        if mutation == "rebind":
+            rebound = True
+        if mutation == "revoke":
             user.is_active = False
-        return {trackers[0]: [[NOW.timestamp(), NOW.timestamp(), 0, 1]]}
+        return {next(iter(trackers)): [[NOW.timestamp(), NOW.timestamp(), 0, 1]]}
 
     request = {
         "type": "ninebot/history/positions",
@@ -65,16 +101,18 @@ async def test_position_history_checks_access_again_after_recorder_read(hass, re
     with (
         patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)),
         patch.object(ws, "get_instance", return_value=SimpleNamespace(async_add_executor_job=read)),
+        patch.object(ws.er, "async_entries_for_device", side_effect=entries),
     ):
         await client.send_json({**request, "id": 1})
         result = (await client.receive_json())["result"]
         assert result["source"] == "recorder"
         assert result["vehicles"][device] == [[NOW.timestamp(), NOW.timestamp(), 0, 1]]
-        revoke = True
-        await client.send_json({**request, "id": 2})
-        denied = await client.receive_json()
-        assert denied["error"]["code"] == "unauthorized"
-        assert "result" not in denied
+        for mid, change in enumerate(("rebind", "revoke"), 2):
+            mutation = change
+            await client.send_json({**request, "id": mid})
+            denied = await client.receive_json()
+            assert denied["error"]["code"] == "unauthorized"
+            assert "result" not in denied
 
 
 @pytest.fixture(autouse=True)
@@ -280,6 +318,52 @@ async def test_distinct_devices_and_subscription_capacity_are_bounded(hass, loca
     await client.receive_json()
     assert (await subscribe(client, device, 3))["error"]["code"] == "invalid_format"
     assert len(ws.feeds(hass)) == 1
+
+
+async def test_legacy_registry_starts_a_window_when_the_tracker_is_first_observed(
+    hass, entry, replay_local
+):
+    device, _, coordinator = replay_local
+    registry = ws.er.async_get(hass)
+    source_rows = ws.er.async_entries_for_device(registry, device)
+    epoch = datetime(1970, 1, 1, tzinfo=UTC)
+    rows = [
+        attr.evolve(row, created_at=epoch, modified_at=epoch)
+        if row.domain == "device_tracker"
+        else row
+        for row in source_rows
+    ]
+    later = NOW + timedelta(minutes=5)
+    with patch.object(ws.er, "async_entries_for_device", return_value=rows):
+        with patch.object(ws.dt_util, "utcnow", return_value=NOW):
+            first = ws.tracker_binding(hass, device, entry.entry_id, "SyntheticSN")
+        with patch.object(ws.dt_util, "utcnow", return_value=later):
+            assert first is not None and first.since == NOW
+            assert ws.tracker_binding(hass, device, entry.entry_id, "SyntheticSN") == first
+            coordinator._ownership["SyntheticSN"] = coordinator._ownership.get("SyntheticSN", 0) + 1
+            replacement = ws.tracker_binding(hass, device, entry.entry_id, "SyntheticSN")
+            assert replacement is not None and replacement.since == later
+
+
+async def test_replay_subscription_drops_cached_positions_when_tracker_is_replaced(
+    hass, replay_local
+):
+    device, client, _ = replay_local
+    assert (await subscribe(client, device, include_track=True))["success"]
+    assert (await client.receive_json())["event"]["type"] == "baseline"
+    feed = next(iter(ws.feeds(hass)))
+    bound = feed.scopes[0].tracker
+    assert bound is not None
+    with patch.object(
+        ws,
+        "tracker_binding",
+        return_value=ws.TrackerBinding(
+            bound.entity_id, "new-registry-id", bound.unique_id, bound.since
+        ),
+    ):
+        await feed.recheck_access()
+    event = (await client.receive_json())["event"]
+    assert feed.closed and event == {"schema_version": 1, "type": "closed", "reason": "denied"}
 
 
 @pytest.mark.parametrize("notify", [True, False])

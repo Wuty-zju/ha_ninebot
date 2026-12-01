@@ -323,10 +323,18 @@ def month_ride_records(
             and set(record.returned_ids) == unique.keys()
         )
     )
+    # List membership and per-ride measurements can arrive in separate archive writes.
+    latest = timestamp(record.received_at) if valid and record else None
+    measurements = []
+    for row in unique.values():
+        observed = timestamp(row.received_at)
+        if row.source_month == month and observed <= now:
+            measurements.append((row, observed))
+
     metrics: dict[str, Any] = {}
     for field, unit in (("distance_m", "km"), ("duration_s", "s")):
         known = []
-        for row in unique.values():
+        for row, observed in measurements:
             value = row.distance_m if field == "distance_m" else measured_duration(row)
             if (
                 field in row.current_fields
@@ -335,6 +343,8 @@ def month_ride_records(
                 and value >= 0
             ):
                 known.append(value)
+                if latest is None or observed > latest:
+                    latest = observed
         maximum = max(known) if known else None
         value = maximum / 1000 if maximum is not None and unit == "km" else maximum
         certified = observed_after_end and exact and len(known) == len(unique)
@@ -351,7 +361,8 @@ def month_ride_records(
         "membership_evidence": basis,
         "membership_verified": exact,
         "observed_after_month_end": observed_after_end,
-        "received_at": record.received_at if valid and record else None,
+        "month_received_at": record.received_at if valid and record else None,
+        "received_at": latest.isoformat() if latest else None,
         "observed_rides": len(unique),
         "reported_rides": reported,
         "metrics": metrics,

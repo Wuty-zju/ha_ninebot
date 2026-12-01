@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.62
+
+- The history map now binds a Recorder window to the registered Ninebot tracker for each vehicle. Replacing or renaming a tracker retires loaded positions and pending reads in the dashboard and sidebar. The time slider includes actual observations since each current tracker’s last registry update.
+- Monthly distance and duration records use measurements received by the time of the query. A known ride can have a confirmed place in the month before its measurements arrive.
+- A later detail correction carries its own observation time in the Action and the optional Assistant's answer. The Action also returns the original month receipt time.
+
 ## 2.2.61
 
 - Ask Assist or MCP whether selected rides overlapped in time. Each pair reports its shared interval on the Shanghai clock, including across midnight. Rides that just touch have zero overlap, and incomplete timestamps stay unknown. The comparison uses the existing local archive and each vehicle’s current permission.
