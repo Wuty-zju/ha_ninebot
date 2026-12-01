@@ -5,6 +5,7 @@ Choose a version to see what shipped. The [user guides](docs/README.md) cover se
 ## 2.2.46
 
 - The playback slider distinguishes the current ride's source point from each compared ride's point. In the Home Assistant archive and standalone viewer, the current ride description also includes its date and time.
+- Tapping the close icon returns to the map even when mobile Safari delivers the touch without a click.
 
 ## 2.2.45
 

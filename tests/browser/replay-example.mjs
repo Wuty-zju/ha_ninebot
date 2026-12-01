@@ -181,6 +181,14 @@ export async function checkStandaloneReplay(browser, origin, output) {
       }
     });
     await openRideSheet(mobile, 'library');
+    const close = mobile.locator('.stage-sheet[open] [data-part="close"]');
+    // Mobile Safari can deliver the complete touch without a compatibility click.
+    await close.evaluate(button => button.addEventListener('touchend', event => event.preventDefault(),
+      { capture: true, passive: false, once: true }));
+    await close.locator('svg').tap();
+    assert.equal(await mobile.locator('.stage-sheet[open]').count(), 0);
+    assert.ok(await mobile.locator('[data-part="pick"]').evaluate(button => button.matches(':focus')));
+    await openRideSheet(mobile, 'library');
     await ui.compare.tap();
     await ui.ride('Synthetic B').tap();
     assert.deepEqual(await ui.current(), currentB);
