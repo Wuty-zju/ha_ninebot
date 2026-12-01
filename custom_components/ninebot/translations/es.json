@@ -1273,6 +1273,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "Fecha del primer viaje guardado",
+      "description": "Consulta la fecha de salida más antigua y su aniversario según la hora de Shanghái.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Consultar viajes guardados",
       "description": "Leer solo el historial local, sin solicitudes a la nube.",

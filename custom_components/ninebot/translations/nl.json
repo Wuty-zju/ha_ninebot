@@ -1273,6 +1273,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "Datum van de eerste opgeslagen rit",
+      "description": "Lees de vroegst vastgelegde vertrekdatum en controleer de verjaardag volgens de tijd in Shanghai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Opgeslagen ritten bekijken",
       "description": "Alleen lokale geschiedenis lezen, zonder cloudverzoeken.",

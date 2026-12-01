@@ -1273,6 +1273,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "最初に記録された走行の出発日",
+      "description": "保存済みの走行から最も早い出発日を取得し、上海の日付で記念日か確認します。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "記録済みの走行を表示",
       "description": "ローカル履歴のみ読み取り、クラウドに問い合わせません。",

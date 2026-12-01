@@ -162,12 +162,21 @@ def timeline_query(
 
 
 def latest_query(db: sqlite3.Connection, vehicle: str, now: str) -> ArchivedRide | None:
+    return boundary_ride(db, vehicle, now, first_departure=False)
+
+
+def boundary_ride(
+    db: sqlite3.Connection, vehicle: str, now: str, *, first_departure: bool
+) -> ArchivedRide | None:
+    """Earliest departure or latest finish among visible completed rides."""
     selection, arguments = current_selection(db, vehicle)
+    order = "started ASC,id ASC" if first_departure else "ended DESC,id DESC"
+    captured = "AND observed<=? " if first_departure else ""
+    limits = (now, now) if first_departure else (now,)
     cursor = db.execute(
         "SELECT data,observed FROM rides WHERE vehicle=? AND ended<=? "
-        f"AND started<>'' AND ended>started AND {selection} "
-        "ORDER BY ended DESC,id DESC LIMIT ?",
-        (vehicle, now, *arguments, MAX_TIMELINE_RIDES + 1),
+        f"{captured}AND started>'' AND ended>started AND {selection} ORDER BY {order} LIMIT ?",
+        (vehicle, *limits, *arguments, MAX_TIMELINE_RIDES + 1),
     )
     size = 0
     for index, (data, observed) in enumerate(cursor):

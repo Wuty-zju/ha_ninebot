@@ -1273,6 +1273,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "Data pierwszego zapisanego przejazdu",
+      "description": "Odczytuje najwcześniejszą zapisaną datę wyjazdu i sprawdza rocznicę według czasu w Szanghaju.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Przeglądaj zapisane przejazdy",
       "description": "Tylko historia lokalna, bez zapytań do chmury.",

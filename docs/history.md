@@ -280,6 +280,12 @@ Restricted HA readers need read access to the vehicle's Ninebot calendar and, fo
 
 With history-detail synchronization off, enabled daily sensors can still fill a capped current-month list one page per account update. This uses the shared hourly budget, ownership/pause checks and bounded retries, and stores normalized list facts only. Full-history discovery and detail/track downloads remain off. Complete local indexes are reused; missing or conflicting metrics remain explicitly unknown rather than being replaced with zero.
 
+### Find your first saved ride date
+
+Select a vehicle in **Developer tools → Actions → Ninebot: First saved ride date**. The action reads the earliest departure among completed rides with valid times in that vehicle’s local archive. The date follows Shanghai time even when a ride crosses midnight. Restoring older rides can move this date earlier.
+
+Automations can call `ninebot.get_first_ride_date` and read `first_departure_date` from the response. On its calendar anniversary, `anniversary_years_today` gives the number of whole years. A February 29 ride has its anniversary on February 29. An empty archive returns `status: no_valid_record` and a null date. The local result describes saved rides. Purchase, activation and binding dates have separate meanings.
+
 ## Coverage and statistics
 
 The calendar, trip list and most recent saved ride share the same local selection. Browsing a long archive only checks month completeness where older rides may have dropped off a newer list. A partial list retains them. A verified complete replacement updates the visible list.
