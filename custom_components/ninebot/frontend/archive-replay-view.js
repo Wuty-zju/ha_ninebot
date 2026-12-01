@@ -33,7 +33,7 @@ export function replayLocale(language) {
 
 /** Shared full-page replay. Every private projection is owned by one mounted view. */
 export function mountReplay(root, locale, { detail, synthetic = false, onTrackError = () => {},
-  readCollectionRide, confirmCollectionExport, getMapHass = () => null, getQuestionsHass }) {
+  readCollectionRide, confirmCollectionExport, getMapHass = () => null, getQuestionsHass, chooseComparisonDates }) {
   const copy = REPLAY_COPY[locale], labels = LABELS[locale];
   const stage = mountArchiveScene(root, locale, synthetic);
   const el = id => root.querySelector('#' + id);
@@ -193,10 +193,16 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     if (!synthetic && ride.detail_saved === true && !saved) void readTrack(ride, index);
   }
 
+  function comparisonCandidate() {
+    return rides.find(ride => ride.ride_id && !selection.selected.has(trackKey(ride.device_id, ride)));
+  }
+
   function toggleComparison() {
-    if (archive.busy || !selection.primary) return;
+    if (el('compare').disabled) return;
     comparingNext = !comparingNext;
-    render(true);
+    pause();
+    render(false);
+    if (comparingNext && !linked && !comparisonCandidate()) chooseComparisonDates?.();
   }
 
   function keepCurrentRide() {
@@ -225,7 +231,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     const { track } = active ?? {};
     const mapped = routes.filter(route => route.track?.points.length);
     const comparing = routes.length > 1;
-    const canAdd = rides.some(ride => !selection.selected.has(trackKey(ride.device_id, ride)));
+    const canAdd = (!linked && chooseComparisonDates) || comparisonCandidate();
     for (const [key, button] of rideButtons) {
       setRideState(button, routes.find(route => route.key === key), key === primaryKey);
       button.disabled = archive.busy;
@@ -365,6 +371,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
 
   function setPage(pageRides, { number: page = 1, previous = false, next = false, note = '', busy = false,
     restore = null, collectionScope = null } = {}) {
+    el('rides').setAttribute('aria-busy', String(busy));
     if (rides !== pageRides) {
       rides = pageRides;
       rideButtons.clear();
@@ -400,7 +407,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
       if (!rows.length) {
         const empty = document.createElement('p');
         empty.className = 'note';
-        empty.textContent = copy.noRides;
+        empty.textContent = busy ? labels.loading : copy.noRides;
         el('rides').append(empty);
       }
       syncCollectionRows();
@@ -417,6 +424,10 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     const restored = restore && rides.find(ride => trackKey(ride.device_id, ride) === restore.key);
     if (!selection.primary && first) changeRide(restored || first, restored ? restore.index : null);
     else render(false);
+    if (comparingNext && !busy && root.activeElement === el('rides')) {
+      const candidate = comparisonCandidate();
+      if (candidate) rideButtons.get(trackKey(candidate.device_id, candidate))?.focus();
+    }
   }
 
   function setLinkedRides(ordered) {
@@ -488,6 +499,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     el('archive-controls').closest('details').open = true;
     stage.open('library');
   }
-  return { el, openLibrary: () => stage.open('library'), openFilters, clear, setPage, setLinkedRides, setOverlay,
+  return { el, openLibrary: () => stage.open('library'), openFilters, isComparing: () => comparingNext && !linked,
+    clear, setPage, setLinkedRides, setOverlay,
     pause, readTrack, status, bookmark, updateQuestions };
 }

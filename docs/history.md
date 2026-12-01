@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.44 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.45 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -186,6 +186,8 @@ Place native calendar or statistics cards next to the replay card for longer-ter
 ## Open your saved ride archive
 
 Open **Ninebot Ride Archive** in the Home Assistant sidebar, or visit `/ninebot-archive`. With multiple accounts, choose one first. Open the date above the map, expand **Dates and vehicles**, select vehicles and Shanghai business dates, then choose **Show rides**. Select a ride to return to the map. To overlay a second trip, reopen the date, choose **Compare another ride** and select it. Open **⋯** for the full comparison and Assistant.
+
+If yesterday had just one ride, **Compare another ride** opens the date filters. Choose the second commute's date and select **Show rides**. The first route stays on the map at the same sample, even if its date falls outside the new range. Select the second ride to compare them.
 
 The panel reads local archive pages and saved details through your signed-in Home Assistant session. The account must have **Show vehicle location** enabled. Restricted users need read access to the vehicle’s calendar and tracker. Switching accounts or losing the connection clears the current selection, routes and totals. When Home Assistant reports access withdrawal, the panel clears the view and discards pending results. An active track subscription also rechecks permissions in memory every ten seconds. The panel uses Home Assistant’s map when Map Tiles is available. The configured map service supplies the basemap. Ride geometry is drawn in the browser. The bundled local grid is available on older frontends and when Map Tiles is unavailable.
 

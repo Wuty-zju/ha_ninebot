@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.45
+
+- In the Home Assistant ride archive, **Compare another ride** opens the date filters when the current list has no other ride to add. Search another day and select a commute without losing the first route or its playback position.
+
 ## 2.2.44
 
 - In the dashboard or the Home Assistant ride archive, open the date above the map and choose **Yesterday** to see saved rides for the previous Shanghai calendar day.
