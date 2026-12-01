@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-**Stable** · [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. **Preview** · [v2.2.41](CHANGELOG.md#2241) adds a [one-call day or week receipt](docs/history.md#shortcut-receipt) for Home Assistant, Shortcuts and the optional Assistant.
+The [stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) is available for everyday use. In the development preview, compare vehicles on one recorded timeline, open a ride ledger in a spreadsheet, or set a battery reminder before leaving home. [Preview changes](CHANGELOG.md) · [Ride history](docs/history.md#replay-saved-routes) · [Departure check](docs/guide.md#battery-check-before-departure)
 
 ## What you can do
 
@@ -24,7 +24,7 @@ Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot 
 |---|---|
 | **Device overview** | Battery charge, range, temperature, location and confirmed lock state, according to what the vehicle reports. Use the same entities in dashboards and automations. |
 | **Ride history** | Daily and monthly statistics, an optional ride calendar and a local archive that can outlive the cloud’s detailed track. |
-| **History map** · preview | Pick up to five saved rides across vehicles and dates. See where their routes diverge, replay one and compare their recorded distance, time and energy. |
+| **History map** · preview | Pick up to five saved rides across vehicles and dates. Drag one clock to see the positions Home Assistant recorded for each vehicle. Compare whole-ride distance, duration and energy alongside the map. |
 | **Assistant** · opt-in | Ask a tool-capable host about one vehicle. Answers can draw on a timestamped observation, a saved trip, period statistics or a cited passage from the guide. |
 
 <a id="installation-and-account"></a>
