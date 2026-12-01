@@ -47,11 +47,11 @@ export async function checkCommuteComparison(browser, origin, output) {
     await slider.waitFor();
     const mapElement = await map.elementHandle();
     await openRideSheet(page, 'library');
+    await page.locator('#collection-summary').click();
     const selected = page.locator('#rides').getByRole('checkbox');
     assert.equal(await selected.count(), 6, 'The archive supplies rides on both sides of the commute date window');
     await selected.nth(0).check();
     await selected.nth(1).check();
-    await page.locator('#collection-summary').click();
     await page.evaluate(() => { Math.random = () => 0; });
     const quiz = page.getByRole('dialog', { name: 'Which ride was it?' });
     const beforeQuiz = (await detailRefs()).length;

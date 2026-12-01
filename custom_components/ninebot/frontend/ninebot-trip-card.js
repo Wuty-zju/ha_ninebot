@@ -325,5 +325,5 @@ if (globalThis.customElements && !customElements.get('ninebot-trip-card')) {
   customElements.define('ninebot-trip-card', NinebotTripCard);
   globalThis.customCards ??= [];
   globalThis.customCards.push({ type: 'ninebot-trip-card', name: 'Ninebot Ride History',
-    description: 'Browse and replay saved Ninebot rides on a shared map', preview: true });
+    description: 'Replay a saved ride, choose trips by date and compare up to five routes on one map', preview: true });
 }

@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.43
+
+- The Home Assistant archive and standalone replay page now open on the same map layout as the dashboard. Use the date to choose or compare rides, open Collections to save rides and export them, and open details to inspect whole-ride statistics. The standalone example also supports a local GPX overlay.
+- The interface returns keyboard focus to the ride picker after a route choice and uses the dashboard language for its main controls. Account changes and withdrawn access clear the previous map, readings and selection.
+
 ## 2.2.42
 
 - The trip card opens on the current route with its distance, duration and energy. Select the date to browse rides by day or compare up to five on the same map. The details sheet holds whole-ride comparisons and questions about the selection. Existing card configurations continue to work.

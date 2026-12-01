@@ -79,7 +79,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
 
   function syncCollectionRows() {
     for (const { label, input, ride } of rideChecks.values()) {
-      label.hidden = !collection.available() || !collection.selectable(ride);
+      label.hidden = !el('collection-controls').open || !collection.available() || !collection.selectable(ride);
       input.disabled = collection.working();
       input.checked = collection.selected(ride);
     }
@@ -427,6 +427,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
   stage.onDismiss = () => {
     if (comparingNext) { comparingNext = false; render(false); }
   };
+  el('collection-controls').addEventListener('toggle', syncCollectionRows);
   el('compare').addEventListener('click', toggleComparison);
   onRouteTap(el('compare'), toggleComparison);
   el('keep-ride').addEventListener('click', keepCurrentRide);

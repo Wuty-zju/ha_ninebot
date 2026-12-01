@@ -24,14 +24,14 @@ export function mountArchiveScene(root, locale, synthetic) {
   p.library.innerHTML = `<details class="archive-filter"><summary>${copy.filters}</summary><div id="archive-controls"></div></details>
     <div class="archive-compare"><button id="compare" type="button" aria-pressed="false"></button>
       <button id="keep-ride" type="button" hidden></button></div>
-    <div id="rides" class="rides"></div>
+    ${collectionMarkup}<div id="rides" class="rides"></div>
     <nav id="pages" hidden><button id="previous" type="button"></button><span id="page"></span><button id="next" type="button"></button></nav>
-    <p id="archive-id" class="note"></p>${collectionMarkup}`;
+    `;
   p.details.innerHTML = `<section id="statistics">
     <table><caption class="ride-visually-hidden" data-copy="totals"></caption><thead><tr>
       <th scope="col" data-copy="ride_metric"></th><th scope="col" data-copy="active_route"></th>
       <th scope="col" class="selected" id="selected-heading" data-copy="selected" hidden></th></tr></thead><tbody id="metrics"></tbody></table>
-    <p id="quality" class="note"></p><p id="sample" class="note" hidden></p><button id="more-points" type="button" hidden></button></section>`;
+    <p id="archive-id" class="note"></p><p id="quality" class="note"></p><p id="sample" class="note" hidden></p><button id="more-points" type="button" hidden></button></section>`;
   const active = document.createElement('span');
   active.id = 'active';
   active.className = 'ride-visually-hidden';

@@ -76,9 +76,9 @@ try {
     'document.addEventListener(type,e=>{const n=e.composedPath()[0];userEvents.push([type,n.dataset?.control||n.tagName,n.className,e.clientX,e.clientY]);' +
     'if(userEvents.length>12)userEvents.shift()},true)');
   await click(dom + '.querySelector("[data-part=pick]")');
-  await click(dom + '.querySelector("[data-control=compare-mode]")', true);
-  await click(dom + '.querySelectorAll(".overlay")[1]', true);
-  await click(dom + '.querySelector("[data-part=close]")', true);
+  await click(dom + '.querySelector("[data-control=compare-mode]")');
+  await click(dom + '.querySelectorAll(".overlay")[1]');
+  await click(dom + '.querySelector("[data-part=close]")');
   await waitFor('fixtureCard.activeTrack?.label === "Synthetic B" && !fixtureCard.busy');
   const readCount = await js('return fixtureRequests.length');
   const metrics = () => js('return Array.from(' + dom + '.querySelectorAll(".ride-statistics .current-value"), n => n.textContent)');
@@ -98,7 +98,8 @@ try {
   assert.match(options[1], /2 · Synthetic B/);
   await click(ui + 'choices.firstElementChild');
   await waitFor(dom + '.activeElement === initialChip && fixtureCard.activeTrack?.label === "Synthetic A"');
-  assert.equal(await js('return initialChip.getAttribute("aria-pressed")'), 'true');
+  assert.match(await request('GET', await element('initialChip') + '/computedlabel'), /Synthetic A/);
+  assert.equal(await js('return initialChip.getAttribute("aria-expanded")'), 'false');
   const active = await metrics();
   assert.equal(active[0], '1.2 km');
   assert.notEqual(active[1], initial[1]);
@@ -139,7 +140,7 @@ try {
   assert.deepEqual(state.cursor, state.point);
   assert.equal(state.position, (state.index + 1) + ' / ' + state.count);
   assert.equal(state.value, 'Point ' + (state.index + 1) + ' of ' + state.count +
-    ' · Source point sequence ' + state.sequence);
+    ' · Source point sequence ' + state.sequence + ' · 2 · Source point sequence ' + state.sequence);
   assert.equal(state.stableMap, true);
   assert.equal(state.announcement, announcement);
   assert.equal(state.requests, readCount);

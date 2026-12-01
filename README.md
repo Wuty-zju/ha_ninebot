@@ -88,9 +88,9 @@ For a route library, turn on **automatic history scanning** and **automatic deta
 
 ## Ride history and track synchronization
 
-Use the device page for today, yesterday, this month and the latest ride. Open the ride history card to investigate an individual journey. Choose a vehicle and date range, select a ride and add others with **+**. Numbered routes share one Home Assistant map. At an overlap, pick the matching vehicle and departure time.
+The device page shows today, yesterday, this month and the latest ride. Open the trip card for the current route, distance, duration and energy. Select the date to pick another ride or overlay up to five with **Compare rides**. At an overlap, select by vehicle and departure time. Open **⋯** for the comparison.
 
-| On the map in 2.2.12 | How to read it |
+| On the ride map | How to read it |
 |---|---|
 | Playback | The cursor visits saved points in order. Drag to inspect a point. The ride’s distance, duration and energy describe the entire trip. |
 | Current ride and selection | Compare the active ride with up to five selected rides. Average speed uses total distance divided by summed ride time. Energy use per kilometre uses total Wh divided by total km. Missing inputs show how many rides contribute. |

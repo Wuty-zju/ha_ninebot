@@ -162,7 +162,7 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
   const mapChoice = page.locator('#postcard-map');
   try {
     await page.goto(url);
-    await openRideSheet(page, 'library');
+    await openControls();
     await checks.last().waitFor();
     if (mobile) await checks.last().tap();
     else await checks.last().check();
