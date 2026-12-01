@@ -4,7 +4,7 @@ import asyncio
 import json
 import re
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -39,6 +39,7 @@ from custom_components.ninebot.assistant_views import (
     query_failure_view,
     statistics_view,
     trips_view,
+    weekly_energy_view,
 )
 from custom_components.ninebot.compat import validation as vol
 from custom_components.ninebot.exceptions import ErrorKind
@@ -399,6 +400,50 @@ async def test_week_energy_comparison_honors_the_original_scope_and_reports_gaps
         [{"tool": "ninebot__explain_statistics", "error": False, "result": result}]
     )
     assert "2026-09-21" in answer["text"] and "Wh/km 无法比较" in answer["text"]
+
+    # A response for a different week or an incomplete sample cannot substantiate a total.
+    def project(previous):
+        return weekly_energy_view(
+            {"comparison": {"periods": {**periods, "previous": previous}}},
+            date(2026, 9, 28),
+            date(2026, 10, 4),
+            "en",
+        )
+
+    assert project(periods["previous"]) is not None
+    for change in (
+        {"end_date": "2026-09-28"},
+        {"energy_known_days": 8},
+        {"paired_days": -1},
+        {"source_observations": "2026-09-27"},
+        {"source_observations": ["x"] * 15},
+    ):
+        assert project({**periods["previous"], **change}) is None
+    for changes in (
+        {"query": {**result["query"], "end_date": "2026-10-03"}},
+        {"data": {**result["data"], "periods": {**periods, "previous": periods["selected"]}}},
+        {
+            "data": {
+                **result["data"],
+                "periods": {
+                    **periods,
+                    "previous": {**periods["previous"], "energy_wh": 60, "energy_known_days": 6},
+                },
+            }
+        },
+    ):
+        assert (
+            render_evidence_answer(
+                [
+                    {
+                        "tool": "ninebot__explain_statistics",
+                        "error": False,
+                        "result": {**result, **changes},
+                    }
+                ]
+            )
+            is None
+        )
     _, error = await query(
         hass, assistant, "explain_statistics", metric="weekly_energy_comparison", period="this_week"
     )

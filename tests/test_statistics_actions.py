@@ -152,6 +152,9 @@ async def test_day_and_week_receipts_match_monthly_days_without_cloud_reads(
         assert view.await_args.args[1] == ("202610",)
         week = await receipt("last_week")
         assert view.await_args.args[1] == ("202609", "202610")
+        comparison = await receipt("last_week", compare_previous_week=True, include_daily=True)
+        assert comparison["days"] == week["days"]
+        assert comparison["comparison"]["periods"]["previous"]["start_date"] == "2026-09-21"
         await receipt("2026-10-01")
         assert view.await_args.args[1] == ("202609", "202610")
     expected = {row["date"]: row for row in baseline["days"]}
@@ -175,6 +178,13 @@ async def test_day_and_week_receipts_match_monthly_days_without_cloud_reads(
         with pytest.raises(HomeAssistantError) as exc:
             await receipt("yesterday", **args)
         assert exc.value.translation_key == "statistics_period"
+    for period in ("today", "this_week", "2000-W01"):
+        with pytest.raises(HomeAssistantError) as invalid_week:
+            await receipt(period, compare_previous_week=True)
+        assert invalid_week.value.translation_key == "statistics_period"
+    with pytest.raises(HomeAssistantError) as missing_week:
+        await call(hass, statistics_device, compare_previous_week=True)
+    assert missing_week.value.translation_key == "statistics_period"
     app_client.async_get_travel.assert_not_awaited()
     app_client.async_get_trip_detail.assert_not_awaited()
 
@@ -207,6 +217,11 @@ def test_week_energy_comparison_keeps_total_and_rate_independently_comparable(ha
         "energy_intensity_wh_per_km": {"selected_minus_previous": -15, "lower": "selected"},
     }
     assert full["periods"]["selected"]["paired_distance_km"] == 8
+    tied = compare({"ec": 120, "mileages": 8})
+    assert all(
+        row == {"selected_minus_previous": 0, "lower": "equal"}
+        for row in tied["difference"].values()
+    )
     partial = compare({"mileages": 2})
     assert partial["periods"]["previous"]["energy_known_days"] == 6
     assert partial["difference"]["energy_wh"]["selected_minus_previous"] is None
