@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.57
+
+- Download one vehicle’s saved ride summaries as a CSV spreadsheet from the dashboard date filters. Choose up to 31 days. Overnight rides belong to their Shanghai end date.
+- The ledger distinguishes missing energy, measured zero, reported duration and elapsed time. It reads local summaries with current access on every page and includes no coordinates, account or vehicle identifiers.
+- Personal calendar exports also show reported riding duration and elapsed clock time separately when they differ.
+
 ## 2.2.56
 
 - Check the main battery before departure with a native automation blueprint. Pick a vehicle, time, weekdays, percentage target and action to run when the battery is low.
