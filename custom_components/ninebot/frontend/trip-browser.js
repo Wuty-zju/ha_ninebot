@@ -18,6 +18,11 @@ export function recentDates(days, now = new Date()) {
   return [start.toISOString().slice(0, 10), end];
 }
 
+export function yesterdayDates(now = new Date()) {
+  const [yesterday] = recentDates(2, now);
+  return [yesterday, yesterday];
+}
+
 export function monthDates(start, offset) {
   const month = new Date(`${start.slice(0, 7)}-01T00:00:00Z`);
   month.setUTCMonth(month.getUTCMonth() + offset);

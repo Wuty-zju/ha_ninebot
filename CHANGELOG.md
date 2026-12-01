@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.44
+
+- In the dashboard or the Home Assistant ride archive, open the date above the map and choose **Yesterday** to see saved rides for the previous Shanghai calendar day.
+- Each ride button includes its departure date in its accessible name. When routes overlap, the archive and standalone viewer focus the current ride in the chooser. Closing it returns focus to the ride selector above the map.
+
 ## 2.2.43
 
 - The Home Assistant archive and standalone replay page now open on the same map layout as the dashboard. Use the date to choose or compare rides, open Collections to save rides and export them, and open details to inspect whole-ride statistics. The standalone example also supports a local GPX overlay.

@@ -80,6 +80,20 @@ export function rideDate(value, locale, timeZone = 'Asia/Shanghai', style = 'hea
   return new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(date);
 }
 
+export function yesterdayLabel(locale) {
+  const label = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-1, 'day');
+  return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
+}
+
+/** A button visited outside its day group still identifies the calendar date. */
+export function includeRideDay(timeLabel, day) {
+  if (!day) return;
+  const date = document.createElement('span');
+  date.className = 'ride-visually-hidden';
+  date.textContent = day + ' · ';
+  timeLabel.prepend(date);
+}
+
 const metrics = ['distance', 'duration', 'energy'];
 const markup = `
   <header class="stage-head">

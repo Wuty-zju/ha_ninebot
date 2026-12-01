@@ -3,7 +3,8 @@ import { mountReplay, replayLocale, REPLAY_COPY } from './archive-replay-view.js
 import { FleetBrowser } from './fleet-browser.js';
 import { invokeHistory, watchHistory } from './history-network.js';
 import { LinkedRideView, readRideLink } from './linked-ride-view.js';
-import { recentDates } from './trip-browser.js';
+import { yesterdayLabel } from './ride-stage.js';
+import { recentDates, yesterdayDates } from './trip-browser.js';
 
 const MAX_VEHICLES = 5;
 const MAX_DAYS = 5 * 366;
@@ -179,6 +180,21 @@ export class NinebotArchivePanel extends HTMLElement {
     const { el } = this._view;
     const area = el('archive-controls');
     area.innerHTML = controls;
+    const yesterday = document.createElement('button');
+    yesterday.type = 'button';
+    yesterday.id = 'yesterday';
+    yesterday.hidden = true;
+    yesterday.disabled = true;
+    yesterday.textContent = yesterdayLabel(locale);
+    el('compare').before(yesterday);
+    yesterday.addEventListener('click', () => {
+      const scope = this._scope;
+      if (!scope?.version || !scope.browser.active || scope.browser.busy) return;
+      this._dates = yesterdayDates();
+      [el('start-date').value, el('end-date').value] = this._dates;
+      void scope.browser.readRange(...this._dates);
+      this._view.openLibrary();
+    });
     for (const field of ['account', 'vehicle', 'start', 'end']) {
       el(field + '-label').textContent = this._text[field];
     }
@@ -251,6 +267,7 @@ export class NinebotArchivePanel extends HTMLElement {
     stopFeeds(scope);
     scope?.browser.disconnect();
     this._view?.clear();
+    this._view?.el('yesterday')?.setAttribute('disabled', '');
   }
 
   _forgetResume() {
@@ -372,6 +389,7 @@ export class NinebotArchivePanel extends HTMLElement {
     if (vehicles.length > 1 && vehicles.length <= MAX_VEHICLES) appendOption(filter, '', this._text.all);
     for (const { device_id, name } of vehicles) appendOption(filter, device_id, name);
     el('vehicle-filter').hidden = vehicles.length < 2;
+    el('yesterday').hidden = !vehicles.length;
     for (const id of ['start-date', 'end-date', 'apply']) el(id).disabled = !vehicles.length;
   }
 
@@ -451,6 +469,7 @@ export class NinebotArchivePanel extends HTMLElement {
   _browseChanged(scope, restore) {
     if (this._scope !== scope || !scope.version) return;
     const { browser } = scope, page = browser.page;
+    this._view.el('yesterday').disabled = browser.busy;
     if (browser.error === 'denied') {
       void this._discover('withdrawn', false);
       return;

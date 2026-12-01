@@ -87,6 +87,15 @@ export class FleetBrowser extends TripBrowser {
     this.awaitApply = true;
     this.changed();
   }
+  async readRange(start, end) {
+    if (!this.active || this.busy) return;
+    if (this.start === start && this.end === end && !this.error && this.pages.has(1)) {
+      if (this.pageNumber !== 1) this.showPage(1);
+      return;
+    }
+    this.dates(start, end);
+    await this.read();
+  }
   forgetPages(retireRead = false) {
     if (retireRead && this.busy) {
       this.epoch++;

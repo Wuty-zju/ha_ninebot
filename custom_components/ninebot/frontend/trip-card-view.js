@@ -1,10 +1,10 @@
 /** Map-first ride library. The card controller owns all reads and playback. */
 import { formatEntityLabel, formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
-import { digits } from './trip-browser.js';
+import { digits, yesterdayDates } from './trip-browser.js';
 import { hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, onRouteTap } from './route-map.js';
 import { MAX_SELECTED_ROUTES, rideInsights } from './history-selection.js';
-import { RideStage, rideDate, rideReading, stageCopy, stageStyles } from './ride-stage.js';
+import { RideStage, includeRideDay, rideDate, rideReading, stageCopy, stageStyles, yesterdayLabel } from './ride-stage.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
 
 function element(tag, className = '', text = '') {
@@ -107,12 +107,15 @@ export class TripCardView {
     range.append(filterText, dates);
     filters.append(range, toolbar);
     const coverage = element('p', 'note'), items = element('div', 'items'), pager = element('nav', 'pager');
+    const yesterday = button('', () => void card.browser.readRange(...yesterdayDates()), 'yesterday');
     const compareToggle = button('', () => {
       this.comparing = !this.comparing;
       this.renderLibrary(card.labels());
     }, 'compare-mode');
     onRouteTap(compareToggle, () => compareToggle.click());
-    p.library.append(filters, compareToggle, coverage, items, pager);
+    const actions = element('div', 'quick');
+    actions.append(yesterday, compareToggle);
+    p.library.append(actions, filters, coverage, items, pager);
     this.stage.onDismiss = () => {
       if (this.comparing) {
         this.comparing = false;
@@ -132,7 +135,7 @@ export class TripCardView {
     this.ui = { title, messages: p.status, activeRoute, picker, pickerTitle, choices, cancel, placeholder: p.placeholder,
       mapTools: p.tools, fit, follow, interval, compare, compareToggle, metrics, selection, selectionLabel, keep,
       transport: p.transport, play: p.play, slider: p.slider, position: p.position, auxiliary, restart, quality,
-      more, coverage, range, filterText, dates, toolbar, items, pager };
+      more, coverage, yesterday, range, filterText, dates, toolbar, items, pager };
   }
 
   get language() {
@@ -220,6 +223,11 @@ export class TripCardView {
 
   renderFilters(labels) {
     const { ui, card } = this, { browser, busy } = card;
+    if (ui.yesterday.lang !== this.language) {
+      ui.yesterday.lang = this.language;
+      ui.yesterday.textContent = yesterdayLabel(this.language);
+    }
+    ui.yesterday.disabled = busy || !browser.selected.size;
     ui.filterText.textContent = labels.filters;
     ui.dates.textContent = `${browser.start} – ${browser.end}`;
     const fragment = document.createDocumentFragment();
@@ -313,8 +321,9 @@ export class TripCardView {
       if (day && day !== lastDay) visibleRows.push(element('h4', 'stage-day', day));
       lastDay = day;
       const identity = element('span');
-      identity.append(element('strong', '', ride.vehicle_label), element('small', '',
-        rideDate(ride.start_time, this.language, this.timeZone, 'time')));
+      const clock = element('small', '', rideDate(ride.start_time, this.language, this.timeZone, 'time'));
+      includeRideDay(clock, day);
+      identity.append(element('strong', '', ride.vehicle_label), clock);
       choose.append(identity, element('span', '', this.reading('distance', metrics.distance)));
       // Disabled actions stay focusable when the current archive read rerenders the library.
       choose.setAttribute('aria-disabled', String(card.busy));

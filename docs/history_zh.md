@@ -2,7 +2,7 @@
 
 [English](history.md) · [安装与选项](guide_zh.md) · [文档入口](README.md)
 
-本文说明至 **v2.2.41 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
+本文说明至 **v2.2.44 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
 
 使用随包仪表盘卡片回放及对比已保存行程，使用 HA 原生视图查看定位、日期和趋势。回放界面处于预览阶段，档案 Action 和存储可独立使用。
 
@@ -147,7 +147,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 ### 重放已保存的轨迹
 
-1. 点地图上方的日期，按天查找行程。在**筛选**中选择车辆和上海业务日期。点一趟回到地图。卡片中的分组日期和出发时间按 HA 时区显示。
+1. 点地图上方的日期，再点**昨天**，即可列出上海时区上一天骑过的行程，含跨午夜的车次。仪表盘和 HA 行程档案都提供这个入口。点一趟回到地图，或在**筛选**中更换车辆和日期。仪表盘按 HA 时区显示出发日期和时间。
 2. 需要叠图时，在选择器中开启**比较行程**，用每行的 **+** 或 **−** 调整所选车次。最多同图查看五趟。点击地图上重叠的路线标记，可按车名和出发时间选择。切换车次保留视角。
 3. 点右上角 **⋯**，查看当前车次与全部所选行程的统计。在此可切换路线、仅保留当前行程或询问助手。
 4. 点**播放**或拖动滑块查看采样。拖动暂停回放。进度显示有效采样序号和可用的原序号，缺样处断线，整趟读数保持稳定。
@@ -197,7 +197,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 在本预览版本源码根目录运行 `node examples/ride-replay/serve.mjs`，用浏览器打开 **http://127.0.0.1:8765/replay/**。选取两辆车分别在 8 月和 9 月的行程，对比统计，再拖动回放滑块。两条行程的上游编号相同。切换行程或拖动滑块会更新当前轨迹点，每条行程的整程里程和耗电量保持不变。
 
-[独立示例](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.43/examples/ride-replay) 在本机读取随源码附带的合成路线，与仪表盘卡片共用行程选择、轨迹读取与回放统计。查看自己的档案可用 [HA 本地行程档案面板](#local-archive-replay)或仪表盘卡片。
+[独立示例](../examples/ride-replay/) 在本机读取随源码附带的合成路线，与仪表盘卡片共用行程选择、轨迹读取与回放统计。查看自己的档案可用 [HA 本地行程档案面板](#local-archive-replay)或仪表盘卡片。
 
 ## 行程摘要与车辆事件
 
@@ -215,7 +215,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 ## 查询 Action
 
-在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[预览版动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.41/custom_components/ninebot/services.yaml)或[正式版 2.2.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml)。
+在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[预览版动作字段](../custom_components/ninebot/services.yaml)或[正式版 2.2.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml)。
 
 | Action | 范围 | 云与写入行为 |
 |---|---|---|

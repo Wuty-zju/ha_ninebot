@@ -185,6 +185,8 @@ export async function checkStandaloneReplay(browser, origin, output) {
     await ui.ride('Synthetic B').tap();
     assert.deepEqual(await ui.current(), currentB);
     await mobile.locator('.ninebot-route-pin').last().tap();
+    const currentChoice = ui.choose.getByRole('button', { name: /Synthetic B/, pressed: true });
+    assert.ok(await currentChoice.evaluate(button => button === document.activeElement));
     await ui.choose.getByRole('button', { name: /Synthetic A/ }).tap();
     assert.deepEqual(await ui.current(), currentA);
     await mobile.getByRole('button', { name: 'Play points', exact: true }).tap();

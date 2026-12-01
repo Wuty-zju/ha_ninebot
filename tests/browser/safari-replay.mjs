@@ -77,6 +77,8 @@ try {
     'if(userEvents.length>12)userEvents.shift()},true)');
   await click(dom + '.querySelector("[data-part=pick]")');
   await waitFor('fixtureCard.view.stage.parts.sheet.open');
+  const rideRow = await element(dom + '.querySelector(".choose[aria-pressed=true]")');
+  assert.match(await request('GET', rideRow + '/computedlabel'), /Synthetic A.*2026/);
   await click(dom + '.querySelector("[data-control=compare-mode]")');
   await waitFor(ui + 'compareToggle.getAttribute("aria-pressed") === "true"');
   await click(dom + '.querySelectorAll(".overlay")[1]');
