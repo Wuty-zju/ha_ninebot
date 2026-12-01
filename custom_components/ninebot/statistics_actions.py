@@ -113,15 +113,16 @@ def statistics_receipt(
     first, last = window
     today = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
     month_windows: dict[tuple[str, str, str], MonthRideDays] = {}
-    rows = [
-        _daily_row(
-            day_summary(
-                store, sn, first + timedelta(days=offset), now, month_windows=month_windows
-            ),
-            today,
-        )
+    days = [
+        day_summary(store, sn, first + timedelta(days=offset), now, month_windows=month_windows)
         for offset in range((last - first).days + 1)
     ]
+    paired = [day for day in days if day.ride_distance_km is not None and day.energy_wh is not None]
+    efficiency = energy_statistics(
+        finite_sum([day.ride_distance_km for day in paired]) if paired else None,
+        finite_sum([day.energy_wh for day in paired]) if paired else None,
+        basis="returned_unique_rides",
+    )
     return {
         "schema_version": 1,
         "source_mode": store.source_mode,
@@ -130,20 +131,26 @@ def statistics_receipt(
         "scope": {
             "start_date": first.isoformat(),
             "end_date": last.isoformat(),
-            "day_count": len(rows),
+            "day_count": len(days),
         },
         "units": {**UNITS, "energy_intensity_wh_per_km": "Wh/km"},
         "summary": {
             "basis": "daily_statistics",
-            **{field: finite_sum([row[field] for row in rows]) for field in METRICS},
-            "known_days": {field: sum(row[field] is not None for row in rows) for field in METRICS},
-            "distance_days_by_basis": dict(
-                Counter(row["distance_basis"] for row in rows if row["distance_km"] is not None)
+            **{field: finite_sum([getattr(day, field) for day in days]) for field in METRICS},
+            "known_days": {
+                field: sum(getattr(day, field) is not None for day in days) for field in METRICS
+            },
+            "energy_intensity_wh_per_km": (
+                efficiency["energy_intensity_wh_per_km"] if len(paired) == len(days) else None
             ),
-            "closed_days": sum(row["period_closed"] for row in rows),
-            "days_with_complete_ride_lists": sum(row["ride_window_complete"] for row in rows),
+            "energy_intensity_coverage": {"covered_days": len(paired), **efficiency},
+            "distance_days_by_basis": dict(
+                Counter(day.distance_basis for day in days if day.distance_km is not None)
+            ),
+            "closed_days": sum(day.day < today for day in days),
+            "days_with_complete_ride_lists": sum(day.rides_complete for day in days),
         },
-        "days": rows if include_daily else [],
+        "days": [_daily_row(day, today) for day in days] if include_daily else [],
         "warnings": ["server_daily_distance_and_ride_end_date_can_differ"],
     }
 

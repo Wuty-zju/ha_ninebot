@@ -12,10 +12,16 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
+from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.compat import validation as vol
 from custom_components.ninebot.models import Freshness
-from custom_components.ninebot.statistics_actions import months_between, receipt_window
+from custom_components.ninebot.statistics_actions import (
+    months_between,
+    receipt_window,
+    statistics_receipt,
+)
 from custom_components.ninebot.statistics_export import IMPORT_SCHEMA
+from custom_components.ninebot.statistics_store import TravelStatisticsStore
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 NOW = datetime(2026, 10, 7, 4, tzinfo=UTC)
@@ -153,6 +159,8 @@ async def test_day_and_week_receipts_match_monthly_days_without_cloud_reads(
     assert yesterday["summary"]["distance_days_by_basis"] == {"server_daily_chart": 1}
     assert yesterday["summary"]["ride_count"] is None
     assert yesterday["summary"]["known_days"]["ride_count"] == 0
+    assert yesterday["summary"]["energy_intensity_wh_per_km"] is None
+    assert yesterday["summary"]["energy_intensity_coverage"]["covered_days"] == 0
     assert week["scope"] == {"start_date": "2026-09-28", "end_date": "2026-10-04", "day_count": 7}
     assert week["days"] == [expected[row["date"]] for row in week["days"]]
     assert week["summary"]["known_days"]["distance_km"] == 4
@@ -168,6 +176,47 @@ async def test_day_and_week_receipts_match_monthly_days_without_cloud_reads(
         assert exc.value.translation_key == "statistics_period"
     app_client.async_get_travel.assert_not_awaited()
     app_client.async_get_trip_detail.assert_not_awaited()
+
+
+def test_compact_receipt_weights_only_matched_ride_totals(hass):
+    store = TravelStatisticsStore(hass, "synthetic")
+    rides = [
+        {
+            "travel_id": str(day),
+            "start_time_format": f"2026-10-{day:02} 08:00:00",
+            "end_time_format": f"2026-10-{day:02} 08:10:00",
+            "duration": 600,
+            "ec": 80,
+            "mileages": km,
+        }
+        for day, km in ((5, 2), (6, 8))
+    ]
+    raw = {"total_mileages": 20, "times": 2, "list": rides, "detail": [0] * 4 + [10, 10] + [0] * 25}
+    store.update("one", travel(raw, "202610"), NOW)
+
+    def summary(first, last):
+        result = statistics_receipt(
+            store, "one", (date(2026, 10, first), date(2026, 10, last)), NOW, False
+        )
+        assert result["days"] == []
+        return result["summary"]
+
+    full = summary(4, 6)
+    assert full["distance_km"] == 20  # Server chart, independent from the ride distances.
+    assert full["energy_intensity_wh_per_km"] == 16
+    coverage = full["energy_intensity_coverage"]
+    assert (coverage["covered_days"], coverage["distance_km"], coverage["energy_wh"]) == (
+        3,
+        10,
+        160,
+    )
+    partial = summary(1, 6)  # October 1 needs the missing September membership.
+    assert partial["energy_intensity_wh_per_km"] is None
+    assert partial["energy_intensity_coverage"]["covered_days"] == 5
+    assert partial["energy_intensity_coverage"]["energy_intensity_wh_per_km"] == 16
+    empty = summary(3, 4)["energy_intensity_coverage"]
+    assert empty["covered_days"] == 2 and empty["distance_km"] == empty["energy_wh"] == 0
+    assert empty["energy_intensity_wh_per_km"] is None
 
 
 def test_iso_week_receipt_across_year_and_future_or_invalid_period():

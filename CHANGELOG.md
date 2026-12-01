@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.47
+
+- Day and week receipts report average energy use in Wh/km from the distance and energy of the same recorded rides. When a day lacks either measure, the receipt gives the covered days and their average separately. Home Assistant automations and phone shortcuts can read both from the compact response.
+
 ## 2.2.46
 
 - The playback slider distinguishes the current ride's source point from each compared ride's point. In the Home Assistant archive and standalone viewer, the current ride description also includes its date and time.

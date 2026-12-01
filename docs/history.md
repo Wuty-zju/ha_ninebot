@@ -302,6 +302,8 @@ Pass the response to **Get Dictionary from Input**. Read `ride_count`, `distance
 
 Day and week receipts make one local archive read. The signed-in HA user needs read access to that vehicle's history; a restricted user needs access to its enabled Ninebot calendar. Set `include_daily: true` for dates, observations and source details. Mileage may come from the reported day chart; count, duration and Wh follow the day a ride ended. The receipt gives the number of distance days from each source. Use the month fields for server month totals or an explicit refresh.
 
+For average energy use, read `summary.energy_intensity_wh_per_km`. The receipt divides total Wh by total km for the same rides across the selected days. Two commutes of 2 km at 80 Wh and 8 km at 80 Wh give **16 Wh/km**. If a day lacks ride distance or energy, the full-period value is empty. `summary.energy_intensity_coverage` gives the number of covered days, their ride distance, energy and weighted Wh/km. A confirmed day with no rides counts toward coverage. A period with zero distance has no per-kilometre value. These fields are available with `include_daily: false`.
+
 <a id="android-ride-glance"></a>
 
 ### Yesterday’s rides on Android and Wear OS

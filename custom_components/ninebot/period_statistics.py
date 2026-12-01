@@ -47,6 +47,7 @@ class DaySummary:
     completeness_basis: str = "not_verified"
     energy_intensity_wh_per_km: float | None = None
     observation_state: str = "unavailable"
+    ride_distance_km: float | None = None
 
     def reason(self, metric: DayMetric) -> str:
         return dict(self.availability).get(metric, "available")
@@ -245,9 +246,11 @@ def day_summary(
             )
         total = sum(value for value in values if value is not None) if valid else None
         totals[field] = total if total is None or math.isfinite(total) else None
+    ride_distance_m = totals["distance_m"]
+    ride_distance_km = ride_distance_m / 1000 if ride_distance_m is not None else None
     basis = "server_daily_chart"
-    if distance is None and totals["distance_m"] is not None:
-        distance = totals["distance_m"] / 1000
+    if distance is None and ride_distance_km is not None:
+        distance = ride_distance_km
         reasons["distance_km"] = "available"
         basis = "returned_unique_rides"
     for field, value in (
@@ -267,11 +270,10 @@ def day_summary(
             )
         )
     # Never divide a server chart distance by an unrelated partial-list energy.
-    ride_distance = totals["distance_m"]
     energy = totals["energy_wh"]
     intensity = (
-        energy / (ride_distance / 1000)
-        if ride_distance is not None and ride_distance > 0 and energy is not None
+        energy / ride_distance_km
+        if ride_distance_km is not None and ride_distance_km > 0 and energy is not None
         else None
     )
     if intensity is not None and not math.isfinite(intensity):
@@ -280,7 +282,7 @@ def day_summary(
         "available"
         if intensity is not None
         else "zero_distance"
-        if complete and ride_distance == 0
+        if complete and ride_distance_km == 0
         else "missing_metric"
         if complete
         else "incomplete_month_list"
@@ -301,4 +303,5 @@ def day_summary(
         completeness_basis,
         intensity,
         observation_state,
+        ride_distance_km,
     )
