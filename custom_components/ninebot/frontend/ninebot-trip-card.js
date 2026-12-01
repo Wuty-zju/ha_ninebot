@@ -156,6 +156,7 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   historyUpdate(event) {
+    this.view?.updateLedgerScope(event);
     this.feedReady = event.type === 'baseline' || event.type === 'changed';
     if (event.type === 'denied') {
       this.browser.reset();

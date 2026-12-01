@@ -48,3 +48,20 @@ export function formatTrackAuxiliary(point, labels) {
   const value = point?.distance_delta_raw;
   return Number.isFinite(value) ? `${labels.track_auxiliary} ${value}` : '';
 }
+
+export function rideInstant(value) {
+  // Offsets belong to the ride. A browser-local interpretation would change the business day.
+  const parts = typeof value === 'string' &&
+    /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.exec(value);
+  if (!parts) return null;
+  const [, year, month, day, hour, minute, second] = parts.map(Number);
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed) || month < 1 || month > 12 || day < 1 ||
+      day > new Date(Date.UTC(year, month, 0)).getUTCDate() || hour > 23 || minute > 59 || second > 59) return null;
+  return parsed;
+}
+
+export function durationDiffers(ride, elapsed) {
+  return ride.warnings?.includes('duration_time_difference') === true ||
+    (Number.isFinite(ride.duration_s) && Math.abs(ride.duration_s - elapsed) > 1);
+}
