@@ -422,7 +422,7 @@ def weekly_energy_view(
         ):
             return None
         dates = row.get("source_observations")
-        if not isinstance(dates, list) or len(dates) > 14:
+        if paired_days > energy_days or not isinstance(dates, list) or len(dates) > 14:
             return None
         periods[key] = {
             "start_date": start,

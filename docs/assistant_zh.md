@@ -116,6 +116,8 @@ response_variable: ninebot_answer
 
 原生工具为 `explain_statistics`，选择 `metric: weekly_activity`，`period` 可填 `last_week`、`this_week` 或该周的具体日期。跨午夜的车次按结束日归属，日里程图有独立的日期口径。如需核对某天有没有漏记，可以继续查询该日的分页和里程依据。
 
+<a id="weekly-energy-comparison"></a>
+
 问「上周比前一周每公里省了多少电？」工具 `explain_statistics` 的 `metric` 填 `weekly_energy_comparison`，`period` 填 `last_week`，也可提供已结束周内的日期。一次本地读取对齐两个完整自然周，分别给出总耗电 Wh、加权平均能耗 Wh/km、覆盖天数和差值。已核实一周没有骑行时，总耗电为 0，每公里能耗留空。缺少某天的耗电时，整周总量也留空。
 
 车次未知时，回执会注明是否缺少该月记录、观测过早或行程清单不完整。部分旧档案只存了月次数 0。只有找到对应的空列表原件或已校验的空分页，才能把相关日期记为已核实零趟。
