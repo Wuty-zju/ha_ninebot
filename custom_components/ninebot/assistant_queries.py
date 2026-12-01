@@ -790,7 +790,7 @@ async def _compare_selection(
     source_ref = args.get("selection_ref")
     exclude = args.get("exclude_position")
     if source_ref is None:
-        if args.keys() != {"rides"}:
+        if args.keys() - {"include_clock_overlap", "language"} != {"rides"}:
             raise AssistantError("invalid_arguments")
         rides = args["rides"]
         targets = list(dict.fromkeys(row["vehicle_ref"] for row in rides))
@@ -814,6 +814,9 @@ async def _compare_selection(
                 raise AssistantError("invalid_arguments")
             del rides[exclude - 1]
         expires = saved.expires
+    timing = args.get("include_clock_overlap", False)
+    if timing and len(rides) < 2:
+        raise AssistantError("invalid_arguments")
     roster = vehicle_list_view(hass, scopes).data["vehicles"]
     view = await async_compare_rides(
         hass,
@@ -823,9 +826,16 @@ async def _compare_selection(
         rides,
         selection_ref=source_ref if exclude is None else None,
         expires=expires,
+        overlap_language=args.get("language", "en") if timing else None,
     )
     response = await _response(
-        hass, scopes, args, view, {"selected_rides": len(rides)}, request_id, now
+        hass,
+        scopes,
+        args,
+        view,
+        {"selected_rides": len(rides), **({"include_clock_overlap": True} if timing else {})},
+        request_id,
+        now,
     )
     # Expiry or eviction can race the last local read or permission check.
     if source_ref is not None and source_ref != view.data["selection_ref"]:

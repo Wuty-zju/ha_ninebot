@@ -6,6 +6,7 @@ import re
 from datetime import date, datetime, timedelta
 from html import escape
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from .archive_browse import first_observation_day, recorded_date_basis
 from .archive_timeline import SELECTION_BASIS
@@ -24,6 +25,7 @@ from .assistant_views import (
 from .battery import charge_gap_points
 from .const import BUSINESS_TIMEZONE
 from .travel import opaque_id
+from .travel_statistics import clock_overlap
 
 CONTRACT = "ninebot-evidence-answer-v1"
 MAX_ANSWER_BYTES = 16 * 1024
@@ -640,6 +642,52 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _clock_comparison(data: dict[str, Any], rides: list[dict[str, Any]], language: str) -> str:
+    calculated = clock_overlap(rides)
+    if data.get("clock_overlap") != calculated or len(rides) < 2:
+        return ""
+    zh = language == "zh-Hans"
+    zone = ZoneInfo(BUSINESS_TIMEZONE)
+    lines = ["所选行程 · 上海时间" if zh else "Selected ride intervals · Shanghai time"]
+    for position, row in enumerate(rides, 1):
+        if not isinstance(row.get("ride_id"), str) or opaque_id(row["ride_id"]) != row["ride_id"]:
+            return ""
+        lines.append(
+            f"{position}. {_prose(str(row.get('vehicle_label', '')))} · {_prose(row['ride_id'])}"
+        )
+    for pair in calculated["pairs"]:
+        left, right = pair["positions"]
+        seconds = pair["overlap_s"]
+        label = f"第{left}、{right}趟" if zh else f"Rides {left} and {right}"
+        if seconds is None:
+            detail = "起止时间不完整，无法比较" if zh else "timing unavailable"
+        elif seconds == 0:
+            detail = "重叠 0 秒" if zh else "0 seconds of overlap"
+        else:
+            start, end = (
+                datetime.fromisoformat(pair[k]).astimezone(zone) for k in ("starts_at", "ends_at")
+            )
+            unit = "秒" if zh else "s"
+            precision = "microseconds" if start.microsecond or end.microsecond else "seconds"
+            left_time = start.isoformat(" ", timespec=precision)
+            right_time = end.isoformat(" ", timespec=precision)
+            interval = f"{left_time} – {right_time}"
+            detail = (
+                f"重叠 {seconds:g} {unit}" if zh else f"{seconds:g} {unit} of overlap"
+            ) + f" ({interval})"
+        lines.append(f"{label} · {detail}")
+    lines.append(
+        "依据为本地档案中的出发与结束时刻。"
+        if zh
+        else "Based on departure and arrival times in the local ride archive."
+    )
+    link = data.get("map_url")
+    if isinstance(link, str) and re.fullmatch(r"/ninebot-archive\?view=[0-9a-f]{32}", link):
+        caption = "在地图中查看所选行程" if zh else "Open these rides on the map"
+        lines.append(f"[{caption}]({link})")
+    return "\n".join(lines)
+
+
 def _ride_comparison(payload: dict[str, Any]) -> str:
     data, evidence = _object(payload.get("data")), _object(payload.get("evidence"))
     rides = data.get("rides")
@@ -650,6 +698,10 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
         or not 1 <= len(rides) <= 5
     ):
         return ""
+    if _object(payload.get("query")).get("include_clock_overlap") is True:
+        if any(not isinstance(ride, dict) for ride in rides):
+            return ""
+        return _clock_comparison(data, rides, evidence.get("language", "en"))
     sections = []
     for position, row in enumerate(rides, 1):
         ride = _object(row)

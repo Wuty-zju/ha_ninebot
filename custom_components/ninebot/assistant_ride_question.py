@@ -8,7 +8,7 @@ from .compat import validation as vol
 
 RIDE_QUESTION_HINT = (
     "This follow-up is unclear or unsupported. Ask about the selected rides' energy, "
-    "time and energy together, the rides with recorded energy, "
+    "overlapping ride times, time and energy together, the rides with recorded energy, "
     "or exclude one ride by number (for example, 'without the second ride'). "
     "暂时无法判断这条追问。可以问哪些行程兼顾用时和能耗、只看有耗电记录的行程，"
     "或按序号排除一趟（例如“去掉第二趟呢”）。"
@@ -83,6 +83,23 @@ def ride_question_arguments(selection_ref: str, question: str) -> dict[str, Any]
     """Resolve one explicit change, or accept a comparison within the same scope."""
     text = " ".join(normalize("NFKC", question).casefold().split()).rstrip("?.!。 ")
     compact = text.replace(" ", "")
+    if re.fullmatch(
+        r"(?:did (?:these|the|our)(?: two)? (?:rides|trips) overlap(?: in time)?|"
+        r"how (?:long|much) did (?:these|the|our)(?: two)? (?:rides|trips) overlap|"
+        r"which (?:rides|trips) overlapped(?: in time)?)",
+        text,
+    ):
+        return {"selection_ref": selection_ref, "include_clock_overlap": True, "language": "en"}
+    if re.fullmatch(
+        r"(?:这[几两三四五]趟(?:行程)?|所选行程|两辆车的行程|哪些行程)"
+        r"(?:时间|时段)?(?:有(?:没有)?|是否)?(?:重合|重叠)(?:了)?(?:多久|多长时间|吗|呢)?",
+        compact,
+    ):
+        return {
+            "selection_ref": selection_ref,
+            "include_clock_overlap": True,
+            "language": "zh-Hans",
+        }
     if match := EN_EXCLUDE.fullmatch(text):
         ordinal = match["ordinal"] or match["digit"]
         position = int(ordinal) if ordinal.isdigit() else EN_POSITIONS[ordinal]

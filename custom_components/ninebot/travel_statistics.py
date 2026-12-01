@@ -1,10 +1,13 @@
-"""Explicit, scope-matched Wh/km; never infer full history from returned rows."""
+"""Measurements and comparisons for an explicit set of recorded rides."""
 
 import hashlib
 import json
 import math
+from datetime import datetime
+from itertools import combinations
 from typing import Any
 
+from .archive_codec import stamp
 from .month_summary import sum_rides
 from .parsing import number
 from .ride_models import Ride
@@ -40,6 +43,41 @@ def energy_change(previous: float | None, selected: float | None) -> dict[str, A
         "selected_minus_previous": selected - previous,
         "lower": "selected" if selected < previous else "previous",
     }
+
+
+def clock_overlap(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Intersect the recorded clock intervals of selected rides, in selection order."""
+    intervals: list[tuple[datetime, datetime] | None] = []
+    for row in rows:
+        try:
+            start, end = stamp(row.get("start_time")), stamp(row.get("end_time"))
+        except ValueError:
+            intervals.append(None)
+            continue
+        warnings = row.get("warnings", [])
+        valid = isinstance(warnings, list) and not any(
+            flag in warnings for flag in ("reversed_timestamps", "conflicting_time_representations")
+        )
+        intervals.append((start, end) if valid and start < end else None)
+    pairs = []
+    for (left, a), (right, b) in combinations(enumerate(intervals, 1), 2):
+        seconds: float | None = None
+        starts_at: str | None = None
+        ends_at: str | None = None
+        if a is not None and b is not None:
+            start, end = max(a[0], b[0]), min(a[1], b[1])
+            seconds = max(0.0, (end - start).total_seconds())
+            if seconds:
+                starts_at, ends_at = start.isoformat(), end.isoformat()
+        pairs.append(
+            {
+                "positions": [left, right],
+                "overlap_s": seconds,
+                "starts_at": starts_at,
+                "ends_at": ends_at,
+            }
+        )
+    return {"basis": "recorded_start_end", "pairs": pairs}
 
 
 def ride_signature(ride: Ride) -> str:

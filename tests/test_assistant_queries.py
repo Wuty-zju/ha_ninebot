@@ -31,6 +31,7 @@ from custom_components.ninebot.assistant_queries import (
     async_query,
     period_dates,
 )
+from custom_components.ninebot.assistant_ride_question import ride_question_arguments
 from custom_components.ninebot.assistant_task_queries import SPEC_BY_KEY as TASK_SPECS
 from custom_components.ninebot.assistant_views import (
     AssistantView,
@@ -1199,6 +1200,55 @@ async def compare_sample(
     )
     assert not error, result
     return selections, result
+
+
+async def test_selected_rides_clock_overlap_rechecks_the_original_vehicles(hass, assistant):
+    _, initial = await compare_sample(hass, assistant, coordinates=False)
+    assert "clock_overlap" not in initial["data"]
+    ref = initial["data"]["selection_ref"]
+    for question, snippet in (
+        ("这两趟行程时间重叠多久？", "重叠 600 秒"),
+        ("Did these rides overlap?", "600 s of overlap"),
+    ):
+        args = ride_question_arguments(ref, question)
+        payload, error = await async_query(hass, "compare_recorded_trips", args, assistant.context)
+        assert not error
+        comparison = payload["data"]["clock_overlap"]
+        assert comparison["pairs"] == [
+            {
+                "positions": [1, 2],
+                "overlap_s": 600,
+                "starts_at": "2026-09-06T11:00:00+00:00",
+                "ends_at": "2026-09-06T11:10:00+00:00",
+            }
+        ]
+        receipt = {"tool": "ninebot__compare_recorded_trips", "error": False, "result": payload}
+        text = render_evidence_answer([receipt])["text"]
+        assert snippet in text and "19:00:00" in text and "Ride-A" in text and "Ride-B" in text
+        assert "/ninebot-archive" not in text
+        comparison["pairs"][0]["overlap_s"] = 60
+        assert render_evidence_answer([receipt]) is None
+    hass.config_entries.async_update_entry(
+        assistant.entry, options={**assistant.entry.options, "assistant_vehicles": [SN]}
+    )
+    denied, error = await async_query(hass, "compare_recorded_trips", args, assistant.context)
+    assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
+
+
+def test_overlap_uses_observed_clocks_and_distinguishes_missing_from_zero():
+    row = {"start_time": "2026-09-07T00:00:00+08:00", "end_time": "2026-09-07T00:10:00+08:00"}
+    touching = {"start_time": "2026-09-06T15:58:00Z", "end_time": "2026-09-06T16:00:00Z"}
+    rows = [
+        row,
+        touching,
+        {**row, "warnings": ["conflicting_time_representations"]},
+        {**row, "start_time": "2026-09-07T00:00:00"},
+        {**row, "end_time": row["start_time"]},
+    ]
+    pairs = ride_comparison.clock_overlap(rows)["pairs"]
+    assert len(pairs) == 10
+    assert pairs[0] == {"positions": [1, 2], "overlap_s": 0, "starts_at": None, "ends_at": None}
+    assert all(pair["overlap_s"] is None for pair in pairs[1:])
 
 
 def test_commute_time_and_energy_shared_with_map():
