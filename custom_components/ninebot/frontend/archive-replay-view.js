@@ -72,19 +72,19 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   source.dataset.control = 'recorded-time';
   source.textContent = copy.historyTime;
   source.hidden = true;
-  source.addEventListener('click', () => { pause(); observed.toggle(); });
+  source.addEventListener('click', () => observed.toggle());
   stage.parts.extra.append(source);
   const scrubbing = el('timeline'), picker = el('picker');
   const rideButtons = new Map(), rideChecks = new Map();
   const collection = mountRideCollection(el, locale, labels, { readRide: readCollectionRide, confirmExport: confirmCollectionExport, detail,
-    changed: syncCollectionRows, replay: playCommute, onReadError: error => {
+    changed: syncCollectionRows, replay: showCommute, onReadError: error => {
       clear();
       onTrackError(error?.translation_key ?? error?.code ?? error?.message);
     } });
   const number = new Intl.NumberFormat(locale);
   let clockFormat, clockZone;
   const metricRows = new Map();
-  let rides = [], timer = null, comparingNext = false, epoch = 0, resetting = false;
+  let rides = [], comparingNext = false, epoch = 0, resetting = false;
   let overlay = null, linked = false, pendingRead = null;
 
   function makeRideButton(ride, activate) {
@@ -179,9 +179,8 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     render(true);
   }
 
-  async function playCommute(ride, current) {
+  async function showCommute(ride, current) {
     const key = trackKey(ride.device_id, ride);
-    pause();
     await pendingRead;
     if (!current()) return;
     // Keep the existing map mounted until the selected ride's local geometry is ready.
@@ -195,14 +194,12 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     render(true);
     stage.close();
     el('map-heading').focus();
-    if (selection.position(archive.tracks).count > 1) togglePlayback();
   }
 
   function changeRide(ride, index = null) {
     if (archive.busy) return;
     const key = trackKey(ride.device_id, ride);
     if (selection.primary === key) return;
-    pause();
     const wasSelected = selection.selected.has(key);
     const saved = archive.tracks.get(key);
     if (wasSelected) selection.activate(key, archive.tracks);
@@ -219,7 +216,6 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   function toggleComparison() {
     if (el('compare').disabled) return;
     comparingNext = !comparingNext;
-    pause();
     render(false);
     if (comparingNext && !linked && !comparisonCandidate()) chooseComparisonDates?.();
   }
@@ -289,22 +285,31 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     if (hasEndpoints(track)) notes.push(labels.endpoints_only);
     else if (track?.kind === 'server_simplified' || track?.kind === 'single_point') notes.push(labels.simplified);
     else if (track && !track.points.length) notes.push(labels.saved_without_points);
-    if (replay.count && !observed.active) notes.push(labels.playback_note);
+
     if (mapped.length) notes.push(labels.coordinate_note);
-    el('quality').textContent = notes.join(' · ');
     el('more-points').hidden = observed.active || synthetic || !track || track.complete;
     el('more-points').disabled = archive.busy;
 
-    const selected = observed.active ? observed.tracks.filter(track => track.points.length) : mapped;
-    const speedTrack = stage.speedLayer(observed.active ? null : track, labels);
-    const message = observed.active ? ({ loading: copy.historyLoading, empty: copy.historyEmpty,
-      unavailable: copy.historyFailed, dense: copy.historyDense }[observed.state] ?? copy.historyEmpty)
-      : archive.busy ? labels.loading : rides.length ? copy.empty : copy.noRides;
+    const observations = observed.active ? observed.tracks.filter(track => track.points.length) : [];
+    // Keep the saved route visible when Recorder has no positions for this vehicle or time.
+    const selected = routes.flatMap(route => {
+      const measured = observations.find(item => item.key === route.key);
+      const geometry = measured ?? route.track;
+      return geometry?.points.length ? [{ track: geometry, slot: route.slot, title: routeTitle(route) }] : [];
+    });
+    const speedTrack = stage.speedLayer(selected.some(row => row.track === track) ? track : null, labels);
+    const observationMessage = observed.active && ({ loading: copy.historyLoading, empty: copy.historyEmpty,
+      unavailable: copy.historyFailed, dense: copy.historyDense }[observed.state] ?? '');
+    if (observationMessage) notes.push(observationMessage);
+    el('quality').textContent = notes.join(' · ');
+    source.textContent = observationMessage || copy.historyTime;
+    source.setAttribute('aria-label', observationMessage ? copy.historyTime + ' · ' + observationMessage : copy.historyTime);
+    const message = observationMessage || (archive.busy ? labels.loading : rides.length ? copy.empty : copy.noRides);
     showMap(selected.length > 0 || overlay !== null, message);
     if (selected.length || overlay) {
-      const tracks = observed.active ? [...selected] : mapped.map(route => route.track);
-      const slots = selected.map(route => route.slot);
-      const titles = observed.active ? selected.map(t => t.title) : mapped.map(routeTitle);
+      const tracks = selected.map(row => row.track);
+      const slots = selected.map(row => row.slot);
+      const titles = selected.map(row => row.title);
       if (overlay) {
         tracks.push(overlay.track);
         slots.push(ROUTE_COLORS.length - 1);
@@ -332,6 +337,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
         scrubbing.value = '0';
         el('position').textContent = '';
         scrubbing.removeAttribute('aria-valuetext');
+        map.highlight(null);
         return;
       }
       const { start, end } = observed.window;
@@ -354,11 +360,18 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
       map.highlight(first.point, ROUTE_COLORS[first.slot], false, others.filter(item => item.point));
       return;
     }
+    stage.playback(false, false, '');
+    if (!synthetic) {
+      el('sample').textContent = el('position').textContent = '';
+      el('sample').hidden = true;
+      scrubbing.value = '0';
+      scrubbing.removeAttribute('aria-valuetext');
+      map.highlight(null);
+      return;
+    }
     el('timeline-label').textContent = copy.timeline;
     const { index, count, point } = replay;
     el('transport').hidden = el('sample').hidden = !point;
-    const playLabel = timer !== null ? labels.pause_points : labels.play_points;
-    stage.playback(Boolean(point), timer !== null, playLabel);
     scrubbing.max = String(Math.max(0, count - 1));
     scrubbing.value = String(index);
     const auxiliary = formatTrackAuxiliary(point, labels);
@@ -373,13 +386,6 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     map.highlight(point, ROUTE_COLORS[slot], false, peers);
   }
 
-  function pause() {
-    if (timer === null) return;
-    clearInterval(timer);
-    timer = null;
-    stage.playback(Boolean(selection.position(archive.tracks).count), false, labels.play_points);
-  }
-
   function seek(index) {
     if (observed.active) {
       if (observed.state === 'ready') {
@@ -388,24 +394,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
       }
       return;
     }
-    renderPlayback(selection.seek(index, archive.tracks));
-  }
-
-  function togglePlayback() {
-    if (observed.active) return;
-    if (timer !== null) {
-      pause();
-      return;
-    }
-    const { index, count } = selection.position(archive.tracks);
-    if (!count) return;
-    timer = setInterval(() => {
-      const current = selection.position(archive.tracks);
-      if (current.index >= current.count - 2) pause();
-      seek(current.index + 1);
-    }, 450);
-    if (index === count - 1) seek(0);
-    else stage.playback(true, true, labels.pause_points);
+    if (synthetic) renderPlayback(selection.seek(index, archive.tracks));
   }
 
   function clear() {
@@ -415,7 +404,6 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     resetting = true;
     observed.clear();
     questions?.clear();
-    pause();
     picker.close();
     stage.close();
     el('choices').replaceChildren();
@@ -525,8 +513,6 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   onRouteTap(el('keep-ride'), keepCurrentRide);
   el('fit').addEventListener('click', () => map.fit());
   onRouteTap(el('fit'), () => map.fit());
-  el('play').addEventListener('click', togglePlayback);
-  onRouteTap(el('play'), togglePlayback);
   el('cancel').addEventListener('click', closeRoutePicker);
   onRouteTap(el('cancel'), closeRoutePicker);
   picker.addEventListener('cancel', event => {
@@ -535,14 +521,11 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   });
   el('more-points').addEventListener('click', () => {
     if (!archive.busy && selection.primary) {
-      pause();
       void readTrack(selection.selected.get(selection.primary));
     }
   });
   picker.addEventListener('close', () => { if (!picker.open) el('choices').replaceChildren(); });
-  scrubbing.addEventListener('pointerdown', pause);
   scrubbing.addEventListener('input', () => {
-    pause();
     seek(scrubbing.valueAsNumber);
   });
   for (const key of ['distance', 'duration', 'energy', 'energy_intensity', 'average_speed']) {
@@ -569,5 +552,5 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   }
   return { el, openLibrary: () => stage.open('library'), openFilters, isComparing: () => comparingNext && !linked,
     clear, setPage, setLinkedRides, setOverlay,
-    pause, readTrack, status, bookmark, updateQuestions };
+    readTrack, status, bookmark, updateQuestions };
 }

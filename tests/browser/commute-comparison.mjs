@@ -35,7 +35,8 @@ export async function checkCommuteComparison(browser, origin, output) {
     await page.evaluate(() => fixture.baseline());
 
     const map = page.locator('ha-map');
-    const slider = page.getByRole('slider', { name: 'Saved points' });
+    const slider = page.getByRole('slider', { name: 'Recorded time' });
+    const recordedTime = page.getByRole('button', { name: 'Recorded time' });
     const points = page.locator('.commute-point');
     const overlap = page.getByRole('button', { name: '2 rides at this point' });
     const choices = page.locator('#commute-choices').getByRole('button');
@@ -44,7 +45,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     const detailRefs = () => page.evaluate(() => fixture.requests.map(({ message }) => message)
       .filter(({ service }) => service === 'get_trip_detail')
       .map(({ service_data: { device_id, query_month, ride_id } }) => [device_id, query_month, ride_id]));
-    await slider.waitFor();
+    await map.waitFor({ state: 'attached' });
     const mapElement = await map.elementHandle();
     await openRideSheet(page, 'library');
     await page.locator('#collection-summary').click();
@@ -65,11 +66,10 @@ export async function checkCommuteComparison(browser, origin, output) {
     assert.ok(await quiz.locator('canvas').evaluate(node =>
       node.getContext('2d').getImageData(0, 0, node.width, node.height).data.some(byte => byte > 0)));
     await quiz.getByRole('button', { name: 'Reveal ride' }).press('Enter');
-    await quiz.getByRole('button', { name: 'Replay this ride' }).press('Enter');
+    await quiz.getByRole('button', { name: 'Show on map' }).press('Enter');
     await quiz.waitFor({ state: 'hidden' });
     assert.equal(await map.evaluate((node, original) => node === original, mapElement), true);
-    const pause = page.getByRole('button', { name: 'Pause points' });
-    if (await pause.isVisible()) await pause.click();
+    assert.equal(await page.getByRole('button', {name: 'Play points'}).count(), 0);
     await openRideSheet(page, 'library');
     for (const checkbox of await selected.all()) await checkbox.check();
     await page.locator('#collection-shelf').selectOption('commute');
@@ -119,20 +119,20 @@ export async function checkCommuteComparison(browser, origin, output) {
     assert.deepEqual(await map.evaluate(node => node.editableLocations), []);
 
     await chooseRide('Synthetic B', /Sep 15, 2026/, choice => choice.tap());
-    await slider.waitFor();
-    await slider.press('Home');
-    await slider.press('ArrowRight');
-    assert.equal(await slider.inputValue(), '1');
-    assert.match(await page.locator('#sample').innerText(), /sequence 1.*Coordinates 30\.00210,/i);
+    await map.waitFor({ state: 'attached' });
+    assert.equal(await slider.isVisible(), false);
+    assert.ok(await map.evaluate(node => node.paths.some(path => path.points.some(row =>
+      Math.abs(row.point[0] - 30.0021) < 1e-8))));
     const currentB = ['2.4 km', '10 min', '180 Wh', '75.0 Wh/km', '14.4 km/h'];
     assert.deepEqual(await metrics.allTextContents(), currentB);
     await checkSameMap();
     assert.ok(await map.evaluate(node => node.paths.some(path => path.points.length > 1)));
-    assert.equal(await map.evaluate(node => node.editableLocations.find(marker => marker.id === 'ninebot-replay')?.location[0]),
-      30.0021);
-    await page.getByRole('button', { name: 'Play points' }).click();
-    await page.waitForFunction(() => fixture.panel.shadowRoot.getElementById('timeline').valueAsNumber > 1);
-    await page.getByRole('button', { name: 'Pause points' }).click();
+    await recordedTime.click();
+    await slider.waitFor();
+    await slider.press('Home');
+    await slider.press('ArrowRight');
+    assert.match(await slider.getAttribute('aria-valuetext'), /Synthetic B/);
+    assert.equal(await map.evaluate(node => node.editableLocations.find(marker => marker.id === 'ninebot-replay')?.location[0]), 35);
     assert.deepEqual(await metrics.allTextContents(), currentB);
     assert.deepEqual((await detailRefs()).slice(before), [
       ['synthetic-a', '202609', 'short-commute'],
@@ -192,10 +192,12 @@ export async function checkCommuteComparison(browser, origin, output) {
     assert.equal(await page.evaluate(() => fixture.subscriptions[1].active), false);
     assert.deepEqual(await page.evaluate(() => fixture.requests.map(({ message }) => message).filter(message => {
       if (message.type !== 'call_service') return !['ninebot/history/vehicles', 'ninebot/history/subscribe',
-        'ninebot/history/ride_summary'].includes(message.type);
+        'ninebot/history/ride_summary', 'ninebot/history/positions'].includes(message.type);
       return message.domain !== 'ninebot' || (message.service !== 'get_recorded_trips' &&
         (message.service !== 'get_trip_detail' || !message.service_data.local_only || !message.service_data.include_track));
     })), []);
+    assert.deepEqual(await page.evaluate(() => fixture.requests.filter(({message}) =>
+      message.type === 'ninebot/history/positions').map(({message}) => message.device_ids)), [['synthetic-b']]);
     // Decimal ratios with different binary representations still share a winner and one mark.
     const measured = await page.evaluate(async () => {
       const { showCommutes } = await import('/ninebot-static/commute-comparison.js');
@@ -225,7 +227,7 @@ export async function checkCommuteComparison(browser, origin, output) {
       await page.getByLabel('Account', { exact: true }).selectOption('account-a');
       await page.waitForFunction(() => fixture.subscriptions.length > 0);
       await page.evaluate(() => fixture.baseline());
-      await slider.waitFor();
+      await map.waitFor({ state: 'attached' });
       await openRideSheet(page, 'library');
       await page.locator('#collection-summary').click();
       const first = page.locator('#rides').getByRole('checkbox').first();
@@ -257,7 +259,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     await page.getByLabel('Account', { exact: true }).selectOption('account-a');
     await page.waitForFunction(() => fixture.subscriptions.length === 1);
     await page.evaluate(() => fixture.baseline());
-    await slider.waitFor();
+    await map.waitFor({ state: 'attached' });
     await openRideSheet(page, 'library');
     const yesterday = page.getByRole('button', { name: 'Yesterday', exact: true });
     await yesterday.click();
@@ -270,6 +272,8 @@ export async function checkCommuteComparison(browser, origin, output) {
     await yesterday.click();
     assert.equal(await listReads(), once);
     await found.click();
+    await recordedTime.click();
+    await slider.waitFor();
     await slider.focus();
     await slider.press('ArrowRight');
     await slider.press('ArrowRight');

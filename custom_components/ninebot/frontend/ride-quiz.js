@@ -9,7 +9,7 @@ const COPY = {
     noSketch: 'This ride has no usable route section. Use its measurements.',
     reading: 'Checking the selected rides…', unavailable: 'The selection is no longer available.',
     noClue: 'This ride has no saved measurements for a clue.',
-    reveal: 'Reveal ride', replay: 'Replay this ride', close: 'Close',
+    reveal: 'Reveal ride', replay: 'Show on map', close: 'Close',
     answer: 'The ride was', guessed: 'You picked', right: 'You picked the ride.',
   },
   'zh-Hans': {
@@ -17,7 +17,7 @@ const COPY = {
     noSketch: '这趟行程没有可用的连续路线片段，可以根据读数辨认。',
     reading: '正在核对所选行程…', unavailable: '所选行程当前无法读取。',
     noClue: '这趟行程缺少可以用作线索的读数。',
-    reveal: '揭晓行程', replay: '回放这趟行程', close: '关闭',
+    reveal: '揭晓行程', replay: '在地图查看', close: '关闭',
     answer: '出题行程', guessed: '你的选择', right: '选中了这趟行程。',
   },
 };

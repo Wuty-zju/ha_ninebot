@@ -123,7 +123,6 @@ accounts.addEventListener('change', () => {
 });
 view.el('previous').addEventListener('click', () => void openPage(page - 1));
 view.el('next').addEventListener('click', () => void openPage(page + 1));
-document.addEventListener('visibilitychange', () => { if (document.hidden) view.pause(); });
 window.addEventListener('pagehide', () => { epoch++; clearGpx(); view.clear(); });
 window.addEventListener('pageshow', event => { if (event.persisted) void openPage(page); });
 await openPage(0);

@@ -103,13 +103,10 @@ export async function checkStandaloneReplay(browser, origin, output) {
     }), true);
     assert.deepEqual(await ui.current(), currentB);
     assert.deepEqual(await ui.selected(), both);
-    await desktop.getByRole('button', { name: 'Play points', exact: true }).click();
-    await desktop.waitForFunction(() => Number(document.getElementById('timeline').value) > 15);
-    await desktop.getByRole('button', { name: 'Pause points', exact: true }).click();
+    assert.equal(await desktop.getByRole('button', { name: 'Play points' }).count(), 0);
     await ui.timeline.press('End');
-    await desktop.getByRole('button', { name: 'Play points', exact: true }).click();
-    assert.equal(await ui.timeline.inputValue(), '0');
-    await desktop.getByRole('button', { name: 'Pause points', exact: true }).click();
+    assert.equal(await ui.timeline.inputValue(), '57');
+    await ui.timeline.press('Home');
     await ui.timeline.press('ArrowRight');
     await openRideSheet(desktop, 'library');
     await desktop.locator('#keep-ride').press('Enter');
@@ -197,8 +194,6 @@ export async function checkStandaloneReplay(browser, origin, output) {
     assert.ok(await currentChoice.evaluate(button => button === document.activeElement));
     await ui.choose.getByRole('button', { name: /Synthetic A/ }).tap();
     assert.deepEqual(await ui.current(), currentA);
-    await mobile.getByRole('button', { name: 'Play points', exact: true }).tap();
-    await mobile.waitForFunction(() => Number(document.getElementById('timeline').value) > 0);
     await ui.timeline.scrollIntoViewIfNeeded();
     const { x, y, width, height } = await ui.timeline.boundingBox();
     const fraction = Number(await ui.timeline.inputValue()) / Number(await ui.timeline.getAttribute('max'));
@@ -225,7 +220,7 @@ export async function checkStandaloneReplay(browser, origin, output) {
     assert.deepEqual(state.cursor, state.expectedCursor);
     assert.match(await ui.timeline.getAttribute('aria-valuetext'), new RegExp(
       `^Point ${state.index + 1} of 58 · Source point sequence ${state.source} · .+${state.source}$`));
-    assert.equal(await mobile.getByRole('button', { name: 'Play points', exact: true }).count(), 1);
+    assert.equal(await mobile.getByRole('button', { name: 'Play points', exact: true }).count(), 0);
     assert.deepEqual(await ui.current(), currentA);
     assert.deepEqual(await ui.selected(), both);
     assert.equal(state.reads, 2);
