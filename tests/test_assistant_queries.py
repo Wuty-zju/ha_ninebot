@@ -1228,6 +1228,20 @@ async def test_selected_rides_clock_overlap_rechecks_the_original_vehicles(hass,
         assert "/ninebot-archive" not in text
         comparison["pairs"][0]["overlap_s"] = 60
         assert render_evidence_answer([receipt]) is None
+    reversed_row = {
+        "travel_id": "Ride-A",
+        "start_time_format": "2026-09-06 19:10:00",
+        "end_time_format": "2026-09-06 19:00:00",
+    }
+    await assistant.co.statistics.archive.async_record_month(
+        SN, travel({"times": 1, "list": [reversed_row]}, "202609"), NOW + timedelta(minutes=1)
+    )
+    changed, error = await async_query(hass, "compare_recorded_trips", args, assistant.context)
+    assert not error
+    first = changed["data"]["rides"][0]
+    assert "reversed_timestamps" in first["warnings"]
+    assert first["start_time"] is first["end_time"] is None
+    assert changed["data"]["clock_overlap"]["pairs"][0]["overlap_s"] is None
     hass.config_entries.async_update_entry(
         assistant.entry, options={**assistant.entry.options, "assistant_vehicles": [SN]}
     )

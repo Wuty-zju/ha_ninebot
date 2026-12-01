@@ -122,7 +122,9 @@ async def async_archive_ride_row(
         distance / 1000 if distance is not None else None, ride.energy_raw, basis="ride_metrics"
     )
     conflict = "duration_time_difference" in ride.issues
-    disputed_clock = "conflicting_time_representations" in ride.issues
+    disputed_clock = bool(
+        {"reversed_timestamps", "conflicting_time_representations"} & set(ride.issues)
+    )
     return {
         "device_id": device_id,
         "vehicle_label": vehicle_label,
@@ -141,7 +143,11 @@ async def async_archive_ride_row(
         "precision": {k: v for k, v in ride.precision if k in {"mileages", "ec"}},
         "warnings": [
             issue
-            for issue in ("duration_time_difference", "conflicting_time_representations")
+            for issue in (
+                "duration_time_difference",
+                "conflicting_time_representations",
+                "reversed_timestamps",
+            )
             if issue in ride.issues
         ],
     }
