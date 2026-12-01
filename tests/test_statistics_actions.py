@@ -253,6 +253,49 @@ def test_longest_rides_need_individual_readings_and_proven_month_membership(hass
     assert empty["complete"] and empty["month_max"] is None
 
 
+async def test_month_record_waits_for_the_detail_measurement(tmp_path):
+    from custom_components.ninebot.archive_statistics import ArchiveStatisticsView
+    from custom_components.ninebot.raw import Endpoint
+    from custom_components.ninebot.ride_archive import RideArchive
+    from custom_components.ninebot.travel import parse_ride
+
+    month = "202610"
+    listed = datetime(2026, 11, 1, tzinfo=UTC)
+    detailed = listed + timedelta(days=1)
+    archive = RideArchive(tmp_path / "rides.sqlite3", "a" * 64)
+    await archive.async_open()
+    try:
+        await archive.async_record_month(
+            "one", travel({"times": 1, "list": [{"travel_id": "one-ride"}]}, month), listed
+        )
+        ride = parse_ride(
+            {
+                "travel_id": "one-ride",
+                "mileages": 6,
+                "duration": 600,
+                "start_time_format": "2026-10-08 07:00:00",
+                "end_time_format": "2026-10-08 07:10:00",
+            },
+            month,
+            source=Endpoint.TRIP_DETAIL,
+        )
+        await archive.async_record_detail("one", ride, detailed)
+        view = ArchiveStatisticsView.from_months(
+            "one", await archive.async_statistics_months("one", (month,))
+        )
+        before = month_ride_records(view, "one", month, listed, True)
+        after = month_ride_records(view, "one", month, detailed, True)
+        assert before["membership_verified"] and before["observed_rides"] == 1
+        assert all(item["observed_max"] is None for item in before["metrics"].values())
+        assert before["received_at"] == before["month_received_at"] == listed.isoformat()
+        assert after["received_at"] == detailed.isoformat()
+        assert after["month_received_at"] == listed.isoformat()
+        assert after["metrics"]["distance_km"]["month_max"] == 6
+        assert after["metrics"]["duration_s"]["month_max"] == 600
+    finally:
+        await archive.async_close()
+
+
 def test_week_energy_comparison_keeps_total_and_rate_independently_comparable(hass):
     now = datetime(2026, 10, 20, tzinfo=UTC)
     selected = date(2026, 10, 12), date(2026, 10, 18)
