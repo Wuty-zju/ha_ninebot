@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "Lokalne archiwum przejazdów jest chwilowo niedostępne. Spróbuj ponownie za chwilę."
     },
+    "departure_hour_basis": {
+      "message": "Aby zliczać przejazdy według godziny, wybierz datę rozpoczęcia."
+    },
     "recorded_range": {
       "message": "Wybierz do pięciu lat w kolejności dat. Zmniejsz zakres po przekroczeniu limitu odczytu."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Tylko przejazdy rozpoczęte w podanym okresie"
         },
+        "projection": {
+          "name": "Format odpowiedzi",
+          "description": "Przejazdy są zliczane według godziny rozpoczęcia w strefie czasowej Szanghaju."
+        },
         "date_basis": {
           "name": "Przejazdy do uwzględnienia"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Odłóż potwierdzenie",
         "apply": "Zastosuj uprawnienia osobno dla pojazdów"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Lista przejazdów",
+        "departure_hours": "Liczba rozpoczęć jazdy według godziny"
       }
     },
     "recorded_date_basis": {

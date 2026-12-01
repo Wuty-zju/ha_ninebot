@@ -1,0 +1,138 @@
+blueprint:
+  name: Ninebot departures by hour
+  description: >
+    Read the local archive for the selected completed Shanghai dates and return
+    hourly departure counts to the caller. A shared Home Assistant chart is optional.
+  domain: script
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle:
+      name: Vehicle
+      selector:
+        device:
+          integration: ninebot
+    days:
+      name: Completed days to review
+      default: 7
+      selector:
+        number:
+          min: 1
+          max: 31
+          step: 1
+          mode: box
+    show_notification:
+      name: Also show the chart in Home Assistant Notifications
+      description: Other users of this Home Assistant instance can see this notification.
+      default: false
+      selector:
+        boolean:
+    language:
+      name: Notification language
+      description: Choose the language for the chart notification.
+      default: en
+      selector:
+        select:
+          options:
+            - {value: en, label: English}
+            - {value: zh-Hans, label: 简体中文}
+
+mode: single
+sequence:
+  - variables:
+      vehicle_id: !input vehicle
+      days: !input days
+      show_notification: !input show_notification
+      shanghai_today: "{{ (utcnow() + timedelta(hours=8)).date().isoformat() }}"
+      start_date: "{{ (as_datetime(shanghai_today) - timedelta(days=days | int)).date().isoformat() }}"
+      end_date: "{{ (as_datetime(shanghai_today) - timedelta(days=1)).date().isoformat() }}"
+      hour_counts: "{{ [0] * 24 }}"
+      next_cursor: null
+      covered: true
+  - repeat:
+      while:
+        - condition: template
+          value_template: "{{ repeat.index <= 5 and (repeat.first or next_cursor is not none) }}"
+      sequence:
+        - action: ninebot.get_recorded_trips
+          data: >-
+            {% set query = dict(device_id=vehicle_id, start_date=start_date,
+                                end_date=end_date, projection='departure_hours',
+                                limit=100, sort='desc') %}
+            {{ dict(query, cursor=next_cursor) if next_cursor else query }}
+          response_variable: page
+        - variables:
+            hour_counts: >-
+              {% set counts = namespace(values=[]) %}
+              {% for hour in range(24) %}
+                {% set counts.values = counts.values + [hour_counts[hour] + page.departure_hours[hour]] %}
+              {% endfor %}
+              {{ counts.values }}
+            next_cursor: "{{ page.next_cursor }}"
+            covered: >-
+              {% set proof = namespace(complete=covered and page.coverage.all_observed_lists_complete
+                                       and not page.coverage.get('has_unplaced_departures', false)
+                                       and page.coverage.skipped_conflicting_times_this_page == 0) %}
+              {% for month in page.months %}
+                {% set receipt = as_datetime(month.received_at) + timedelta(hours=8) %}
+                {% set proof.complete = proof.complete and (receipt.strftime('%Y%m') > month.month
+                                        or receipt.date().isoformat() > end_date) %}
+              {% endfor %}
+              {{ proof.complete }}
+  - variables:
+      peak_count: "{{ hour_counts | max }}"
+      report: >-
+        {% set scope = dict(start_date=start_date, end_date=end_date, time_zone='Asia/Shanghai') %}
+        {% set total = hour_counts | sum %}
+        {% if next_cursor %}
+          {{ dict(scope, status='range_too_large') }}
+        {% elif not covered and total == 0 %}
+          {{ dict(scope, status='insufficient_evidence') }}
+        {% else %}
+          {% set peak = namespace(hours=[]) %}
+          {% for count in hour_counts %}
+            {% if count > 0 and count == peak_count %}
+              {% set peak.hours = peak.hours + [loop.index0] %}
+            {% endif %}
+          {% endfor %}
+          {{ dict(scope, status='observed' if covered else 'partial', observed_rides=total,
+                  departure_hours=hour_counts, peak_hours=peak.hours) }}
+        {% endif %}
+  - if:
+      - condition: template
+        value_template: "{{ show_notification }}"
+    then:
+      - variables:
+          report_language: !input language
+          zh: "{{ report_language == 'zh-Hans' }}"
+          vehicle_name: "{{ device_attr(vehicle_id, 'name_by_user') or device_attr(vehicle_id, 'name') or 'Ninebot' }}"
+      - action: persistent_notification.create
+        data:
+          notification_id: "ninebot_departure_hours_{{ vehicle_id }}"
+          title: "{{ vehicle_name }} {{ '出发时段' if zh else 'departures by hour' }}"
+          message: |-
+            {% if zh %}
+            上海日期 {{ start_date }} 至 {{ end_date }}。
+            {% else %}
+            Shanghai dates {{ start_date }} to {{ end_date }}.
+            {% endif %}
+            {% if report.status == 'range_too_large' %}
+            {{ '符合条件的行程超过 500 趟。请缩短日期范围后查看完整图表。' if zh else 'More than 500 departures matched. Choose fewer days to see the full chart.' }}
+            {% elif report.status == 'insufficient_evidence' %}
+            {{ '档案证据不足，无法确认这段时间是否有出发记录。' if zh else 'The archive has insufficient evidence to tell whether there were departures.' }}
+            {% elif report.observed_rides == 0 %}
+            {{ '本地档案在所选日期记录了 0 趟起止时间有效的已结束行程。' if zh else 'No completed rides with valid timestamps were recorded in the archive for these dates.' }}
+            {% else %}
+            {% if report.status == 'partial' %}
+            {{ '档案覆盖不完整。图表只统计已保存的出发记录。' if zh else 'Archive coverage is incomplete. The chart shows the departures already recorded.' }}
+            {% endif %}
+            {{ '出发最多的时段' if zh else 'Busiest hours' }} · {% for hour in report.peak_hours %}{{ '%02d:00' | format(hour) }}{{ '' if loop.last else ('、' if zh else ', ') }}{% endfor %}
+
+            ```text
+            {% for count in hour_counts %}
+            {{ '%02d:00  %3d' | format(loop.index0, count) }}  {{ '█' * ((count * 12 + peak_count - 1) // peak_count) }}
+            {% endfor %}
+            ```
+            {% endif %}
+  - stop: Departure hours reported
+    response_variable: report

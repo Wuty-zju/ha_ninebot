@@ -471,6 +471,76 @@ async def test_action_offline_pagination_no_cloud_no_large_state(hass, entry, ap
     app_client.async_control.assert_not_awaited()
 
 
+async def test_action_departure_hours_counts_each_page_in_shanghai(hass, entry, device, freezer):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
+    offsets = (-180, 0, 7 * 3600, 7 * 3600 + 60, 86400)
+    month = sample(ids=("overnight", "midnight", "morning", "later", "next-day"))
+    rides = tuple(
+        replace(
+            ride,
+            started_at=midnight + timedelta(seconds=offset),
+            ended_at=midnight + timedelta(seconds=offset + 600),
+        )
+        for ride, offset in zip(month.rides, offsets, strict=True)
+    )
+    received = NOW + timedelta(seconds=2)
+    freezer.move_to(received)
+    await entry.runtime_data.coordinator.statistics.async_record(
+        SN, replace(month, rides=rides), received
+    )
+    filters = {"start_date": "2026-10-06", "end_date": "2026-10-06", "sort": "desc", "limit": 2}
+    first = await call(hass, device, projection="departure_hours", **filters)
+    assert first["date_basis"] == "departure" and first["range"]["time_zone"] == "Asia/Shanghai"
+    assert "rides" not in first
+    assert first["departure_hours"] == [0] * 7 + [2] + [0] * 16
+    assert first["coverage"]["has_unplaced_departures"] is False
+    assert first["pagination"] == {"returned": 2, "has_more": True}
+    last = await call(
+        hass, device, projection="departure_hours", cursor=first["next_cursor"], **filters
+    )
+    assert last["departure_hours"] == [1] + [0] * 23
+    assert "has_unplaced_departures" not in last["coverage"]
+    assert last["next_cursor"] is None
+    fallback = await call(hass, device, **filters)
+    assert fallback["date_basis"] == "overlap" and "departure_hours" not in fallback
+    assert len(fallback["rides"]) == 2
+    assert "has_unplaced_departures" not in fallback["coverage"]
+    with pytest.raises(HomeAssistantError) as error:
+        await call(hass, device, projection="departure_hours", date_basis="end", **filters)
+    assert error.value.translation_key == "departure_hour_basis"
+
+
+async def test_hourly_coverage_counts_possible_untimed_departures_only_in_scope(archive):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
+    tomorrow = midnight + timedelta(days=1)
+
+    async def coverage():
+        page = await archive.async_recorded_page(
+            SN, midnight, tomorrow, NOW, date_basis="departure", check_departure_coverage=True
+        )
+        return page.has_unplaced_departures
+
+    for index, (start, end, expected) in enumerate(
+        (
+            (None, midnight - timedelta(seconds=1), False),
+            (tomorrow, None, False),
+            (midnight, None, True),
+            (midnight + timedelta(hours=1), midnight, True),
+            (None, tomorrow, True),
+            (None, None, True),
+        )
+    ):
+        raw = {
+            "travel_id": f"untimed-{index}",
+            "mileages": "0.7",
+            **({"start_time": int(start.timestamp())} if start is not None else {}),
+            **({"end_time": int(end.timestamp())} if end is not None else {}),
+        }
+        snapshot = travel({"times": 1, "list": [raw]}, "202610")
+        await archive.async_record_month(SN, snapshot, NOW + timedelta(seconds=index))
+        assert await coverage() is expected
+
+
 async def test_action_scope_revision_expiry_range_and_unload(
     hass, entry, app_client, device, freezer
 ):

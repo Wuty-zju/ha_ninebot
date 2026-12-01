@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "O arquivo local de viagens está temporariamente indisponível. Tente novamente em breve."
     },
+    "departure_hour_basis": {
+      "message": "Para contar as saídas por hora, selecione a data de saída."
+    },
     "recorded_range": {
       "message": "Escolha até cinco anos em ordem cronológica. Reduza o intervalo se exceder o limite de leitura."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Apenas viagens iniciadas no período"
         },
+        "projection": {
+          "name": "Formato da resposta",
+          "description": "As saídas são contadas por hora no fuso horário de Xangai."
+        },
         "date_basis": {
           "name": "Viagens a incluir"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Manter a confirmação pendente",
         "apply": "Aplicar permissões de tarefas por veículo"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Lista de trajetos",
+        "departure_hours": "Saídas por hora"
       }
     },
     "recorded_date_basis": {

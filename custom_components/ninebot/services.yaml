@@ -83,6 +83,15 @@ get_recorded_trips:
             - overlap
             - departure
             - end
+    projection:
+      advanced: true
+      default: rides
+      selector:
+        select:
+          translation_key: recorded_projection
+          options:
+            - rides
+            - departure_hours
     departures_only:
       advanced: true
       default: false

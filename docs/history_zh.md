@@ -30,6 +30,18 @@
 
 表格包含准确起止时间，并分别列出上报骑行时长和起止时间差。车辆标识和坐标保留在 HA 内。一次最多导出五页、500 趟。读取时档案变动或遇到日期矛盾，需核对范围后重新下载。超过上限可分段导出。
 
+<a id="departure-hours"></a>
+
+## 查看常用出发时段
+
+导入脚本蓝图，为一辆九号车创建脚本，选择截至昨天的 1–31 个完整上海日期，默认 7 天。脚本读取本地档案，默认只向调用方返回次数。[导入蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [蓝图源码](../blueprints/script/ninebot/departure_hours.yaml)
+
+为已保存的脚本指定响应变量，即可在其他动作中复用统计。状态为 `observed` 或 `partial` 时，返回总趟数 `observed_rides`、24 个小时的次数 `departure_hours` 和所有并列最常出发的小时 `peak_hours`（0–23）。档案覆盖有依据且无行程时，总趟数为零，`peak_hours` 为空数组。状态为 `insufficient_evidence` 或 `range_too_large` 时，返回日期范围和状态。已存行程可能落在所选日期但缺少有效起止时刻时，报告标为部分覆盖。如果没有可归入小时的出发记录，则显示依据不足。按小时查询的第一页会在 `coverage.has_unplaced_departures` 返回整段的核对结果。
+
+如需运行后查看图表，启用 **Also show the chart in Home Assistant Notifications**（同时在此 Home Assistant 的通知中显示图表），并在 **Notification language** 中选择简体中文或英文。同一 Home Assistant 实例中的其他用户可以看到这条通知。通知列出所有并列的高峰时段，并注明覆盖是否不足。超过 500 趟时请缩短日期范围。
+
+自定义脚本可调用 `ninebot.get_recorded_trips` 并设置 `projection: departure_hours`。每页的 `departure_hours` 数组依次对应上海时间 00:00 至 23:00。该格式按出发日筛选已结束且起止时间有效的行程。逐页累加同一小时的次数，直到 `next_cursor` 为空。解释零次前请检查 `coverage` 和月列表的回执时间。默认格式继续返回 `rides`。
+
 <a id="export-ride-calendar"></a>
 
 ## 把所选行程放进个人日历
@@ -328,6 +340,14 @@ get_statistics 分开云月总数与有条件日值；未来填充不当 0，缺
 从 `summary.energy_intensity_wh_per_km` 读取平均能耗。小票将同一批行程的总耗电除以总里程。例如两次通勤分别骑了 2 km 和 8 km，各耗电 80 Wh，合计就是 **16 Wh/km**。有一天缺少行程里程或耗电，整个时段的均耗就留空。`summary.energy_intensity_coverage` 给出已覆盖的天数、这些天的行程里程、耗电与加权均耗。已确认没有骑行的一天也计入覆盖，整个时段里程为零时均耗留空。精简小票同样包含这些字段。
 
 比较两个已经结束的自然周时，选定一辆车，调用 `ninebot.get_statistics`，设置 `period: last_week`、`compare_previous_week: true`、`include_daily: false`。也可填写已结束的 ISO 周，例如 `2026-W40`。`comparison.periods` 列出两周的日期、Wh、Wh/km 及各自覆盖天数，`comparison.difference` 给出所选周减前一周的差值。[用助手比较两周](assistant_zh.md#weekly-energy-comparison)
+
+<a id="weekly-ride-summary"></a>
+
+### 每周收一份骑行简报
+
+导入每周骑行简报蓝图，选择一辆车，按 HA 本地时区设置周一的送达时间。最后一步可选 Companion 手机通知或语音播报，消息填 `{{ weekly_message }}`，可选简中或英文。
+
+简报列出上海时区上一个完整自然周的行程次数、里程、耗电和按里程加权的平均能耗。有缺口时逐项标注覆盖天数，例如“待补全 (6/7)”。两周的平均能耗都有完整依据时，才显示与前一周的差值。自定义消息可读取同一动作中的 `weekly` 结构化结果。[导入每周骑行简报](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fautomation%2Fninebot%2Fweekly_rides.yaml)
 
 <a id="android-ride-glance"></a>
 

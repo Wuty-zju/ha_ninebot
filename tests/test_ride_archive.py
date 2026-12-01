@@ -225,6 +225,30 @@ def test_patch_retains_old_valid_values_and_marks_current_missing_and_conflict()
     assert merged_ride(conflict, old).detail_id is None
 
 
+async def test_recorded_pages_count_a_disputed_ride_once(archive):
+    base = {
+        "start_time_format": "2026-09-22 09:00:00",
+        "end_time_format": "2026-09-22 09:12:00",
+    }
+    rows = [dict(base, travel_id=key) for key in ("A", "B", "C")]
+    await archive.async_record_month(SN, travel({"times": 3, "list": rows}, "202609"), NOW)
+    # The archive retains B's earlier scalar values when a later report reverses its clocks.
+    rows[1] = {**rows[1], "end_time_format": "2026-09-22 08:59:00"}
+    await archive.async_record_month(
+        SN, travel({"times": 3, "list": rows}, "202609"), NOW + timedelta(minutes=1)
+    )
+    bounds = (SN, NOW - timedelta(days=7), NOW, NOW + timedelta(minutes=2))
+    for sort, expected in (("asc", ["A", "C"]), ("desc", ["C", "A"])):
+        first = await archive.async_recorded_page(*bounds, limit=1, sort=sort)
+        assert first.next_cursor is not None
+        second = await archive.async_recorded_page(
+            *bounds, limit=1, sort=sort, cursor=first.next_cursor
+        )
+        assert [page.records[0].ride.ride_id for page in (first, second)] == expected
+        assert [page.skipped_conflicting_times for page in (first, second)] == [1, 0]
+        assert second.next_cursor is None
+
+
 async def test_month_revision_restart_partial_dedup_and_old_reply(archive):
     assert await archive.async_record_month(SN, sample(), NOW, "0.1.7")
     page = await archive.async_page(SN)

@@ -30,6 +30,18 @@ In the dashboard map’s date filters, choose one vehicle and up to 31 days, the
 
 The ledger includes exact start and end times, reported ride duration and elapsed clock time in separate columns. Vehicle identifiers and coordinates stay in Home Assistant. The export reads up to 500 rows in five local pages. If the archive changes during the read or a row has inconsistent dates, download again after checking the range. A selection over the limit needs a shorter range.
 
+<a id="departure-hours"></a>
+
+## See when rides depart
+
+Import the script blueprint, create a script for one Ninebot vehicle, and choose 1–31 completed Shanghai dates ending yesterday. The default is seven days. The script reads the local archive and returns the counts to the caller. [Import the blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [Blueprint source](../blueprints/script/ninebot/departure_hours.yaml)
+
+Call the saved script with a response variable to use its results elsewhere. The `observed` and `partial` statuses return `observed_rides` (the total), `departure_hours` (24 counts), and `peak_hours` (all busiest hours between 0 and 23). A covered empty period returns zero rides and an empty `peak_hours` array. A saved ride that could fall in the selected dates but lacks a usable pair of times makes the report partial, or insufficient if no departures could be placed. The hourly Action exposes this range-wide check on its first page in `coverage.has_unplaced_departures`. The `insufficient_evidence` and `range_too_large` statuses return the date range and status.
+
+To see a chart after running the script, enable **Also show the chart in Home Assistant Notifications** and choose English or Simplified Chinese under **Notification language**. Other users of the same Home Assistant instance can see the notification. It highlights all busiest hours and labels partial coverage. Choose fewer days if more than 500 rides match.
+
+For a custom script, set `projection: departure_hours` on `ninebot.get_recorded_trips`. Each page returns `departure_hours`, an array of 24 counts from 00:00 through 23:00 in Asia/Shanghai. This format selects by departure date and includes completed rides with valid timestamps. Add the buckets across pages until `next_cursor` is empty. Read `coverage` and the month receipt times before interpreting a zero. The default format continues to return `rides`.
+
 <a id="export-ride-calendar"></a>
 
 ## Add selected rides to a personal calendar
@@ -328,6 +340,14 @@ Day and week receipts make one local archive read. The signed-in HA user needs r
 For average energy use, read `summary.energy_intensity_wh_per_km`. The receipt divides total Wh by total km for the same rides across the selected days. Two commutes of 2 km at 80 Wh and 8 km at 80 Wh give **16 Wh/km**. If a day lacks ride distance or energy, the full-period value is empty. `summary.energy_intensity_coverage` gives the number of covered days, their ride distance, energy and weighted Wh/km. A confirmed day with no rides counts toward coverage. A period with zero distance has no per-kilometre value. These fields are available with `include_daily: false`.
 
 To compare two completed weeks, call `ninebot.get_statistics` for one device with `period: last_week`, `compare_previous_week: true` and `include_daily: false`. A past ISO week such as `2026-W40` selects that week and its predecessor. Read the dates, Wh, Wh/km and coverage in `comparison.periods`. The changes in `comparison.difference` subtract the previous week from the selected week. [Ask the Assistant about two weeks](assistant.md#weekly-energy-comparison)
+
+<a id="weekly-ride-summary"></a>
+
+### A weekly ride summary at home
+
+Import the weekly summary blueprint, choose one vehicle and set a Monday delivery time in Home Assistant’s local timezone. Add a Companion notification or an announcement as the delivery action. Use `{{ weekly_message }}` for its message. English and Simplified Chinese are available.
+
+The summary lists the last closed Shanghai week, with rides, km, Wh and distance-weighted Wh/km. A partial metric gives the number of known days, such as **pending (6/7)**. The change from the preceding week appears when both averages have complete evidence. To build a custom notification, read the structured `weekly` response in the same action. [Import weekly ride summary](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fautomation%2Fninebot%2Fweekly_rides.yaml)
 
 <a id="android-ride-glance"></a>
 

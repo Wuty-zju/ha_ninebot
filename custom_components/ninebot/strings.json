@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "The local ride archive is temporarily unavailable. Try again shortly."
     },
+    "departure_hour_basis": {
+      "message": "Hourly counts require the departure date rule."
+    },
     "recorded_range": {
       "message": "Choose up to five years, in date order. If a read budget is exceeded, narrow the range."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Only rides that started in the date range"
         },
+        "projection": {
+          "name": "Response format",
+          "description": "Hourly counts use Shanghai departure times."
+        },
         "date_basis": {
           "name": "Which rides to include"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Keep confirmation pending",
         "apply": "Apply per-vehicle task access"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Ride list",
+        "departure_hours": "Departures by hour"
       }
     },
     "recorded_date_basis": {

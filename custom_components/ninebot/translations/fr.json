@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "Les archives locales des trajets sont temporairement indisponibles. Réessayez dans un instant."
     },
+    "departure_hour_basis": {
+      "message": "Pour compter les départs par heure, sélectionnez la date de départ."
+    },
     "recorded_range": {
       "message": "Choisir jusqu’à cinq ans, dans l’ordre chronologique. Réduire la période si la limite de lecture est dépassée."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Uniquement les trajets commencés pendant la période"
         },
+        "projection": {
+          "name": "Format de réponse",
+          "description": "Les départs sont comptés par heure dans le fuseau de Shanghai."
+        },
         "date_basis": {
           "name": "Trajets à inclure"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Reporter la confirmation",
         "apply": "Appliquer les droits de chaque véhicule"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Liste des trajets",
+        "departure_hours": "Départs par heure"
       }
     },
     "recorded_date_basis": {
