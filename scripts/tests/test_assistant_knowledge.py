@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 41)
+        self.assertEqual(len(catalog["entries"]), 43)
         self.assertEqual(catalog["corpus_version"], "1.2.64")
-        self.assertEqual(catalog["source_version"], "2.2.57")
+        self.assertEqual(catalog["source_version"], "2.2.63")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -98,6 +98,14 @@ class KnowledgeTests(unittest.TestCase):
                 "2.2.55",
                 "recorded_time_comparison",
                 "whole ride",
+            ),
+            ("平时几点出发", "zh-Hans", "2.2.63", "hourly_departures_script", "并列高峰"),
+            (
+                "send a ride summary every Monday",
+                "en",
+                "2.2.63",
+                "weekly_summary_automation",
+                "known-day",
             ),
             ("下载行程电子表格", "zh-Hans", "2.2.57", "ride_spreadsheet", "缺失值留空"),
             (

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "corpus_version": "1.2.64",
-  "source_version": "2.2.57",
+  "source_version": "2.2.63",
   "entries": [
     {
       "id": "statistics_missing",
@@ -1833,6 +1833,91 @@
         }
       },
       "content_sha256": "f236e787407d5c327fdddf9231ddd66a34f395d3fcccfc04dfa2d202984df857"
+    },
+    {
+      "id": "hourly_departures_script",
+      "applicable_versions": {
+        "min_inclusive": "2.2.63",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "e675ffb4effedd07de474a66854cfb8fcea19937",
+        "sha256": "011e1f3ae2716a02e04a0a7613861f5c75b03d3f89d443668a2752d1483ea18d",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/e675ffb4effedd07de474a66854cfb8fcea19937/docs/history.md#departure-hours"
+      },
+      "translations": {
+        "en": {
+          "title": "Find the hours you usually set off",
+          "text": "Import the departures-by-hour script, choose one vehicle and 1–31 completed Shanghai dates ending yesterday, and run it. The result includes 24 hourly counts and every hour tied for the most departures. Partial coverage is labeled. A covered period with no rides returns zero. If more than 500 rides match, choose a shorter range. You can enable a shared Home Assistant notification to see the chart.",
+          "keywords": [
+            "departures by hour",
+            "what time do I usually set off",
+            "busiest departure hour",
+            "departure hours chart",
+            "departures-by-hour script"
+          ]
+        },
+        "zh-Hans": {
+          "title": "查看平时几点出发",
+          "text": "导入“按小时统计出发次数”脚本，选择一辆车和截至昨天的 1–31 个完整上海日历日并运行。结果包含 24 个时段的次数以及所有并列高峰。已有资料只覆盖部分日期时会注明范围，已覆盖且没有行程时才报零。超过 500 趟请缩短时间范围。可另行开启共享通知，在 HA 通知栏查看图表。",
+          "keywords": [
+            "平时几点出发",
+            "出发时段",
+            "按小时统计出发次数",
+            "几点出发最多",
+            "并列高峰",
+            "出发时间分布"
+          ]
+        }
+      },
+      "content_sha256": "96d916710c753d56d8bb06f3e2eaec41f62f5ac1d0cc206b2d0bbbc81b847740"
+    },
+    {
+      "id": "weekly_summary_automation",
+      "applicable_versions": {
+        "min_inclusive": "2.2.63",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "e675ffb4effedd07de474a66854cfb8fcea19937",
+        "sha256": "011e1f3ae2716a02e04a0a7613861f5c75b03d3f89d443668a2752d1483ea18d",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/e675ffb4effedd07de474a66854cfb8fcea19937/docs/history.md#weekly-ride-summary"
+      },
+      "translations": {
+        "en": {
+          "title": "Send a ride summary every Monday",
+          "text": "Import the weekly ride summary automation. Choose one vehicle, a Monday delivery time in the Home Assistant time zone, and a delivery action such as a phone notification. Use weekly_message for the message. It covers the most recent completed Shanghai week: trips, distance, Wh and weighted Wh/km. An incomplete measurement includes its known-day count, and the change from the preceding week needs complete averages from both weeks.",
+          "keywords": [
+            "Monday ride notification",
+            "send a ride summary every Monday",
+            "weekly summary automation",
+            "weekly_message",
+            "weekly ride digest"
+          ]
+        },
+        "zh-Hans": {
+          "title": "让手机每周一收到用车周报",
+          "text": "导入行程周报自动化，选择一辆车、HA 本地时区的周一发送时间，以及手机通知等接收动作。消息引用 weekly_message。周报按最近一个结束的上海自然周汇总次数、里程、耗电量和加权平均能耗。资料不齐的指标会列出已知天数，两周均有完整均值时才给出环比。",
+          "keywords": [
+            "周一发送骑行周报",
+            "用车周报通知",
+            "每周一收到行程周报",
+            "周报自动化",
+            "weekly_message"
+          ]
+        }
+      },
+      "content_sha256": "4e21deaa1e9f5af964fbeb9731e522ca62ec191f88186617f0a4ee64c0460beb"
     }
   ],
   "procedures": [
