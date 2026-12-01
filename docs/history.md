@@ -147,7 +147,7 @@ limit: 40
 
 ### Replay saved routes
 
-1. Open the date above the map. Browse rides by day or use **Filters** to choose vehicles and Shanghai business dates. Select a ride to return to the map.
+1. Open the date above the map. Browse rides by day or use **Filters** to choose vehicles and Shanghai business dates. Select a ride to return to the map. The dashboard groups and displays departures in your Home Assistant time zone.
 2. To overlay rides, turn on **Compare rides** in the picker and use **+** or **−** beside a ride. Up to five rides can share the map. Tap overlapping route markers to pick by vehicle and departure time. Switching routes preserves the viewport.
 3. Open **⋯** to compare the current ride with the selected total, focus a route, keep only the current ride or ask about the selection.
 4. Press **Play** or drag the slider to a saved sample. Dragging pauses playback. The slider gives the sample index and its source sequence when available. Gaps break the line and the whole-ride readings stay visible.

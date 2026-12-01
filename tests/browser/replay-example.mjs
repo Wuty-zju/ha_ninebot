@@ -69,6 +69,16 @@ export async function checkStandaloneReplay(browser, origin, output) {
     const requestCount = requests.length;
     await desktop.evaluate(() => { window.initialRenderer = previewMap.renderer; });
     assert.deepEqual(await ui.current(), currentA);
+    // A queued native close event must not reclaim focus from the player's next action.
+    assert.equal(await desktop.evaluate(async () => {
+      const find = part => document.querySelector('[data-part="' + part + '"]');
+      find('pick').click();
+      const dismissed = new Promise(resolve => find('sheet').addEventListener('close', resolve, { once: true }));
+      find('close').click();
+      find('slider').focus();
+      await dismissed;
+      return document.activeElement === find('slider');
+    }), true);
     await openRideSheet(desktop, 'library');
     await ui.compare.click();
     assert.equal(await desktop.locator('#compare').getAttribute('aria-pressed'), 'true');

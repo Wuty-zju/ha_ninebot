@@ -307,7 +307,7 @@ export class TripCardView {
       }, `ride:${key}`, 'choose stage-ride');
       const time = this.timestamp(ride.start_time);
       const metrics = rideInsights([ride]);
-      const day = rideDate(ride.start_time, this.language, 'Asia/Shanghai', 'day');
+      const day = rideDate(ride.start_time, this.language, this.timeZone, 'day');
       if (day && day !== lastDay) visibleRows.push(element('h4', 'stage-day', day));
       lastDay = day;
       const identity = element('span');

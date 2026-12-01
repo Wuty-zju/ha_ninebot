@@ -40,14 +40,15 @@ export function stageCopy(locale) {
   const key = /^(zh-(Hant|TW|HK|MO))/i.test(locale) ? 'zh-Hant' : language;
   if (COPY[key]) return COPY[key];
   if (!phrases[key]) return COPY.en;
-  if (!localized.has(key)) {
-    const labels = LABELS[locale] ?? LABELS[key];
+  const localeKey = LABELS[locale] ? locale : key;
+  if (!localized.has(localeKey)) {
+    const labels = LABELS[localeKey];
     const [rides, details, close, date, compared, noTiles] = phrases[key];
-    localized.set(key, { rides, details, close, date, compared, noTiles, noRide: rides, shortDetails: details,
+    localized.set(localeKey, { rides, details, close, date, compared, noTiles, noRide: rides, shortDetails: details,
       compare: labels.compare, distance: labels.distance, duration: labels.duration, energy: labels.energy,
       filters: labels.filters, play: labels.play_points, pause: labels.pause_points });
   }
-  return localized.get(key);
+  return localized.get(localeKey);
 }
 
 const icons = {
@@ -128,14 +129,10 @@ export class RideStage {
     info.addEventListener('click', () => this.open('details', info));
     summary.addEventListener('click', () => this.open('details', summary));
     close.addEventListener('click', () => this.close());
-    sheet.addEventListener('close', () => {
-      if (sheet.open) return;
-      this.parts.pick.setAttribute('aria-expanded', 'false');
-      this.parts.info.setAttribute('aria-expanded', 'false');
-      this.parts.body.before(this.parts.status);
-      this.onDismiss?.();
-      if (this.trigger?.isConnected && !this.trigger.hidden) this.trigger.focus({ preventScroll: true });
-      this.trigger = null;
+    sheet.addEventListener('close', () => this.finishClose());
+    sheet.addEventListener('cancel', event => {
+      event.preventDefault();
+      this.close();
     });
     sheet.addEventListener('click', event => {
       if (event.target !== sheet) return;
@@ -178,7 +175,22 @@ export class RideStage {
   }
 
   close() {
-    if (this.parts.sheet.open) this.parts.sheet.close();
+    if (!this.parts.sheet.open) return;
+    this.parts.sheet.close();
+    this.finishClose();
+  }
+
+  finishClose() {
+    const trigger = this.trigger;
+    if (this.parts.sheet.open || !trigger) return;
+    this.trigger = null;
+    this.parts.pick.setAttribute('aria-expanded', 'false');
+    this.parts.info.setAttribute('aria-expanded', 'false');
+    this.parts.body.before(this.parts.status);
+    this.onDismiss?.();
+    // Return focus now, before the user's next interaction with the map or slider.
+    const target = trigger.isConnected && !trigger.hidden && !trigger.disabled ? trigger : this.parts.pick;
+    if (target.isConnected) target.focus({ preventScroll: true });
   }
 
   present(ride, readings, count = 0, timeZone = 'Asia/Shanghai') {
