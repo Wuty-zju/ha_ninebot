@@ -200,6 +200,12 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 充电器配有独立计量插座时，还可以选入插座的累计电能。例如读数从 1.84 增至 2.12 kWh，表示两个观测时刻之间插座供电 0.28 kWh。将差值计入一次充电前，先核对期间有无电表清零或其他电器用电。按月结算可用 Utility Meter 从首个完整周期开始计量。行程中的 Wh 则记录车辆骑行耗电。[Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
 
+## 到达区域后执行动作
+
+例如骑车到家后打开玄关灯，先启用车辆位置显示，再选择这辆车的**定位实体**、**家**区域和开灯动作。也可以选择其他 Home Assistant 区域，调整停留时间，或改用自己的 Companion 通知。默认停留 30 秒。[导入区域到达蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.65%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)
+
+从五分钟内更新的有效区域外位置进入后，Home Assistant 才开始计时。离开区域或定位失效会取消等待。重启后或从定位不可用恢复时，自动化会等到下一次观测到从外面进入。区域判断在 Home Assistant 内使用已有的定位更新。
+
 ## 常见问题
 
 | 问题 | 先检查 |

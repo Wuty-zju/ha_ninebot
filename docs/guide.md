@@ -200,6 +200,12 @@ In **History**, select the vehicle’s charging state, main battery level and re
 
 If the charger has a dedicated energy-monitoring plug, add its cumulative kWh reading. For example, a rise from 1.84 to 2.12 kWh means the socket supplied 0.28 kWh between those two observations. Check for meter resets and other loads before attributing that difference to a charge. A monthly Utility Meter can track the socket from its first full billing period. The vehicle’s ride energy in Wh measures a separate part of the journey. [Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
 
+## Run an action after arriving in a zone
+
+To turn on the entryway light when your Ninebot arrives home, enable the vehicle's location display and select its **location tracker**, the **Home** zone and the light action. You can choose any Home Assistant zone and set the required stay. The default is 30 seconds. You can also choose your own Companion notification. [Import the zone arrival blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.65%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)
+
+Home Assistant starts timing when the tracker enters the zone from a known outside position updated within the previous five minutes. Leaving the zone or losing the location cancels the wait. After a restart or a return from an unavailable location, the automation waits for a new observed crossing. The check uses existing tracker updates locally in Home Assistant.
+
 ## Troubleshooting
 
 | Symptom | Check first |

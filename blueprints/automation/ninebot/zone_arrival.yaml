@@ -1,0 +1,89 @@
+blueprint:
+  name: Ninebot arrival in a zone
+  description: >-
+    Run your chosen Home Assistant action after one Ninebot location tracker
+    enters a zone and stays there. Home Assistant needs a known position outside
+    the zone within five minutes before entry.
+  domain: automation
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle_tracker:
+      name: Ninebot location tracker
+      selector:
+        entity:
+          filter:
+            - integration: ninebot
+              domain: device_tracker
+    arrival_zone:
+      name: Arrival zone
+      selector:
+        entity:
+          filter:
+            - domain: zone
+    dwell_seconds:
+      name: Time to stay in the zone
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 300
+          step: 1
+          mode: box
+          unit_of_measurement: s
+    on_arrival:
+      name: Action after arrival
+      description: Choose an action such as turning on a light or sending a Companion notification.
+      selector:
+        action:
+
+mode: restart
+variables:
+  tracker: !input vehicle_tracker
+triggers:
+  - trigger: zone
+    entity_id: !input vehicle_tracker
+    zone: !input arrival_zone
+    event: enter
+actions:
+  - alias: Require a fresh transition between two known locations
+    condition: template
+    value_template: >-
+      {% set before = trigger.from_state | default(none) if trigger is defined else none %}
+      {% set arrival = trigger.to_state | default(none) if trigger is defined else none %}
+      {{ before is not none and arrival is not none and has_value(tracker)
+         and before.state not in ['unknown', 'unavailable']
+         and arrival.state not in ['unknown', 'unavailable']
+         and before.attributes.get('latitude') is number
+         and before.attributes.get('longitude') is number
+         and arrival.attributes.get('latitude') is number
+         and arrival.attributes.get('longitude') is number
+         and 0 <= (as_timestamp(arrival.last_updated) - as_timestamp(before.last_updated)) <= 300
+         and states[tracker].last_updated == arrival.last_updated }}
+  - alias: Wait for departure or lost location during the stay
+    wait_for_trigger:
+      - trigger: zone
+        entity_id: !input vehicle_tracker
+        zone: !input arrival_zone
+        event: leave
+      - trigger: state
+        entity_id: !input vehicle_tracker
+        to:
+          - "unknown"
+          - "unavailable"
+      - trigger: template
+        value_template: >-
+          {{ state_attr(tracker, 'latitude') is not number
+             or state_attr(tracker, 'longitude') is not number }}
+    timeout:
+      seconds: !input dwell_seconds
+  - alias: Confirm the tracker is still in the zone after the full wait
+    condition: template
+    value_template: >-
+      {{ not wait.completed and wait.remaining == 0 and has_value(tracker)
+         and state_attr(tracker, 'latitude') is number
+         and state_attr(tracker, 'longitude') is number }}
+  - condition: zone
+    entity_id: !input vehicle_tracker
+    zone: !input arrival_zone
+  - sequence: !input on_arrival
