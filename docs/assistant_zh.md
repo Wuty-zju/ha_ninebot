@@ -126,7 +126,7 @@ response_variable: ninebot_answer
 
 ### 一个月内骑得最远、最久的行程
 
-可以问“我上个月单次最久骑了多久？”最长时长和最远距离分别统计，可能属于不同车次。助手使用 `explain_statistics`，指标为 `monthly_ride_records`，时段选择月份。自动化可调用 `ninebot.get_statistics`，起止月份填同一个月，并传入 `include_ride_records: true`。结果包含最大读数、并列趟数和覆盖情况。月份已经结束、车次清单完整且每趟都有该项读数时，才能确认全月纪录。缺页时显示已保存行程里的最大值。
+可以问“我上个月单次最久骑了多久？”最长时长和最远距离分别统计，可能属于不同车次。助手使用 `explain_statistics`，指标为 `monthly_ride_records`，时段选择月份。自动化可调用 `ninebot.get_statistics`，起止月份填同一个月，并传入 `include_ride_records: true`。结果包含最大读数、并列趟数和覆盖情况。月份已经结束、车次清单完整且每趟都有该项读数时，才能确认全月纪录。缺页时显示已保存行程里的最大值。有时先有车次、后有里程。读数标注本次查询已收到的最新观测时刻，原月报的接收时刻保留在 `month_received_at`。
 
 可以问“我这个月骑了多少天？最长连续几天？”同一统计工具使用 `monthly_riding_days`。自动化也可向 `ninebot.get_statistics` 查询单月并开启 `include_daily`。一趟身份和结束时间明确的行程即可确认一个骑行日，按上海日期归属。已经结束且已核实零趟的日期会中断连续纪录。回执给出已确认的最长天数与起止日期；若缺页可能延长纪录，同时给出可能上限。今天尚未看到行程时先记为待观察。
 
