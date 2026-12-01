@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 37)
-        self.assertEqual(catalog["corpus_version"], "1.2.41")
-        self.assertEqual(catalog["source_version"], "2.2.41")
+        self.assertEqual(len(catalog["entries"]), 41)
+        self.assertEqual(catalog["corpus_version"], "1.2.64")
+        self.assertEqual(catalog["source_version"], "2.2.57")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -87,6 +87,34 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(set(entry["translations"]), {"en", "zh-Hans"})
             self.assertEqual(k.content_hash(entry), entry["content_sha256"])
             self.assertIn(entry["source"]["commit"], entry["source"]["url"])
+
+    def test_current_guides_describe_the_clock_export_and_departure_check(self):
+        for query, language, version, topic, phrase in (
+            ("How do I replay a ride on the map?", "en", "2.2.55", "recorded_time_map", "Recorder"),
+            ("轨迹回放怎么拖动时间轴？", "zh-Hans", "2.2.55", "recorded_time_map", "五分钟"),
+            (
+                "compare weighted selection",
+                "en",
+                "2.2.55",
+                "recorded_time_comparison",
+                "whole ride",
+            ),
+            ("下载行程电子表格", "zh-Hans", "2.2.57", "ride_spreadsheet", "缺失值留空"),
+            (
+                "departure battery target reminder",
+                "en",
+                "2.2.56",
+                "departure_charge_check",
+                "stale",
+            ),
+        ):
+            with self.subTest(query=query):
+                matches = k.search_help(query, language, version)["matches"]
+                self.assertEqual(matches[0]["source_id"], topic)
+                self.assertIn(phrase, matches[0]["text"])
+                self.assertNotIn("ride_map_replay", {row["source_id"] for row in matches})
+        old = k.search_help("How do I replay a ride on the map?", "en", "2.2.7")["matches"]
+        self.assertEqual(old[0]["source_id"], "ride_map_replay")
 
     def test_mobile_receipt_help_matches_shortcuts_and_the_installed_version(self):
         for language, query in (

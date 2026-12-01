@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.41",
-  "source_version": "2.2.41",
+  "corpus_version": "1.2.64",
+  "source_version": "2.2.57",
   "entries": [
     {
       "id": "statistics_missing",
@@ -1643,6 +1643,196 @@
       },
       "procedure_id": null,
       "content_sha256": "85efc4d7cb03cecb265405614a12625b80365daabcbd95b45b0e9b23c263e21a"
+    },
+    {
+      "id": "recorded_time_map",
+      "applicable_versions": {
+        "min_inclusive": "2.2.55",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [
+        "ride_map_replay"
+      ],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "54e3958115e410787e5c394bb19634d6545107cf",
+        "sha256": "afe54b3ac3f7750643e05e1ef1f9eeb143b62e1d0f6b5d4238c09ba3fd2ea322",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/54e3958115e410787e5c394bb19634d6545107cf/docs/history.md#replay-saved-routes"
+      },
+      "translations": {
+        "en": {
+          "title": "Find vehicles on the map at a recorded time",
+          "text": "Choose a saved ride, turn on Recorded time and drag the clock. Each vehicle’s marker follows its own Home Assistant Recorder observations. A missing or unavailable position, or a gap of five minutes, breaks the line. The archive can still show a route after its clock history expires. Color shows slower and faster samples within the selected ride. The samples have no verified speed unit or individual clock times.",
+          "keywords": [
+            "recorded time",
+            "replay",
+            "ride map",
+            "map card",
+            "timeline",
+            "scrub",
+            "multiple vehicles",
+            "playback cursor",
+            "route color",
+            "relative speed",
+            "gap in location history",
+            "replay on the map"
+          ]
+        },
+        "zh-Hans": {
+          "title": "在同一时刻查看多辆车的位置",
+          "text": "选中行程，打开“记录时间”，拖动时间轴。每辆车的标记来自 HA Recorder 实际记录的位置。坐标缺失、定位不可用或相隔五分钟会断开。定位历史过期后仍可看已保存的路线。所选路线的颜色区分本趟内相对快慢；逐点速度单位与采样时刻尚无依据。",
+          "keywords": [
+            "记录时间",
+            "轨迹回放",
+            "行程回放",
+            "地图卡片",
+            "拖动时间轴",
+            "多车回放",
+            "回放光标",
+            "实时位置",
+            "相对速度",
+            "线路颜色",
+            "轨迹断开"
+          ]
+        }
+      },
+      "content_sha256": "e7070c0a87849111da07678427613802be9214b8102a0c5aceb418a1f471e92c"
+    },
+    {
+      "id": "recorded_time_comparison",
+      "applicable_versions": {
+        "min_inclusive": "2.2.55",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [
+        "map_selection_statistics"
+      ],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "54e3958115e410787e5c394bb19634d6545107cf",
+        "sha256": "afe54b3ac3f7750643e05e1ef1f9eeb143b62e1d0f6b5d4238c09ba3fd2ea322",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/54e3958115e410787e5c394bb19634d6545107cf/docs/history.md#replay-saved-routes"
+      },
+      "translations": {
+        "en": {
+          "title": "Compare selected rides while moving the clock",
+          "text": "Use Compare rides to select up to five saved rides. The clock changes the recorded positions. Summary values cover each whole ride. Average consumption divides total Wh by total km. Average speed divides total km by the sum of ride hours, counting both vehicles during an overlap. A missing measurement shows how many rides have usable data. Rides with only endpoints still contribute their measurements.",
+          "keywords": [
+            "compare",
+            "weighted selection",
+            "Wh/km",
+            "whole ride statistics",
+            "selected rides",
+            "duration overlap"
+          ]
+        },
+        "zh-Hans": {
+          "title": "拖动地图时间轴时比较所选行程",
+          "text": "打开“比较行程”，最多选五趟。拖动时间只改变定位标记，统计按整趟计算。平均能耗为总耗电量除以总里程；平均速度为总里程除以各趟时长之和，两车同时骑行的时段各计一次。缺少测量值时显示可用的行程数。只有起终点的行程仍可参与数值比较。",
+          "keywords": [
+            "所选行程",
+            "比较",
+            "加权",
+            "整趟统计",
+            "平均能耗",
+            "时段重叠",
+            "只保留当前行程"
+          ]
+        }
+      },
+      "content_sha256": "839db781605bdc7c6d23750f38c8802fcbed1b164ee4f6a3a8aad9273a613fd0"
+    },
+    {
+      "id": "ride_spreadsheet",
+      "applicable_versions": {
+        "min_inclusive": "2.2.57",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "1dc193e2e7f2c1724ff89aa5fe85299efc7a6560",
+        "sha256": "789a2a38a42e67d3bb2cfa765f5ee0cdb1397e84df2d1fcd663c6af4717f7bfe",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/1dc193e2e7f2c1724ff89aa5fe85299efc7a6560/docs/history.md#download-a-ride-ledger"
+      },
+      "translations": {
+        "en": {
+          "title": "Open a ride ledger in a spreadsheet",
+          "text": "In the dashboard map’s date filters, select one vehicle and up to 31 Shanghai calendar days. Choose Download rides (CSV) to open the rides ending in that range in Numbers or Excel. Each row has the reported riding duration and the elapsed clock time separately. Zero is recorded as 0. Missing measurements leave an empty cell. A ledger contains up to 500 rides and omits coordinates.",
+          "keywords": [
+            "spreadsheet",
+            "export CSV",
+            "ride ledger",
+            "Numbers",
+            "Excel",
+            "download rides"
+          ]
+        },
+        "zh-Hans": {
+          "title": "用电子表格查看行程",
+          "text": "在仪表盘地图的日期筛选中选一辆车和最多 31 个上海日历日，选择“下载行程（CSV）”，可用 Numbers 或 Excel 打开。每行对应在所选时段结束的一趟行程，分别列出上报骑行时长及起止时刻之差。已确认的零值写为 0，缺失值留空。单份最多 500 趟，文件省略坐标。",
+          "keywords": [
+            "电子表格",
+            "行程台账",
+            "导出CSV",
+            "下载行程",
+            "Numbers",
+            "Excel"
+          ]
+        }
+      },
+      "content_sha256": "14fc6274a40536e78c3d2f217a1831df22548563c718df3e680edf26cc2b5090"
+    },
+    {
+      "id": "departure_charge_check",
+      "applicable_versions": {
+        "min_inclusive": "2.2.56",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "1e5cced63eb970384e32182951fb55268d2247db",
+        "sha256": "365b3552ec86d45b75f2cfa164155aa428e5b357a4c2970dc6cc3f5aab0ce2d7",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/1e5cced63eb970384e32182951fb55268d2247db/docs/guide.md#battery-check-before-departure"
+      },
+      "translations": {
+        "en": {
+          "title": "Check main battery before departure",
+          "text": "Import the Battery check before departure automation. Choose the vehicle, weekdays, time and target percentage. A fresh main-battery reading below the target runs your chosen action. At 60% with an 80% target the shortfall is 20 percentage points. Automations can also read ninebot.check_charge_target. A stale or missing reading leaves the reminder silent.",
+          "keywords": [
+            "departure charge",
+            "battery target",
+            "leave for work",
+            "battery reminder",
+            "check_charge_target"
+          ]
+        },
+        "zh-Hans": {
+          "title": "出发前检查主电池电量",
+          "text": "导入出发前电量检查自动化，选择车辆、日期、时间和目标电量。主电池最新读数低于目标时执行所选动作。例如当前 60%，目标 80%，还差 20 个百分点。自动化也可读取 ninebot.check_charge_target。读数缺失或过期时提醒保持安静。",
+          "keywords": [
+            "出发前电量",
+            "通勤前提醒",
+            "电量目标",
+            "差几个百分点",
+            "check_charge_target"
+          ]
+        }
+      },
+      "content_sha256": "f236e787407d5c327fdddf9231ddd66a34f395d3fcccfc04dfa2d202984df857"
     }
   ],
   "procedures": [
