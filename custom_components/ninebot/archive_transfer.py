@@ -222,14 +222,16 @@ def merge(
             ).hexdigest()
         )
         previous = db.execute("SELECT value FROM meta WHERE key=?", (receipt,)).fetchone()
-        # Early imports could leave a detailed route with stops in evidence while
-        # keeping two endpoints on the map. Reconsider the original backup once.
+        # Early imports could keep endpoints on the map and leave the detailed
+        # original in evidence or in the separate latest-response slot.
         if previous and (
             previous[0] == "2"
             or not any(
                 db.execute(
-                    "SELECT 1 FROM archive_evidence WHERE vehicle=? AND kind='detail' LIMIT 1",
-                    (vehicle,),
+                    "SELECT 1 FROM archive_evidence WHERE vehicle=? AND kind='detail' "
+                    "UNION ALL SELECT 1 FROM details WHERE vehicle=? "
+                    "AND latest_hash<>geometry_hash LIMIT 1",
+                    (vehicle, vehicle),
                 ).fetchone()
                 for vehicle in selected
             )

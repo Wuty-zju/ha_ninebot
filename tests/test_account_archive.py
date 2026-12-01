@@ -211,8 +211,12 @@ async def test_legacy_same_owner_merge_and_retire(hass, entry):
     await async_prepare_account(hass, UID, 100 * 1024 * 1024)
 
 
-@pytest.mark.parametrize("older_geometry", [True, False])
-async def test_merge_preserves_best_geometry_and_latest_receipt(tmp_path, older_geometry):
+@pytest.mark.parametrize(
+    ("older_geometry", "import_full"), [(True, True), (False, True), (False, False)]
+)
+async def test_merge_preserves_best_geometry_and_latest_receipt(
+    tmp_path, older_geometry, import_full
+):
     full = await populated(tmp_path / "full" / "rides.sqlite3")
     simple = await populated(tmp_path / "simple" / "rides.sqlite3")
     try:
@@ -228,10 +232,10 @@ async def test_merge_preserves_best_geometry_and_latest_receipt(tmp_path, older_
             trail="120,30,1,1;120.002,30.002,3,3",
         )
         original = await full.async_private_detail(SN, "ride")
-        source, target = (full, simple) if older_geometry else (simple, full)
+        source, target = (full, simple) if import_full else (simple, full)
         exported = tmp_path / "export.sqlite3"
         await source.async_export_archive(exported)
-        if older_geometry:
+        if import_full:
             with patch(
                 "custom_components.ninebot.archive_transfer.select_geometry",
                 return_value=(False, "retained_previous_geometry_conflict"),
@@ -241,6 +245,15 @@ async def test_merge_preserves_best_geometry_and_latest_receipt(tmp_path, older_
 
             def old_receipt():
                 with target._db() as db:
+                    evidence_count = db.execute(
+                        "SELECT count(*) FROM archive_evidence WHERE kind='detail'"
+                    ).fetchone()[0]
+                    assert evidence_count == int(older_geometry)
+                    assert bool(
+                        db.execute(
+                            "SELECT 1 FROM details WHERE latest_hash<>geometry_hash"
+                        ).fetchone()
+                    ) == (not older_geometry)
                     db.execute("UPDATE meta SET value='1' WHERE key LIKE 'account_import:%'")
 
             await target._run(old_receipt)
