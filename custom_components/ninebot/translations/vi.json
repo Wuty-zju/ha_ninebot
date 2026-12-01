@@ -1177,6 +1177,9 @@
           "name": "Ngày hoặc tuần",
           "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Chọn ngày hoặc tuần hiện tại hay trước đó. Để trống cả hai tháng và tắt làm mới từ đám mây."
         },
+        "include_ride_records": {
+          "name": "Bao gồm quãng đường và thời gian dài nhất của chuyến đi"
+        },
         "compare_previous_week": {
           "name": "So sánh mức tiêu thụ điện với tuần trước"
         },

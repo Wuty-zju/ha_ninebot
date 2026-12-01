@@ -1177,6 +1177,9 @@
           "name": "Dzień lub tydzień",
           "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Wybierz bieżący lub miniony dzień albo tydzień. Pozostaw oba pola miesiąca puste i wyłącz odświeżanie z chmury."
         },
+        "include_ride_records": {
+          "name": "Uwzględnij najdłuższy dystans i czas przejazdu"
+        },
         "compare_previous_week": {
           "name": "Porównaj zużycie energii z poprzednim tygodniem"
         },

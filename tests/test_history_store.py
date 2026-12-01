@@ -22,6 +22,7 @@ from custom_components.ninebot.ride_archive import (
     RideArchive,
     vehicle_key,
 )
+from custom_components.ninebot.statistics_actions import month_ride_records, statistics_response
 
 NOW = datetime(2026, 10, 14, tzinfo=UTC)
 OWNER = hashlib.sha256(b"synthetic-history-account").hexdigest()
@@ -1304,6 +1305,39 @@ async def enumerated_month(store):
     )
 
 
+async def test_page_membership_proves_separate_records_without_changing_daily_totals(store):
+    observed = datetime(2026, 11, 2, tzinfo=UTC)
+    root = initial()
+    for ride_id, km, seconds in (("long-distance", 8, 900), ("long-duration", 2, 1500)):
+        row = {
+            "travel_id": ride_id,
+            "mileages": km,
+            "duration": seconds,
+            "start_time": 1791300000,
+            "end_time": 1791300000 + seconds,
+        }
+        accepted = await store.async_accept_history_page(
+            SN,
+            root,
+            record(received_at=observed, total_mileages=10, list=[row]),
+            guard=lambda: True,
+        )
+        root = accepted.root
+    months = ("202610",)
+    plain = ArchiveStatisticsView.from_months(SN, await store.async_statistics_months(SN, months))
+    verified = ArchiveStatisticsView.from_months(
+        SN, await store.async_statistics_months(SN, months, verify_month=(months[0], observed))
+    )
+    assert (
+        statistics_response(plain, SN, months, observed, True)["days"]
+        == statistics_response(verified, SN, months, observed, True, True)["days"]
+    )
+    records = month_ride_records(verified, SN, months[0], observed, True)
+    assert records["membership_evidence"] == "verified_pages"
+    assert records["metrics"]["distance_km"]["month_max"] == 8
+    assert records["metrics"]["duration_s"]["month_max"] == 1500
+
+
 @pytest.mark.parametrize("offset_us", [0, 123456])
 async def test_recorded_enumeration_matches_receipt_without_rewriting_partial_source(
     store, offset_us
@@ -1324,6 +1358,18 @@ async def test_recorded_enumeration_matches_receipt_without_rewriting_partial_so
     assert (
         evidence and evidence.pages == evidence.rides == 2 and evidence.received_at == source_time
     )
+    records_view = ArchiveStatisticsView.from_months(
+        SN,
+        await store.async_statistics_months(SN, ("202610",), verify_month=("202610", source_time)),
+    )
+    assert records_view.has_verified_pages(SN, "202610")
+    daily_view = ArchiveStatisticsView.from_months(
+        SN, await store.async_statistics_months(SN, ("202610",))
+    )
+    assert records_view.month_completeness_basis(
+        SN, "202610"
+    ) == daily_view.month_completeness_basis(SN, "202610")
+    assert records_view.month_rides(SN, "202610") == daily_view.month_rides(SN, "202610")
     assert store.path.read_bytes() == before
     assert (await enumeration_page(store, as_of=NOW - timedelta(seconds=1))).months[
         0

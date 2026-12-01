@@ -455,6 +455,71 @@ def weekly_energy_view(
     )
 
 
+def monthly_records_view(raw: object, month: str, language: str) -> AssistantView | None:
+    row = mapping(raw)
+    if row.get("month") != month or row.get("basis") != "reported_month_membership":
+        return None
+    seen, reported = row.get("observed_rides"), row.get("reported_rides")
+    if (
+        type(seen) is not int
+        or seen < 0
+        or (reported is not None and (type(reported) is not int or reported < 0))
+    ):
+        return None
+    verified, closed = row.get("membership_verified"), row.get("observed_after_month_end")
+    if (
+        not isinstance(verified, bool)
+        or not isinstance(closed, bool)
+        or (verified and seen != reported)
+    ):
+        return None
+    metrics = {}
+    for key in ("distance_km", "duration_s"):
+        record = mapping(mapping(row.get("metrics")).get(key))
+        maximum = numeric(record.get("observed_max"))
+        month_max = record.get("month_max")
+        known, ties, complete = (
+            record.get("known_rides"),
+            record.get("observed_ties"),
+            record.get("complete"),
+        )
+        if (
+            type(known) is not int
+            or type(ties) is not int
+            or not 0 <= ties <= known <= seen
+            or not isinstance(complete, bool)
+            or (complete and not (verified and closed and known == seen))
+            or (known == 0) != (maximum is None)
+            or (ties == 0) != (known == 0)
+            or (maximum is not None and maximum < 0)
+            or (month_max is not None and numeric(month_max) is None)
+            or month_max != (maximum if complete else None)
+        ):
+            return None
+        metrics[key] = {
+            "observed_max": maximum,
+            "month_max": maximum if complete else None,
+            "known_rides": known,
+            "observed_ties": ties,
+            "complete": complete,
+        }
+    return AssistantView(
+        data={
+            "metric": "monthly_ride_records",
+            "month": month,
+            "basis": "reported_month_membership",
+            "observed_rides": seen,
+            "reported_rides": reported,
+            "metrics": metrics,
+            "membership_verified": verified,
+            "observed_after_month_end": closed,
+            "received_at": timestamp(row.get("received_at")),
+        },
+        quality={"partial": not all(value["complete"] for value in metrics.values())},
+        evidence={"source_kind": "local_month_records", "language": language},
+    )
+
+
 def statistics_view(
     row: dict[str, Any], *, daily: bool, now: datetime, metric: str | None = None
 ) -> AssistantView:

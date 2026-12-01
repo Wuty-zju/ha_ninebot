@@ -229,13 +229,15 @@ class ArchiveStatistics(TravelStatisticsStore):
         saved = self._month_snapshots.get((sn, month)) if self.archive_ready else None
         return saved[2] if saved is not None else None
 
-    async def async_view(self, sn: str, months: tuple[str, ...]) -> StatisticsReader:
+    async def async_view(
+        self, sn: str, months: tuple[str, ...], *, verify_month: tuple[str, datetime] | None = None
+    ) -> StatisticsReader:
         if not self.archive_ready:
             view = copy(self)
             view.months = {key: dict(values) for key, values in self.months.items()}
             view.rides = {key: dict(values) for key, values in self.rides.items()}
             return view
-        records = await self.archive.async_statistics_months(sn, months)
+        records = await self.archive.async_statistics_months(sn, months, verify_month=verify_month)
         return await self.hass.async_add_executor_job(
             ArchiveStatisticsView.from_months, sn, records
         )

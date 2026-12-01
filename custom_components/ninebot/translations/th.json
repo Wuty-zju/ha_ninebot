@@ -1177,6 +1177,9 @@
           "name": "วันหรือสัปดาห์",
           "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). เลือกวันหรือสัปดาห์ปัจจุบันหรือในอดีต เว้นช่องเดือนทั้งสองช่องว่างไว้และปิดการรีเฟรชจากคลาวด์"
         },
+        "include_ride_records": {
+          "name": "รวมระยะทางและระยะเวลาสูงสุดของการเดินทาง"
+        },
         "compare_previous_week": {
           "name": "เปรียบเทียบพลังงานที่ใช้กับสัปดาห์ก่อนหน้า"
         },

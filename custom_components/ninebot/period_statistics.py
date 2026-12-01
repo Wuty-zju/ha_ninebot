@@ -105,6 +105,22 @@ class MonthRideDays:
     completeness_basis: str
 
 
+def measured_duration(row: StoredRide) -> float | None:
+    """Check a recorded duration against the same ride's measured time interval."""
+    seconds = row.duration_s
+    if (
+        seconds is None
+        or seconds < 0
+        or not all(name in row.current_fields for name in ("started_at", "ended_at", "duration_s"))
+    ):
+        return None
+    try:
+        elapsed = (timestamp(row.ended_at) - timestamp(row.started_at)).total_seconds()
+    except ValueError:
+        return None
+    return seconds if elapsed >= 0 and abs(elapsed - seconds) <= 1 else None
+
+
 def _group_ride_days(
     rows: tuple[StoredRide, ...],
     complete: bool,
@@ -232,18 +248,7 @@ def day_summary(
             and all(value is not None for value in values)
         )
         if field == "duration_s":
-            valid = valid and all(
-                row.started_at is not None
-                and row.ended_at is not None
-                and "started_at" in row.current_fields
-                and row.duration_s is not None
-                and abs(
-                    (timestamp(row.ended_at) - timestamp(row.started_at)).total_seconds()
-                    - row.duration_s
-                )
-                <= 1
-                for row in selected
-            )
+            valid = valid and all(measured_duration(row) is not None for row in selected)
         total = sum(value for value in values if value is not None) if valid else None
         totals[field] = total if total is None or math.isfinite(total) else None
     ride_distance_m = totals["distance_m"]

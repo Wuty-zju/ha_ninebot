@@ -16,6 +16,7 @@ from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.compat import validation as vol
 from custom_components.ninebot.models import Freshness
 from custom_components.ninebot.statistics_actions import (
+    month_ride_records,
     months_between,
     receipt_window,
     statistics_receipt,
@@ -67,6 +68,26 @@ async def call(hass, device, **data):
         blocking=True,
         return_response=True,
     )
+
+
+async def test_month_records_reject_cross_months_periods_and_cloud_refresh(
+    hass, statistics_device, app_client
+):
+    app_client.async_get_travel.reset_mock()
+    for extra in (
+        {"start_month": "202609", "end_month": "202610"},
+        {"period": "yesterday"},
+        {"start_month": "202610", "end_month": "202610", "refresh": True},
+    ):
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                "ninebot",
+                "get_statistics",
+                {"device_id": statistics_device, "include_ride_records": True, **extra},
+                blocking=True,
+                return_response=True,
+            )
+    app_client.async_get_travel.assert_not_awaited()
 
 
 async def test_cached_series_sources_real_zero_gaps_and_read_only_current_state(
@@ -187,6 +208,47 @@ async def test_day_and_week_receipts_match_monthly_days_without_cloud_reads(
     assert missing_week.value.translation_key == "statistics_period"
     app_client.async_get_travel.assert_not_awaited()
     app_client.async_get_trip_detail.assert_not_awaited()
+
+
+def test_longest_rides_need_individual_readings_and_proven_month_membership(hass):
+    observed = datetime(2026, 11, 2, tzinfo=UTC)
+
+    def records(entries, reported, *, closed=True):
+        store = TravelStatisticsStore(hass, "synthetic")
+        rows = [
+            {
+                "travel_id": str(i),
+                "mileages": distance,
+                "duration": seconds,
+                "start_time": 1791300000,
+                "end_time": 1791300000 + elapsed,
+            }
+            for i, (distance, seconds, elapsed) in enumerate(entries, 1)
+        ]
+        store.update("one", travel({"times": reported, "list": rows}, "202610"), observed)
+        return month_ride_records(store, "one", "202610", observed, closed)
+
+    full = records([(5, 900, 900), (5, 900, 900)], 2)
+    assert full["membership_verified"] and full["metrics"]["distance_km"] == {
+        "observed_max": 5,
+        "observed_ties": 2,
+        "known_rides": 2,
+        "month_max": 5,
+        "complete": True,
+    }
+    unequal = records([(9, 1500, 1500), (1, 300, 300)], 2)
+    assert unequal["metrics"]["distance_km"]["month_max"] == 9
+    assert unequal["metrics"]["duration_s"]["month_max"] == 1500
+    partial = records([(5, 900, 900)], 2)
+    assert not partial["membership_verified"]
+    assert partial["metrics"]["distance_km"]["observed_max"] == 5
+    assert partial["metrics"]["distance_km"]["month_max"] is None
+    duration_gap = records([(0, 900, 30)], 1)
+    assert duration_gap["metrics"]["distance_km"]["month_max"] == 0
+    assert duration_gap["metrics"]["duration_s"]["known_rides"] == 0
+    assert not records([(5, 900, 900)], 1, closed=False)["metrics"]["distance_km"]["complete"]
+    empty = records([], 0)["metrics"]["duration_s"]
+    assert empty["complete"] and empty["month_max"] is None
 
 
 def test_week_energy_comparison_keeps_total_and_rate_independently_comparable(hass):

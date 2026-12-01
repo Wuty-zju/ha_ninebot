@@ -1177,6 +1177,9 @@
           "name": "День або тиждень",
           "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Виберіть поточний або минулий день чи тиждень. Залиште обидва поля місяця порожніми й вимкніть оновлення з хмари."
         },
+        "include_ride_records": {
+          "name": "Включити найбільшу відстань і тривалість поїздок"
+        },
         "compare_previous_week": {
           "name": "Порівняти споживання енергії з попереднім тижнем"
         },

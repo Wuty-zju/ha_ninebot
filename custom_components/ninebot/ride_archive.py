@@ -138,6 +138,7 @@ class ArchiveMonth:
     known_ride_count: int
     statistics_rides: tuple[Ride, ...] | None = None
     empty_list_basis: str | None = None
+    verified_page_rides: int | None = None
 
     @property
     def complete(self) -> bool:
@@ -2316,14 +2317,16 @@ class RideArchive:
         )
 
     async def async_statistics_months(
-        self, sn: str, months: tuple[str, ...]
+        self, sn: str, months: tuple[str, ...], *, verify_month: tuple[str, datetime] | None = None
     ) -> tuple[ArchiveMonth, ...]:
         """Read retained partial memberships without changing upstream response semantics."""
         if not 1 <= len(months) <= 7 or len(set(months)) != len(months):
             raise ValueError("Invalid archive month range")
         for month in months:
             previous_month(month)
-        return await self._run(partial(self._statistics_months, vehicle_key(sn), months))
+        return await self._run(
+            partial(self._statistics_months, vehicle_key(sn), months, verify_month=verify_month)
+        )
 
     async def async_daily_coverage(
         self, sn: str, day: date, now: datetime, *, guard: Callable[[], bool]
@@ -2346,6 +2349,7 @@ class RideArchive:
         months: tuple[str, ...],
         *,
         originals: dict[str, RawRecord | None] | None = None,
+        verify_month: tuple[str, datetime] | None = None,
     ) -> tuple[ArchiveMonth, ...]:
         result = []
         count = size = 0
@@ -2385,7 +2389,31 @@ class RideArchive:
                 if count > MAX_TIMELINE_RIDES or size > MAX_TIMELINE_BYTES:
                     raise ArchiveError(ArchiveFailure.BUDGET)
                 rides.append(replace(restored_ride(decoded(data[0])), query_month=month))
-            result.append(replace(archived, statistics_rides=tuple(rides), empty_list_basis=basis))
+            verified = None
+            if (
+                verify_month
+                and verify_month[0] == month
+                and summary.list_complete is not True
+                and rides
+            ):
+                pages = recorded_enumeration(
+                    self._db(),
+                    vehicle,
+                    month,
+                    utc_string(archived.received_at),
+                    summary.ride_count,
+                    utc_string(verify_month[1]),
+                )
+                if pages is not None:
+                    verified = pages.rides
+            result.append(
+                replace(
+                    archived,
+                    statistics_rides=tuple(rides),
+                    empty_list_basis=basis,
+                    verified_page_rides=verified,
+                )
+            )
         return tuple(result)
 
     async def async_projection(
