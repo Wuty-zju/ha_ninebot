@@ -520,26 +520,24 @@ async def test_hourly_coverage_counts_possible_untimed_departures_only_in_scope(
         )
         return page.has_unplaced_departures
 
-    month = sample(ids=("prior",))
-    # A missing departure that ended before this day cannot affect its hours.
-    prior = replace(month.rides[0], started_at=None, ended_at=midnight - timedelta(seconds=1))
-    await archive.async_record_month(SN, replace(month, rides=(prior,)), NOW)
-    assert await coverage() is False
     for index, (start, end, expected) in enumerate(
         (
+            (None, midnight - timedelta(seconds=1), False),
             (tomorrow, None, False),
             (midnight, None, True),
             (midnight + timedelta(hours=1), midnight, True),
             (None, tomorrow, True),
             (None, None, True),
-        ),
-        start=1,
-    ):
-        fresh = sample(ids=(f"untimed-{index}",))
-        ride = replace(fresh.rides[0], started_at=start, ended_at=end)
-        await archive.async_record_month(
-            SN, replace(fresh, rides=(ride,)), NOW + timedelta(seconds=index)
         )
+    ):
+        raw = {
+            "travel_id": f"untimed-{index}",
+            "mileages": "0.7",
+            **({"start_time": int(start.timestamp())} if start is not None else {}),
+            **({"end_time": int(end.timestamp())} if end is not None else {}),
+        }
+        snapshot = travel({"times": 1, "list": [raw]}, "202610")
+        await archive.async_record_month(SN, snapshot, NOW + timedelta(seconds=index))
         assert await coverage() is expected
 
 
