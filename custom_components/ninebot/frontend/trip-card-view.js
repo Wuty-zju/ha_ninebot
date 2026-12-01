@@ -7,6 +7,8 @@ import { MAX_SELECTED_ROUTES, rideInsights } from './history-selection.js';
 import { RideStage, includeRideDay, rideDate, rideReading, stageCopy, stageStyles, yesterdayLabel } from './ride-stage.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
 import { observedWindow, recordedButton, recordedRoutes, recordedTimeText, renderRecordedRail } from './recorder-timeline.js';
+import { readRideLedger, ledgerRange } from './ride-ledger.js';
+import { downloadFile } from './download-file.js';
 
 function element(tag, className = '', text = '') {
   const node = document.createElement(tag);
@@ -252,7 +254,42 @@ export class TripCardView {
     }
     const refresh = button(labels.refresh, () => void card.refreshLocal(), 'refresh', 'apply');
     refresh.disabled = busy || browser.start > browser.end || !browser.selected.size;
-    ui.toolbar.replaceChildren(fragment, dates, quick, refresh);
+    const device = browser.selected.size === 1 ? browser.resolved.get([...browser.selected][0]) : null;
+    const ledger = button(labels.ledger_export, () => void this.exportLedger(device), 'ledger');
+    const valid = device && ledgerRange(browser.start, browser.end);
+    const result = this.ledger?.current() ? this.ledger : null;
+    ledger.disabled = !valid || busy || result?.pending === true;
+    const note = element('small', 'note', !valid ? labels.ledger_scope :
+      result?.pending ? labels.loading : result?.message ?? '');
+    note.setAttribute('role', 'status');
+    ui.toolbar.replaceChildren(fragment, dates, quick, refresh, ledger, note);
+  }
+
+  async exportLedger(device) {
+    const browser = this.card.browser, { start, end, epoch, hass } = browser;
+    const index = [...browser.selected][0], actor = hass?.user?.id, connection = hass?.connection;
+    const current = () => browser.current(epoch) && !document.hidden && !this.card.suspended &&
+      browser.hass?.connected !== false && !!actor && browser.hass?.user?.id === actor &&
+      browser.hass?.connection === connection && browser.start === start && browser.end === end &&
+      browser.selected.size === 1 && browser.selected.has(index) && browser.resolved.get(index) === device;
+    if (!current() || !device || (this.ledger?.pending && this.ledger.current())) return;
+    const state = { current, pending: true, message: '' };
+    this.ledger = state;
+    this.card.render();
+    try {
+      const { count, file } = await readRideLedger({ device, start, end, current,
+        read: data => browser.invoke('get_recorded_trips', data) });
+      if (!current()) return;
+      const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
+      downloadFile(file, `ninebot-rides_${start}_${end}_${stamp}Z.csv`);
+      state.message = this.card.labels().ledger_saved.replace('{count}', String(count));
+    } catch (error) {
+      const copy = this.card.labels();
+      state.message = error?.message === 'ledger_limit' ? copy.ledger_limit : copy.read_error;
+    } finally {
+      state.pending = false;
+      if (this.ledger === state && current()) this.card.render();
+    }
   }
 
   renderMessages(labels) {

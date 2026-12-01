@@ -1,3 +1,4 @@
+import { downloadFile } from './download-file.js';
 import { LocalTracks, trackKey } from './local-tracks.js';
 import { onRouteTap } from './route-map.js';
 import { formatRideInterval } from './trip-format.js';
@@ -90,21 +91,6 @@ function option(value, title) {
   item.value = value;
   item.textContent = title;
   return item;
-}
-
-function downloadFile(file, name) {
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(file);
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  try {
-    link.click();
-  } finally {
-    link.remove();
-    // The browser needs the short-lived URL until it starts consuming the file.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
 }
 
 export function mountRideCollection(el, locale, labels, { readRide, confirmExport, detail, changed, replay, onReadError }) {
