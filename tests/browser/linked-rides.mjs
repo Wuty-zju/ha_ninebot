@@ -33,7 +33,9 @@ export async function checkLinkedRides(browser, origin) {
     assert.deepEqual(await choices.locator('strong').allTextContents(), ['Synthetic A', 'Synthetic B']);
     await choices.getByRole('button', { name: /Synthetic B/ }).click();
     assert.equal(await timeline.inputValue(), '15');
-    assert.match(await timeline.getAttribute('aria-valuetext'), /sequence 17.*sequence 17/i);
+    assert.match(await page.locator('#active').textContent(), /^Current ride · 2 · Synthetic B · Aug 3, 2026/);
+    assert.equal(await timeline.getAttribute('aria-valuetext'),
+      'Point 16 of 58 · Source point sequence 17 · Compared ride 1 · Source point sequence 17');
     assert.equal(await page.locator('td.current').nth(2).innerText(), '120 Wh');
     assert.equal(await page.locator('td.current').nth(3).innerText(), '50.0 Wh/km');
     assert.equal(await map.count(), 1);

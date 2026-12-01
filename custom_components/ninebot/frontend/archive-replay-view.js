@@ -2,7 +2,7 @@ import { HistorySelection, MAX_SELECTED_ROUTES } from './history-selection.js';
 import { LABELS } from './labels.js';
 import { LocalTracks, hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, RouteMap, onRouteTap } from './route-map.js';
-import { formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
+import { formatRideInterval, formatSamplePosition, formatTrackAuxiliary } from './trip-format.js';
 import { mountArchiveScene } from './archive-replay-scene.js';
 import { includeRideDay, rideDate, rideReading } from './ride-stage.js';
 import { mountRideCollection } from './ride-collection.js';
@@ -243,7 +243,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     el('keep-ride').hidden = !comparing;
     el('keep-ride').disabled = archive.busy;
     updateQuestions(routes);
-    const activeText = active ? `${labels.active_route} · ${active.slot + 1} · ${active.ride.vehicle_label}` : '';
+    const activeText = active ? `${labels.active_route} · ${routeTitle(active)}` : '';
     if (el('active').textContent !== activeText) el('active').textContent = activeText;
     el('selected-heading').hidden = !comparing;
     for (const [key, [current, selected]] of metricRows) {
@@ -294,7 +294,8 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     renderPlayback(replay, active?.slot);
   }
 
-  function renderPlayback({ index, count, point }, slot = selection.slots.get(selection.primary)) {
+  function renderPlayback(replay, slot = selection.slots.get(selection.primary)) {
+    const { index, count, point } = replay;
     el('transport').hidden = el('sample').hidden = !point;
     const playLabel = timer !== null ? labels.pause_points : labels.play_points;
     stage.playback(Boolean(point), timer !== null, playLabel);
@@ -305,10 +306,8 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     el('position').textContent = point ? `${index + 1} / ${count}` : '';
     const sequence = point ? `${labels.point_sequence} ${point.sequence}` : '';
     const peers = selection.replayPeers?.(archive.tracks) ?? [];
-    const peerLabels = peers.map(({ slot, point }) => ` · ${labels.active_route} ${slot + 1}, ${labels.point_sequence} ${point.sequence}`);
     const peerSamples = peers.map(({ slot, point }) => ` · ${'①②③④⑤'[slot]} #${point.sequence}`);
-    scrubbing.setAttribute('aria-valuetext', point ?
-      `${labels.sample_position.replace('{n}', index + 1).replace('{total}', count)} · ${sequence}${peerLabels.join('')}` : '');
+    scrubbing.setAttribute('aria-valuetext', formatSamplePosition(replay, peers, labels));
     el('sample').textContent = point ?
       `${sequence} · ${copy.coords} ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}${sample}${peerSamples.join('')}` : '';
     map.highlight(point, ROUTE_COLORS[slot], false, peers);

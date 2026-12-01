@@ -22,6 +22,17 @@ export function formatRideInterval(start, end, locale = 'en', timeZone = 'Asia/S
 }
 
 
+/** The focused slider already identifies the current ride. Each additional sample belongs to a comparison ride. */
+export function formatSamplePosition({ index, count, point }, peers, labels) {
+  if (!point) return '';
+  const position = labels.sample_position.replace('{n}', index + 1).replace('{total}', count);
+  const parts = [position, `${labels.point_sequence} ${point.sequence}`];
+  for (const peer of peers) {
+    parts.push(labels.comparison_ride.replace('{n}', peer.slot + 1), `${labels.point_sequence} ${peer.point.sequence}`);
+  }
+  return parts.join(' · ');
+}
+
 /** Use native registry context on recent HA; preserve the legacy display name. */
 export function formatEntityLabel(hass, state, fallback = '') {
   if (!state) return fallback;
