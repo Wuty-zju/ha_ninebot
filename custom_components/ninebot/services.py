@@ -821,7 +821,7 @@ async def async_check_charge_target(hass: HomeAssistant, call: ServiceCall) -> d
 def async_register_actions(hass: HomeAssistant) -> None:
     """Actions remain available in editors when no account is loaded."""
     from .history_actions import HISTORY_SCHEMA, async_history_query
-    from .recorded_actions import RECORDED_SCHEMA, async_recorded_query
+    from .recorded_actions import RECORDED_SCHEMA, async_first_ride_date, async_recorded_query
     from .statistics_actions import STATISTICS_SCHEMA, async_statistics_query
     from .statistics_export import IMPORT_SCHEMA, async_import_statistics
     from .sync_actions import SYNC_SCHEMA, async_sync_history
@@ -836,6 +836,13 @@ def async_register_actions(hass: HomeAssistant) -> None:
         supports_response=SupportsResponse.ONLY,
     )
 
+    hass.services.async_register(
+        DOMAIN,
+        "get_first_ride_date",
+        partial(async_scoped_action, hass, async_first_ride_date),
+        schema=vol.Schema({vol.Required("device_id"): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
     hass.services.async_register(
         DOMAIN,
         "get_recorded_trips",

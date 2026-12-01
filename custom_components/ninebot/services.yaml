@@ -37,6 +37,13 @@ ask:
     selection_ref:
       selector:
         text:
+get_first_ride_date:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
 get_recorded_trips:
   fields:
     device_id:

@@ -51,6 +51,30 @@ RECORDED_SCHEMA = vol.Schema(
 )
 
 
+async def async_first_ride_date(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """Calendar date of this vehicle's earliest saved, timed and finished ride."""
+    entry, sn = resolve_vehicle(hass, call.data["device_id"], require_live=False)
+    statistics = entry.runtime_data.coordinator.statistics
+    if not isinstance(statistics, ArchiveStatistics) or not statistics.archive_ready:
+        raise validation_error("calendar_unavailable")
+    try:
+        first, today = await statistics.archive.async_first_departure_date(sn, dt_util.utcnow)
+    except ArchiveError as err:
+        raise validation_error("calendar_unavailable") from err
+    anniversary = None
+    if first and today.year > first.year and (today.month, today.day) == (first.month, first.day):
+        anniversary = today.year - first.year
+    return {
+        "source_mode": "ride_archive",
+        "selection_basis": SELECTION_BASIS,
+        "status": "found" if first else "no_valid_record",
+        "first_departure_date": first.isoformat() if first else None,
+        "as_of_date": today.isoformat(),
+        "time_zone": BUSINESS_TIMEZONE,
+        "anniversary_years_today": anniversary,
+    }
+
+
 async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     # Internal callers may bypass the registered service schema defaults.
     sort = call.data.get("sort", "asc")

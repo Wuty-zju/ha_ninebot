@@ -233,6 +233,7 @@ limit 是**整页总数** 1–100，可以小于选车数；多车真正按最�
 
 | Action | 范围 | 云与写入行为 |
 |---|---|---|
+| get_first_ride_date | 查询单车本地全档案的首趟出发日及周年数。 | 本机只读，按上海日期归属。 |
 | get_recorded_trips | 按日期分页，每页 1–100 条，默认从早到晚。`sort: desc` 可从近到远；`date_basis` 可选 `overlap`（默认，有重叠）、`departure`（出发日）或 `end`（结束日，与周回顾一致）。已有调用的 `departures_only: true` 继续按出发日筛选。翻页沿用原日期规则和顺序。 | 纯本地标量、收据、精度、来源、覆盖、detail_saved。 |
 | get_trips | 单月 page/limit、可选详情 | 本地优先，缺数据或显式 refresh 可抓云；返回页不证明全量分页。 |
 | get_trip_detail | ID、已验证 query_month、点分块 | 默认本地优先；local_only: true 才保证无云 fallback。 |
@@ -277,6 +278,14 @@ field_states、来源、单位、精度和 detail_context 区分缺失/null/零�
 受限用户需车辆 Ninebot 日历读权限，GPS 另需 tracker；full reader 依 HA 权限。执行前/返回前再次验证归属与世代；同步修改/统计导入需 control。无 user context 内部自动化遵循 HA 可信自动化行为。
 
 历史详情同步关闭时，已启用的日统计仍会按需逐页补齐当月列表，每账号每轮最多一页，共享每小时额度、归属/暂停守卫和有界退避，只保存规范化列表事实。全历史扫描、详情/轨迹下载仍关闭；完整索引直接复用，缺报或冲突指标仍明确显示未知，不补成零。
+
+### 查询档案中的首趟行程日期
+
+进入**开发者工具 → 动作 → Ninebot：首趟行程日期**，选择车辆。该动作从本地档案中找到起止时间有效且已结束的最早一趟，按上海出发日期归属。跨午夜的行程计入出发当天，补入更早的历史行程可能提前这个日期。
+
+自动化可以调用 `ninebot.get_first_ride_date`，读取返回的 `first_departure_date`。每逢同月同日，`anniversary_years_today` 给出已满周年数。2 月 29 日的行程仅在闰年的 2 月 29 日匹配。没有有效行程时，返回 `status: no_valid_record` 和空日期。这一日期描述本地骑行记录，购车、激活和绑定各有各自的时间。
+
+需要周年提醒时，在**设置 → 设备与服务 → 辅助元素**为这辆车创建一个空的**文本**辅助元素。导入蓝图，选好车辆和辅助元素，再选择手机通知或音箱播报。提醒按 HA 本地日历的月、日发送，动作中用 `{{ anniversary_years }}` 填入周年数。动作执行成功后记下已提醒的年份，当年再补入更早的行程不会重复提醒。[导入首骑周年提醒蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.60%2Fblueprints%2Fautomation%2Fninebot%2Fride_anniversary.yaml)
 
 ## 覆盖与统计
 

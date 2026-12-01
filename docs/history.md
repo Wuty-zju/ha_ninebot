@@ -235,6 +235,7 @@ Use Developer Tools → Actions or a response-capable automation/script. Identif
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|
+| `ninebot.get_first_ride_date` | Earliest saved departure and its calendar anniversary. | Local read of one vehicle. Returns Shanghai dates. |
 | `ninebot.get_recorded_trips` | Date-scoped pages, `limit` 1–100, earliest departure first. Set `sort: desc` for newest first. Choose `date_basis: overlap` (default), `departure` or `end`. The end rule matches the weekly report. Existing calls using `departures_only: true` select departures. Continue a page using its original rule and order. | No cloud; returns scalars, receipts, precision, provenance, coverage and `detail_saved`. |
 | `ninebot.get_trips` | One month's rides; page/limit and optional details | Local-first; explicit refresh or missing data can query cloud. Returned rows do not prove full pagination. |
 | `ninebot.get_trip_detail` | Ride ID plus verified query month; optional point chunks | Local-first by default; `local_only: true` guarantees no cloud fallback. |
@@ -279,6 +280,14 @@ Response `field_states`, sources, units, precision and `detail_context` distingu
 Restricted HA readers need read access to the vehicle's Ninebot calendar and, for GPS, tracker. Full readers follow standard HA permissions. Checks run before work and before returning; ownership/generation still applies. Synchronization mutations/statistics imports need control permission. Trusted no-user-context automations keep normal HA behavior.
 
 With history-detail synchronization off, enabled daily sensors can still fill a capped current-month list one page per account update. This uses the shared hourly budget, ownership/pause checks and bounded retries, and stores normalized list facts only. Full-history discovery and detail/track downloads remain off. Complete local indexes are reused; missing or conflicting metrics remain explicitly unknown rather than being replaced with zero.
+
+### Find your first saved ride date
+
+Select a vehicle in **Developer tools → Actions → Ninebot: First saved ride date**. The action reads the earliest departure among completed rides with valid times in that vehicle’s local archive. The date follows Shanghai time even when a ride crosses midnight. Restoring older rides can move this date earlier.
+
+Automations can call `ninebot.get_first_ride_date` and read `first_departure_date` from the response. On its calendar anniversary, `anniversary_years_today` gives the number of whole years. A February 29 ride has its anniversary on February 29. An empty archive returns `status: no_valid_record` and a null date. The local result describes saved rides. Purchase, activation and binding dates have separate meanings.
+
+For an annual reminder, create an empty **Text** helper under **Settings → Devices & services → Helpers**. Import the blueprint, select the vehicle and its helper, then choose a phone notification or speaker announcement. The reminder runs on the anniversary in Home Assistant’s local calendar. In that action, `{{ anniversary_years }}` gives the number of years. After delivery, the automation stores the year in the helper to prevent another reminder if older rides are imported. [Import the ride anniversary blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.60%2Fblueprints%2Fautomation%2Fninebot%2Fride_anniversary.yaml)
 
 ## Coverage and statistics
 

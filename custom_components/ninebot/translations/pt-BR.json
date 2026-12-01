@@ -1273,6 +1273,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "Data da primeira viagem salva",
+      "description": "Consulta a data de partida mais antiga e verifica o aniversário pelo horário de Xangai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Consultar viagens salvas",
       "description": "Ler somente o histórico local, sem solicitações à nuvem.",

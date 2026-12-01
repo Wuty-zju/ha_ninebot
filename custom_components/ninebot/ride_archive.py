@@ -58,6 +58,7 @@ from .archive_timeline import (
     ArchiveReadConnection,
     ArchiveTimeline,
     TimelineLimitError,
+    boundary_ride,
     latest_query,
     timeline_query,
 )
@@ -2625,6 +2626,26 @@ class RideArchive:
                 return latest_query(self._db(), key, now_key)
             except TimelineLimitError:
                 raise ArchiveError(ArchiveFailure.BUDGET) from None
+
+        return await self._run(query)
+
+    async def async_first_departure_date(
+        self, sn: str, clock: Callable[[], datetime]
+    ) -> tuple[date | None, date]:
+        """Read the first departure and its calendar cutoff in one archive turn."""
+        key = vehicle_key(sn)
+        zone = ZoneInfo(BUSINESS_TIMEZONE)
+
+        def query() -> tuple[date | None, date]:
+            now = clock()
+            today = now.astimezone(zone).date()
+            try:
+                record = boundary_ride(self._db(), key, utc_string(now), first_departure=True)
+            except TimelineLimitError:
+                raise ArchiveError(ArchiveFailure.BUDGET) from None
+            if record is None or record.ride.started_at is None:
+                return None, today
+            return record.ride.started_at.astimezone(zone).date(), today
 
         return await self._run(query)
 

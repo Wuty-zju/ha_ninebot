@@ -89,6 +89,44 @@ async def test_real_keyset_pages_same_timestamp_precision_receipt_and_no_writes(
     assert not other.records and not other.months
 
 
+async def test_first_saved_departure_uses_local_dates_and_current_membership(archive):
+    # In Shanghai this ride departs on leap day and ends on March 1.
+    early = datetime(2024, 2, 29, 15, 59, tzinfo=UTC)
+    await archive.async_record_month(
+        "other", sample(("elsewhere",), month="202001", start=datetime(2020, 1, 1, tzinfo=UTC)), NOW
+    )
+    from threading import get_ident
+
+    caller = get_ident()
+
+    def read_clock():
+        assert get_ident() != caller
+        return NOW
+
+    empty, day_read = await archive.async_first_departure_date(SN, read_clock)
+    assert empty is None and day_read.isoformat() == "2026-10-08"
+    await archive.async_record_month(SN, sample(("early",), month="202402", start=early), NOW)
+    await archive.async_record_month(SN, sample(("regular",)), NOW)
+    late = NOW + timedelta(minutes=1)
+    await archive.async_record_month(
+        SN, sample(("future",), month="202301", start=datetime(2023, 1, 1, tzinfo=UTC)), late
+    )
+    previous, _ = await archive.async_first_departure_date(SN, lambda: NOW)
+    restored, _ = await archive.async_first_departure_date(SN, lambda: late)
+    assert previous and previous.isoformat() == "2024-02-29"
+    assert restored and restored.isoformat() == "2023-01-01"
+    # A newer partial list keeps its older member. A complete replacement retires it.
+    for second, (count, expected) in enumerate(((2, "2024-02-29"), (1, "2024-03-01")), 1):
+        received = NOW + timedelta(seconds=second)
+        await archive.async_record_month(
+            SN,
+            sample(("replacement",), count=count, month="202402", start=early + timedelta(days=1)),
+            received,
+        )
+        day, _ = await archive.async_first_departure_date(SN, lambda when=received: when)
+        assert day and day.isoformat() == expected, (second, day)
+
+
 async def test_latest_complete_membership_partial_retention_and_cross_month_dedup(archive):
     await archive.async_record_month(SN, sample(), NOW)
     await archive.async_record_month(
@@ -494,6 +532,95 @@ async def test_action_rejects_budget_unavailable_and_late_ownership(
     with pytest.raises(HomeAssistantError) as error:
         await call(hass, device)
     assert error.value.translation_key == "calendar_unavailable"
+
+
+async def test_native_first_ride_date_filters_scalar_output_and_rechecks_access(
+    hass, device, entry, app_client, monkeypatch, freezer
+):
+    async def read():
+        return await hass.services.async_call(
+            "ninebot",
+            "get_first_ride_date",
+            {"device_id": device},
+            blocking=True,
+            return_response=True,
+        )
+
+    archive = entry.runtime_data.coordinator.statistics.archive
+    first = await read()
+    assert first["status"] == "found" and first["first_departure_date"] == "2026-10-07"
+    assert first["anniversary_years_today"] is None and first["time_zone"] == "Asia/Shanghai"
+    assert not ({"device_id", "ride_id", "started_at", "track"} & first.keys())
+    freezer.move_to(datetime(2027, 10, 6, 16, tzinfo=UTC))
+    assert (await read())["anniversary_years_today"] == 1
+    actual = archive.async_first_departure_date
+
+    async def revoke(*args):
+        value = await actual(*args)
+        co = entry.runtime_data.coordinator
+        co._ownership[SN] = co._ownership.get(SN, 0) + 1
+        return value
+
+    monkeypatch.setattr(archive, "async_first_departure_date", revoke)
+    with pytest.raises(HomeAssistantError) as error:
+        await read()
+    assert error.value.translation_key == "query_unavailable"
+    app_client.async_get_travel.assert_not_awaited()
+
+
+async def test_ride_anniversary_runs_once_per_local_year(hass):
+    from homeassistant.components.blueprint.schemas import BLUEPRINT_SCHEMA
+    from homeassistant.helpers.template import Template
+    from homeassistant.setup import async_setup_component
+    from homeassistant.util.yaml import load_yaml
+
+    config = BLUEPRINT_SCHEMA(load_yaml("blueprints/automation/ninebot/ride_anniversary.yaml"))
+
+    helper = "input_text.ride_anniversary"
+    assert await async_setup_component(
+        hass, "input_text", {"input_text": {"ride_anniversary": {"name": "Ride anniversary"}}}
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(helper).state == "unknown"
+    predicate = Template(config["actions"][2]["value_template"], hass)
+    years_template = Template(config["actions"][1]["variables"]["anniversary_years"], hass)
+    receipt = {
+        "status": "found",
+        "first_departure_date": "2023-11-01",
+        "as_of_date": "2026-11-02",
+        "anniversary_years_today": None,
+    }
+    local = {"receipt": receipt, "notice_date": "2026-11-01"}
+    values = {
+        **local,
+        "year_helper": helper,
+        "anniversary_years": years_template.async_render(local),
+    }
+    assert values["anniversary_years"] == 3 and predicate.async_render(values) is True
+    assert predicate.async_render({**values, "year_helper": "input_text.missing"}) is False
+    await hass.services.async_call(
+        "input_text", "set_value", {"entity_id": helper, "value": "2026"}, blocking=True
+    )
+    assert predicate.async_render(values) is False
+    attributes = dict(hass.states.get(helper).attributes)
+    for previous, expected in (
+        ("", True),
+        ("2025", True),
+        ("2027", False),
+        ("unavailable", False),
+        ("edited", False),
+    ):
+        hass.states.async_set(helper, previous, attributes)
+        assert predicate.async_render(values) is expected
+    hass.states.async_set(helper, "", {**attributes, "max": 3})
+    assert predicate.async_render(values) is False
+    assert years_template.async_render({**local, "notice_date": "2026-11-02"}) == 0
+    assert (
+        years_template.async_render(
+            {**local, "receipt": {"status": "no_valid_record", "first_departure_date": None}}
+        )
+        == 0
+    )
 
 
 async def test_user_permissions_before_reads_and_detail_cloud(hass, entry, app_client, device):

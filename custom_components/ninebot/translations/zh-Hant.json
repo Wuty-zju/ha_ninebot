@@ -1273,6 +1273,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "首趟行程日期",
+      "description": "查詢本機檔案中最早的出發日期，並依上海日期確認今天是否為週年日。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "瀏覽已記錄行程",
       "description": "僅讀取本機歷史，不請求雲端。",

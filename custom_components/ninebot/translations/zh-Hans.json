@@ -1273,6 +1273,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "首趟行程日期",
+      "description": "查询本地档案中最早的出发日期，并按上海日期核对今天是否为周年日。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "浏览已记录行程",
       "description": "仅读取本地历史，不请求云端。",
