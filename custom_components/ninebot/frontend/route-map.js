@@ -133,12 +133,15 @@ class NativeRouteMap {
     if ('scaleRuler' in map) map.scaleRuler = true;
     host.append(map);
   }
-  setRoutes(tracks, labels, speedTrack) {
+  setRoutes(tracks, labels) {
     this.pins = tracks.length > 1 ? tracks.map(routePin) : [];
-    const paths = tracks.flatMap(track => nativePaths(track, labels));
+    this.paths = tracks.flatMap(track => nativePaths(track, labels));
     this.bounds = tracks.flatMap(trackBounds);
-    this.simplified = paths.reduce((total, path) => total + path.points.length, 0) <
+    this.simplified = this.paths.reduce((total, path) => total + path.points.length, 0) <
       tracks.reduce((total, track) => total + track.points.length, 0);
+  }
+  setSpeedLayer(speedTrack, labels) {
+    const paths = [...this.paths];
     const layers = relativeSpeedPaths(speedTrack);
     const time = new Date(speedTrack?.summary?.start_time ?? NaN);
     if (layers.length && Number.isFinite(time.getTime())) {
@@ -180,6 +183,7 @@ class NativeRouteMap {
   destroy() {
     this.map.removeEventListener('editable-location-clicked', this.selectPin);
     this.pins = [];
+    this.paths = [];
     this.map.paths = [];
     this.map.editableLocations = [];
     this.map.remove();
@@ -207,11 +211,12 @@ class OfflineRouteMap {
     this.map.attributionControl.setPrefix('Leaflet 1.9.4');
     L.control.scale({ imperial: false }).addTo(this.map);
     this.routes = L.layerGroup().addTo(this.map);
+    this.speed = L.layerGroup().addTo(this.map);
     this.peers = new Map();
     this.resize = new ResizeObserver(() => this.map.invalidateSize({ pan: false, debounceMoveend: true }));
     this.resize.observe(this.container);
   }
-  setRoutes(tracks, labels, speedTrack) {
+  setRoutes(tracks, labels) {
     this.routes.clearLayers();
     const selectable = tracks.filter(track => !track.overlay);
     const pins = selectable.length > 1 ? selectable.map(routePin) : [];
@@ -249,9 +254,12 @@ class OfflineRouteMap {
         marker.getElement().setAttribute('aria-label', pin.title);
       }
     }
+  }
+  setSpeedLayer(speedTrack) {
+    this.speed.clearLayers();
     for (const { band, points } of relativeSpeedPaths(speedTrack)) {
       this.library.polyline(points.map(location), { color: SPEED_COLORS[band], weight: 5,
-        interactive: false }).addTo(this.routes);
+        interactive: false }).addTo(this.speed);
     }
     this.focus?.bringToFront();
   }
@@ -295,6 +303,7 @@ class OfflineRouteMap {
     this.resize.disconnect();
     this.highlight(null);
     this.routes.clearLayers();
+    this.speed.clearLayers();
     // Remove vectors before draining Canvas work owned by the renderer.
     this.renderer.remove();
     this.map.remove();
@@ -354,10 +363,16 @@ export class RouteMap {
     this.fitting = false;
   }
   async update(tracks, hass, labels, slots = [], titles = [], speedTrack = null) {
-    if (this.labels === labels && this.speedTrack === speedTrack && this.tracks?.length === tracks.length &&
+    if (this.labels === labels && this.tracks?.length === tracks.length &&
         this.titles?.length === titles.length && titles.every((title, index) => this.titles[index] === title) &&
         this.slots?.length === slots.length && slots.every((slot, index) => this.slots[index] === slot) &&
-        tracks.every((track, index) => this.tracks[index] === track)) return this.pending;
+        tracks.every((track, index) => this.tracks[index] === track)) {
+      if (this.speedTrack !== speedTrack) {
+        this.speedTrack = speedTrack;
+        this.renderer?.setSpeedLayer(speedTrack, labels);
+      }
+      return this.pending;
+    }
     this.tracks = tracks;
     this.speedTrack = speedTrack;
     this.slots = slots;
@@ -388,7 +403,8 @@ export class RouteMap {
     this.renderer.setRoutes(this.tracks.map((track, index) => ({
       ...track, slot: this.slots[index] ?? index, title: this.titles[index],
       color: ROUTE_COLORS[this.slots[index] ?? index],
-    })), this.labels, this.speedTrack);
+    })), this.labels);
+    this.renderer.setSpeedLayer(this.speedTrack, this.labels);
     this.renderer.highlight(this.point, this.pointColor, this.peers);
     if (this.fitting) this.fit();
   }

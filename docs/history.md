@@ -171,6 +171,8 @@ The card reads up to four chunks of 512 source rows at a time and retains up to 
 
 If a saved ride has no detail yet, enable [detail preservation](#enable-preservation-and-synchronization) or fetch it explicitly using [Get trip detail](#query-actions). Check that it was saved, then choose **Read latest**.
 
+On a detailed saved route, **Relative speed · slow → fast** colors the active ride according to its own reported speed samples. Tap the legend to show the vehicle color alone. The map leaves gaps in the source open. A single speed value or an endpoint pair has no speed gradient.
+
 In the Home Assistant sidebar, open **Ninebot Ride Archive**, select a ride and choose **Recorded time** above the map. Drag to a time to see the last observed position of each selected vehicle. The current ride sets the time window (up to six hours). Compare rides from different vehicles to follow them on one clock. Choose **Recorded time** again to return to the saved route.
 
 Home Assistant Recorder supplies these positions with their actual HA update times. Each selection reads local history once. An unavailable tracker or five minutes without an observation breaks the line. A vehicle has no cursor during a gap. Recorder retention, tracker permissions and the account’s location setting determine what appears. The trip archive retains its own route when Recorder has aged out. [Home Assistant History](https://www.home-assistant.io/integrations/history/)

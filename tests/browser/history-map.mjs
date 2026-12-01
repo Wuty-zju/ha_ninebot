@@ -285,6 +285,9 @@ try {
   const native = page.locator('ha-map');
   assert.equal(await native.count(), 1);
   assert.equal(await page.locator('.leaflet-container').count(), 0);
+  const speed = page.locator('[data-part="speed"]');
+  assert.ok(await native.evaluate(map => map.paths.length > 2));
+  await speed.click();
   const paths = await native.evaluate(map => map.paths.map(path => path.points.map(point => point.point[0])));
   assert.equal(paths.length, 2);
   assert.equal(paths[0].length, 15);
