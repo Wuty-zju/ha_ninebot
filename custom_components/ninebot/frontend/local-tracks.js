@@ -129,7 +129,15 @@ export class LocalTracks {
     this.busy = false; this.error = null;
   }
   clear() {
-    this.epoch++; this.busy = false; this.error = null; this.tracks.clear(); this.changed();
+    this.epoch++; this.readingDevice = null; this.busy = false; this.error = null; this.tracks.clear(); this.changed();
+  }
+  forgetDevice(device, error = null) {
+    if (this.readingDevice === device) {
+      this.epoch++; this.readingDevice = null; this.busy = false;
+    }
+    for (const [key, track] of this.tracks) if (track.summary.device_id === device) this.tracks.delete(key);
+    this.error = error;
+    this.changed();
   }
   remove(key) {
     if (!this.busy) { this.tracks.delete(key); this.changed(); }
@@ -142,14 +150,14 @@ export class LocalTracks {
     const epoch = this.epoch;
     let item = prior && !refresh ? { ...prior, points: [...prior.points] } :
       { points: [], next: 0, fingerprint: null, complete: false, capped: false, bounds: null, valid_read: 0 };
-    this.busy = true; this.error = null; this.changed();
+    this.busy = true; this.readingDevice = device; this.error = null; this.changed();
     try {
       // One explicit interaction, at most four sequential service calls.
       // Invalid-only chunks advance by source offset rather than valid count.
       for (let count = 0; count < 4; count++) {
         const response = await this.invoke('get_trip_detail', { device_id: device,
           ride_id: ride.ride_id, query_month: ride.query_month, local_only: true,
-          include_track: true, point_offset: item.next, max_points: CHUNK });
+          include_track: true, point_offset: item.next, max_points: CHUNK }, current);
         if (this.epoch !== epoch || !current()) return;
         const chunk = checkedChunk(response, ride, item.next);
         if (item.fingerprint !== null && item.fingerprint !== chunk.fingerprint) {
@@ -186,13 +194,10 @@ export class LocalTracks {
       this.tracks.set(key, { ...item, key, label: String(ride.vehicle_label ?? device).slice(0, 128), ride_id: ride.ride_id });
     } catch (error) {
       if (this.epoch === epoch && current()) {
-        // HA permission failures can also be translated device/coordinate
-        // errors. Drop every private projection rather than classifying them.
-        this.tracks.clear();
-        this.error = error?.translation_key ?? error?.code ?? error?.message ?? 'track_read_failed';
+        this.forgetDevice(device, error?.translation_key ?? error?.code ?? error?.message ?? 'track_read_failed');
       }
     } finally {
-      if (this.epoch === epoch) { this.busy = false; this.changed(); }
+      if (this.epoch === epoch) { this.readingDevice = null; this.busy = false; this.changed(); }
     }
   }
 }

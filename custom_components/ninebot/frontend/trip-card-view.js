@@ -277,6 +277,8 @@ export class TripCardView {
     const states = [];
     const error = card.browser.error || card.tracks.error;
     if (error) states.push(element('p', 'error', labels[error] ?? labels.track_error));
+    const locationProblem = card.locations.get(card.activeRide?.device_id)?.problem;
+    if (locationProblem && card.tracks.tracks.size) states.push(element('p', 'note', labels[locationProblem]));
     if (card.busy) states.push(element('p', 'note', labels.loading));
     if (card.pendingUpdates) {
       const refresh = button(labels.history_updated, () => void card.refreshLocal(), 'latest', 'apply');
@@ -461,10 +463,11 @@ export class TripCardView {
     const { ride, track } = routes.find(route => route.key === primaryKey) ?? {};
     const mapped = routes.filter(route => route.track?.points.length);
     const visible = mapped.length > 0 && !card.mapError;
+    const locationProblem = card.locations.get(ride?.device_id)?.problem;
     card.routeMap.element.hidden = !visible;
     ui.mapTools.hidden = !visible;
     ui.placeholder.hidden = visible;
-    ui.placeholder.textContent = card.mapError ? labels.map_error : track && !track.points.length ?
+    ui.placeholder.textContent = card.mapError ? labels.map_error : locationProblem ? labels[locationProblem] : track && !track.points.length ?
       labels.saved_without_points : ride?.detail_saved === false ? labels.detail_missing :
         card.busy ? labels.loading : labels.map_placeholder;
     nameControl(ui.fit, labels.fit_routes);

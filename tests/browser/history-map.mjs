@@ -231,6 +231,13 @@ try {
   assert.deepEqual(await page.evaluate(() => fixtureRequests.filter(call => call.service).map(call => call.service)),
     ['get_recorded_trips', 'get_recorded_trips', 'get_trip_detail', 'get_trip_detail']);
 
+  const scoped = await page.evaluate(() => {
+    fixtureTrackFeeds.get('synthetic-a')({ schema_version: 1, type: 'closed', reason: 'denied' });
+    return fixtureCard.selection.snapshot(fixtureCard.tracks.tracks).routes.map(({ ride, track }) =>
+      [ride.device_id, Boolean(track?.points.length)]);
+  });
+  assert.deepEqual(scoped, [['synthetic-a', false], ['synthetic-b', true]]);
+
   await openRideSheet(page, 'details');
   await page.getByRole('button', { name: 'Keep current ride', exact: true }).click();
   assert.equal(await page.locator('[data-part=slider]').getAttribute('aria-valuetext'), 'Point 16 of 58 · Source point sequence 17');
@@ -322,6 +329,15 @@ try {
   assert.equal(await page.evaluate(() => fixtureCard.activeTrack?.label), 'Synthetic A');
   assert.equal(await native.evaluate(map => map === savedNativeMap), true);
   assert.equal(await page.evaluate(() => fixtureRequests.length), beforeFocus);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('pagehide'));
+    fixtureTrackDenied.add('synthetic-a');
+  });
+  assert.equal(await page.evaluate(() => fixtureCard.tracks.tracks.size + savedNativeMap.paths.length), 0);
+  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+  await page.waitForFunction(() => fixtureCard.locations.get('synthetic-a')?.problem === 'denied');
+  assert.equal(await page.evaluate(() => fixtureCard.selection.selected.size > 0 &&
+    ![...fixtureCard.tracks.tracks.values()].some(track => track.summary.device_id === 'synthetic-a')), true);
   await page.evaluate(() => {
     window.fixtureDeny = true;
     fixtureCard.hass = { ...fixtureHass, user: { id: 'another-synthetic-reader' } };
