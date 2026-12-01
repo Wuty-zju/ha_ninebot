@@ -2,7 +2,7 @@
 
 [English](history.md) · [安装与选项](guide_zh.md) · [文档入口](README.md)
 
-本文说明至 **v2.2.48 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
+本文说明至 **v2.2.49 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
 
 使用随包仪表盘卡片回放及对比已保存行程，使用 HA 原生视图查看定位、日期和趋势。回放界面处于预览阶段，档案 Action 和存储可独立使用。
 
@@ -307,6 +307,8 @@ get_statistics 分开云月总数与有条件日值；未来填充不当 0，缺
 小票只读一次本地档案。当前 HA 用户需要该车行程的读取权限；受限用户需要能读取已启用的 Ninebot 行程日历。`include_daily: true` 会附上每天的日期、观测时间和来源。里程可能来自服务端日图，次数、时长和耗电按行程结束日归属。汇总里有各来源提供里程的天数。需要服务端整月汇总或主动刷新时，使用起止月份参数。
 
 从 `summary.energy_intensity_wh_per_km` 读取平均能耗。小票将同一批行程的总耗电除以总里程。例如两次通勤分别骑了 2 km 和 8 km，各耗电 80 Wh，合计就是 **16 Wh/km**。有一天缺少行程里程或耗电，整个时段的均耗就留空。`summary.energy_intensity_coverage` 给出已覆盖的天数、这些天的行程里程、耗电与加权均耗。已确认没有骑行的一天也计入覆盖，整个时段里程为零时均耗留空。精简小票同样包含这些字段。
+
+比较两个已经结束的自然周时，选定一辆车，调用 `ninebot.get_statistics`，设置 `period: last_week`、`compare_previous_week: true`、`include_daily: false`。也可填写已结束的 ISO 周，例如 `2026-W40`。`comparison.periods` 列出两周的日期、Wh、Wh/km 及各自覆盖天数，`comparison.difference` 给出所选周减前一周的差值。[用助手比较两周](assistant_zh.md#weekly-energy-comparison)
 
 <a id="android-ride-glance"></a>
 

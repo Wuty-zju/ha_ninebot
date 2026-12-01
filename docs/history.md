@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.48 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers **v2.2.49 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -307,6 +307,8 @@ Pass the response to **Get Dictionary from Input**. Read `ride_count`, `distance
 Day and week receipts make one local archive read. The signed-in HA user needs read access to that vehicle's history; a restricted user needs access to its enabled Ninebot calendar. Set `include_daily: true` for dates, observations and source details. Mileage may come from the reported day chart; count, duration and Wh follow the day a ride ended. The receipt gives the number of distance days from each source. Use the month fields for server month totals or an explicit refresh.
 
 For average energy use, read `summary.energy_intensity_wh_per_km`. The receipt divides total Wh by total km for the same rides across the selected days. Two commutes of 2 km at 80 Wh and 8 km at 80 Wh give **16 Wh/km**. If a day lacks ride distance or energy, the full-period value is empty. `summary.energy_intensity_coverage` gives the number of covered days, their ride distance, energy and weighted Wh/km. A confirmed day with no rides counts toward coverage. A period with zero distance has no per-kilometre value. These fields are available with `include_daily: false`.
+
+To compare two completed weeks, call `ninebot.get_statistics` for one device with `period: last_week`, `compare_previous_week: true` and `include_daily: false`. A past ISO week such as `2026-W40` selects that week and its predecessor. Read the dates, Wh, Wh/km and coverage in `comparison.periods`. The changes in `comparison.difference` subtract the previous week from the selected week. [Ask the Assistant about two weeks](assistant.md#weekly-energy-comparison)
 
 <a id="android-ride-glance"></a>
 
