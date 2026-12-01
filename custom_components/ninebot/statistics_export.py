@@ -7,12 +7,13 @@ No cloud access, raw payload, location or per-ride state is needed here.
 
 import math
 from asyncio import timeout
-from datetime import UTC, datetime
+from datetime import datetime
 from functools import partial
 from hashlib import sha256
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.models import (
     StatisticData,
@@ -31,7 +32,13 @@ from homeassistant.util import dt as dt_util
 
 from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
-from .services import assert_query_scope, query_month, resolve_vehicle, validation_error
+from .services import (
+    action_scope_guard,
+    assert_query_scope,
+    query_month,
+    resolve_vehicle,
+    validation_error,
+)
 from .statistics_actions import METRICS, STATISTICS_BASE, async_statistics_query
 
 IMPORT_SCHEMA = STATISTICS_BASE.extend(
@@ -149,6 +156,7 @@ def prepare_import(
     """Recorder executor only; immutable response, bounded own series reads."""
     plans: list[tuple[StatisticMetaData, list[StatisticData]]] = []
     descriptions: list[dict[str, Any]] = []
+    active: dict[str, tuple[StatisticMetaData, dict[datetime, float], dict[str, Any]]] = {}
     for grain in ("day", "month"):
         rows = response["days" if grain == "day" else "months"]
         for metric in METRICS:
@@ -186,51 +194,52 @@ def prepare_import(
                 "unit_class": unit_class,
                 "unit_of_measurement": unit,
             }
-            old_meta = get_metadata(hass, statistic_ids={sid}).get(sid)
-            if old_meta and any(
-                old_meta[1].get(key) != metadata[key]
-                for key in (
-                    "source",
-                    "mean_type",
-                    "has_sum",
-                    "unit_class",
-                    "unit_of_measurement",
-                )
-            ):
-                raise validation_error("statistics_import_data")
-            existing = statistics_during_period(
-                hass,
-                datetime(2000, 1, 1, tzinfo=UTC),
-                None,
-                {sid},
-                "hour",
-                None,
-                {"state", "sum"},
-            ).get(sid, [])
-            points = merge_periods(existing, incoming, grain, metric, now)
-            description["name"] = metadata["name"]
-            if (
-                old_meta
-                and old_meta[1].get("name") == metadata["name"]
-                and len(existing) == len(points)
-                and all(
-                    old.get("start") == point["start"].timestamp()
-                    and old.get("state") == point["state"]
-                    and valid_value(old.get("sum"), metric)
-                    and old.get("sum") == point["sum"]
-                    for old, point in zip(existing, points, strict=True)
-                )
-            ):
-                description["unchanged_points"] = len(points)
-                continue
-            description["queued_points"] = len(points)
-            plans.append((metadata, points))
+            active[sid] = metadata, incoming, description
+
+    if not active:
+        return plans, descriptions
+    ids = set(active)
+    existing_metadata = get_metadata(hass, statistic_ids=ids)
+    for sid, (metadata, _, _) in active.items():
+        old_meta = existing_metadata.get(sid)
+        if old_meta and any(
+            old_meta[1].get(key) != metadata[key]
+            for key in ("source", "mean_type", "has_sum", "unit_class", "unit_of_measurement")
+        ):
+            raise validation_error("statistics_import_data")
+    stored = statistics_during_period(
+        hass, bucket("200001", "month"), None, ids, "hour", None, {"state", "sum"}
+    )
+    for sid, (metadata, incoming, description) in active.items():
+        grain, metric = description["grain"], description["metric"]
+        old_meta = existing_metadata.get(sid)
+        existing = stored.get(sid, [])
+        points = merge_periods(existing, incoming, grain, metric, now)
+        description["name"] = metadata["name"]
+        if (
+            old_meta
+            and old_meta[1].get("name") == metadata["name"]
+            and len(existing) == len(points)
+            and all(
+                old.get("start") == point["start"].timestamp()
+                and old.get("state") == point["state"]
+                and valid_value(old.get("sum"), metric)
+                and old.get("sum") == point["sum"]
+                for old, point in zip(existing, points, strict=True)
+            )
+        ):
+            description["unchanged_points"] = len(points)
+            continue
+        description["queued_points"] = len(points)
+        plans.append((metadata, points))
     return plans, descriptions
 
 
 async def async_import_statistics(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     """A write action: explicit source range, no upstream refresh or auto-import."""
     entry, sn = resolve_vehicle(hass, call.data["device_id"], require_live=False)
+    check = action_scope_guard(hass, call, entry, sn, POLICY_CONTROL)
+    await check()
     if DATA_INSTANCE not in hass.data:
         raise validation_error("statistics_recorder")
     if hass.config.time_zone != BUSINESS_TIMEZONE:
@@ -267,9 +276,7 @@ async def async_import_statistics(hass: HomeAssistant, call: ServiceCall) -> dic
                     hass.config.language.startswith("zh"),
                 )
             )
-            assert_query_scope(
-                hass, call.data["device_id"], entry.entry_id, sn, False, require_live=False
-            )
+            await check()
             if hass.config.time_zone != BUSINESS_TIMEZONE:
                 raise validation_error("statistics_timezone")
             # No await in this block: ownership cannot change between plans.
