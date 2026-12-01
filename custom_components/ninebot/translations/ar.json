@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "التحقق من مستوى الشحن المستهدف",
+      "description": "يقارن أحدث قراءة للبطارية الرئيسية بالهدف ويعيد الفرق بالنقاط المئوية.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "الشحن المستهدف"
+        }
+      }
+    },
     "get_trips": {
       "name": "جلب الرحلات",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

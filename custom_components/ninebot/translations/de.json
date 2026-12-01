@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Ladeziel prüfen",
+      "description": "Vergleicht den letzten Ladestand der Hauptbatterie mit dem Ziel und gibt die Differenz in Prozentpunkten zurück.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Ladeziel"
+        }
+      }
+    },
     "get_trips": {
       "name": "Fahrten abrufen",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

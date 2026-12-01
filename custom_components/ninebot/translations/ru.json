@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Проверить целевой заряд",
+      "description": "Сравнивает последнее показание основной батареи с целью и возвращает разницу в процентных пунктах.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Целевой заряд"
+        }
+      }
+    },
     "get_trips": {
       "name": "Получить поездки",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

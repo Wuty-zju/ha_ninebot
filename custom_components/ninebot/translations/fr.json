@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Vérifier le niveau de charge cible",
+      "description": "Compare la dernière mesure de la batterie principale à la cible et renvoie l’écart en points de pourcentage.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Charge cible"
+        }
+      }
+    },
     "get_trips": {
       "name": "Obtenir les trajets",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

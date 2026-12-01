@@ -19,14 +19,15 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DurationConverter
 
 from . import adapters
+from .battery import charge_gap_points
 from .compat import device_entry_ids, is_child_device
 from .compat import validation as vol
 from .const import CONF_COORDINATES, DEFAULT_COORDINATES, DOMAIN
 from .coordinator import NinebotCoordinator
 from .exceptions import ErrorKind, NinebotError
-from .identity import device_sn
+from .identity import device_sn, legacy_uids, scoped_uid
 from .models import TravelMonth
-from .parsing import previous_month
+from .parsing import integer, previous_month
 from .raw import Endpoint, RawRecord
 from .ride_archive import ArchiveError, ArchiveFailure
 from .ride_models import Ride, RideDetail
@@ -55,6 +56,13 @@ def bounded_integer(value: object, maximum: int) -> int:
     if type(value) is not int or not 1 <= value <= maximum:
         raise vol.Invalid("Integer outside the supported range")
     return value
+
+
+def target_percent(value: object) -> int:
+    percent = integer(value, 0, 100)
+    if percent is None:
+        raise vol.Invalid("Choose a whole percentage from 0 to 100")
+    return percent
 
 
 def point_offset(value: object) -> int:
@@ -761,6 +769,44 @@ async def async_entity_migration(hass: HomeAssistant, call: ServiceCall) -> dict
     return identities.export(sn)
 
 
+async def async_check_charge_target(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """Read the current main battery for an automation or a permitted HA user."""
+    user_id = call.context.user_id
+    user = await hass.auth.async_get_user(user_id) if user_id else None
+    if user_id and (not user or not user.is_active):
+        raise Unauthorized(context=call.context, permission=POLICY_READ)
+    device_id = call.data["device_id"]
+    entry, sn = resolve_vehicle(hass, device_id, require_live=False)
+    if user and not user.permissions.access_all_entities(POLICY_READ):
+        primary_ids = {scoped_uid(entry, sn, "battery"), *legacy_uids(sn, "battery")}
+        rows = er.async_entries_for_device(er.async_get(hass), device_id)
+        if not any(
+            row.platform == DOMAIN
+            and row.domain == "sensor"
+            and row.config_entry_id == entry.entry_id
+            and row.disabled_by is None
+            and (row.translation_key == "battery" or row.unique_id in primary_ids)
+            and user.permissions.check_entity(row.entity_id, POLICY_READ)
+            for row in rows
+        ):
+            raise Unauthorized(context=call.context, permission=POLICY_READ)
+    observation = entry.runtime_data.coordinator.status_observation(sn)
+    target = call.data["target_percent"]
+    soc = observation.battery_percent if observation else None
+    gap = charge_gap_points(target, soc, observation is not None)
+    state = "unavailable" if observation is None else "not_reported"
+    if gap is not None:
+        state = "below_target" if gap > 0 else "target_reached"
+    return {
+        "state": state,
+        "target_percent": target,
+        "battery_soc_percent": soc if gap is not None else None,
+        "remaining_to_target_pp": gap,
+        "received_at": iso(observation.received_at) if observation else None,
+        "source": "local_status",
+    }
+
+
 @callback
 def async_register_actions(hass: HomeAssistant) -> None:
     """Actions remain available in editors when no account is loaded."""
@@ -769,6 +815,16 @@ def async_register_actions(hass: HomeAssistant) -> None:
     from .statistics_actions import STATISTICS_SCHEMA, async_statistics_query
     from .statistics_export import IMPORT_SCHEMA, async_import_statistics
     from .sync_actions import SYNC_SCHEMA, async_sync_history
+
+    hass.services.async_register(
+        DOMAIN,
+        "check_charge_target",
+        partial(async_check_charge_target, hass),
+        schema=vol.Schema(
+            {vol.Required("device_id"): cv.string, vol.Required("target_percent"): target_percent}
+        ),
+        supports_response=SupportsResponse.ONLY,
+    )
 
     hass.services.async_register(
         DOMAIN,

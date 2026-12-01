@@ -186,6 +186,12 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 例如，两次充电状态转折相隔 48 分钟，电量从 42% 到 80%，小票记录 48 分钟和 +38 个百分点。通知模板可使用 `receipt.observed_duration_s`、`receipt.start_percent`、`receipt.end_percent`、`receipt.change_percentage_points`。缺少任一端的电量时，变化量留空。轮询只能确定观察到转折的时间，实际插拔时刻可能略早。重启、换车或状态采集中断后，从下一段完整观测重新计数。
 
+### 出门前检查电量
+
+选择车辆、出门时间、星期和主电池目标电量，低于目标时运行你指定的动作。例如，目标 80%、当前 60%，相差 20 个百分点。选择手机通知动作，就能在出门前收到提醒。[导入出门前电量检查](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.56%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+
+自动化也可直接调用 `ninebot.check_charge_target`，传入车辆设备 ID 和 `target_percent`。它读取 HA 最近收到的状态，分别返回低于目标、已达目标、未上报主电池电量或读数不可用。`received_at` 是 HA 收到状态的时间。读数过期或缺失时，蓝图保持安静。
+
 ## 常见问题
 
 | 问题 | 先检查 |

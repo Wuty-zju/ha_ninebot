@@ -5,11 +5,11 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from decimal import Decimal
 from typing import Any
 
 from .archive_browse import DATE_BASES
 from .archive_timeline import SELECTION_BASIS
+from .battery import charge_gap_points
 from .const import CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
 from .exceptions import Endpoint as FailureEndpoint
 from .exceptions import EnvelopeCode, ErrorKind
@@ -89,14 +89,6 @@ def numeric(value: object) -> int | float | None:
 
 def flag(value: object) -> bool | None:
     return value if type(value) is bool else None
-
-
-def charge_gap_points(target: int, reported_soc: object, fresh: bool) -> float | None:
-    """Percentage points from a fresh main-battery observation to a user's target."""
-    soc = numeric(reported_soc)
-    if not fresh or soc is None or not 0 <= soc <= 100:
-        return None
-    return float(max(Decimal(0), Decimal(target) - Decimal(str(soc))))
 
 
 def choice(value: object, allowed: set[str], fallback: str) -> str:

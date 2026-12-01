@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Kiểm tra mức sạc mục tiêu",
+      "description": "So sánh mức sạc mới nhất của pin chính với mục tiêu và trả về chênh lệch theo điểm phần trăm.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Mức sạc mục tiêu"
+        }
+      }
+    },
     "get_trips": {
       "name": "Lấy danh sách chuyến đi",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

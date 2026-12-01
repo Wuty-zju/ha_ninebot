@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Verificar o objetivo de carga",
+      "description": "Compara a última leitura da bateria principal com o objetivo e devolve a diferença em pontos percentuais.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Carga pretendida"
+        }
+      }
+    },
     "get_trips": {
       "name": "Obter viagens",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

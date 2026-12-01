@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "ตรวจสอบระดับประจุเป้าหมาย",
+      "description": "เปรียบเทียบระดับประจุล่าสุดของแบตเตอรี่หลักกับเป้าหมายและแสดงส่วนต่างเป็นจุดเปอร์เซ็นต์",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "ระดับประจุเป้าหมาย"
+        }
+      }
+    },
     "get_trips": {
       "name": "รับรายการเดินทาง",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

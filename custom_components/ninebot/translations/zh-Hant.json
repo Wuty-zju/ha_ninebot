@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "檢查目標電量",
+      "description": "將最近一次主電池電量與目標比較，傳回還差的百分點。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "目標電量"
+        }
+      }
+    },
     "get_trips": {
       "name": "取得行程",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
