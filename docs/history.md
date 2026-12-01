@@ -287,6 +287,8 @@ Select a vehicle in **Developer tools → Actions → Ninebot: First saved ride 
 
 Automations can call `ninebot.get_first_ride_date` and read `first_departure_date` from the response. On its calendar anniversary, `anniversary_years_today` gives the number of whole years. A February 29 ride has its anniversary on February 29. An empty archive returns `status: no_valid_record` and a null date. The local result describes saved rides. Purchase, activation and binding dates have separate meanings.
 
+For an annual reminder, create an empty **Text** helper under **Settings → Devices & services → Helpers**. Import the blueprint, select the vehicle and its helper, then choose a phone notification or speaker announcement. In that action, `{{ receipt.anniversary_years_today }}` gives the number of years. After delivery, the automation stores the year in the helper to prevent another reminder if older rides are imported. [Import the ride anniversary blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.60%2Fblueprints%2Fautomation%2Fninebot%2Fride_anniversary.yaml)
+
 ## Coverage and statistics
 
 The calendar, trip list and most recent saved ride share the same local selection. Browsing a long archive only checks month completeness where older rides may have dropped off a newer list. A partial list retains them. A verified complete replacement updates the visible list.

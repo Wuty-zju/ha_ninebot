@@ -1,0 +1,58 @@
+blueprint:
+  name: Ninebot ride anniversary
+  description: >-
+    Celebrate the first departure saved in one vehicle’s local archive.
+    Choose a separate Text helper for this vehicle to remember the last year
+    celebrated. The action receives the archive date and anniversary years.
+  domain: automation
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle:
+      name: Vehicle
+      selector:
+        device:
+          integration: ninebot
+    check_time:
+      name: Daily check time
+      default: "09:00:00"
+      selector:
+        time:
+    last_year:
+      name: Last celebrated year
+      description: Choose an empty Text helper dedicated to this vehicle.
+      selector:
+        entity:
+          filter:
+            - domain: input_text
+    celebrate:
+      name: Anniversary action
+      description: Choose a notification, announcement or another Home Assistant action.
+      selector:
+        action:
+
+mode: single
+max_exceeded: silent
+variables:
+  year_helper: !input last_year
+triggers:
+  - trigger: time
+    at: !input check_time
+actions:
+  - action: ninebot.get_first_ride_date
+    data:
+      device_id: !input vehicle
+    response_variable: receipt
+  - condition: template
+    value_template: >-
+      {{ receipt.status == 'found' and receipt.anniversary_years_today is integer
+         and receipt.anniversary_years_today > 0 and has_value(year_helper)
+         and (states(year_helper) == '' or
+              (states(year_helper) | regex_match('^[0-9]{4}$') and
+               states(year_helper) | int < receipt.as_of_date[:4] | int)) }}
+  - sequence: !input celebrate
+  - action: input_text.set_value
+    target:
+      entity_id: !input last_year
+    data:
+      value: "{{ receipt.as_of_date[:4] }}"

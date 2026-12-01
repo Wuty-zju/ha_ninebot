@@ -557,6 +557,28 @@ async def test_native_first_ride_date_filters_scalar_output_and_rechecks_access(
     app_client.async_get_travel.assert_not_awaited()
 
 
+async def test_ride_anniversary_runs_once_per_local_year(hass):
+    from homeassistant.components.blueprint.schemas import BLUEPRINT_SCHEMA
+    from homeassistant.helpers.template import Template
+    from homeassistant.util.yaml import load_yaml
+
+    config = BLUEPRINT_SCHEMA(load_yaml("blueprints/automation/ninebot/ride_anniversary.yaml"))
+    predicate = Template(config["actions"][1]["value_template"], hass)
+    helper = "input_text.ride_anniversary"
+    for previous, years, expected in (
+        ("", 3, True),
+        ("2025", 3, True),
+        ("2026", 3, False),
+        ("2027", 3, False),
+        ("unavailable", 3, False),
+        ("edited", 3, False),
+        ("", None, False),
+    ):
+        hass.states.async_set(helper, previous)
+        receipt = {"status": "found", "anniversary_years_today": years, "as_of_date": "2026-10-08"}
+        assert predicate.async_render({"receipt": receipt, "year_helper": helper}) is expected
+
+
 async def test_user_permissions_before_reads_and_detail_cloud(hass, entry, app_client, device):
     rows = er.async_entries_for_device(er.async_get(hass), device)
     calendar = next(row.entity_id for row in rows if row.domain == "calendar")
