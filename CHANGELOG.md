@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.56
+
+- Check the main battery before departure with a native automation blueprint. Pick a vehicle, time, weekdays, percentage target and action to run when the battery is low.
+- The response action `ninebot.check_charge_target` reports the latest permitted reading, time and gap in percentage points. Missing or stale readings have distinct outcomes.
+
 ## 2.2.55
 
 - Scrub the actual Home Assistant Recorder clock on the dashboard or in the ride archive. Select several vehicles to see their last observed positions at the same instant. Gaps hide individual markers.
