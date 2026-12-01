@@ -231,6 +231,19 @@ async def test_merge_preserves_best_geometry_and_latest_receipt(tmp_path, older_
         source, target = (full, simple) if older_geometry else (simple, full)
         exported = tmp_path / "export.sqlite3"
         await source.async_export_archive(exported)
+        if older_geometry:
+            with patch(
+                "custom_components.ninebot.archive_transfer.select_geometry",
+                return_value=(False, "retained_previous_geometry_conflict"),
+            ):
+                await target.async_merge_archive(exported)
+            assert (await target.async_private_detail(SN, "ride")).ride.total_track_points == 2
+
+            def old_receipt():
+                with target._db() as db:
+                    db.execute("UPDATE meta SET value='1' WHERE key LIKE 'account_import:%'")
+
+            await target._run(old_receipt)
         await target.async_merge_archive(exported)
         saved = await target.async_private_detail(SN, "ride")
         assert saved.ride.total_track_points == 4
