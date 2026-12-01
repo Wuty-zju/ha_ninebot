@@ -23,7 +23,7 @@ let account = 'a', page = 0, failed = false, epoch = 0;
 const getRide = data => accountRides[account].flat().find(ride =>
   trackKey(ride.device_id, ride) === trackKey(data.device_id, data));
 const view = mountReplay(document.getElementById('replay'), locale, {
-  synthetic: true, redesigned: parameters.get('layout') === 'map',
+  synthetic: true,
   onTrackError: () => { failed = true; view.status(copy.loadFailed); },
   readCollectionRide: async ref => {
     const ride = getRide(ref);

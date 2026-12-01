@@ -334,7 +334,10 @@ export class NinebotArchivePanel extends HTMLElement {
         this._resumeState = null;
         this._chooseAccount(resume.account, resume);
       } else if (autoOpen && this._accounts.size === 1) this._chooseAccount(this._accounts.keys().next().value);
-      else this._view.status(this._text[reason ?? (this._accounts.size ? 'chooseAccount' : 'noAccess')]);
+      else {
+        this._view.status(this._text[reason ?? (this._accounts.size ? 'chooseAccount' : 'noAccess')]);
+        if (autoOpen && !reason && this._accounts.size > 1) this._view.openFilters();
+      }
     } catch {
       if (session === this._session) {
         this._forgetResume();

@@ -89,7 +89,7 @@
 }
 
 /* Full-page host. Inputs and private saved data still belong to its archive session. */
-.archive-atlas { color-scheme: light dark; color: var(--primary-text-color, light-dark(#192a36, #edf3f6)); width: min(100%, 66rem); margin-inline: auto; padding: 0 0 24px; font: 400 16px/1.45 var(--primary-font-family, system-ui, sans-serif); }
+.archive-atlas { color: var(--primary-text-color, light-dark(#192a36, #edf3f6)); width: min(100%, 66rem); margin-inline: auto; padding: 0 0 24px; font: 400 16px/1.45 var(--primary-font-family, system-ui, sans-serif); }
 .archive-atlas .archive-bar { display: flex; align-items: center; justify-content: start; gap: 12px; min-height: 52px; padding: 6px 15px; margin: 0; }
 .archive-atlas .archive-bar h1 { margin: 0; font-size: .94rem; line-height: 1.2; font-weight: 650; letter-spacing: 0; }
 .archive-atlas #sample-mode { color: var(--secondary-text-color, light-dark(#526674, #b0bfc8)); font-size: .77rem; }

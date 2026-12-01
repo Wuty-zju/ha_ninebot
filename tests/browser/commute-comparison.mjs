@@ -1,3 +1,4 @@
+import { openArchiveFilters, openRideSheet } from './ride-stage.mjs';
 /** Open a hand-picked commute collection in the HA archive panel. */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -27,6 +28,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     await page.goto(url);
     await page.getByLabel('Account', { exact: true }).selectOption('account-a');
     await page.waitForFunction(() => fixture.subscriptions.length === 1);
+    await openArchiveFilters(page);
     await page.locator('#end-date').fill('2026-09-16');
     await page.locator('#apply').click();
     await page.waitForFunction(() => fixture.subscriptions.length === 2);
@@ -44,6 +46,7 @@ export async function checkCommuteComparison(browser, origin, output) {
       .map(({ service_data: { device_id, query_month, ride_id } }) => [device_id, query_month, ride_id]));
     await slider.waitFor();
     const mapElement = await map.elementHandle();
+    await openRideSheet(page, 'library');
     const selected = page.locator('#rides').getByRole('checkbox');
     assert.equal(await selected.count(), 6, 'The archive supplies rides on both sides of the commute date window');
     await selected.nth(0).check();
@@ -67,6 +70,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     assert.equal(await map.evaluate((node, original) => node === original, mapElement), true);
     const pause = page.getByRole('button', { name: 'Pause points' });
     if (await pause.isVisible()) await pause.click();
+    await openRideSheet(page, 'library');
     for (const checkbox of await selected.all()) await checkbox.check();
     await page.locator('#collection-shelf').selectOption('commute');
     await page.locator('#collection-save').click();
@@ -87,9 +91,10 @@ export async function checkCommuteComparison(browser, origin, output) {
     const active = page.locator('#active');
     const metrics = page.locator('#metrics td.current');
     await comparison.locator('.commute-point[aria-label*="120 Wh/km"]').tap();
-    await metrics.filter({ hasText: '6 min' }).waitFor();
+    await page.locator('[data-reading=duration]').filter({ hasText: '6 min' }).waitFor();
     assert.equal(await choices.count(), 0);
     const chooseRide = async (label, date, activation) => {
+      await openRideSheet(page, 'library');
       await overlap.press('Enter');
       assert.equal(await choices.count(), 2, 'Only the two boundary rides belong to the overlapping point');
       const choice = choices.filter({ hasText: label });
@@ -102,7 +107,8 @@ export async function checkCommuteComparison(browser, origin, output) {
       assert.equal(await map.evaluate((node, original) => node === original, mapElement), true);
     };
     await chooseRide('Synthetic A', /Aug 19, 2026/, choice => choice.press('Enter'));
-    await page.locator('#quality').filter({ hasText: 'Start and end only' }).waitFor();
+    assert.match(await page.locator('#quality').textContent(), /Start and end only/);
+    assert.equal(await page.locator('[data-part=summary]').isVisible(), true);
     assert.equal(await slider.isVisible(), false);
     await checkSameMap();
     assert.deepEqual(await metrics.allTextContents(), ['1.2 km', '10 min', '90 Wh', '75.0 Wh/km', '7.2 km/h']);
@@ -134,6 +140,7 @@ export async function checkCommuteComparison(browser, origin, output) {
     ]);
     assert.equal(page.url(), url);
 
+    await openRideSheet(page, 'library');
     await overlap.press('Enter');
     await choices.first().waitFor();
     if (output) await page.screenshot({ path: join(output, 'commute-comparison.png'), fullPage: true });
@@ -219,6 +226,7 @@ export async function checkCommuteComparison(browser, origin, output) {
       await page.waitForFunction(() => fixture.subscriptions.length > 0);
       await page.evaluate(() => fixture.baseline());
       await slider.waitFor();
+      await openRideSheet(page, 'library');
       await page.locator('#collection-summary').click();
       const first = page.locator('#rides').getByRole('checkbox').first();
       if (!(await first.isChecked())) await first.check();

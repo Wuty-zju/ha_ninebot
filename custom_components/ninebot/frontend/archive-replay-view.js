@@ -2,19 +2,15 @@ import { HistorySelection, MAX_SELECTED_ROUTES } from './history-selection.js';
 import { LABELS } from './labels.js';
 import { LocalTracks, hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, RouteMap, onRouteTap } from './route-map.js';
-import { digits } from './trip-browser.js';
-import { formatRideDuration, formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
+import { formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
 import { mountArchiveScene } from './archive-replay-scene.js';
 import { rideDate, rideReading } from './ride-stage.js';
-import { replayMarkup } from './archive-replay-template.js';
 import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
 
 export const REPLAY_COPY = {
   'zh-Hans': {
-    mode: '本地档案 · 只读', intro: '查看 Home Assistant 已保存的行程和路线。',
-    sampleMode: '合成行程 · 只读预览', sampleIntro: '查看已保存的采样点，对比不同月份的两趟行程。',
-    rides: '行程', compareBoth: '对比两趟', compare: '对比另一趟', stopComparing: '保留当前行程',
+    rides: '行程', compare: '对比另一趟', stopComparing: '保留当前行程',
     pickComparison: '选择要对比的行程', fit: '显示全部', timeline: '已保存采样点',
     totals: '整程统计', selected: '所选合计', current: '当前', included: '已选', menu: '打开侧栏',
     archiveId: '共同行程编号', empty: '暂无可用轨迹', noRides: '这段日期没有已保存行程。',
@@ -22,9 +18,7 @@ export const REPLAY_COPY = {
     previous: '上一页', next: '下一页', pages: '页码', morePoints: '读取更多采样点',
   },
   en: {
-    mode: 'Local archive · Read-only', intro: 'Explore rides and routes saved by Home Assistant.',
-    sampleMode: 'Synthetic archive · Read-only preview', sampleIntro: 'Explore saved points and compare two rides across months.',
-    rides: 'Rides', compareBoth: 'Compare both', compare: 'Compare another ride', stopComparing: 'Keep current ride',
+    rides: 'Rides', compare: 'Compare another ride', stopComparing: 'Keep current ride',
     pickComparison: 'Choose a ride to compare', fit: 'Fit routes', timeline: 'Saved points',
     totals: 'Whole-ride statistics', selected: 'Selected total', current: 'Current', included: 'Selected', menu: 'Open sidebar',
     archiveId: 'Shared archive ride ID', empty: 'No saved route to display', noRides: 'No saved rides in this date range.',
@@ -38,25 +32,18 @@ export function replayLocale(language) {
 }
 
 /** Shared full-page replay. Every private projection is owned by one mounted view. */
-export function mountReplay(root, locale, { detail, synthetic = false, redesigned = false, onTrackError = () => {},
+export function mountReplay(root, locale, { detail, synthetic = false, onTrackError = () => {},
   readCollectionRide, confirmCollectionExport, getMapHass = () => null, getQuestionsHass }) {
   const copy = REPLAY_COPY[locale], labels = LABELS[locale];
-  const stage = redesigned ? mountArchiveScene(root, locale, synthetic) : null;
-  if (!stage) root.innerHTML = replayMarkup;
+  const stage = mountArchiveScene(root, locale, synthetic);
   const el = id => root.querySelector('#' + id);
   root.querySelector('main').lang = locale;
   for (const node of root.querySelectorAll('[data-copy]')) {
     const key = node.dataset.copy;
     node.textContent = copy[key] ?? labels[key];
   }
-  if (synthetic && !stage) {
-    root.querySelector('[data-copy="mode"]').textContent = copy.sampleMode;
-    root.querySelector('[data-copy="intro"]').textContent = copy.sampleIntro;
-  }
-  if (stage) {
-    el('fit').title = copy.fit;
-    el('fit').setAttribute('aria-label', copy.fit);
-  }
+  el('fit').title = copy.fit;
+  el('fit').setAttribute('aria-label', copy.fit);
   el('menu').setAttribute('aria-label', copy.menu);
   el('language').hidden = !synthetic;
   el('pages').setAttribute('aria-label', copy.pages);
@@ -77,19 +64,9 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
       onTrackError(error?.translation_key ?? error?.code ?? error?.message);
     } });
   const number = new Intl.NumberFormat(locale);
-  const metricUnits = new Map([['distance', 'km'], ['duration', null], ['energy', 'Wh'],
-    ['energy_intensity', 'Wh/km'], ['average_speed', 'km/h']]);
   const metricRows = new Map();
   let rides = [], timer = null, comparingNext = false, epoch = 0, resetting = false;
   let overlay = null, linked = false, pendingRead = null;
-
-  function valueText(key, { value, precision }) {
-    if (value === null) return '—';
-    if (key === 'duration') return formatRideDuration(value, null, locale);
-    const places = value === 0 ? 0 : digits(precision);
-    const formatter = new Intl.NumberFormat(locale, { minimumFractionDigits: places, maximumFractionDigits: places });
-    return `${formatter.format(key === 'distance' ? value / 1000 : value)} ${metricUnits.get(key)}`;
-  }
 
   function makeRideButton(ride, activate) {
     const button = el('ride-template').content.firstElementChild.cloneNode(true);
@@ -145,7 +122,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
       picker.close();
       comparingNext = false;
       changeRide(route.ride);
-      (stage?.parts.pick ?? rideButtons.get(route.key))?.focus({ preventScroll: true });
+      stage.parts.pick.focus({ preventScroll: true });
     };
     if (matches.length === 1) activate(matches[0]);
     else if (matches.length > 1) {
@@ -192,7 +169,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
     selection.retainPrimary();
     selection.seek(0, archive.tracks);
     render(true);
-    stage?.close();
+    stage.close();
     el('map-heading').focus();
     if (selection.position(archive.tracks).count > 1) togglePlayback();
   }
@@ -213,22 +190,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
 
   function toggleComparison() {
     if (archive.busy || !selection.primary) return;
-    if (stage) {
-      comparingNext = !comparingNext;
-    } else if (!questions && selection.selected.size > 1) {
-      selection.retainPrimary();
-    } else if (synthetic) {
-      const current = selection.primary;
-      const { index } = selection.position(archive.tracks);
-      const other = rides.find(ride => trackKey(ride.device_id, ride) !== current);
-      if (!other) return;
-      const key = trackKey(other.device_id, other);
-      selection.select(archive.tracks.get(key)?.summary ?? other, true);
-      selection.activate(current);
-      selection.seek(index, archive.tracks);
-    } else if (selection.selected.size < MAX_SELECTED_ROUTES) {
-      comparingNext = !comparingNext;
-    }
+    comparingNext = !comparingNext;
     render(true);
   }
 
@@ -263,33 +225,25 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
       setRideState(button, routes.find(route => route.key === key), key === primaryKey);
       button.disabled = archive.busy;
     }
-    el('compare').disabled = archive.busy || !active ||
-      (questions && (routes.length >= MAX_SELECTED_ROUTES || (!comparingNext && !canAdd))) ||
-      (synthetic && !comparing && !canAdd);
-    el('compare').setAttribute('aria-pressed', String((!questions && comparing) || comparingNext));
-    el('compare').textContent = synthetic ? copy.compareBoth : !questions && comparing ? copy.stopComparing :
-      comparingNext ? copy.pickComparison : copy.compare;
-    if (stage) {
-      el('compare').disabled = archive.busy || !active || (!comparingNext && (routes.length >= MAX_SELECTED_ROUTES || !canAdd));
-      el('compare').textContent = comparingNext ? copy.pickComparison : copy.compare;
-      el('compare').setAttribute('aria-pressed', String(comparingNext));
-      stage.present(active?.ride, statistics.current, routes.length);
-    }
-    el('keep-ride').hidden = !(stage || questions) || !comparing;
+    el('compare').disabled = archive.busy || !active || (!comparingNext && (routes.length >= MAX_SELECTED_ROUTES || !canAdd));
+    el('compare').textContent = comparingNext ? copy.pickComparison : copy.compare;
+    el('compare').setAttribute('aria-pressed', String(comparingNext));
+    stage.present(active?.ride, statistics.current, routes.length);
+    el('keep-ride').hidden = !comparing;
     el('keep-ride').disabled = archive.busy;
     updateQuestions(routes);
     const activeText = active ? `${labels.active_route} · ${active.slot + 1} · ${active.ride.vehicle_label}` : '';
     if (el('active').textContent !== activeText) el('active').textContent = activeText;
     el('selected-heading').hidden = !comparing;
     for (const [key, [current, selected]] of metricRows) {
-      current.textContent = valueText(key, statistics.current[key]);
+      current.textContent = rideReading(key, statistics.current[key], locale);
       selected.hidden = !comparing;
       if (!comparing) {
         selected.replaceChildren();
         continue;
       }
       const metric = statistics.selected[key];
-      selected.textContent = valueText(key, metric);
+      selected.textContent = rideReading(key, metric, locale);
       if (metric.value === null) {
         const coverage = document.createElement('small');
         coverage.textContent = labels.metric_coverage.replace('{known}', number.format(metric.count))
@@ -319,12 +273,12 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
         titles.push(overlay.title);
       }
       void map.update(tracks, getMapHass(), labels, slots, titles).then(() => {
-        if (stage) stage.parts.basemap.hidden = !map.renderer || !map.renderer.container;
+        stage.parts.basemap.hidden = !map.renderer || !map.renderer.container;
       });
       if (fit) map.fit();
     } else {
       map.clear();
-      if (stage) stage.parts.basemap.hidden = true;
+      stage.parts.basemap.hidden = true;
     }
     renderPlayback(replay, active?.slot);
   }
@@ -332,8 +286,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
   function renderPlayback({ index, count, point }, slot = selection.slots.get(selection.primary)) {
     el('transport').hidden = el('sample').hidden = !point;
     const playLabel = timer !== null ? labels.pause_points : labels.play_points;
-    if (stage) stage.playback(Boolean(point), timer !== null, playLabel);
-    else el('play').textContent = playLabel;
+    stage.playback(Boolean(point), timer !== null, playLabel);
     scrubbing.max = String(Math.max(0, count - 1));
     scrubbing.value = String(index);
     const auxiliary = formatTrackAuxiliary(point, labels);
@@ -354,8 +307,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
     if (timer === null) return;
     clearInterval(timer);
     timer = null;
-    if (stage) stage.playback(Boolean(selection.position(archive.tracks).count), false, labels.play_points);
-    else el('play').textContent = labels.play_points;
+    stage.playback(Boolean(selection.position(archive.tracks).count), false, labels.play_points);
   }
 
   function seek(index) {
@@ -375,8 +327,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
       seek(current.index + 1);
     }, 450);
     if (index === count - 1) seek(0);
-    else if (stage) stage.playback(true, true, labels.pause_points);
-    else el('play').textContent = labels.pause_points;
+    else stage.playback(true, true, labels.pause_points);
   }
 
   function clear() {
@@ -387,7 +338,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
     questions?.clear();
     pause();
     picker.close();
-    stage?.close();
+    stage.close();
     el('choices').replaceChildren();
     selection.clear();
     archive.clear();
@@ -421,22 +372,20 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
         const button = makeRideButton(ride, () => {
           if (!rides.includes(ride) || archive.busy) return;
           changeRide(ride);
-          stage?.close();
+          stage.close();
         });
-        if (stage) {
-          const day = rideDate(ride.start_time, locale, 'Asia/Shanghai', 'day');
-          if (day && lastDay !== day) {
-            const heading = document.createElement('h3');
-            heading.className = 'stage-day';
-            heading.textContent = day;
-            rows.push(heading);
-          }
-          lastDay = day;
-          button.querySelector('.ride-time').textContent = [
-            rideDate(ride.start_time, locale, 'Asia/Shanghai', 'time'),
-            rideReading('distance', { value: ride.distance_m, precision: ride.precision?.mileages ?? 0 }, locale),
-          ].join(' · ');
+        const day = rideDate(ride.start_time, locale, 'Asia/Shanghai', 'day');
+        if (day && lastDay !== day) {
+          const heading = document.createElement('h3');
+          heading.className = 'stage-day';
+          heading.textContent = day;
+          rows.push(heading);
         }
+        lastDay = day;
+        button.querySelector('.ride-time').textContent = [
+          rideDate(ride.start_time, locale, 'Asia/Shanghai', 'time'),
+          rideReading('distance', { value: ride.distance_m, precision: ride.precision?.mileages ?? 0 }, locale),
+        ].join(' · ');
         rideButtons.set(key, button);
         rows.push(readCollectionRide && collectionScope ? makeRideRow(ride, button) : button);
       }
@@ -475,7 +424,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
     return selection.primary && { key: selection.primary, index: selection.position(archive.tracks).index };
   }
 
-  if (stage) stage.onDismiss = () => {
+  stage.onDismiss = () => {
     if (comparingNext) { comparingNext = false; render(false); }
   };
   el('compare').addEventListener('click', toggleComparison);
@@ -500,7 +449,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
     pause();
     seek(scrubbing.valueAsNumber);
   });
-  for (const key of metricUnits.keys()) {
+  for (const key of ['distance', 'duration', 'energy', 'energy_intensity', 'average_speed']) {
     const row = el('metrics').insertRow();
     const label = document.createElement('th');
     label.scope = 'row';
@@ -518,5 +467,9 @@ export function mountReplay(root, locale, { detail, synthetic = false, redesigne
     el('startup').hidden = !message;
     el('startup').textContent = message;
   };
-  return { el, clear, setPage, setLinkedRides, setOverlay, pause, readTrack, status, bookmark, updateQuestions };
+  function openFilters() {
+    el('archive-controls').closest('details').open = true;
+    stage.open('library');
+  }
+  return { el, openFilters, clear, setPage, setLinkedRides, setOverlay, pause, readTrack, status, bookmark, updateQuestions };
 }
