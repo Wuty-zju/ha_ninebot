@@ -221,7 +221,21 @@ def merge(
                 ).encode()
             ).hexdigest()
         )
-        if db.execute("SELECT 1 FROM meta WHERE key=?", (receipt,)).fetchone():
+        previous = db.execute("SELECT value FROM meta WHERE key=?", (receipt,)).fetchone()
+        # Early imports could keep endpoints on the map and leave the detailed
+        # original in evidence or in the separate latest-response slot.
+        if previous and (
+            previous[0] == "2"
+            or not any(
+                db.execute(
+                    "SELECT 1 FROM archive_evidence WHERE vehicle=? AND kind='detail' "
+                    "UNION ALL SELECT 1 FROM details WHERE vehicle=? "
+                    "AND latest_hash<>geometry_hash LIMIT 1",
+                    (vehicle, vehicle),
+                ).fetchone()
+                for vehicle in selected
+            )
+        ):
             return {"rides": 0, "details": 0}
         before = {
             t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("rides", "details")
@@ -239,7 +253,7 @@ def merge(
                 for vehicle in selected:
                     db.execute("DELETE FROM payload_checks WHERE vehicle=?", (vehicle,))
                     advance(db, vehicle)
-                db.execute("INSERT INTO meta VALUES (?,?)", (receipt, "1"))
+                db.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (receipt, "2"))
                 actor._revision(bump=True)
                 validate(actor, db)
         except BaseException:

@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.58
+
+- Restore a detailed route with stationary observations when a vehicle first saved a simplified version with only endpoints. Backup import order no longer changes which of those two routes appears.
+- Reimporting the original detailed backup can recover an affected earlier import. The latest detail receipt stays independent of the saved route, and repeated imports use the same completed receipt.
+- Import local ride statistics to Recorder with one shared metadata read and one shared history read across active series. The importer checks control permission again immediately before writing, and includes the first local month for archives starting in January 2000.
+
 ## 2.2.57
 
 - Download one vehicle’s saved ride summaries as a CSV spreadsheet from the dashboard date filters. Choose up to 31 days. Overnight rides belong to their Shanghai end date.

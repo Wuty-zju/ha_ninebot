@@ -727,6 +727,29 @@ def check_user_history_access(
         raise Unauthorized(context=call.context, permission=permission)
 
 
+def action_scope_guard(
+    hass: HomeAssistant, call: ServiceCall, entry: NinebotConfigEntry, sn: str, permission: str
+) -> Callable[[], Awaitable[None]]:
+    """Keep the original identity and recheck the HA user immediately before delivery."""
+    runtime = entry.runtime_data
+    co = runtime.coordinator
+    generation, ownership = co._generation, co._ownership.get(sn, 0)
+
+    async def check() -> None:
+        await async_check_history_access(hass, call, entry.entry_id, permission=permission)
+        assert_query_scope(
+            hass, call.data["device_id"], entry.entry_id, sn, False, require_live=False
+        )
+        if (
+            entry.runtime_data is not runtime
+            or generation != co._generation
+            or ownership != co._ownership.get(sn, 0)
+        ):
+            raise validation_error("query_unavailable")
+
+    return check
+
+
 async def async_scoped_action(
     hass: HomeAssistant,
     handler: Callable[[HomeAssistant, ServiceCall], Awaitable[dict[str, Any]]],
@@ -734,27 +757,14 @@ async def async_scoped_action(
 ) -> dict[str, Any]:
     """Apply the same account/device permission boundary to older Actions."""
     entry, sn = resolve_vehicle(hass, call.data["device_id"], require_live=False)
-    co = entry.runtime_data.coordinator
-    generation, ownership = co._generation, co._ownership.get(sn, 0)
     permission = (
         POLICY_CONTROL
-        if call.service == "import_statistics"
-        or (
-            call.service == "sync_history"
-            and call.data["operation"]
-            not in {"status", "repair_status", "sync_status", "verify_status", "reconstruct_status"}
-        )
+        if call.service == "sync_history"
+        and call.data["operation"]
+        not in {"status", "repair_status", "sync_status", "verify_status", "reconstruct_status"}
         else POLICY_READ
     )
-
-    async def check() -> None:
-        await async_check_history_access(hass, call, entry.entry_id, permission=permission)
-        assert_query_scope(
-            hass, call.data["device_id"], entry.entry_id, sn, False, require_live=False
-        )
-        if generation != co._generation or ownership != co._ownership.get(sn, 0):
-            raise validation_error("query_unavailable")
-
+    check = action_scope_guard(hass, call, entry, sn, permission)
     await check()
     response = await handler(hass, call)
     await check()
@@ -852,7 +862,7 @@ def async_register_actions(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN,
         "import_statistics",
-        partial(async_scoped_action, hass, async_import_statistics),
+        partial(async_import_statistics, hass),
         schema=IMPORT_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )

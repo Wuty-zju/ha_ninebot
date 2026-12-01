@@ -126,11 +126,14 @@ async def populated(path, uid=UID, identity="ride", sn=SN):
         raise
 
 
-async def detail(actor, *, simple=False, at=NOW + timedelta(seconds=1), identity="ride"):
+async def detail(
+    actor, *, simple=False, at=NOW + timedelta(seconds=1), identity="ride", trail=None
+):
     summary = (await actor.async_month(SN, "202610")).travel.rides[0]
     raw = {
         "travel_id": identity,
-        "trail": "120,30,1,1;120.001,30.001,2,2" + ("" if simple else ";120.002,30.002,3,3"),
+        "trail": trail
+        or "120,30,1,1;120.001,30.001,2,2" + ("" if simple else ";120.002,30.002,3,3"),
         "is_show_simple_point": simple,
     }
     record = build_record(Endpoint.TRIP_DETAIL, raw, at, "202610", backend_version="0.1.7")
@@ -208,19 +211,56 @@ async def test_legacy_same_owner_merge_and_retire(hass, entry):
     await async_prepare_account(hass, UID, 100 * 1024 * 1024)
 
 
-@pytest.mark.parametrize("older_geometry", [True, False])
-async def test_merge_preserves_best_geometry_and_latest_receipt(tmp_path, older_geometry):
+@pytest.mark.parametrize(
+    ("older_geometry", "import_full"), [(True, True), (False, True), (False, False)]
+)
+async def test_merge_preserves_best_geometry_and_latest_receipt(
+    tmp_path, older_geometry, import_full
+):
     full = await populated(tmp_path / "full" / "rides.sqlite3")
     simple = await populated(tmp_path / "simple" / "rides.sqlite3")
     try:
-        await detail(full, at=NOW + timedelta(seconds=1 if older_geometry else 3))
-        await detail(simple, simple=True, at=NOW + timedelta(seconds=2))
-        source, target = (full, simple) if older_geometry else (simple, full)
+        await detail(
+            full,
+            at=NOW + timedelta(seconds=1 if older_geometry else 3),
+            trail="120,30,1,1;120.001,30.001,2,2;120.001,30.001,0,0;120.002,30.002,3,3",
+        )
+        await detail(
+            simple,
+            simple=True,
+            at=NOW + timedelta(seconds=2),
+            trail="120,30,1,1;120.002,30.002,3,3",
+        )
+        original = await full.async_private_detail(SN, "ride")
+        source, target = (full, simple) if import_full else (simple, full)
         exported = tmp_path / "export.sqlite3"
         await source.async_export_archive(exported)
+        if import_full:
+            with patch(
+                "custom_components.ninebot.archive_transfer.select_geometry",
+                return_value=(False, "retained_previous_geometry_conflict"),
+            ):
+                await target.async_merge_archive(exported)
+            assert (await target.async_private_detail(SN, "ride")).ride.total_track_points == 2
+
+            def old_receipt():
+                with target._db() as db:
+                    evidence_count = db.execute(
+                        "SELECT count(*) FROM archive_evidence WHERE kind='detail'"
+                    ).fetchone()[0]
+                    assert evidence_count == int(older_geometry)
+                    assert bool(
+                        db.execute(
+                            "SELECT 1 FROM details WHERE latest_hash<>geometry_hash"
+                        ).fetchone()
+                    ) == (not older_geometry)
+                    db.execute("UPDATE meta SET value='1' WHERE key LIKE 'account_import:%'")
+
+            await target._run(old_receipt)
         await target.async_merge_archive(exported)
         saved = await target.async_private_detail(SN, "ride")
-        assert saved.ride.total_track_points == 3
+        assert saved.ride.total_track_points == 4
+        assert saved.geometry.encoded == original.geometry.encoded
         assert saved.latest.received_at == NOW + timedelta(seconds=2 if older_geometry else 3)
         assert await target.async_merge_archive(exported) == {"rides": 0, "details": 0}
         assert (await target.async_private_detail(SN, "ride")).revision == saved.revision

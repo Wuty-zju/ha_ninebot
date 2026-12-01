@@ -22,6 +22,23 @@ from custom_components.ninebot.travel import (
 FIXTURES = Path(__file__).parent / "fixtures/ninecli/0.1.7"
 
 
+def test_stops_do_not_authorize_unverified_or_invalid_geometry():
+    a, b, c = "120,30,1,0", "120.001,30.001,0,0", "120.002,30.002,1,0"
+    base = {"travel_id": "example", "is_show_simple_point": True, "trail": f"{a};{c}"}
+    previous = parse_ride(base, "202610", source=Endpoint.TRIP_DETAIL)
+    for trail, flag in (
+        (f"{a};{c};{a};{a}", False),
+        (f"{a};{b};{b};bad;{c}", False),
+        (f"{a};{b};{b};{c}", None),
+    ):
+        candidate = parse_ride(
+            {**base, "trail": trail, "is_show_simple_point": flag},
+            "202610",
+            source=Endpoint.TRIP_DETAIL,
+        )
+        assert merge_detail(previous, candidate).track_points == previous.track_points
+
+
 def test_recorded_shapes_units_timestamps_id_mapping_and_correct_average():
     month = json.loads((FIXTURES / "travel-nonempty.json").read_text())
     detail = json.loads((FIXTURES / "trip-detail.json").read_text())

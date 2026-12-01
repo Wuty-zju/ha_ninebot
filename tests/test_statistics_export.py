@@ -1,18 +1,20 @@
 """Native SQLite read-back, explicit write scope and correction semantics."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import (
     async_add_external_statistics,
     statistics_during_period,
 )
-from homeassistant.core import SupportsResponse
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.core import Context, SupportsResponse
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
@@ -217,6 +219,40 @@ def test_skip_requires_matching_cumulative_value_and_metadata(hass, old_sum, old
     assert read_points.call_args.args[-1] == {"state", "sum"}
 
 
+def test_import_batches_only_requested_series_and_keeps_the_first_shanghai_midnight(hass):
+    old = bucket("200001", "month")
+    incoming = {
+        "period_closed": True,
+        "observed_after_period_end": True,
+        "ride_count": 2,
+        "distance_km": None,
+        "energy_wh": None,
+        "duration_s": None,
+    }
+    response = {
+        "days": [{**incoming, "date": "2000-01-02"}],
+        "months": [{**incoming, "month": "200002"}],
+    }
+    ids = {statistic_id("entry", "vehicle", grain, "ride_count") for grain in ("day", "month")}
+
+    def read(_hass, start, _end, requested, period, _units, fields):
+        assert requested == ids and period == "hour" and fields == {"state", "sum"}
+        assert start == old
+        return {sid: [{"start": old.timestamp(), "state": 1.0, "sum": 1.0}] for sid in ids}
+
+    with (
+        patch("custom_components.ninebot.statistics_export.get_metadata", return_value={}) as meta,
+        patch(
+            "custom_components.ninebot.statistics_export.statistics_during_period", side_effect=read
+        ) as rows,
+    ):
+        plans, _ = prepare_import(hass, "entry", "vehicle", "Bike", response, NOW)
+        assert [p[-1]["sum"] for _, p in plans] == [3, 3]
+        prepare_import(hass, "entry", "vehicle", "Bike", {"days": [], "months": []}, NOW)
+    meta.assert_called_once_with(hass, statistic_ids=ids)
+    rows.assert_called_once()
+
+
 async def test_real_recorder_sparse_buckets_and_full_suffix_replacement(recorder_mock, hass):
     await hass.config.async_set_time_zone("Asia/Shanghai")
     sid = statistic_id("entry", "vehicle", "day", "distance_km")
@@ -391,6 +427,52 @@ async def test_waiting_import_cancel_and_unload_cannot_queue_old_owner(
         await second
     assert exc.value.translation_key == "query_unavailable"
     assert runtime.statistics_import_pending == 0
+
+
+@pytest.mark.parametrize("change", ["permission", "ownership"])
+async def test_import_rechecks_authority_after_recorder_preparation(
+    recorder_mock, hass, entry, export_device, monkeypatch, change
+):
+    entered, release = asyncio.Event(), asyncio.Event()
+    original = recorder_mock.async_add_executor_job
+
+    async def gate(function, *args):
+        if isinstance(function, partial) and function.func is prepare_import:
+            entered.set()
+            await release.wait()
+            return [({}, [])], []
+        return await original(function, *args)
+
+    monkeypatch.setattr(recorder_mock, "async_add_executor_job", gate)
+    user = Mock(is_active=True)
+    user.permissions.access_all_entities.return_value = True
+    user.permissions.check_entity.return_value = False
+    monkeypatch.setattr(hass.auth, "async_get_user", AsyncMock(return_value=user))
+    with patch(
+        "custom_components.ninebot.statistics_export.async_add_external_statistics"
+    ) as write:
+        async with asyncio.timeout(15):
+            task = asyncio.create_task(
+                hass.services.async_call(
+                    "ninebot",
+                    "import_statistics",
+                    {"device_id": export_device, "start_month": "202609", "end_month": "202609"},
+                    blocking=True,
+                    return_response=True,
+                    context=Context(user_id="synthetic-statistics-user"),
+                )
+            )
+            await entered.wait()
+            if change == "permission":
+                user.permissions.access_all_entities.side_effect = lambda p: p != POLICY_CONTROL
+            else:
+                co = entry.runtime_data.coordinator
+                co._ownership["SyntheticSN"] = co._ownership.get("SyntheticSN", 0) + 1
+            release.set()
+            with pytest.raises(Unauthorized if change == "permission" else HomeAssistantError):
+                await task
+        write.assert_not_called()
+        assert entry.runtime_data.statistics_import_pending == 0
 
 
 async def test_native_chart_websocket_contract(
