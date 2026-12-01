@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Laaddoel controleren",
+      "description": "Vergelijkt de laatste meting van de hoofdaccu met het doel en geeft het verschil in procentpunten.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Laaddoel"
+        }
+      }
+    },
     "get_trips": {
       "name": "Ritten ophalen",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

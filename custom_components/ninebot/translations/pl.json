@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Sprawdź docelowy poziom naładowania",
+      "description": "Porównuje ostatni odczyt głównego akumulatora z celem i zwraca różnicę w punktach procentowych.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Docelowy poziom naładowania"
+        }
+      }
+    },
     "get_trips": {
       "name": "Pobierz przejazdy",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

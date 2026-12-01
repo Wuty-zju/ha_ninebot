@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "बैटरी चार्ज का लक्ष्य जाँचें",
+      "description": "मुख्य बैटरी की नवीनतम रीडिंग की लक्ष्य से तुलना करके अंतर प्रतिशत अंकों में दिखाता है।",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "लक्षित चार्ज"
+        }
+      }
+    },
     "get_trips": {
       "name": "यात्राएँ प्राप्त करें",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

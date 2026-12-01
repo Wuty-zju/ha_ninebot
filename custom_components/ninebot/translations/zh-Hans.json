@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "检查目标电量",
+      "description": "将最近一次主电池电量与目标比较，返回还差的百分点。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "target_percent": {
+          "name": "目标电量"
+        }
+      }
+    },
     "get_trips": {
       "name": "查询行程",
       "description": "查询指定车辆月份并本地分页；云端完整性未知。包含详情时每页不得超过五条。",

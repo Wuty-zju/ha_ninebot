@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Check battery target",
+      "description": "Compare the latest main battery reading with a target and return the difference in percentage points.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Target charge"
+        }
+      }
+    },
     "get_trips": {
       "name": "Get trips",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

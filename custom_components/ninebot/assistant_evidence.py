@@ -16,11 +16,11 @@ from .assistant_views import (
     RIDE_UNITS,
     STATUS_READINGS,
     archive_counts_view,
-    charge_gap_points,
     monthly_records_view,
     numeric,
     statistics_period_complete,
 )
+from .battery import charge_gap_points
 from .const import BUSINESS_TIMEZONE
 from .travel import opaque_id
 

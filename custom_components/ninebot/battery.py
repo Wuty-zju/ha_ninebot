@@ -1,6 +1,20 @@
 """Battery observation identity, separate from unverified physical device identity."""
 
+from decimal import Decimal
+
 from .models import Battery, BatteryInfo
+
+
+def charge_gap_points(target: int, reported_soc: object, fresh: bool) -> float | None:
+    """Percentage points from a fresh main-battery reading to a chosen target."""
+    if (
+        not fresh
+        or not isinstance(reported_soc, (int, float))
+        or isinstance(reported_soc, bool)
+        or not 0 <= reported_soc <= 100
+    ):
+        return None
+    return float(max(Decimal(0), Decimal(target) - Decimal(str(reported_soc))))
 
 
 def current_battery(info: BatteryInfo) -> Battery | None:

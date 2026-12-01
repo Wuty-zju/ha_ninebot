@@ -1,3 +1,21 @@
+check_charge_target:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+    target_percent:
+      required: true
+      example: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
+
 ask:
   fields:
     question:

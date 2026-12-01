@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Перевірити цільовий заряд",
+      "description": "Порівнює останній показник основної батареї з ціллю і повертає різницю у відсоткових пунктах.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Цільовий заряд"
+        }
+      }
+    },
     "get_trips": {
       "name": "Отримати поїздки",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

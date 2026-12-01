@@ -1,0 +1,66 @@
+blueprint:
+  name: Ninebot battery check before departure
+  description: >
+    At the selected time, run an action if the vehicle's latest main battery
+    reading is below your target. Notification templates can use
+    charge.battery_soc_percent, charge.target_percent and charge.remaining_to_target_pp.
+  domain: automation
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle:
+      name: Vehicle
+      selector:
+        device:
+          integration: ninebot
+    check_time:
+      name: Check at
+      default: "07:30:00"
+      selector:
+        time:
+    days:
+      name: Days
+      default: [mon, tue, wed, thu, fri]
+      selector:
+        select:
+          multiple: true
+          options:
+            - {label: Monday, value: mon}
+            - {label: Tuesday, value: tue}
+            - {label: Wednesday, value: wed}
+            - {label: Thursday, value: thu}
+            - {label: Friday, value: fri}
+            - {label: Saturday, value: sat}
+            - {label: Sunday, value: sun}
+    target:
+      name: Battery target
+      default: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
+    on_low:
+      name: Action below target
+      description: Choose a notification, announcement or another Home Assistant action.
+      selector:
+        action:
+
+mode: single
+triggers:
+  - trigger: time
+    at: !input check_time
+conditions:
+  - condition: time
+    weekday: !input days
+actions:
+  - action: ninebot.check_charge_target
+    data:
+      device_id: !input vehicle
+      target_percent: !input target
+    response_variable: charge
+  - condition: template
+    value_template: "{{ charge.state == 'below_target' }}"
+  - sequence: !input on_low

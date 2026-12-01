@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "目標充電率を確認",
+      "description": "主バッテリーの最新の充電率と目標値を比較し、差をパーセントポイントで返します。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "目標充電率"
+        }
+      }
+    },
     "get_trips": {
       "name": "走行記録を取得",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

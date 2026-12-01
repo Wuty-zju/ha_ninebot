@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "Periksa target daya baterai",
+      "description": "Membandingkan pembacaan terakhir baterai utama dengan target dan memberikan selisih dalam poin persentase.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Target pengisian"
+        }
+      }
+    },
     "get_trips": {
       "name": "Ambil perjalanan",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

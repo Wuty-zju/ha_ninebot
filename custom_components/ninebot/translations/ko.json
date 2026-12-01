@@ -1066,6 +1066,18 @@
     }
   },
   "services": {
+    "check_charge_target": {
+      "name": "목표 충전량 확인",
+      "description": "주 배터리의 최근 충전량을 목표와 비교하여 차이를 퍼센트포인트로 반환합니다.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "목표 충전량"
+        }
+      }
+    },
     "get_trips": {
       "name": "주행 목록 가져오기",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",

@@ -2,10 +2,12 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.const import EVENT_STATE_CHANGED
+from homeassistant.core import Context
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ninebot.demand import Need, entity_context
@@ -125,6 +127,57 @@ async def report(hass, entry, app_client, payload):
     await co._group(SN, "status", force=True)
     co.async_set_updated_data(dict(co.data))
     await hass.async_block_till_done()
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_departure_check_uses_authorized_fresh_main_battery(hass, entry, app_client, vehicle):
+    registry = er.async_get(hass)
+    device_id = registry.async_get(vehicle).device_id
+
+    async def check(context=None):
+        return await hass.services.async_call(
+            "ninebot",
+            "check_charge_target",
+            {"device_id": device_id, "target_percent": 80},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+
+    for percent, expected, gap in (
+        (0, "below_target", 80),
+        (60.5, "below_target", 19.5),
+        (80, "target_reached", 0),
+    ):
+        await report(
+            hass, entry, app_client, {"dump_energy": percent, "battery_main": {"electricity": 98}}
+        )
+        app_client.async_get_status.reset_mock()
+        response = await check()
+        assert response["state"] == expected and response["remaining_to_target_pp"] == gap
+        assert response["battery_soc_percent"] == percent and response["received_at"]
+        app_client.async_get_status.assert_not_awaited()
+
+    main = next(
+        row.entity_id
+        for row in er.async_entries_for_device(registry, device_id)
+        if row.platform == "ninebot" and row.translation_key == "battery"
+    )
+    user = Mock(is_active=True)
+    user.permissions.access_all_entities.return_value = False
+    context = Context(user_id="read-limited")
+    with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)):
+        user.permissions.check_entity.side_effect = lambda entity, _: entity != main
+        with pytest.raises(Unauthorized):
+            await check(context)
+        user.permissions.check_entity.side_effect = lambda entity, _: entity == main
+        assert (await check(context))["state"] == "target_reached"
+    await report(hass, entry, app_client, {"battery_main": {"electricity": 98}})
+    assert (await check())["state"] == "not_reported"
+    app_client.async_get_status.side_effect = NinebotError(ErrorKind.CONNECTION)
+    await entry.runtime_data.coordinator._group(SN, "status", force=True)
+    unavailable = await check()
+    assert unavailable["state"] == "unavailable" and unavailable["received_at"] is None
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
