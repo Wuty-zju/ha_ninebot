@@ -188,7 +188,9 @@ For example, two charging transitions observed 48 minutes apart, from 42% to 80%
 
 ### Battery check before departure
 
-Choose a vehicle, a departure time, weekdays and a main battery target. The blueprint runs your chosen action when the latest reading is below the target. At 60% with a target of 80%, the shortfall is 20 percentage points. Set a Companion notification as the action to receive a reminder. [Import the departure check](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.56%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+Choose a vehicle, a departure time, weekdays and a main battery target. The blueprint runs your chosen action when the latest reading is below the target. At 60% with a target of 80%, the shortfall is 20 percentage points. Set a Companion notification as the action to receive a reminder. [Import the departure check](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.65%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+
+To check on your way out, add a **Tag** under **Additional triggers** and choose the NFC tag by the door. Scanning it with the Companion app runs the same check on your selected weekdays. Leave the extra triggers empty for a schedule-only reminder. [Set up a Home Assistant tag](https://www.home-assistant.io/integrations/tag/)
 
 Automations can also call `ninebot.check_charge_target` with a vehicle device ID and `target_percent`. It reads the existing status in Home Assistant. The response distinguishes a missed target, a reached target, missing main battery data and an unavailable reading. `received_at` is when Home Assistant received the status. A missed or expired reading leaves the reminder silent.
 

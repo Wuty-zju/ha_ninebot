@@ -188,7 +188,9 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 ### 出门前检查电量
 
-选择车辆、出门时间、星期和主电池目标电量，低于目标时运行你指定的动作。例如，目标 80%、当前 60%，相差 20 个百分点。选择手机通知动作，就能在出门前收到提醒。[导入出门前电量检查](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.56%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+选择车辆、出门时间、星期和主电池目标电量，低于目标时运行你指定的动作。例如，目标 80%、当前 60%，相差 20 个百分点。选择手机通知动作，就能在出门前收到提醒。[导入出门前电量检查](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.65%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+
+想在出门时再查一次，可在 **Additional triggers（附加触发条件）** 中选择 **标签** 并选中门边的 NFC 标签。用 Companion 扫描时，会在已选星期运行同一次电量检查。只用定时提醒时留空即可。[配置 HA 标签](https://www.home-assistant.io/integrations/tag/)
 
 自动化也可直接调用 `ninebot.check_charge_target`，传入车辆设备 ID 和 `target_percent`。它读取 HA 最近收到的状态，分别返回低于目标、已达目标、未上报主电池电量或读数不可用。`received_at` 是 HA 收到状态的时间。读数过期或缺失时，蓝图保持安静。
 
