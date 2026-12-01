@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "Kho lưu trữ chuyến đi cục bộ tạm thời không khả dụng. Hãy thử lại sau ít phút."
     },
+    "departure_hour_basis": {
+      "message": "Để đếm số lượt khởi hành theo giờ, hãy chọn ngày khởi hành."
+    },
     "recorded_range": {
       "message": "Chọn tối đa năm năm theo thứ tự ngày. Thu hẹp khoảng thời gian nếu vượt giới hạn đọc."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Chỉ các chuyến đi bắt đầu trong khoảng ngày đã chọn"
         },
+        "projection": {
+          "name": "Định dạng phản hồi",
+          "description": "Số chuyến mỗi giờ được tính theo giờ khởi hành tại Thượng Hải."
+        },
         "date_basis": {
           "name": "Chuyến đi được đưa vào"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Xác nhận sau",
         "apply": "Áp dụng quyền tác vụ theo từng phương tiện"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Danh sách chuyến đi",
+        "departure_hours": "Số lượt khởi hành theo giờ"
       }
     },
     "recorded_date_basis": {

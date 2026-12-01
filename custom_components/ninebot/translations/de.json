@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "Das lokale Fahrtenarchiv ist vorübergehend nicht verfügbar. Versuche es später erneut."
     },
+    "departure_hour_basis": {
+      "message": "Für stündliche Anzahlen muss das Abfahrtsdatum ausgewählt sein."
+    },
     "recorded_range": {
       "message": "Bis zu fünf Jahre in Datumsreihenfolge wählen. Bei überschrittenem Leselimit den Bereich verkleinern."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Nur Fahrten mit Abfahrt im Zeitraum"
         },
+        "projection": {
+          "name": "Antwortformat",
+          "description": "Die Fahrten werden nach Abfahrtsstunde in der Zeitzone Shanghai gezählt."
+        },
         "date_basis": {
           "name": "Fahrten im Zeitraum"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Bestätigung zurückstellen",
         "apply": "Aufgabenberechtigungen je Fahrzeug übernehmen"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Fahrtenliste",
+        "departure_hours": "Abfahrten pro Stunde"
       }
     },
     "recorded_date_basis": {

@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "本機行程檔案暫時無法使用，請稍後再試。"
     },
+    "departure_hour_basis": {
+      "message": "按小時統計出發次數時，請按出發日篩選。"
+    },
     "recorded_range": {
       "message": "依序選擇最多五年的日期；超過讀取預算時請縮小範圍。"
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "僅顯示所選日期內出發的行程"
         },
+        "projection": {
+          "name": "回應格式",
+          "description": "依上海時間統計每小時的出發次數。"
+        },
         "date_basis": {
           "name": "依哪個日期篩選"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "暫緩確認",
         "apply": "套用各車的任務權限"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "行程清單",
+        "departure_hours": "按小時統計出發次數"
       }
     },
     "recorded_date_basis": {

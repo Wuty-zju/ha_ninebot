@@ -471,6 +471,42 @@ async def test_action_offline_pagination_no_cloud_no_large_state(hass, entry, ap
     app_client.async_control.assert_not_awaited()
 
 
+async def test_action_departure_hours_counts_each_page_in_shanghai(hass, entry, device, freezer):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
+    offsets = (-180, 0, 7 * 3600, 7 * 3600 + 60, 86400)
+    month = sample(ids=("overnight", "midnight", "morning", "later", "next-day"))
+    rides = tuple(
+        replace(
+            ride,
+            started_at=midnight + timedelta(seconds=offset),
+            ended_at=midnight + timedelta(seconds=offset + 600),
+        )
+        for ride, offset in zip(month.rides, offsets, strict=True)
+    )
+    received = NOW + timedelta(seconds=2)
+    freezer.move_to(received)
+    await entry.runtime_data.coordinator.statistics.async_record(
+        SN, replace(month, rides=rides), received
+    )
+    filters = {"start_date": "2026-10-06", "end_date": "2026-10-06", "sort": "desc", "limit": 2}
+    first = await call(hass, device, projection="departure_hours", **filters)
+    assert first["date_basis"] == "departure" and first["range"]["time_zone"] == "Asia/Shanghai"
+    assert "rides" not in first
+    assert first["departure_hours"] == [0] * 7 + [2] + [0] * 16
+    assert first["pagination"] == {"returned": 2, "has_more": True}
+    last = await call(
+        hass, device, projection="departure_hours", cursor=first["next_cursor"], **filters
+    )
+    assert last["departure_hours"] == [1] + [0] * 23
+    assert last["next_cursor"] is None
+    fallback = await call(hass, device, **filters)
+    assert fallback["date_basis"] == "overlap" and "departure_hours" not in fallback
+    assert len(fallback["rides"]) == 2
+    with pytest.raises(HomeAssistantError) as error:
+        await call(hass, device, projection="departure_hours", date_basis="end", **filters)
+    assert error.value.translation_key == "departure_hour_basis"
+
+
 async def test_action_scope_revision_expiry_range_and_unload(
     hass, entry, app_client, device, freezer
 ):

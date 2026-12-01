@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "ローカルの走行アーカイブを一時的に利用できません。しばらくしてから再試行してください。"
     },
+    "departure_hour_basis": {
+      "message": "時間帯別に集計するには、出発日を基準にしてください。"
+    },
     "recorded_range": {
       "message": "日付順に最大5年間を選択してください。読み取り上限を超えた場合は期間を短くしてください。"
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "期間内に出発した走行のみ"
         },
+        "projection": {
+          "name": "応答形式",
+          "description": "上海時間の出発時刻で時間帯ごとの件数を集計します。"
+        },
         "date_basis": {
           "name": "対象とする走行"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "確認を保留",
         "apply": "車両ごとのタスク権限を適用"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "走行履歴の一覧",
+        "departure_hours": "出発時刻の時間帯別件数"
       }
     },
     "recorded_date_basis": {

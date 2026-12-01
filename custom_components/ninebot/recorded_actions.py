@@ -45,6 +45,7 @@ RECORDED_SCHEMA = vol.Schema(
         vol.Optional("limit", default=20): partial(bounded_integer, maximum=100),
         vol.Optional("cursor"): cursor_value,
         vol.Optional("sort", default="asc"): vol.In(("asc", "desc")),
+        vol.Optional("projection", default="rides"): vol.In(("rides", "departure_hours")),
         vol.Optional("date_basis"): vol.In(DATE_BASES),
         vol.Optional("departures_only", default=False): bool,
     }
@@ -78,9 +79,12 @@ async def async_first_ride_date(hass: HomeAssistant, call: ServiceCall) -> dict[
 async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     # Internal callers may bypass the registered service schema defaults.
     sort = call.data.get("sort", "asc")
+    hourly = call.data.get("projection") == "departure_hours"
+    if hourly and call.data.get("date_basis") not in (None, "departure"):
+        raise validation_error("departure_hour_basis")
     try:
         basis = recorded_date_basis(
-            call.data.get("date_basis"), call.data.get("departures_only", False)
+            call.data.get("date_basis"), hourly or call.data.get("departures_only", False)
         )
     except ValueError:
         raise validation_error("recorded_range") from None
@@ -145,6 +149,24 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
     if token and sort == "desc":
         co.recorded_cursors.discard(token)
     next_cursor = co.recorded_cursors.put(page.next_cursor, now) if page.next_cursor else None
+    readings: dict[str, Any]
+    if hourly:
+        counts = [0] * 24
+        for row in page.records:
+            assert row.ride.started_at is not None  # The archive selects valid timed rides.
+            counts[row.ride.started_at.astimezone(zone).hour] += 1
+        readings = {"departure_hours": counts}
+    else:
+        readings = {
+            "rides": [
+                {
+                    **ride_response(row.ride),
+                    "received_at": iso(row.received_at),
+                    "detail_saved": row.ride.ride_id in page.saved_detail_ids,
+                }
+                for row in page.records
+            ]
+        }
     return {
         "schema_version": 1,
         "source_mode": "ride_archive",
@@ -159,14 +181,7 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             "time_zone": BUSINESS_TIMEZONE,
             "as_of": cursor.as_of if cursor else iso(now),
         },
-        "rides": [
-            {
-                **ride_response(row.ride),
-                "received_at": iso(row.received_at),
-                "detail_saved": row.ride.ride_id in page.saved_detail_ids,
-            }
-            for row in page.records
-        ],
+        **readings,
         "months": [
             {
                 "month": row.month,

@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "Het lokale rittenarchief is tijdelijk niet beschikbaar. Probeer het zo opnieuw."
     },
+    "departure_hour_basis": {
+      "message": "Kies de vertrekdatum om vertrekken per uur te tellen."
+    },
     "recorded_range": {
       "message": "Kies maximaal vijf jaar in datumvolgorde. Verklein het bereik als de leeslimiet is overschreden."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Alleen ritten die binnen de periode begonnen"
         },
+        "projection": {
+          "name": "Antwoordindeling",
+          "description": "De ritten worden per vertrekuur in de tijdzone van Shanghai geteld."
+        },
         "date_basis": {
           "name": "Op te nemen ritten"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Bevestiging uitstellen",
         "apply": "Taakrechten per voertuig toepassen"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Rittenlijst",
+        "departure_hours": "Vertrekken per uur"
       }
     },
     "recorded_date_basis": {

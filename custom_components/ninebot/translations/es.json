@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "El archivo local de trayectos no está disponible temporalmente. Inténtalo de nuevo en breve."
     },
+    "departure_hour_basis": {
+      "message": "Para contar las salidas por hora, selecciona la fecha de salida."
+    },
     "recorded_range": {
       "message": "Elegir hasta cinco años en orden cronológico. Reducir el intervalo si se supera el límite de lectura."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Solo viajes iniciados en el período"
         },
+        "projection": {
+          "name": "Formato de respuesta",
+          "description": "Los recuentos por hora usan la hora de salida de Shanghái."
+        },
         "date_basis": {
           "name": "Trayectos que se incluirán"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Dejar pendiente la confirmación",
         "apply": "Aplicar permisos de tareas por vehículo"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Lista de trayectos",
+        "departure_hours": "Salidas por hora"
       }
     },
     "recorded_date_basis": {

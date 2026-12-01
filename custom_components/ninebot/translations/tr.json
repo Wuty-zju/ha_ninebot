@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "Yerel sürüş arşivi geçici olarak kullanılamıyor. Kısa süre sonra tekrar deneyin."
     },
+    "departure_hour_basis": {
+      "message": "Saatlik sayım için kalkış tarihini seçin."
+    },
     "recorded_range": {
       "message": "Tarih sırasıyla en fazla beş yıl seçin. Okuma sınırı aşılırsa aralığı daraltın."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Yalnızca tarih aralığında başlayan sürüşler"
         },
+        "projection": {
+          "name": "Yanıt biçimi",
+          "description": "Yolculuklar Şanghay saat dilimindeki kalkış saatine göre sayılır."
+        },
         "date_basis": {
           "name": "Dahil edilecek sürüşler"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Onayı ertele",
         "apply": "Görev izinlerini araç bazında uygula"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Yolculuk listesi",
+        "departure_hours": "Saate göre kalkış sayısı"
       }
     },
     "recorded_date_basis": {

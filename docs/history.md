@@ -30,6 +30,16 @@ In the dashboard map’s date filters, choose one vehicle and up to 31 days, the
 
 The ledger includes exact start and end times, reported ride duration and elapsed clock time in separate columns. Vehicle identifiers and coordinates stay in Home Assistant. The export reads up to 500 rows in five local pages. If the archive changes during the read or a row has inconsistent dates, download again after checking the range. A selection over the limit needs a shorter range.
 
+<a id="departure-hours"></a>
+
+## See when rides depart
+
+Import the script blueprint, create a script for one Ninebot vehicle, and choose 1–31 completed Shanghai dates ending yesterday. The default is seven days. Run the script and open Home Assistant **Notifications** to see the 24 hourly departure counts. If more than 500 rides match, choose fewer days. When coverage is incomplete, the notification labels any saved departures as partial and explains when there is too little evidence to report zero. The script reads only the local archive and reports aggregate counts. [Import the blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [Blueprint source](../blueprints/script/ninebot/departure_hours.yaml)
+
+Call the saved script with a response variable to use its results elsewhere. The `observed` and `partial` statuses return `observed_rides` (the total), `departure_hours` (24 counts), and `peak_hours` (all busiest hours between 0 and 23). A covered empty period returns zero rides and an empty `peak_hours` array. The `insufficient_evidence` and `range_too_large` statuses return the date range and status.
+
+For a custom script, set `projection: departure_hours` on `ninebot.get_recorded_trips`. Each page returns `departure_hours`, an array of 24 counts from 00:00 through 23:00 in Asia/Shanghai. This format selects by departure date and includes completed rides with valid timestamps. Add the buckets across pages until `next_cursor` is empty. Read `coverage` and the month receipt times before interpreting a zero. The default format continues to return `rides`.
+
 <a id="export-ride-calendar"></a>
 
 ## Add selected rides to a personal calendar

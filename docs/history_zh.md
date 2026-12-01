@@ -30,6 +30,16 @@
 
 表格包含准确起止时间，并分别列出上报骑行时长和起止时间差。车辆标识和坐标保留在 HA 内。一次最多导出五页、500 趟。读取时档案变动或遇到日期矛盾，需核对范围后重新下载。超过上限可分段导出。
 
+<a id="departure-hours"></a>
+
+## 查看常用出发时段
+
+导入脚本蓝图，为一辆九号车创建脚本，选择截至昨天的 1–31 个完整上海日期，默认 7 天。运行后在 Home Assistant **通知**中查看 24 个小时各自的出发次数。超过 500 趟时请缩短日期范围。档案覆盖不足时，通知会注明仅统计已保存的出发记录，并区分有依据的零次和证据不足。脚本只读本地档案，提供汇总次数。[导入蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [蓝图源码](../blueprints/script/ninebot/departure_hours.yaml)
+
+为已保存的脚本指定响应变量，即可在其他动作中复用统计。状态为 `observed` 或 `partial` 时，返回总趟数 `observed_rides`、24 个小时的次数 `departure_hours` 和所有并列最常出发的小时 `peak_hours`（0–23）。档案覆盖有依据且无行程时，总趟数为零，`peak_hours` 为空数组。状态为 `insufficient_evidence` 或 `range_too_large` 时，返回日期范围和状态。
+
+自定义脚本可调用 `ninebot.get_recorded_trips` 并设置 `projection: departure_hours`。每页的 `departure_hours` 数组依次对应上海时间 00:00 至 23:00。该格式按出发日筛选已结束且起止时间有效的行程。逐页累加同一小时的次数，直到 `next_cursor` 为空。解释零次前请检查 `coverage` 和月列表的回执时间。默认格式继续返回 `rides`。
+
 <a id="export-ride-calendar"></a>
 
 ## 把所选行程放进个人日历

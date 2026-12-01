@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "L’archivio locale dei viaggi non è temporaneamente disponibile. Riprova tra poco."
     },
+    "departure_hour_basis": {
+      "message": "Per contare le partenze per ora, seleziona la data di partenza."
+    },
     "recorded_range": {
       "message": "Scegli fino a cinque anni in ordine cronologico. Riduci l’intervallo se il limite di lettura viene superato."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Solo viaggi iniziati nel periodo"
         },
+        "projection": {
+          "name": "Formato della risposta",
+          "description": "Le partenze sono conteggiate per ora nel fuso orario di Shanghai."
+        },
         "date_basis": {
           "name": "Viaggi da includere"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Rimanda la conferma",
         "apply": "Applica le autorizzazioni per veicolo"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Elenco dei viaggi",
+        "departure_hours": "Partenze per ora"
       }
     },
     "recorded_date_basis": {

@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "本地行程档案暂时不可用，请稍后重试。"
     },
+    "departure_hour_basis": {
+      "message": "按小时统计出发次数时，请按出发日筛选。"
+    },
     "recorded_range": {
       "message": "按先后顺序选择最多五年的日期；超出读取预算时请缩小范围。"
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "仅显示所选日期内出发的行程"
         },
+        "projection": {
+          "name": "响应格式",
+          "description": "按上海时间统计每个小时的出发次数。"
+        },
         "date_basis": {
           "name": "按哪个日期筛选"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "暂缓确认",
         "apply": "应用逐车任务权限"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "行程列表",
+        "departure_hours": "按小时统计出发次数"
       }
     },
     "recorded_date_basis": {

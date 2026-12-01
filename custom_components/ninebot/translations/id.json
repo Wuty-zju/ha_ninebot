@@ -972,6 +972,9 @@
     "calendar_unavailable": {
       "message": "Arsip perjalanan lokal sementara tidak tersedia. Coba lagi sebentar."
     },
+    "departure_hour_basis": {
+      "message": "Untuk menghitung keberangkatan per jam, pilih tanggal keberangkatan."
+    },
     "recorded_range": {
       "message": "Pilih hingga lima tahun sesuai urutan tanggal. Persempit rentang jika batas pembacaan terlampaui."
     },
@@ -1311,6 +1314,10 @@
         "departures_only": {
           "name": "Hanya perjalanan yang dimulai dalam rentang tanggal"
         },
+        "projection": {
+          "name": "Format respons",
+          "description": "Jumlah per jam dihitung berdasarkan waktu keberangkatan di Shanghai."
+        },
         "date_basis": {
           "name": "Perjalanan yang disertakan"
         }
@@ -1378,6 +1385,12 @@
       "options": {
         "later": "Tunda konfirmasi",
         "apply": "Terapkan akses tugas per kendaraan"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Daftar perjalanan",
+        "departure_hours": "Keberangkatan per jam"
       }
     },
     "recorded_date_basis": {
