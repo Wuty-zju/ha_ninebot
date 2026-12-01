@@ -1,19 +1,55 @@
 /** Shared presentation for the dashboard, HA archive and standalone ride viewer. */
 import { formatRideDuration } from './trip-format.js';
+import { LABELS } from './labels.js';
 import { digits } from './trip-browser.js';
 
 const COPY = {
   en: { rides: 'Choose a ride', details: 'Ride details', close: 'Close', noRide: 'Choose a ride',
-    date: 'Date unavailable', side: 'Rides', compared: 'rides on the map', compare: 'Compare rides',
-    done: 'Show on map', noTiles: 'No basemap', distance: 'Distance', duration: 'Duration', energy: 'Energy',
+    date: 'Date unavailable', compared: 'rides on the map', compare: 'Compare rides',
+    noTiles: 'No basemap', distance: 'Distance', duration: 'Duration', energy: 'Energy',
     filters: 'Dates and vehicles', synthetic: 'Sample rides', shortDetails: 'Details', play: 'Play', pause: 'Pause' },
   zh: { rides: '选择行程', details: '行程详情', close: '关闭', noRide: '选择行程', date: '日期待补',
-    side: '行程', compared: '趟同图', compare: '比较行程', done: '在地图查看', noTiles: '无底图',
+    compared: '趟同图', compare: '比较行程', noTiles: '无底图',
     distance: '里程', duration: '时长', energy: '耗电', filters: '日期与车辆', synthetic: '示例行程',
     shortDetails: '详情', play: '播放', pause: '暂停' },
 };
 
-export const stageCopy = locale => COPY[/^zh/i.test(locale) ? 'zh' : 'en'];
+const phrases = {
+  'zh-Hant': ['選擇行程', '行程詳情', '關閉', '日期待補', '趟同圖', '無底圖'],
+  de: ['Fahrt wählen', 'Fahrtdetails', 'Schließen', 'Datum unbekannt', 'Fahrten auf der Karte', 'Ohne Grundkarte'],
+  fr: ['Choisir un trajet', 'Détails du trajet', 'Fermer', 'Date inconnue', 'trajets sur la carte', 'Sans fond de carte'],
+  es: ['Elegir trayecto', 'Detalles del trayecto', 'Cerrar', 'Fecha desconocida', 'trayectos en el mapa', 'Sin mapa base'],
+  it: ['Scegli un viaggio', 'Dettagli del viaggio', 'Chiudi', 'Data sconosciuta', 'viaggi sulla mappa', 'Senza mappa di base'],
+  pt: ['Escolher percurso', 'Detalhes do percurso', 'Fechar', 'Data desconhecida', 'percursos no mapa', 'Sem mapa de base'],
+  ru: ['Выбрать поездку', 'Подробности поездки', 'Закрыть', 'Дата неизвестна', 'поездок на карте', 'Без подложки'],
+  ja: ['走行を選択', '走行の詳細', '閉じる', '日付不明', '件を地図に表示', 'ベースマップなし'],
+  ko: ['주행 선택', '주행 상세', '닫기', '날짜 미상', '개 주행 표시', '기본 지도 없음'],
+  nl: ['Rit kiezen', 'Ritgegevens', 'Sluiten', 'Datum onbekend', 'ritten op de kaart', 'Geen basiskaart'],
+  pl: ['Wybierz przejazd', 'Szczegóły przejazdu', 'Zamknij', 'Nieznana data', 'przejazdy na mapie', 'Bez mapy bazowej'],
+  uk: ['Вибрати поїздку', 'Подробиці поїздки', 'Закрити', 'Дата невідома', 'поїздок на мапі', 'Без базової мапи'],
+  tr: ['Sürüş seç', 'Sürüş ayrıntıları', 'Kapat', 'Tarih bilinmiyor', 'sürüş haritada', 'Altlık harita yok'],
+  hi: ['यात्रा चुनें', 'यात्रा का विवरण', 'बंद करें', 'तारीख अज्ञात', 'यात्राएँ मानचित्र पर', 'आधार मानचित्र उपलब्ध नहीं'],
+  id: ['Pilih perjalanan', 'Detail perjalanan', 'Tutup', 'Tanggal tidak diketahui', 'perjalanan di peta', 'Tanpa peta dasar'],
+  th: ['เลือกการเดินทาง', 'รายละเอียดการเดินทาง', 'ปิด', 'ไม่ทราบวันที่', 'เที่ยวบนแผนที่', 'ไม่มีแผนที่ฐาน'],
+  vi: ['Chọn chuyến đi', 'Chi tiết chuyến đi', 'Đóng', 'Chưa rõ ngày', 'chuyến trên bản đồ', 'Không có bản đồ nền'],
+  ar: ['اختر رحلة', 'تفاصيل الرحلة', 'إغلاق', 'التاريخ غير معروف', 'رحلات على الخريطة', 'بلا خريطة أساس'],
+};
+const localized = new Map();
+export function stageCopy(locale) {
+  const language = String(locale).split('-')[0];
+  const key = /^(zh-(Hant|TW|HK|MO))/i.test(locale) ? 'zh-Hant' : language;
+  if (COPY[key]) return COPY[key];
+  if (!phrases[key]) return COPY.en;
+  const localeKey = LABELS[locale] ? locale : key;
+  if (!localized.has(localeKey)) {
+    const labels = LABELS[localeKey];
+    const [rides, details, close, date, compared, noTiles] = phrases[key];
+    localized.set(localeKey, { rides, details, close, date, compared, noTiles, noRide: rides, shortDetails: details,
+      compare: labels.compare, distance: labels.distance, duration: labels.duration, energy: labels.energy,
+      filters: labels.filters, play: labels.play_points, pause: labels.pause_points });
+  }
+  return localized.get(localeKey);
+}
 
 const icons = {
   calendar: '<rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M7.5 3v5M16.5 3v5M4 10.5h16"/>',
@@ -93,13 +129,10 @@ export class RideStage {
     info.addEventListener('click', () => this.open('details', info));
     summary.addEventListener('click', () => this.open('details', summary));
     close.addEventListener('click', () => this.close());
-    sheet.addEventListener('close', () => {
-      if (sheet.open) return;
-      this.parts.pick.setAttribute('aria-expanded', 'false');
-      this.parts.info.setAttribute('aria-expanded', 'false');
-      this.onDismiss?.();
-      if (this.trigger?.isConnected && !this.trigger.hidden) this.trigger.focus({ preventScroll: true });
-      this.trigger = null;
+    sheet.addEventListener('close', () => this.finishClose());
+    sheet.addEventListener('cancel', event => {
+      event.preventDefault();
+      this.close();
     });
     sheet.addEventListener('click', event => {
       if (event.target !== sheet) return;
@@ -133,11 +166,31 @@ export class RideStage {
     sheet.setAttribute('aria-label', label);
     pick.setAttribute('aria-expanded', String(!library.hidden));
     info.setAttribute('aria-expanded', String(library.hidden));
+    sheetTitle.parentElement.after(this.parts.status);
     if (!sheet.open) sheet.showModal();
+    if (page === 'library') {
+      const current = library.querySelector('button.choose[aria-pressed="true"], button.ride[aria-pressed="true"]');
+      current?.focus();
+    }
   }
 
   close() {
-    if (this.parts.sheet.open) this.parts.sheet.close();
+    if (!this.parts.sheet.open) return;
+    this.parts.sheet.close();
+    this.finishClose();
+  }
+
+  finishClose() {
+    const trigger = this.trigger;
+    if (this.parts.sheet.open || !trigger) return;
+    this.trigger = null;
+    this.parts.pick.setAttribute('aria-expanded', 'false');
+    this.parts.info.setAttribute('aria-expanded', 'false');
+    this.parts.body.before(this.parts.status);
+    this.onDismiss?.();
+    // Return focus now, before the user's next interaction with the map or slider.
+    const target = trigger.isConnected && !trigger.hidden && !trigger.disabled ? trigger : this.parts.pick;
+    if (target.isConnected) target.focus({ preventScroll: true });
   }
 
   present(ride, readings, count = 0, timeZone = 'Asia/Shanghai') {

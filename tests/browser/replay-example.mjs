@@ -1,3 +1,4 @@
+import { closeRideSheet, openRideSheet } from './ride-stage.mjs';
 /** Run against the standalone entry point, with the same archive as the card smoke test. */
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -42,7 +43,7 @@ async function watch(page, origin) {
 function controls(page) {
   return {
     ride: name => page.locator('#rides button').filter({ hasText: name }),
-    compare: page.getByRole('button', { name: 'Compare both', exact: true }),
+    compare: page.getByRole('button', { name: 'Compare another ride', exact: true }),
     timeline: page.getByRole('slider', { name: 'Saved points' }),
     current: () => page.locator('td.current').allTextContents(),
     selected: () => page.locator('td.selected').allTextContents(),
@@ -68,10 +69,21 @@ export async function checkStandaloneReplay(browser, origin, output) {
     const requestCount = requests.length;
     await desktop.evaluate(() => { window.initialRenderer = previewMap.renderer; });
     assert.deepEqual(await ui.current(), currentA);
+    // A queued native close event must not reclaim focus from the player's next action.
+    assert.equal(await desktop.evaluate(async () => {
+      const find = part => document.querySelector('[data-part="' + part + '"]');
+      find('pick').click();
+      const dismissed = new Promise(resolve => find('sheet').addEventListener('close', resolve, { once: true }));
+      find('close').click();
+      find('slider').focus();
+      await dismissed;
+      return document.activeElement === find('slider');
+    }), true);
+    await openRideSheet(desktop, 'library');
     await ui.compare.click();
-    assert.equal(await ui.compare.getAttribute('aria-pressed'), 'true');
-    assert.deepEqual(await ui.selected(), both);
+    assert.equal(await desktop.locator('#compare').getAttribute('aria-pressed'), 'true');
     await ui.ride('Synthetic B').press('Enter');
+    assert.deepEqual(await ui.selected(), both);
     assert.equal(await ui.ride('Synthetic B').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(await ui.current(), currentB);
     const paths = await desktop.evaluate(() => {
@@ -99,22 +111,29 @@ export async function checkStandaloneReplay(browser, origin, output) {
     assert.equal(await ui.timeline.inputValue(), '0');
     await desktop.getByRole('button', { name: 'Pause points', exact: true }).click();
     await ui.timeline.press('ArrowRight');
-    await ui.compare.press('Enter');
+    await openRideSheet(desktop, 'library');
+    await desktop.locator('#keep-ride').press('Enter');
+    await closeRideSheet(desktop);
     assert.equal(await ui.timeline.inputValue(), '1');
+    await openRideSheet(desktop, 'library');
     await ui.compare.press('Enter');
+    await ui.ride('Synthetic A').press('Enter');
+    await openRideSheet(desktop, 'library');
+    await ui.ride('Synthetic B').press('Enter');
+    await ui.timeline.press('ArrowRight');
     assert.match(await ui.timeline.getAttribute('aria-valuetext'), /^Point 2 of 58 · Source point sequence 1 · .+1$/);
 
     await desktop.locator('.ninebot-route-pin').last().click();
     await ui.choose.getByRole('button', { name: /Synthetic A/ }).click();
     assert.equal(await ui.ride('Synthetic A').getAttribute('aria-pressed'), 'true');
-    assert.equal(await ui.ride('Synthetic A').evaluate(node => node === document.activeElement), true);
+    assert.equal(await desktop.locator('[data-part=pick]').evaluate(node => node === document.activeElement), true);
     assert.equal(await ui.choose.count(), 0);
     assert.equal(await desktop.locator('.leaflet-container').count(), 1);
     assert.deepEqual(await ui.selected(), both);
     assert.deepEqual(await desktop.evaluate(() => detailReads), reads);
     assert.equal(requests.length, requestCount);
     for (let count = 0; count < 43; count++) await ui.timeline.press('ArrowRight');
-    await ui.ride('Synthetic A').focus();
+    await desktop.locator('[data-part=pick]').focus();
     if (output) await desktop.screenshot({ path: join(output, 'standalone-replay-desktop-light.png'), fullPage: true });
 
     for (const [scenario, expectedCurrent, expectedSelected] of [
@@ -125,6 +144,7 @@ export async function checkStandaloneReplay(browser, origin, output) {
       ['endpoints', currentB, both],
     ]) {
       await desktop.goto(url + '&scenario=' + scenario);
+      await openRideSheet(desktop, 'library');
       await ui.compare.click();
       await ui.ride('Synthetic B').click();
       assert.deepEqual(await ui.current(), expectedCurrent);
@@ -134,6 +154,7 @@ export async function checkStandaloneReplay(browser, origin, output) {
         assert.equal(await desktop.locator('#sample').innerText(), '');
         assert.match(await desktop.locator('#quality').innerText(), /Start and end only/);
         assert.equal(await desktop.evaluate(() => previewMap.point), null);
+        await openRideSheet(desktop, 'library');
         await ui.ride('Synthetic A').click();
         assert.equal(await ui.timeline.inputValue(), '0');
       }
@@ -159,6 +180,7 @@ export async function checkStandaloneReplay(browser, origin, output) {
         document.addEventListener(type, event => gestures.push([event.type, event.isTrusted, event.target.id]), true);
       }
     });
+    await openRideSheet(mobile, 'library');
     await ui.compare.tap();
     await ui.ride('Synthetic B').tap();
     assert.deepEqual(await ui.current(), currentB);

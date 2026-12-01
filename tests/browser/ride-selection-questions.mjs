@@ -1,4 +1,4 @@
-import { addCardRide, openRideSheet } from './ride-stage.mjs';
+import { addCardRide, openArchiveFilters, openRideSheet } from './ride-stage.mjs';
 /** Exercise both authenticated map entry points using endpoint-only synthetic ride data. */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -83,15 +83,17 @@ async function check(browser, origin, isArchive) {
     const status = form.getByRole('status');
     const waitHidden = () => form.waitFor({ state: 'hidden' });
     if (isArchive) {
+      await openArchiveFilters(page);
       await page.getByLabel('Account', { exact: true }).selectOption('account-b');
       await page.waitForFunction(() => fixture.subscriptions.length);
       await page.evaluate(() => fixture.baseline());
-      await page.locator('#rides .ride').first().waitFor();
+      await page.locator('#rides .ride').first().waitFor({ state: 'attached' });
     }
     await waitHidden();
 
     async function compare(index) {
       if (isArchive) {
+        await openRideSheet(page, 'library');
         await page.locator('#compare').click();
         await page.locator('#rides .ride').nth(index).click();
       } else await addCardRide(page, page.locator('.ride .overlay').nth(index));
@@ -105,7 +107,7 @@ async function check(browser, origin, isArchive) {
       await page.locator('.route-chip .remove-track').nth(1).click();
       await compare(3);
     }
-    if (!isArchive) await openRideSheet(page, 'details');
+    await openRideSheet(page, 'details');
     assert.equal(await rows.count(), 3);
     await ask.press('Enter');
     await input.waitFor();
@@ -167,6 +169,7 @@ async function check(browser, origin, isArchive) {
       await compare(4);
       assert.equal(await rows.count(), 5);
       assert.equal(await page.locator('#compare').isDisabled(), true);
+      await openArchiveFilters(page);
       await page.getByLabel('Account', { exact: true }).selectOption('account-a');
     } else {
       await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
@@ -212,7 +215,7 @@ try {
   await checkSingleMap(browser, origin);
   const offline = await browser.newPage();
   await offline.goto(origin + '/replay/');
-  await offline.locator('#rides .ride').first().waitFor();
+  await offline.locator('#rides .ride').first().waitFor({ state: 'attached' });
   assert.equal(await offline.locator('.ride-questions').count(), 0);
   console.log('Ride questions passed on both maps, including coverage, follow-ups, and single-ride links.');
 } finally {

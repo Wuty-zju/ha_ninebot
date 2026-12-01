@@ -1,3 +1,4 @@
+import { openArchiveFilters, openRideSheet } from './ride-stage.mjs';
 /** Download through the synthetic standalone UI with fresh, isolated browser storage. */
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -151,6 +152,7 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
   const url = origin + '/replay/?lang=en&scenario=endpoints';
   const checks = page.locator('#rides input[type=checkbox]');
   const openControls = async () => {
+    await openRideSheet(page, 'library');
     if (!await page.locator('#collection-controls').evaluate(node => node.open)) {
       await page.locator('#collection-summary').click();
     }
@@ -160,6 +162,7 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
   const mapChoice = page.locator('#postcard-map');
   try {
     await page.goto(url);
+    await openControls();
     await checks.last().waitFor();
     if (mobile) await checks.last().tap();
     else await checks.last().check();
@@ -215,14 +218,14 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
     assert.deepEqual(await page.evaluate(() => window.postcardCanvas), {
       strings: ['August 2026', 'Monthly ride postcard', 'Distance', '3.1 km', 'Duration', '20 min', 'Energy used', '158 Wh'], lines: 0,
     });
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.locator('#postcard-close').click();
     await page.waitForFunction(() => !document.getElementById('postcard-image').hasAttribute('src'));
     await mapChoice.check();
     await page.getByRole('button', { name: 'Create postcard' }).click();
     await pngDownload(page, 984, mobile);
     assert.equal(await page.evaluate(() => window.postcardCanvas.strings.at(-1)), 'Saved route sketches');
     assert.equal(await page.evaluate(() => window.postcardCanvas.lines), 0, 'Saved endpoints must remain separate dots');
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.locator('#postcard-close').click();
 
     await page.reload();
     await expectCount(2);
@@ -238,13 +241,16 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
     await page.getByRole('button', { name: 'Open collection' }).click();
     await expectCount(2);
 
+    await openArchiveFilters(page);
     await page.getByLabel('Demo account').selectOption('b');
+    await openRideSheet(page, 'library');
     await page.locator('#rides button').getByText('Synthetic C').waitFor();
     await expectCount(0);
     await openControls();
     await page.getByRole('button', { name: 'Open collection' }).click();
     assert.equal(await page.locator('#collection-status').textContent(), 'This collection has no rides yet.');
     assert.equal(await page.locator('#collection-list').textContent(), '');
+    await openArchiveFilters(page);
     await page.getByLabel('Demo account').selectOption('a');
     await expectCount(2);
     await page.goto(origin + '/replay/?lang=en&scenario=unavailable');
@@ -254,6 +260,7 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
 
     const current = () => page.locator('td.current').allTextContents();
     const stats = await current();
+    await openArchiveFilters(page);
     await page.locator('#gpx-file').setInputFiles({ name: 'demo.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpxValid) });
     await page.waitForFunction(() => document.getElementById('gpx-status').textContent === '4 local GPX points overlaid.');
     assert.deepEqual(await current(), stats);

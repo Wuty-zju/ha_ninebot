@@ -1,3 +1,4 @@
+import { openArchiveFilters, openRideSheet } from './ride-stage.mjs';
 /** Mount the production panel with a synthetic Home Assistant connection. */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -59,7 +60,7 @@ export async function checkArchivePaginationAndResume() {
 
   const ids = [];
   const record = () => {
-    check(el('rides').children.length === 20, 'Page size changed');
+    check(el('rides').querySelectorAll('.ride').length === 20, 'Page size changed');
     ids.push(...browser().page.rides.map(row => `${row.device_id}:${row.ride_id}`));
   };
   record();
@@ -137,10 +138,12 @@ export async function checkArchiveReplay(browser, origin, output) {
     });
     const account = page.getByLabel('Account', { exact: true });
     await page.goto(origin + '/archive-test', { timeout: 60000 });
+    await openArchiveFilters(page);
     await account.selectOption('account-a');
     await page.waitForFunction(() => fixture.subscriptions.length === 1);
     assert.deepEqual(await page.evaluate(() => fixture.requests.map(({ message }) => message.type)),
       ['ninebot/history/vehicles', 'ninebot/history/subscribe']);
+    await openArchiveFilters(page);
     await page.getByLabel('Start date', { exact: true }).fill('2026-08-01');
     await page.getByLabel('End date', { exact: true }).fill('2026-09-30');
     await page.getByRole('button', { name: 'Show rides' }).click();
@@ -160,10 +163,12 @@ export async function checkArchiveReplay(browser, origin, output) {
       fixture.hold('synthetic-b');
     });
     assert.equal(await page.evaluate(() => oldScope.browser.pages.size), 1);
+    await openRideSheet(page, 'library');
     await page.getByRole('button', { name: 'Compare another ride' }).click();
     await page.locator('#rides button').filter({ hasText: 'Synthetic B' }).click();
     await page.waitForFunction(() => fixture.requests.some(({ message }) =>
       message.service === 'get_trip_detail' && message.service_data.device_id === 'synthetic-b'));
+    await openArchiveFilters(page);
     await account.selectOption('account-b');
     await checkCleared(page);
     const obsolete = await page.evaluate(() => ({
@@ -185,6 +190,7 @@ export async function checkArchiveReplay(browser, origin, output) {
     assert.deepEqual(await page.locator('td.current').allTextContents(), currentC);
 
     await page.evaluate(() => { fixture.hold('synthetic-c'); });
+    await openRideSheet(page, 'library');
     await page.getByRole('button', { name: 'Compare another ride' }).click();
     await page.locator('#rides button').last().click();
     await page.waitForFunction(() => fixture.requests.some(({ message }) =>
@@ -199,6 +205,7 @@ export async function checkArchiveReplay(browser, origin, output) {
     await page.evaluate(() => fixture.release('synthetic-c'));
     await checkCleared(page);
 
+    await openArchiveFilters(page);
     await account.selectOption('account-a');
     await page.waitForFunction(() => fixture.subscriptions.length === 4);
     await page.evaluate(() => fixture.baseline());

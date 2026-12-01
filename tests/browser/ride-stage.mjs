@@ -17,3 +17,9 @@ export async function addCardRide(page, row) {
   await row.click();
   await closeRideSheet(page);
 }
+
+export async function openArchiveFilters(page) {
+  await openRideSheet(page, 'library');
+  const filter = page.locator('.archive-filter');
+  if (!await filter.evaluate(node => node.open)) await filter.locator('summary').click();
+}
