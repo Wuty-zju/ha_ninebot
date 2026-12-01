@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.60
+
+- Find a vehicle’s first saved departure date across the local ride archive. The native action returns a Shanghai date and the number of years on its calendar anniversary. It performs one scoped archive query without coordinates or cloud requests.
+- Restored earlier rides and corrected month lists are reflected on the next read. Cross-midnight rides use their departure date and leap-day anniversaries fall on February 29.
+- A ride anniversary automation can send a phone notification or announcement. A per-vehicle Home Assistant Text helper remembers the year after the chosen action completes.
+
 ## 2.2.59
 
 - Ask how many days you rode this month and which dates form your longest streak. Assist and MCP use the same local statistics as a Home Assistant action. A confirmed ride counts even when another page is missing.
