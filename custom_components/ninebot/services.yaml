@@ -198,6 +198,10 @@ get_statistics:
       default: false
       selector:
         boolean:
+    include_ride_records:
+      default: false
+      selector:
+        boolean:
     start_month:
       example: "202605"
       selector:

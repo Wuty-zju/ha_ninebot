@@ -377,6 +377,41 @@ async def test_composite_tool_cannot_join_permissions_across_cars(hass, assistan
     )
 
 
+async def test_monthly_records_explain_the_local_scope_without_exposing_a_trip(hass, assistant):
+    with patch.object(
+        type(hass.services), "async_call", new=AsyncMock(wraps=hass.services.async_call)
+    ) as call:
+        result, error = await query(
+            hass,
+            assistant,
+            "explain_statistics",
+            metric="monthly_ride_records",
+            period="this_month",
+            language="zh-Hans",
+        )
+    assert (
+        not error
+        and call.await_count == 1
+        and call.await_args.kwargs["context"] is assistant.context
+    )
+    arguments = call.await_args.args[2]
+    assert arguments["include_ride_records"] and not arguments["refresh"]
+    assert arguments["start_month"] == arguments["end_month"] == "202610"
+    assert result["quality"]["partial"] and "ride_id" not in str(result["data"])
+    answer = render_evidence_answer(
+        [{"tool": "ninebot__explain_statistics", "error": False, "result": result}]
+    )
+    assert (
+        "2026-10" in answer["text"]
+        and "最长时长" in answer["text"]
+        and "全月" not in answer["text"]
+    )
+    invalid, error = await query(
+        hass, assistant, "explain_statistics", metric="monthly_ride_records", period="yesterday"
+    )
+    assert error and invalid["error"]["code"] == "invalid_arguments"
+
+
 async def test_week_energy_comparison_honors_the_original_scope_and_reports_gaps(hass, assistant):
     with patch.object(
         type(hass.services), "async_call", new=AsyncMock(wraps=hass.services.async_call)

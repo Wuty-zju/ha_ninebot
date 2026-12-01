@@ -17,6 +17,7 @@ from .assistant_views import (
     STATUS_READINGS,
     archive_counts_view,
     charge_gap_points,
+    monthly_records_view,
     numeric,
     statistics_period_complete,
 )
@@ -884,6 +885,51 @@ def _daily_coverage(payload: dict[str, Any]) -> str:
     return " · ".join(parts)
 
 
+def _monthly_records(payload: dict[str, Any]) -> str:
+    period = _object(payload.get("query")).get("resolved_period")
+    if not isinstance(period, str) or not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", period):
+        return ""
+    zh = _object(payload.get("evidence")).get("language") == "zh-Hans"
+    view = monthly_records_view(
+        payload.get("data"), period.replace("-", ""), "zh-Hans" if zh else "en"
+    )
+    if view is None:
+        return ""
+    row = view.data
+    saved, reported = row["observed_rides"], row["reported_rides"]
+    coverage = f"本地 {saved} 趟" if zh else f"{saved} saved rides"
+    if reported is not None:
+        coverage += f"，云端上报 {reported} 趟" if zh else f", {reported} reported"
+    lines = [f"{period} · {coverage}"]
+    for key, title, unit in (
+        ("distance_km", "最长距离" if zh else "Longest distance", "km"),
+        ("duration_s", "最长时长" if zh else "Longest duration", "s"),
+    ):
+        result = row["metrics"][key]
+        value = result["observed_max"]
+        if result["complete"] and not row["observed_rides"]:
+            label = "已确认无行程" if zh else "no rides"
+        elif value is None:
+            label = "尚无可用读数" if zh else "no recorded measurement"
+        else:
+            scope = (
+                ("全月" if zh else "whole month")
+                if result["complete"]
+                else ("已保存行程" if zh else "saved rides only")
+            )
+            label = f"{value:g} {unit} · {scope}"
+            if result["observed_ties"] > 1:
+                ties = result["observed_ties"]
+                label += f" · {ties} 趟并列" if zh else f" · {ties} tied rides"
+        lines.append(f"{title} · {label} ({result['known_rides']}/{row['observed_rides']})")
+    stamp = _observation(row["received_at"])
+    lines.append(
+        ("本地行程档案" if zh else "Local ride archive")
+        + (f" · {stamp}" if stamp != "unrecorded" else "")
+    )
+    return "\n".join(lines)
+
+
 def _weekly_energy(payload: dict[str, Any]) -> str:
     data, query, evidence = (_object(payload.get(key)) for key in ("data", "query", "evidence"))
     first, last = _date(query.get("start_date")), _date(query.get("end_date"))
@@ -1104,6 +1150,8 @@ def render_evidence_answer(
             text = _history_health(payload)
         elif tool == "ninebot__explain_statistics":
             match _object(payload.get("evidence")).get("source_kind"):
+                case "local_month_records":
+                    text = _monthly_records(payload)
                 case "local_week_energy_comparison":
                     text = _weekly_energy(payload)
                 case "local_day_coverage":

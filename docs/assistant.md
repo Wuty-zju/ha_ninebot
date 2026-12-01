@@ -122,6 +122,10 @@ Ask “Did I use less energy per kilometre last week than the week before?” Us
 
 A gap now includes the available reason, such as a missing month, an observation taken too early or an incomplete ride list. Older archives can report zero without an original list. A matching month response or verified empty page is required to count a confirmed quiet day.
 
+### Longest rides in a month
+
+Ask “How long was my longest ride last month?” The statistics tool can check both the longest duration and the longest distance; they may belong to different rides. Use `explain_statistics` with `metric: monthly_ride_records` and a month. A local automation can call `ninebot.get_statistics` with the same start and end month and `include_ride_records: true`. The result gives the largest measured values, ties and coverage. A whole-month record requires a closed month, a verified ride list and a valid reading for every ride. An incomplete archive gives the best observed value among saved rides.
+
 <a id="day-map"></a>
 
 ### Open a day from the weekly report

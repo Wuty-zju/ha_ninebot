@@ -181,6 +181,10 @@ class ArchiveStatisticsView:
                 complete, blocked = reconciled_metrics(archived, rows)
                 if complete:
                     basis = "local_reconciled"
+                # The page proof covers every indexed ID in this same read. Retired extras
+                # in membership must not enter a record claimed for the whole month.
+                if archived.verified_page_rides == len(rows) == len({row.ride_id for row in rows}):
+                    complete, basis = True, "verified_pages"
             selections[key] = rows, complete
             blocked_metrics[key] = blocked
             bases[key] = basis

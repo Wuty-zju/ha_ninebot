@@ -1324,6 +1324,11 @@ async def test_recorded_enumeration_matches_receipt_without_rewriting_partial_so
     assert (
         evidence and evidence.pages == evidence.rides == 2 and evidence.received_at == source_time
     )
+    records_view = ArchiveStatisticsView.from_months(
+        SN,
+        await store.async_statistics_months(SN, ("202610",), verify_month=("202610", source_time)),
+    )
+    assert records_view.month_completeness_basis(SN, "202610") == "verified_pages"
     assert store.path.read_bytes() == before
     assert (await enumeration_page(store, as_of=NOW - timedelta(seconds=1))).months[
         0

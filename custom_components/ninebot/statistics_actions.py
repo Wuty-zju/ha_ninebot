@@ -19,7 +19,14 @@ from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
 from .exceptions import NinebotError
 from .parsing import previous_month
-from .period_statistics import DAY_METRICS, DaySummary, MonthRideDays, business_week, day_summary
+from .period_statistics import (
+    DAY_METRICS,
+    DaySummary,
+    MonthRideDays,
+    business_week,
+    day_summary,
+    measured_duration,
+)
 from .ride_archive import ArchiveError
 from .services import assert_query_scope, query_month, resolve_vehicle, validation_error
 from .statistics_store import timestamp
@@ -35,6 +42,7 @@ STATISTICS_SCHEMA = STATISTICS_BASE.extend(
         vol.Optional("end_month"): query_month,
         vol.Optional("period"): cv.string,
         vol.Optional("compare_previous_week", default=False): cv.boolean,
+        vol.Optional("include_ride_records", default=False): cv.boolean,
         vol.Optional("refresh", default=False): cv.boolean,
     }
 )
@@ -200,12 +208,79 @@ def weekly_energy_comparison(
     return selected
 
 
+def month_ride_records(
+    store: StatisticsReader,
+    sn: str,
+    month: str,
+    now: datetime,
+    observed_after_end: bool,
+) -> dict[str, Any]:
+    """Records for rides listed in one source month, with an explicit observed subset."""
+    record = store.month(sn, month)
+    valid = record is not None and timestamp(record.received_at) <= now
+    rows, complete = store.month_rides(sn, month) if valid else ((), False)
+    unique = {row.ride_id: row for row in rows}
+    basis = store.month_completeness_basis(sn, month) if valid else "missing_month"
+    reported = record.ride_count if valid and record else None
+    exact = (
+        complete
+        and len(rows) == len(unique) == reported
+        and (
+            basis == "verified_pages"
+            or (
+                basis == "upstream_complete"
+                and record is not None
+                and set(record.returned_ids) == unique.keys()
+            )
+        )
+    )
+    metrics: dict[str, Any] = {}
+    for field, unit in (("distance_m", "km"), ("duration_s", "s")):
+        known = []
+        for row in unique.values():
+            value = row.distance_m if field == "distance_m" else measured_duration(row)
+            if (
+                field in row.current_fields
+                and value is not None
+                and math.isfinite(value)
+                and value >= 0
+            ):
+                known.append(value)
+        maximum = max(known) if known else None
+        value = maximum / 1000 if maximum is not None and unit == "km" else maximum
+        certified = (
+            observed_after_end
+            and exact
+            and store.month_metric_complete(sn, month, field)
+            and len(known) == len(unique)
+        )
+        metrics["distance_km" if unit == "km" else "duration_s"] = {
+            "observed_max": value,
+            "observed_ties": known.count(maximum) if maximum is not None else 0,
+            "known_rides": len(known),
+            "month_max": value if certified else None,
+            "complete": certified,
+        }
+    return {
+        "month": month,
+        "basis": "reported_month_membership",
+        "membership_evidence": basis,
+        "membership_verified": exact,
+        "observed_after_month_end": observed_after_end,
+        "received_at": record.received_at if valid and record else None,
+        "observed_rides": len(unique),
+        "reported_rides": reported,
+        "metrics": metrics,
+    }
+
+
 def statistics_response(
     store: StatisticsReader,
     sn: str,
     months: tuple[str, ...],
     now: datetime,
     include_daily: bool,
+    include_ride_records: bool = False,
 ) -> dict[str, Any]:
     """Atomic immutable input view; scope/basis and each metric stay explicit."""
     today = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
@@ -275,6 +350,15 @@ def statistics_response(
             "missing_months": [row["month"] for row in month_rows if row["received_at"] is None],
         },
         "months": month_rows,
+        **(
+            {
+                "ride_records": month_ride_records(
+                    store, sn, months[0], now, month_rows[0]["observed_after_period_end"]
+                )
+            }
+            if include_ride_records
+            else {}
+        ),
         "days": day_rows,
         "warnings": [
             "upstream_pagination_unverified",
@@ -287,6 +371,13 @@ def statistics_response(
 async def async_statistics_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     period = call.data.get("period")
     compare = call.data.get("compare_previous_week", False)
+    records = call.data.get("include_ride_records", False)
+    if records and (
+        period is not None
+        or call.data.get("start_month") != call.data.get("end_month")
+        or call.data["refresh"]
+    ):
+        raise validation_error("statistics_range")
     window = None
     if compare and period is None:
         raise validation_error("statistics_period")
@@ -324,7 +415,13 @@ async def async_statistics_query(hass: HomeAssistant, call: ServiceCall) -> dict
     # A first-of-month day can include a ride from the previous month's list.
     read_months = (previous_month(months[0]), *months) if needs_previous else months
     try:
-        view = await co.statistics.async_view(sn, read_months)
+        view = (
+            await co.statistics.async_view(
+                sn, read_months, verify_month=(months[0], dt_util.utcnow())
+            )
+            if records
+            else await co.statistics.async_view(sn, read_months)
+        )
     except ArchiveError as err:
         co.statistics.record_error(err)
         raise validation_error("statistics_unavailable") from err
@@ -333,7 +430,9 @@ async def async_statistics_query(hass: HomeAssistant, call: ServiceCall) -> dict
         project = weekly_energy_comparison if compare else statistics_receipt
         build = partial(project, view, sn, window, now, call.data["include_daily"])
     else:
-        build = partial(statistics_response, view, sn, months, now, call.data["include_daily"])
+        build = partial(
+            statistics_response, view, sn, months, now, call.data["include_daily"], records
+        )
     response = await hass.async_add_executor_job(build)
     assert_query_scope(
         hass, call.data["device_id"], entry.entry_id, sn, False, require_live=call.data["refresh"]

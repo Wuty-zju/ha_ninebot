@@ -40,6 +40,7 @@ from .assistant_views import (
     archive_vehicle_label,
     detail_view,
     mapping,
+    monthly_records_view,
     safe_label,
     statistics_period_complete,
     statistics_view,
@@ -861,6 +862,34 @@ async def async_query(
                             hass, scope, args, _period_now or now
                         )
                         return await _response(hass, [scope], args, view, query, request_id, now)
+                    if args["metric"] == "monthly_ride_records":
+                        first, _, monthly = _statistic_window(args, _period_now or now)
+                        if not monthly:
+                            raise AssistantError("invalid_arguments")
+                        month = first.strftime("%Y%m")
+                        result, attempts = await _action(
+                            hass,
+                            scope,
+                            "get_statistics",
+                            {
+                                "start_month": month,
+                                "end_month": month,
+                                "include_daily": False,
+                                "include_ride_records": True,
+                                "refresh": False,
+                            },
+                        )
+                        records = monthly_records_view(
+                            result.get("ride_records"), month, args["language"]
+                        )
+                        if records is None:
+                            raise AssistantError("unsupported_capability")
+                        query = {
+                            "period": args["period"],
+                            "resolved_period": first.isoformat()[:7],
+                            "local_action_attempts": attempts,
+                        }
+                        return await _response(hass, [scope], args, records, query, request_id, now)
                     if args["metric"] == "ride_coverage":
                         view, query = await _daily_coverage(hass, scope, args, _period_now or now)
                         return await _response(hass, [scope], args, view, query, request_id, now)

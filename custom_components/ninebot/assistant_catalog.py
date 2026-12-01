@@ -370,6 +370,8 @@ QUERY_SPECS = (
         "For energy use versus the preceding week use metric=weekly_energy_comparison with "
         "last_week or a date in an already ended week. Read the Wh and Wh/km comparisons "
         "separately, including each period's coverage. "
+        "For longest distance or duration in a month, use monthly_ride_records. Only call a "
+        "known maximum a whole-month record when its individual metric is complete. "
         "A statistics grant suffices. Sync health requires its own grant on the same vehicle. "
         "Report only observed evidence. Up to three local reads share one deadline.",
         vol.Schema(
@@ -377,7 +379,13 @@ QUERY_SPECS = (
                 **VEHICLE,
                 vol.Required("period"): vol.Any(PERIOD, vol.In(("this_week", "last_week"))),
                 vol.Required("metric"): vol.In(
-                    (*METRIC_UNITS, "ride_coverage", "weekly_activity", "weekly_energy_comparison")
+                    (
+                        *METRIC_UNITS,
+                        "ride_coverage",
+                        "weekly_activity",
+                        "weekly_energy_comparison",
+                        "monthly_ride_records",
+                    )
                 ),
                 vol.Optional("language", default="en"): vol.In(("en", "zh-Hans")),
             }
