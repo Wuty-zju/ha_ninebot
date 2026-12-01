@@ -2629,18 +2629,23 @@ class RideArchive:
 
         return await self._run(query)
 
-    async def async_first_departure_date(self, sn: str, now: datetime) -> date | None:
-        """Read one Shanghai date from the local archive without loading track points."""
-        key, now_key = vehicle_key(sn), utc_string(now)
+    async def async_first_departure_date(
+        self, sn: str, clock: Callable[[], datetime]
+    ) -> tuple[date | None, date]:
+        """Read the first departure and its calendar cutoff in one archive turn."""
+        key = vehicle_key(sn)
+        zone = ZoneInfo(BUSINESS_TIMEZONE)
 
-        def query() -> date | None:
+        def query() -> tuple[date | None, date]:
+            now = clock()
+            today = now.astimezone(zone).date()
             try:
-                record = boundary_ride(self._db(), key, now_key, first_departure=True)
+                record = boundary_ride(self._db(), key, utc_string(now), first_departure=True)
             except TimelineLimitError:
                 raise ArchiveError(ArchiveFailure.BUDGET) from None
             if record is None or record.ride.started_at is None:
-                return None
-            return record.ride.started_at.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+                return None, today
+            return record.ride.started_at.astimezone(zone).date(), today
 
         return await self._run(query)
 

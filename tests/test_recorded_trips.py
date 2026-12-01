@@ -95,15 +95,26 @@ async def test_first_saved_departure_uses_local_dates_and_current_membership(arc
     await archive.async_record_month(
         "other", sample(("elsewhere",), month="202001", start=datetime(2020, 1, 1, tzinfo=UTC)), NOW
     )
-    assert await archive.async_first_departure_date(SN, NOW) is None
+    from threading import get_ident
+
+    caller = get_ident()
+
+    def read_clock():
+        assert get_ident() != caller
+        return NOW
+
+    empty, day_read = await archive.async_first_departure_date(SN, read_clock)
+    assert empty is None and day_read.isoformat() == "2026-10-08"
     await archive.async_record_month(SN, sample(("early",), month="202402", start=early), NOW)
     await archive.async_record_month(SN, sample(("regular",)), NOW)
     late = NOW + timedelta(minutes=1)
     await archive.async_record_month(
         SN, sample(("future",), month="202301", start=datetime(2023, 1, 1, tzinfo=UTC)), late
     )
-    assert (await archive.async_first_departure_date(SN, NOW)).isoformat() == "2024-02-29"
-    assert (await archive.async_first_departure_date(SN, late)).isoformat() == "2023-01-01"
+    previous, _ = await archive.async_first_departure_date(SN, lambda: NOW)
+    restored, _ = await archive.async_first_departure_date(SN, lambda: late)
+    assert previous and previous.isoformat() == "2024-02-29"
+    assert restored and restored.isoformat() == "2023-01-01"
     # A newer partial list keeps its older member. A complete replacement retires it.
     for second, (count, expected) in enumerate(((2, "2024-02-29"), (1, "2024-03-01")), 1):
         received = NOW + timedelta(seconds=second)
@@ -112,7 +123,7 @@ async def test_first_saved_departure_uses_local_dates_and_current_membership(arc
             sample(("replacement",), count=count, month="202402", start=early + timedelta(days=1)),
             received,
         )
-        day = await archive.async_first_departure_date(SN, received)
+        day, _ = await archive.async_first_departure_date(SN, lambda when=received: when)
         assert day and day.isoformat() == expected, (second, day)
 
 

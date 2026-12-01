@@ -57,10 +57,8 @@ async def async_first_ride_date(hass: HomeAssistant, call: ServiceCall) -> dict[
     statistics = entry.runtime_data.coordinator.statistics
     if not isinstance(statistics, ArchiveStatistics) or not statistics.archive_ready:
         raise validation_error("calendar_unavailable")
-    now = dt_util.utcnow()
-    today = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
     try:
-        first = await statistics.archive.async_first_departure_date(sn, now)
+        first, today = await statistics.archive.async_first_departure_date(sn, dt_util.utcnow)
     except ArchiveError as err:
         raise validation_error("calendar_unavailable") from err
     anniversary = None
