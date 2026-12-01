@@ -197,7 +197,7 @@ test('loading a new comparison keeps active cached routes and evicts an inactive
   selection.select(fresh, true);
   const cache = new Map([[activeKey, {}], ['old-a', {}], ['old-b', {}], ['old-c', {}], ['old-d', {}]]);
   const removed = [];
-  const fake = { browser: { active: true, epoch: 1, current: () => true }, stopPlayback() {},
+  const fake = { browser: { active: true, epoch: 1, current: () => true },
     selection, mapError: false,
     tracks: { tracks: cache, busy: false, remove(key) { removed.push(key); cache.delete(key); },
       async read(device, ride) {
@@ -205,6 +205,6 @@ test('loading a new comparison keeps active cached routes and evicts an inactive
         assert.equal(cache.size, 4);
         assert.ok(cache.has(activeKey));
       } } };
-  await NinebotTripCard.prototype.readPermittedRoute.call(fake, fresh, key, false, () => true);
+  await NinebotTripCard.prototype.readPermittedRoute.call(fake, fresh, key, () => true);
   assert.deepEqual(removed, ['old-a']);
 });

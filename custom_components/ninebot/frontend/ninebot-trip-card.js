@@ -1,9 +1,10 @@
-/** Ride selection and local sample replay on a single persistent map surface. */
+/** Ride selection and Recorder time on one persistent map. */
 import { LABELS } from './labels.js';
 import { invokeHistory, watchHistory } from './history-network.js';
 import { FleetBrowser } from './fleet-browser.js';
 import { LocalTracks, trackKey } from './local-tracks.js';
 import { RouteMap } from './route-map.js';
+import { RecorderTimeline, readRecordedPositions } from './recorder-timeline.js';
 import { HistorySelection, MAX_SELECTED_ROUTES } from './history-selection.js';
 import { TripCardView } from './trip-card-view.js';
 import './trip-card-editor.js';
@@ -24,11 +25,29 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
       else if (keys.length) this.view.chooseRoute(keys);
     });
     this.locations = new Map();
+    this.observed = new RecorderTimeline((data, selected) => {
+      const { hass, epoch } = this.browser;
+      const permits = data.device_ids.map(id => this.locations.get(id)?.grant);
+      const allowed = () => selected() && this.browser.current(epoch) &&
+        data.device_ids.every((id, i) => permits[i] && this.locations.get(id)?.grant === permits[i]);
+      return readRecordedPositions(hass, data, allowed);
+    }, () => this.render(), () => {
+      const ids = [...(this.observed.window?.vehicles.keys() ?? [])];
+      this.observed.clear();
+      for (const id of ids) {
+        const scope = this.locations.get(id);
+        if (!scope) continue;
+        scope.grant = null;
+        scope.problem = 'denied';
+        scope.stop?.();
+        this.tracks.forgetDevice(id);
+      }
+      this.render();
+    });
     this.tracks = new LocalTracks((service, data, current) =>
       invokeHistory(this.browser.hass, service, data, current), () => this.render());
     this.browser = new FleetBrowser(() => this.historyChanged(), () => this.clearPrivate(), () => {
       if (!this.feedReady || this.busy) return false;
-      this.stopPlayback();
       for (const key of this.tracks.tracks.keys()) {
         if (!this.selection.selected.has(key)) this.tracks.tracks.delete(key);
       }
@@ -60,11 +79,11 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     this.resetting = true;
     for (const scope of this.locations.values()) { scope.finish?.(null); scope.stop?.(); }
     this.locations.clear();
+    this.observed.clear();
     this.routeQueue = null;
     this.view?.dismissRouteChoices();
     this.view?.questions.clear();
     this.follow = false;
-    this.stopPlayback();
     this.mapError = false;
     this.selection.clear();
     this.tracks.clear();
@@ -84,7 +103,10 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
       if (rows?.length) {
         for (const ride of rows) this.selection.select(ride, true);
         this.selection.activate(restore.primary, this.tracks.tracks);
-        for (const ride of rows) if (ride.detail_saved) void this.readRoute(ride);
+        for (const ride of rows) {
+          if (ride.detail_saved) void this.readRoute(ride);
+          else this.locationPermit(ride.device_id);
+        }
       } else this.choose(first);
     }
     if (!browser.busy && browser.page) this.ensureWatch();
@@ -188,7 +210,6 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
       await this.browser.read();
       return;
     }
-    this.stopPlayback();
     this.stopWatch();
     this.pendingUpdates = false;
     for (const track of this.tracks.tracks.values()) track.stale = true;
@@ -250,8 +271,6 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
   get busy() { return this.browser.busy || this.tracks.busy; }
   get activeRide() { return this.selection.selected.get(this.selection.primary); }
   get activeTrack() { return this.tracks.tracks.get(this.selection.primary); }
-  get replayPosition() { return this.selection.position(this.tracks.tracks); }
-  get index() { return this.replayPosition.index; }
 
   choose(ride, compare = false) {
     if (this.busy || !ride?.ride_id || !this.browser.active) return;
@@ -261,18 +280,17 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
       return;
     }
     if (compare && this.selection.selected.size >= MAX_SELECTED_ROUTES) return;
-    this.stopPlayback();
     this.mapError = false;
     if (!this.selection.select(ride, compare)) return;
     // The only automatic detail read is through the authenticated local archive.
     if (ride.detail_saved === true && !this.activeTrack?.complete) void this.readRoute(ride);
     else if (this.activeTrack?.stale) void this.readRoute(ride);
     else if (this.activeTrack) this.routeMap.fit();
+    else this.locationPermit(ride.device_id);
   }
 
   activate(key) {
     if (!this.selection.selected.has(key) || key === this.selection.primary || this.busy) return;
-    this.stopPlayback();
     this.selection.activate(key, this.tracks.tracks);
     if (this.activeTrack?.stale) void this.readRoute(this.activeRide);
   }
@@ -283,7 +301,6 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
 
   removeRide(key) {
     if (this.busy) return;
-    if (key === this.selection.primary) this.stopPlayback();
     this.selection.remove(key);
   }
 
@@ -300,6 +317,7 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
         if (scope.grant) return;
         scope.problem = null;
         scope.grant = {};
+        this.render();
         if (scope.finish) scope.finish(scope.grant);
         else for (const ride of this.selection.selected.values()) {
           if (ride.device_id === device && ride.detail_saved) void this.readRoute(ride);
@@ -309,6 +327,7 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
         scope.problem = event.type === 'denied' ? 'denied' : 'feed_' + event.type;
         scope.finish?.(null);
         scope.initial = null;
+        if (this.observed.window?.vehicles.has(device)) this.observed.clear();
         this.tracks.forgetDevice(device);
       }
       scope.finish = null;
@@ -316,7 +335,7 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     return scope.grant ?? scope.initial;
   }
 
-  async readRoute(ride = this.activeRide, continuation = false) {
+  async readRoute(ride = this.activeRide) {
     if (!ride || !this.browser.active || ride.detail_saved === false) return;
     const key = trackKey(ride.device_id, ride);
     if (!this.selection.selected.has(key)) return;
@@ -326,16 +345,14 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
       Boolean(grant) && this.locations.get(ride.device_id)?.grant === grant;
     if (!current()) return;
     const next = (this.routeQueue ?? Promise.resolve()).then(async () => {
-      if (current()) await this.readPermittedRoute(ride, key, continuation, current);
+      if (current()) await this.readPermittedRoute(ride, key, current);
     });
     this.routeQueue = next.catch(() => {});
     await next;
   }
 
-  async readPermittedRoute(ride, key, continuation, current) {
+  async readPermittedRoute(ride, key, current) {
     const previous = this.tracks.tracks.get(key);
-    if (!continuation) this.selection.seek(0, this.tracks.tracks);
-    this.stopPlayback();
     this.mapError = false;
     if (!previous && this.tracks.tracks.size >= MAX_SELECTED_ROUTES) {
       const inactive = [...this.tracks.tracks.keys()].find(cached => !this.selection.selected.has(cached));
@@ -343,12 +360,6 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     }
     await this.tracks.read(ride.device_id, ride, { refresh: previous?.stale === true, current });
     if (current() && !previous && this.activeTrack?.key === key) this.routeMap.fit();
-  }
-
-  stopPlayback() {
-    if (this.playback) clearInterval(this.playback);
-    this.playback = null;
-    this.view?.updatePlayback();
   }
 
   toggleFollow() {
@@ -363,27 +374,8 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     this.routeMap.fit();
   }
 
-  seek(index) {
-    if (this.busy) return;
-    this.selection.seek(index, this.tracks.tracks);
-    this.stopPlayback();
-  }
-
-  playOrPause() {
-    const { count, index } = this.replayPosition;
-    if (!count) return;
-    if (this.playback) {
-      this.stopPlayback();
-      return;
-    }
-    const last = count - 1;
-    if (index === last) this.selection.seek(0, this.tracks.tracks);
-    const step = Math.max(1, Math.ceil(last / 250));
-    this.playback = setInterval(() => {
-      const position = this.selection.seek(this.index + step, this.tracks.tracks);
-      if (position.index >= position.count - 1) this.stopPlayback();
-      else this.view?.updatePlayback();
-    }, 100);
+  seek(seconds) {
+    this.observed.seek(seconds);
     this.view?.updatePlayback();
   }
 

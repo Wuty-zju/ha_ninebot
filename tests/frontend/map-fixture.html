@@ -71,6 +71,15 @@ window.fixtureHass = { user: { id: 'synthetic-reader' }, connection, connected: 
     window.fixtureRequests.push(request);
     if (request.type === 'config/entity_registry/get') return { device_id: 'synthetic-a' };
     if (window.fixtureDeny) throw { code: 'unauthorized' };
+    if (request.type === 'ninebot/history/positions') {
+      if (request.device_ids.some(id => fixtureTrackDenied.has(id))) throw { code: 'unauthorized' };
+      const at = Date.parse(request.start_time) / 1000;
+      return { source: 'recorder', gap_seconds: 300, vehicles: Object.fromEntries(request.device_ids.map(id => {
+        const latitude = id === 'synthetic-a' ? 30 : 31;
+        return [id, [[at, at, latitude, 120], [at + 2, at + 4, latitude + .01, 120.1],
+          [at + 20, at + 20, null, null], [at + 40, at + 40, latitude + .02, 120.2]]];
+      })) };
+    }
     const data = request.service_data;
     const second = data.device_id === 'synthetic-b';
     const august = data.query_month === '202608' || (!data.query_month &&
