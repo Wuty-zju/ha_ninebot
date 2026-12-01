@@ -403,6 +403,25 @@ async def test_riding_days_use_one_authorized_local_read_and_bound_the_answer(ha
     assert "按上海行程结束日" in answer["text"] and "本地行程档案" in answer["text"]
     english = _riding_days({**result, "evidence": {**result["evidence"], "language": "en"}})
     assert "Local ride archive" in english
+    native = {
+        "riding_days": {
+            **result["data"],
+            "end_date": "2026-10-08",
+            "unknown_days": result["data"]["unknown_days"] + 1,
+        }
+    }
+    with patch(
+        "custom_components.ninebot.assistant_queries._action", AsyncMock(return_value=(native, 1))
+    ):
+        changed, error = await query(
+            hass,
+            assistant,
+            "explain_statistics",
+            metric="monthly_riding_days",
+            period="this_month",
+            language="en",
+        )
+    assert error and changed["error"]["code"] == "period_changed"
     for key, value in (
         ("longest_possible_days", 32),
         ("confirmed_end", "2030-01-01"),

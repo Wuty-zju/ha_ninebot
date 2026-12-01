@@ -881,13 +881,10 @@ async def async_query(
                                 "refresh": False,
                             },
                         )
+                        days = result.get("riding_days")
+                        through = days.get("end_date") if isinstance(days, dict) else None
                         records = (
-                            riding_days_view(
-                                result.get("riding_days"),
-                                first.isoformat()[:7],
-                                last.isoformat(),
-                                args["language"],
-                            )
+                            riding_days_view(days, first.isoformat()[:7], through, args["language"])
                             if wants_days
                             else monthly_records_view(
                                 result.get("ride_records"), month, args["language"]
@@ -895,6 +892,8 @@ async def async_query(
                         )
                         if records is None:
                             raise AssistantError("unsupported_capability")
+                        if wants_days and through != last.isoformat():
+                            raise AssistantError("period_changed")
                         query = {
                             "period": args["period"],
                             "resolved_period": first.isoformat()[:7],

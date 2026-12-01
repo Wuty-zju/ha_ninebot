@@ -494,3 +494,29 @@ def test_riding_streak_counts_confirmed_end_dates_through_gaps(hass):
     assert split["observed_at"] == NOW.isoformat()
     assert (split["active_days"], split["idle_days"], split["pending_days"]) == (3, 2, 1)
     assert (split["longest_confirmed_days"], split["longest_possible_days"]) == (2, 3)
+
+
+def test_ridden_day_survives_an_aging_receipt_and_the_first_missing_month(hass):
+    store = TravelStatisticsStore(hass, "scope")
+
+    def sample(month, ride_id, end, received):
+        store.update(
+            "one",
+            travel({"times": 2, "list": [{"travel_id": ride_id, "end_time_format": end}]}, month),
+            received,
+        )
+
+    at = datetime(2026, 10, 6, 10, tzinfo=UTC)
+    sample("202610", "late", "2026-10-06 17:00:00", at)
+    for clock in (at + timedelta(hours=5), at + timedelta(days=1)):
+        report = statistics_response(store, "one", ("202610",), clock, True)
+        day = report["days"][5]
+        assert day["observed_ended_ride"] and day["ride_count"] is day["energy_wh"] is None
+        assert report["riding_days"]["active_days"] == 1
+    at = datetime(2026, 11, 1, 1, tzinfo=UTC)
+    sample("202610", "overnight", "2026-11-01 00:03:00", at)
+    report = statistics_response(store, "one", ("202611",), at + timedelta(hours=1), True)
+    assert report["days"][0]["observed_ended_ride"] and report["days"][0]["ride_count"] is None
+    assert report["riding_days"]["observed_at"] == at.isoformat()
+    earlier = statistics_response(store, "one", ("202611",), at - timedelta(minutes=1), True)
+    assert earlier["riding_days"]["active_days"] == 0

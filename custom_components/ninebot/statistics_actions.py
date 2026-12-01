@@ -108,8 +108,43 @@ def _daily_row(summary: DaySummary, today: date) -> dict[str, Any]:
         "completeness_basis": summary.completeness_basis,
         "availability": {field: summary.reason(field) for field in DAY_METRICS},
         "period_closed": summary.day < today,
-        "observed_ended_ride": summary.observed_ended_ride,
     }
+
+
+def observed_ride_dates(
+    store: StatisticsReader, sn: str, month: str, as_of: datetime
+) -> dict[date, datetime]:
+    """Retain dated positive membership even when whole-day totals are still waiting."""
+    zone = ZoneInfo(BUSINESS_TIMEZONE)
+    newest: dict[str, tuple[datetime, date | None]] = {}
+    for source in (previous_month(month), month):
+        record = store.month(sn, source)
+        if record is None or (sampled := timestamp(record.received_at)) > as_of:
+            continue
+        rides, complete = store.month_rides(sn, source)
+        reported = set(record.returned_ids)
+        for ride in rides:
+            if (
+                ride.source_month != source
+                or (not complete and ride.ride_id not in reported)
+                or not ride.ended_at
+                or "ended_at" not in ride.current_fields
+            ):
+                continue
+            ended = timestamp(ride.ended_at)
+            if ended > sampled or timestamp(ride.received_at) > as_of:
+                continue
+            day = ended.astimezone(zone).date()
+            existing = newest.get(ride.ride_id)
+            if existing is None or sampled > existing[0]:
+                newest[ride.ride_id] = (sampled, day)
+            elif sampled == existing[0] and existing[1] != day:
+                newest[ride.ride_id] = (sampled, None)
+    days: dict[date, datetime] = {}
+    for observed, end_day in newest.values():
+        if end_day is not None and end_day.strftime("%Y%m") == month:
+            days[end_day] = max(observed, days.get(end_day, observed))
+    return days
 
 
 def riding_days(rows: list[dict[str, Any]], as_of: datetime) -> dict[str, Any]:
@@ -132,7 +167,11 @@ def riding_days(rows: list[dict[str, Any]], as_of: datetime) -> dict[str, Any]:
                 unknown += 1
                 if row["distance_km"] is not None and row["distance_km"] > 0:
                     mileage_only += 1
-        possible_run = 0 if row["period_closed"] and count == 0 else possible_run + 1
+        possible_run = (
+            0
+            if not row["observed_ended_ride"] and row["period_closed"] and count == 0
+            else possible_run + 1
+        )
         possible = max(possible, possible_run)
         if confirmed_run > longest:
             longest = confirmed_run
@@ -140,7 +179,7 @@ def riding_days(rows: list[dict[str, Any]], as_of: datetime) -> dict[str, Any]:
     observations = (
         timestamp(stamp)
         for row in rows
-        for stamp in (row["received_at"], row["adjacent_received_at"])
+        for stamp in (row["received_at"], row["adjacent_received_at"], row.get("ride_observed_at"))
         if stamp
     )
     observed = max((at for at in observations if at <= as_of), default=None)
@@ -365,13 +404,19 @@ def statistics_response(
             }
         )
         if include_daily:
+            observations = observed_ride_dates(store, sn, month, now) if len(months) == 1 else {}
             month_windows: dict[tuple[str, str, str], MonthRideDays] = {}
             for day_number in range(1, last_day.day + 1):
                 day = date(year, month_number, day_number)
                 if day > today:
                     break  # Future chart padding is not a known zero.
                 summary = day_summary(store, sn, day, now, month_windows=month_windows)
-                day_rows.append(_daily_row(summary, today))
+                row = _daily_row(summary, today)
+                if len(months) == 1:
+                    observed = observations.get(day)
+                    row["observed_ended_ride"] = observed is not None
+                    row["ride_observed_at"] = observed.isoformat() if observed else None
+                day_rows.append(row)
     totals = {field: finite_sum([row[field] for row in month_rows]) for field in METRICS}
     return {
         "schema_version": 1,
