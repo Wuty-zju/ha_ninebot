@@ -205,6 +205,8 @@ def recorded_page(
         ride = restored_ride(decoded(data))
         if not valid_timed_ride(ride):
             skipped += 1
+            # Advance past discarded rows so the next page cannot count them again.
+            position = started, identity
             continue
         if len(records) == limit:
             assert position is not None
