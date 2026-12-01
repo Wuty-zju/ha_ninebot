@@ -85,7 +85,7 @@ try {
   await waitFor('fixtureCard.activeTrack?.label === "Synthetic B" && !fixtureCard.busy');
   await click(dom + '.querySelector("[data-part=close]")');
   await waitFor('!fixtureCard.view.stage.parts.sheet.open');
-  const readCount = await js('return fixtureRequests.length');
+  const readsBeforePicking = await js('return fixtureRequests.length');
   const metrics = () => js('return Array.from(' + dom + '.querySelectorAll(".ride-statistics .current-value"), n => n.textContent)');
   const initial = await metrics();
   assert.equal(initial[0], '2.4 km');
@@ -111,6 +111,10 @@ try {
   assert.deepEqual(active.slice(2), ['90 Wh', '75.0 Wh/km', '7.2 km/h']);
   const compared = await js('return Array.from(' + dom + '.querySelectorAll("td.selected-value"), n => n.textContent)');
   assert.deepEqual(compared, ['3.6 km', '25 min', '210 Wh', '58.3 Wh/km', '8.6 km/h']);
+  assert.equal(await js('return fixtureRequests.length'), readsBeforePicking);
+  await click(ui + 'source');
+  await waitFor("fixtureCard.observed.state === 'ready'");
+  const readCount = await js('return fixtureRequests.length');
   const slider = await element(ui + 'slider');
   const role = await request('GET', slider + '/computedrole');
   const label = await request('GET', slider + '/computedlabel');
@@ -120,7 +124,7 @@ try {
   assert.match(announcement, /Current ride · 1 · Synthetic A/);
   const range = await js('const s=' + ui + 'slider; window.replayInputs=[];'
     + 'for (const name of ["pointerdown","pointerup","pointercancel","input","change"]) '
-    + 's.addEventListener(name,e=>replayInputs.push([e.type,e.isTrusted,e.pointerType,!!fixtureCard.playback]),true);'
+    + 's.addEventListener(name,e=>replayInputs.push([e.type,e.isTrusted,e.pointerType]),true);'
     + 'return s');
   const move = (x, duration) => ({ type: 'pointerMove', x: Math.round(x), y: 0, duration, origin: range });
   const gesture = async actions => {
@@ -128,31 +132,24 @@ try {
       parameters: { pointerType: platform === 'iOS' ? 'touch' : 'mouse' }, actions }] });
     await request('DELETE', '/actions');
   };
-  await click(ui + 'play');
-  await waitFor('fixtureCard.index > 0 && fixtureCard.playback');
-  await gesture([move(0, 0), { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }]);
-  await waitFor('!fixtureCard.playback && replayInputs.some(([name,trusted,,playing])=>name==="pointerdown"&&trusted&&playing)');
-  // Measure a stationary thumb. While playing it advances every 100 ms between WebDriver calls.
   const [width, start, max] = await js('const s=' + ui + 'slider; replayInputs.length=0;'
     + 'return [s.getBoundingClientRect().width,s.valueAsNumber,Number(s.max)]');
-  const target = start / max > .55 ? .35 : .75;
+  const target = 0.16;
   const offset = fraction => (fraction - .5) * (width - 20);
   await gesture([move(offset(start / max), 0), { type: 'pointerDown', button: 0 },
     { type: 'pause', duration: 220 }, move(offset(target), 300), { type: 'pointerUp', button: 0 }]);
-  await waitFor('replayInputs.some(([name,trusted])=>name==="input"&&trusted) && fixtureCard.index !== ' + start);
-  const state = await js('const c=fixtureCard,u=c.view.ui,i=c.index,p=c.activeTrack.points[i],'
-    + 'xy=c.routeMap.renderer.focus.getLatLng();return {index:i,count:c.activeTrack.points.length,'
-    + 'sequence:p.sequence,cursor:[xy.lat,xy.lng],point:[p.latitude,p.longitude],position:u.position.textContent,'
-    + 'value:u.slider.getAttribute("aria-valuetext"),playing:!!c.playback,requests:fixtureRequests.length,'
+  await waitFor('replayInputs.some(([name,trusted])=>name==="input"&&trusted) && fixtureCard.view.ui.slider.valueAsNumber !== ' + start);
+  const state = await js('const c=fixtureCard,u=c.view.ui, point=c.routeMap.point;'
+    + 'return {offset:u.slider.valueAsNumber,time:c.observed.time-c.observed.window.start,'
+    + 'cursor:point && [point.latitude,point.longitude],position:c.view.stage.parts.position.textContent,'
+    + 'value:u.slider.getAttribute("aria-valuetext"),requests:fixtureRequests.length,'
     + 'stableMap:initialMap===c.routeMap.renderer.map,announcement:u.activeRoute.textContent,inputs:replayInputs}');
   assert.ok(state.inputs.some(([name, trusted]) => name === 'input' && trusted), JSON.stringify(state));
-  assert.ok(state.index > 16 && state.index < state.count - 1, JSON.stringify(state));
-  assert.equal(Math.sign(state.index - start), Math.sign(target * max - start));
-  assert.equal(state.playing, false);
-  assert.deepEqual(state.cursor, state.point);
-  assert.equal(state.position, (state.index + 1) + ' / ' + state.count);
-  assert.equal(state.value, 'Point ' + (state.index + 1) + ' of ' + state.count +
-    ' · Source point sequence ' + state.sequence + ' · Compared ride 2 · Source point sequence ' + state.sequence);
+  assert.ok(state.offset > 40 && state.offset < 300, JSON.stringify(state));
+  assert.equal(state.offset, state.time);
+  assert.deepEqual(state.cursor, [30.02, 120.2]);
+  assert.match(state.value, /Synthetic A.*Synthetic B/);
+  assert.match(state.position, /2\/2/);
   assert.equal(state.stableMap, true);
   assert.equal(state.announcement, announcement);
   assert.equal(state.requests, readCount);

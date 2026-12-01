@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.55
+
+- Scrub the actual Home Assistant Recorder clock on the dashboard or in the ride archive. Select several vehicles to see their last observed positions at the same instant. Gaps hide individual markers.
+- Saved cloud routes open as static geometry with optional relative-speed colors. Switching views shares an in-flight local read while preserving each viewer's access checks.
+
 ## 2.2.54
 
 - Ask for a month's longest ride distance and duration in Assist, or select ride records in the local statistics action. The two records are calculated independently and each reports ties and coverage. Older or incomplete lists show the greatest measured value among the saved rides.

@@ -63,22 +63,24 @@ try {
     return renderer === savedRenderer && renderer.routes.getLayers().every((layer, index) => layer === savedLayers[index]);
   }), true);
 
-  const requests = await page.evaluate(() => fixtureRequests.length);
+  const clock = page.locator('[data-control="recorded-time"]');
+  assert.equal(await page.getByRole('slider').count(), 0);
+  await clock.click();
   const slider = page.getByRole('slider');
-  await slider.focus();
   await slider.press('Home');
-  for (let index = 0; index < 15; index++) await slider.press('ArrowRight');
-  assert.equal(await page.evaluate(() => fixtureCard.index), 15);
-  assert.ok((await slider.getAttribute('aria-valuetext')).endsWith('17'), 'Sequence skips the missing source rows');
-  const actual = await page.evaluate(() => fixtureCard.routeMap.renderer.focus.getLatLng().lat);
-  assert.ok(Math.abs(actual - 30.0017) < 1e-8);
-  await page.getByRole('button', { name: '按点播放', exact: true }).click();
-  await page.waitForFunction(() => fixtureCard.playback !== null && fixtureCard.index > 15);
-  await page.getByRole('button', { name: '暂停播放', exact: true }).click();
-  await page.getByRole('button', { name: '重新播放', exact: true }).click();
-  assert.equal(await page.evaluate(() => fixtureCard.index), 0);
+  const requests = await page.evaluate(() => fixtureRequests.length);
+  await slider.press('ArrowRight');
+  await slider.press('ArrowRight');
+  assert.equal(await slider.inputValue(), '2');
+  assert.match(await slider.getAttribute('aria-valuetext'), /Synthetic A.*Synthetic B/);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.point.latitude), 30.01);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.peers[0].point.latitude), 31.01);
+  await page.evaluate(() => fixtureCard.seek(20));
+  assert.match(await slider.getAttribute('aria-valuetext'), /无定位观测/);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.point), null);
+  await slider.press('Home');
   assert.equal(await page.evaluate(() => fixtureRequests.length), requests);
-
+  assert.equal(await page.getByRole('button', { name: '按点播放', exact: true }).count(), 0);
   const output = process.env.BROWSER_TEST_OUTPUT;
   if (output) {
     await mkdir(output, { recursive: true });
@@ -88,7 +90,7 @@ try {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.ok((await page.locator('[data-part=viewport]').boundingBox()).height >= 240);
-  assert.ok((await page.getByRole('button', { name: '按点播放', exact: true }).boundingBox()).height >= 44);
+  assert.ok((await clock.boundingBox()).height >= 44);
   assert.equal(await statistics.isVisible(), false);
   assert.equal(await page.locator('[data-reading=energy]').textContent(), '90 Wh');
   if (output) await page.screenshot({ path: join(output, 'replay-mobile-light.png'), fullPage: true });
@@ -127,9 +129,9 @@ try {
   assert.equal(await page.evaluate(() => editedConfig.statistics_entities[0]), 'ninebot:synthetic_day_distance_km');
   await page.evaluate(() => fixtureEditor.remove());
 
-  await page.getByRole('button', { name: '按点播放', exact: true }).click();
+  if (await clock.getAttribute('aria-pressed') === 'true') await clock.click();
   const before = await page.evaluate(() => ({
-    requests: fixtureRequests.length, key: fixtureCard.selection.primary, playback: fixtureCard.playback,
+    requests: fixtureRequests.length, key: fixtureCard.selection.primary, clock: fixtureCard.observed.active,
   }));
   await page.evaluate(() => {
     for (const callback of fixtureFeeds) callback({ schema_version: 1, type: 'changed',
@@ -138,12 +140,12 @@ try {
   const latest = page.getByRole('button', { name: '本地记录已更新，读取最新内容' });
   await latest.waitFor();
   assert.equal(await page.evaluate(() => fixtureRequests.length), before.requests);
-  assert.equal(await page.evaluate(() => fixtureCard.playback), before.playback);
+  assert.equal(await page.evaluate(() => fixtureCard.observed.active), before.clock);
   await latest.click();
   await page.waitForFunction(() => !fixtureCard.busy && !fixtureCard.pendingUpdates);
   assert.equal(await page.evaluate(() => fixtureCard.selection.primary), before.key);
   assert.equal(await page.evaluate(() => fixtureCard.routeMap.renderer === savedRenderer), true);
-  assert.equal(await page.evaluate(() => fixtureCard.playback), null);
+  assert.equal(await page.evaluate(() => fixtureCard.observed.active), false);
 
   await page.evaluate(() => fixtureHass.connection.fire('disconnected'));
   await page.waitForFunction(() => !fixtureCard.routeMap.renderer && fixtureCard.tracks.tracks.size === 0);
@@ -222,11 +224,14 @@ try {
   assert.deepEqual(crossMonthValues,
     ['2.4 km', '3.6 km', '15 min', '25 min', '120 Wh', '210 Wh', '50.0 Wh/km', '58.3 Wh/km', '9.6 km/h', '8.6 km/h']);
   await closeRideSheet(page);
+  await clock.click();
   const crossMonthSlider = page.getByRole('slider', { name: /2 · Synthetic B/ });
-  for (let step = 0; step < 15; step++) await crossMonthSlider.press('ArrowRight');
-  assert.match(await crossMonthSlider.getAttribute('aria-valuetext'), /^Point 16 of 58 · Source point sequence 17 · .+17$/);
-  const crossMonthLatitude = await page.evaluate(() => fixtureCard.routeMap.renderer.focus.getLatLng().lat);
-  assert.ok(Math.abs(crossMonthLatitude - 30.0037) < 1e-8);
+  await crossMonthSlider.press('Home');
+  await crossMonthSlider.press('ArrowRight');
+  await crossMonthSlider.press('ArrowRight');
+  assert.match(await crossMonthSlider.getAttribute('aria-valuetext'), /Synthetic B.*Synthetic A/);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.point.latitude), 31.01);
+  assert.match(await page.evaluate(() => fixtureRequests.findLast(call => call.type === 'ninebot/history/positions').start_time), /^2026-08-/);
   assert.deepEqual(await crossMonth.locator('td').allTextContents(), crossMonthValues);
   assert.deepEqual(await page.evaluate(() => fixtureRequests.filter(call => call.service).map(call => call.service)),
     ['get_recorded_trips', 'get_recorded_trips', 'get_trip_detail', 'get_trip_detail']);
@@ -240,8 +245,7 @@ try {
 
   await openRideSheet(page, 'details');
   await page.getByRole('button', { name: 'Keep current ride', exact: true }).click();
-  assert.equal(await page.locator('[data-part=slider]').getAttribute('aria-valuetext'), 'Point 16 of 58 · Source point sequence 17');
-  assert.match(await page.locator('.auxiliary-sample:visible').first().innerText(), /^Auxiliary track sample [-\d.]+$/);
+  assert.equal(await page.getByRole('slider').count(), 0);
   const afterRevocation = await page.evaluate(async () => {
     const { selection, tracks } = fixtureCard;
     const original = fixtureHass.callWS;
@@ -258,21 +262,21 @@ try {
     const readsBefore = fixtureRequests.length;
     try {
       fixtureCard.activeTrack.stale = true;
-      const late = fixtureCard.readRoute(fixtureCard.activeRide, true);
+      const late = fixtureCard.readRoute(fixtureCard.activeRide);
       await started;
-      const sourceSequence = projection().replay.point.sequence;
+      const savedPoints = fixtureCard.activeTrack.points.length;
       for (const callback of fixtureFeeds) callback({ type: 'closed', reason: 'denied' });
       const cleared = projection();
       release();
       await late;
-      return { sourceSequence, cleared, settled: projection(), reads: fixtureRequests.length - readsBefore,
+      return { savedPoints, cleared, settled: projection(), reads: fixtureRequests.length - readsBefore,
         cachedTracks: tracks.tracks.size, page: fixtureCard.browser.page };
     } finally {
       release();
       fixtureHass.callWS = original;
     }
   });
-  assert.equal(afterRevocation.sourceSequence, 17);
+  assert.ok(afterRevocation.savedPoints > 2);
   assert.equal(afterRevocation.reads, 1);
   assert.equal(afterRevocation.cachedTracks, 0);
   assert.equal(afterRevocation.page, null);
@@ -299,6 +303,8 @@ try {
   assert.equal(paths.length, 2);
   assert.equal(paths[0].length, 15);
   assert.equal(paths[1].length, 43);
+  await clock.click();
+  await page.waitForFunction(() => fixtureCard.observed.state === 'ready');
   await page.evaluate(() => {
     const map = fixtureCard.routeMap.renderer.map;
     window.savedNativeMap = map;
@@ -306,17 +312,18 @@ try {
   });
   await page.getByRole('slider').press('ArrowRight');
   assert.equal(await native.evaluate(map => map.paths === savedPaths), true);
-  assert.equal(await native.evaluate(map => map.editableLocations[0].location[0]), 30.0001);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.point.latitude), 30);
   assert.equal(await native.evaluate(map => map.scaleRuler), true);
   const historyReads = await page.evaluate(() => fixtureRequests.length);
   const follow = page.getByRole('button', { name: '跟随回放', exact: true });
   await follow.click();
   assert.equal(await follow.getAttribute('aria-pressed'), 'true');
   await page.getByRole('slider').press('ArrowRight');
-  assert.deepEqual(await native.evaluate(map => [map.center, map.zoom]), [[30.0002, 120 + Math.sin(2 / 8) * .001], 14]);
+  assert.deepEqual(await native.evaluate(map => [map.center, map.zoom]), [[30.01, 120.1], 14]);
   await page.getByRole('button', { name: '显示全部轨迹', exact: true }).click();
   assert.equal(await follow.getAttribute('aria-pressed'), 'false');
   assert.equal(await page.evaluate(() => fixtureRequests.length), historyReads);
+  await clock.click();
   await addCardRide(page, page.locator('.ride .overlay').last());
   await page.waitForFunction(() => !fixtureCard.busy && fixtureCard.activeTrack?.label === 'Synthetic B');
   const beforeFocus = await page.evaluate(() => fixtureRequests.length);
@@ -423,31 +430,19 @@ try {
     assert.deepEqual(await currentValues.allTextContents(), currentSummary);
     assert.deepEqual(await selectedValues.allTextContents(), selectedSummary);
     await closeRideSheet(page);
-    const nativeSlider = page.getByRole('slider', { name: /1 · Synthetic A/ });
-    await nativeSlider.press('Home');
-    for (let step = 0; step < 15; step++) await nativeSlider.press('ArrowRight');
-    assert.match(await nativeSlider.getAttribute('aria-valuetext'), /^Point 16 of 58 · Source point sequence 17 · .+17$/);
-    assert.deepEqual(await currentValues.allTextContents(), currentSummary);
-    assert.deepEqual(await selectedValues.allTextContents(), selectedSummary);
+    assert.equal(await page.getByRole('slider').count(), 0);
     await openRideSheet(page, 'details');
-    const remove = page.getByRole('button', { name: /Remove this route · 2 · Synthetic B/ })
-      .and(page.locator('.remove-track'));
-    await remove.press('Enter');
+    await page.locator('.remove-track').last().press('Enter');
     assert.equal(await page.locator('.focus-track').count(), 1);
     assert.equal(await page.evaluate(() => fixtureCard.shadowRoot.activeElement?.dataset.part), 'close');
-    assert.equal(await page.evaluate(() => fixtureCard.index), 15);
     assert.equal(await comparison.getByRole('columnheader', { name: /All selected rides/ }).count(), 0);
     // Previously read rides can rejoin the comparison from the library.
     await addCardRide(page, page.getByRole('button', { name: /Compare · Synthetic B/ }));
     await openRideSheet(page, 'details');
     await page.locator('.focus-track').first().press('Enter');
     await closeRideSheet(page);
-    await page.getByRole('button', { name: 'Play points', exact: true }).click();
-    await page.waitForFunction(() => fixtureCard.index > 0);
-    const activeTimer = await page.evaluate(() => fixtureCard.playback);
     await openRideSheet(page, 'details');
     await page.getByRole('button', { name: 'Keep current ride', exact: true }).press('Enter');
-    assert.equal(await page.evaluate(() => fixtureCard.playback), activeTimer);
     assert.equal(await page.evaluate(() => fixtureCard.shadowRoot.activeElement?.dataset.part), 'close');
     assert.deepEqual(await currentValues.allTextContents(), currentSummary);
     assert.equal(await page.locator('.focus-track').count(), 1);

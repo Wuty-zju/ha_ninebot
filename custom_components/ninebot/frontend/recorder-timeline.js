@@ -1,4 +1,102 @@
 /** HA Recorder locations share a wall clock. Cloud route samples only have an order. */
+const connectionReads = new WeakMap();
+
+export function readRecordedPositions(hass, data, allowed) {
+  const connection = hass?.connection, user = hass?.user?.id;
+  if (!connection || !user || !allowed()) return Promise.reject(new Error('unauthorized'));
+  let queue = connectionReads.get(connection);
+  if (!queue) {
+    queue = { tail: Promise.resolve(), windows: new Map() };
+    connectionReads.set(connection, queue);
+  }
+  const devices = [...data.device_ids].sort();
+  const key = JSON.stringify([user, devices, data.start_time, data.end_time]);
+  let shared = queue.windows.get(key);
+  if (shared && ![...shared.guards].some(check => check())) {
+    // A restored view must establish fresh permissions after the retired read settles.
+    return shared.read.catch(() => {}).then(() => readRecordedPositions(hass, data, allowed));
+  }
+  if (!shared) {
+    const guards = new Set();
+    const read = queue.tail.then(() => {
+      if (![...guards].some(check => check())) throw new Error('unauthorized');
+      return hass.callWS({ type: 'ninebot/history/positions', ...data, device_ids: devices });
+    }).finally(() => {
+      queue.windows.delete(key);
+      if (!queue.windows.size) connectionReads.delete(connection);
+    });
+    queue.tail = read.then(() => {}, () => {});
+    shared = { guards, read };
+    queue.windows.set(key, shared);
+  }
+  shared.guards.add(allowed);
+  return shared.read.then(result => {
+    if (!allowed()) throw new Error('unauthorized');
+    return result;
+  }).finally(() => shared.guards.delete(allowed));
+}
+
+const CLOCK_TEXT = {
+  en: { historyTime: 'Recorded time', historyEmpty: 'Recorder has no positions in this window',
+    historyLoading: 'Reading position history', historyFailed: 'Position history is unavailable',
+    historyDense: 'This window has too many observations', noFix: 'No position recorded' },
+  zh: { historyTime: '记录时间', historyEmpty: 'Recorder 在这段时间没有位置记录',
+    historyLoading: '正在读取位置历史', historyFailed: '暂时无法读取位置历史',
+    historyDense: '这段时间的记录过多', noFix: '无定位观测' },
+};
+
+export function recordedTimeText(locale) {
+  return CLOCK_TEXT[String(locale).startsWith('zh') ? 'zh' : 'en'];
+}
+
+export function recordedRoutes(routes, timeline) {
+  const observed = timeline.active ? timeline.tracks : [];
+  return routes.flatMap(route => {
+    const recorded = observed.find(track => track.key === route.key && track.points.length);
+    const track = recorded ?? route.track;
+    return track?.points.length ? [{ ...route, track }] : [];
+  });
+}
+
+export function recordedButton(button, timeline, copy) {
+  const message = timeline.active && ({ loading: copy.historyLoading, empty: copy.historyEmpty,
+    unavailable: copy.historyFailed, dense: copy.historyDense }[timeline.state] ?? '');
+  button.hidden = !timeline.window;
+  button.setAttribute('aria-pressed', String(timeline.active));
+  button.textContent = message || copy.historyTime;
+  button.setAttribute('aria-label', message ? copy.historyTime + ' · ' + message : copy.historyTime);
+  return message;
+}
+
+export function renderRecordedRail(stage, timeline, map, locale, zone, colors, follow = false) {
+  const { slider, transport, position, timelineTitle } = stage.parts;
+  stage.playback(false, false, '');
+  const ready = timeline.active && timeline.state === 'ready';
+  transport.hidden = !ready;
+  if (!ready) {
+    slider.value = '0';
+    position.textContent = '';
+    slider.removeAttribute('aria-valuetext');
+    map.highlight(null);
+    return;
+  }
+  const copy = recordedTimeText(locale);
+  const { start, end } = timeline.window;
+  const clock = timeline.clock(locale, zone);
+  slider.max = String(Math.ceil(end - start));
+  slider.value = String(Math.round(timeline.time - start));
+  timelineTitle.textContent = copy.historyTime;
+  const locations = timeline.tracks.map(track => ({ slot: track.slot, name: track.title,
+    point: positionAt(track, timeline.time) }));
+  const reporting = locations.filter(item => item.point).length;
+  position.textContent = !reporting ? clock + ' · ' + copy.noFix :
+    locations.length > 1 ? clock + ' · ' + reporting + '/' + locations.length : clock;
+  slider.setAttribute('aria-valuetext', [clock, ...locations.map(item =>
+    item.point ? item.name : item.name + ' · ' + copy.noFix)].join(' · '));
+  const [first, ...others] = locations;
+  map.highlight(first.point, colors[first.slot], follow, others.filter(item => item.point));
+}
+
 export function observedWindow(active, routes) {
   const start = Date.parse(active?.ride.start_time), end = Date.parse(active?.ride.end_time);
   if (!(end > start && end - start <= 6 * 3600 * 1000)) return null;
@@ -67,6 +165,19 @@ export class RecorderTimeline {
     this.state = 'idle';
     this.time = 0;
   }
+  clock(locale, zone) {
+    if (locale !== this.locale || zone !== this.zone || !this.format) {
+      this.format = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: zone });
+      this.locale = locale;
+      this.zone = zone;
+    }
+    return this.format.format(new Date(this.time * 1000));
+  }
+  seek(offset) {
+    if (this.active && this.state === 'ready' && Number.isFinite(offset)) {
+      this.time = Math.min(this.window.end, Math.max(this.window.start, this.window.start + offset));
+    }
+  }
   select(window) {
     const key = window && JSON.stringify([window.start, window.end,
       [...window.vehicles.keys()].sort()]);
@@ -101,7 +212,7 @@ export class RecorderTimeline {
       if (request === this.request) return this.read({
         device_ids: [...window.vehicles.keys()], start_time: new Date(window.start * 1000).toISOString(),
         end_time: new Date(window.end * 1000).toISOString(),
-      });
+      }, () => request === this.request);
     }).then(reply => {
       if (request !== this.request) return;
       const tracks = observedTracks(window, reply);
