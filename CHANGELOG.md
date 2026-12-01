@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.54
+
+- Ask for a month's longest ride distance and duration in Assist, or select ride records in the local statistics action. The two records are calculated independently and each reports ties and coverage. Older or incomplete lists show the greatest measured value among the saved rides.
+
 ## 2.2.53
 
 - Dashboard maps now follow each selected vehicle's current location permission. Withdrawing one vehicle's permission removes its saved route while leaving the other routes and permitted trip totals visible. Returning from the background checks access again.
