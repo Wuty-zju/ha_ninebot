@@ -180,6 +180,12 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 通知正文可写「当前电量 {{ current_pct | round(1) }}%」。电量越线后，如果充电状态稍后才上报，自动化最多等 30 秒，并在提醒前复核电量。自动化持续运行时，同一轮充电只提醒一次。充电状态连续 30 秒为关闭后可再次提醒。重启或从未知电量恢复时，等待下一次实际越线。提醒使用本地实体更新。
 
+### 充电结束小票
+
+开启账号的车辆事件后，可以在每次观察到一轮充电结束时，把观测时长和主电池起止电量发到手机。导入蓝图，选这辆车的**车辆状态事件**及自己的通知动作。也可以在自动化中直接订阅 `ninebot_charge_receipt`，用事件实体 ID 选车。[导入充电小票](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.51%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_receipt.yaml)
+
+例如，两次充电状态转折相隔 48 分钟，电量从 42% 到 80%，小票记录 48 分钟和 +38 个百分点。通知模板可使用 `receipt.observed_duration_s`、`receipt.start_percent`、`receipt.end_percent`、`receipt.change_percentage_points`。缺少任一端的电量时，变化量留空。轮询只能确定观察到转折的时间，实际插拔时刻可能略早。重启、换车或状态采集中断后，从下一段完整观测重新计数。
+
 ## 常见问题
 
 | 问题 | 先检查 |

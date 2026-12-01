@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+EVENT_CHARGE_RECEIPT = "ninebot_charge_receipt"
+
 TRANSITIONS = (
     ("powered_off", "powered_on"),
     ("charging_stopped", "charging_started"),
@@ -16,6 +18,7 @@ class StatusObservation:
     identity: tuple[int, int, int]  # runtime generation, vehicle ownership, receipt revision
     received_at: datetime
     values: tuple[bool | None, bool | None, bool | None, bool | None]
+    battery_percent: float | None = None
 
 
 @dataclass
@@ -23,11 +26,15 @@ class StatusEventCursor:
     """A runtime-only baseline: reconnection is never a history replay."""
 
     previous: StatusObservation | None = None
+    charge_started: StatusObservation | None = None
+    completed_charge: tuple[StatusObservation, StatusObservation] | None = None
 
     def observe(self, sample: StatusObservation | None, *, max_gap_s: int) -> tuple[str, ...]:
         previous = self.previous
+        self.completed_charge = None
         if sample is None:
             self.previous = None
+            self.charge_started = None
             return ()
         if previous is not None and sample.identity == previous.identity:
             return ()  # Battery/profile updates cannot reuse a status receipt.
@@ -38,9 +45,21 @@ class StatusEventCursor:
             or sample.identity[2] <= previous.identity[2]
             or not 0 <= (sample.received_at - previous.received_at).total_seconds() <= max_gap_s
         ):
+            self.charge_started = None
             return ()
-        return tuple(
+        changes = tuple(
             TRANSITIONS[index][int(current)]
             for index, (old, current) in enumerate(zip(previous.values, sample.values, strict=True))
             if type(old) is bool and type(current) is bool and old != current
         )
+        if "charging_started" in changes:
+            self.charge_started = sample
+        elif sample.values[1] is not True:
+            if (
+                "charging_stopped" in changes
+                and self.charge_started is not None
+                and sample.received_at > self.charge_started.received_at
+            ):
+                self.completed_charge = (self.charge_started, sample)
+            self.charge_started = None
+        return changes

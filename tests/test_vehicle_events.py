@@ -10,7 +10,11 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ninebot.demand import Need, entity_context
 from custom_components.ninebot.exceptions import ErrorKind, NinebotError
-from custom_components.ninebot.vehicle_events import StatusEventCursor, StatusObservation
+from custom_components.ninebot.vehicle_events import (
+    EVENT_CHARGE_RECEIPT,
+    StatusEventCursor,
+    StatusObservation,
+)
 
 NOW = datetime(2026, 10, 8, 10, tzinfo=UTC)
 SN = "SyntheticSN"
@@ -69,6 +73,35 @@ def test_missing_values_are_not_coerced_to_false_or_replayed_when_known_again():
     assert entity_context(SN, "event", "vehicle_event", "status").need is Need.STATUS
 
 
+def test_charge_session_requires_continuous_ownership_freshness_and_known_edges():
+    off, on = (False, False, True, True), (False, True, True, True)
+    for interruption in (
+        None,
+        observation(3, (False, None, True, True), seconds=2),
+        observation(3, on, seconds=2, epoch=(1, 2)),
+        observation(3, on, seconds=900),
+    ):
+        cursor = StatusEventCursor()
+        cursor.observe(observation(1, off), max_gap_s=360)
+        cursor.observe(observation(2, on, seconds=1), max_gap_s=360)
+        cursor.observe(interruption, max_gap_s=360)
+        cursor.observe(observation(4, off, seconds=3), max_gap_s=360)
+        assert cursor.completed_charge is None
+
+    cursor = StatusEventCursor()
+    cursor.observe(observation(1, on), max_gap_s=360)
+    cursor.observe(observation(2, off, seconds=1), max_gap_s=360)
+    assert cursor.completed_charge is None
+    start = observation(3, on, seconds=2)
+    stop = replace(observation(4, off, seconds=5), battery_percent=83)
+    cursor.observe(start, max_gap_s=360)
+    cursor.observe(stop, max_gap_s=360)
+    assert cursor.completed_charge == (start, stop)
+    assert cursor.completed_charge[0].battery_percent is None
+    cursor.observe(stop, max_gap_s=360)
+    assert cursor.completed_charge is None
+
+
 @pytest.fixture
 async def vehicle(hass, entry, app_client, freezer):
     freezer.move_to(NOW)
@@ -96,13 +129,15 @@ async def report(hass, entry, app_client, payload):
 
 @pytest.mark.usefixtures("enable_custom_integrations")
 async def test_real_entity_batches_same_millisecond_transitions_without_extra_queries(
-    hass, entry, app_client, vehicle
+    hass, entry, app_client, vehicle, freezer
 ):
     identity = vehicle
     initial = hass.states.get(identity)
     assert initial.state == "unknown"
     assert initial.attributes["observation_status"] == "waiting_for_transition"
     events = []
+    receipts = []
+    remove_receipts = hass.bus.async_listen(EVENT_CHARGE_RECEIPT, receipts.append)
     remove = hass.bus.async_listen(
         EVENT_STATE_CHANGED,
         lambda event: events.append(event) if event.data["entity_id"] == identity else None,
@@ -113,7 +148,13 @@ async def test_real_entity_batches_same_millisecond_transitions_without_extra_qu
             hass,
             entry,
             app_client,
-            {"pwr": 1, "charging": 1, "loc": {"lock": 0}, "barrel_lock_status": 1},
+            {
+                "pwr": 1,
+                "charging": 1,
+                "dump_energy": 0,
+                "loc": {"lock": 0},
+                "barrel_lock_status": 1,
+            },
         )
         first = hass.states.get(identity)
         assert first.attributes["event_type"] == "seat_unlocked"
@@ -131,11 +172,18 @@ async def test_real_entity_batches_same_millisecond_transitions_without_extra_qu
         co.async_set_updated_data(dict(co.data))
         await hass.async_block_till_done()
         assert len(events) == count
+        freezer.tick(timedelta(seconds=1))
         await report(
             hass,
             entry,
             app_client,
-            {"pwr": 0, "charging": 0, "loc": {"lock": 1}, "barrel_lock_status": 0},
+            {
+                "pwr": 0,
+                "charging": 0,
+                "dump_energy": 1.5,
+                "loc": {"lock": 1},
+                "barrel_lock_status": 0,
+            },
         )
         second = hass.states.get(identity)
         assert second.attributes["observation_revision"] > first.attributes["observation_revision"]
@@ -146,6 +194,17 @@ async def test_real_entity_batches_same_millisecond_transitions_without_extra_qu
             "seat_locked",
         ]
         assert len(events) == count + 4  # Also true on old Core with an unchanged millisecond.
+        assert [receipt.data for receipt in receipts] == [
+            {
+                "entity_id": identity,
+                "started_at": NOW.isoformat(),
+                "ended_at": (NOW + timedelta(seconds=1)).isoformat(),
+                "observed_duration_s": 1,
+                "start_percent": 0,
+                "end_percent": 1.5,
+                "change_percentage_points": 1.5,
+            }
+        ]
         assert app_client.async_get_status.await_count == calls + 2
         for forbidden in ("raw", "latitude", "longitude", "track", "account", "token"):
             assert forbidden not in second.attributes
@@ -153,6 +212,7 @@ async def test_real_entity_batches_same_millisecond_transitions_without_extra_qu
         app_client.async_get_trip_detail.assert_not_awaited()
     finally:
         remove()
+        remove_receipts()
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
