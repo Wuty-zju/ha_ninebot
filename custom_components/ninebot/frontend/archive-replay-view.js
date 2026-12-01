@@ -194,6 +194,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     render(true);
     stage.close();
     el('map-heading').focus();
+    if (selection.position(archive.tracks).count > 1) togglePlayback();
   }
 
   function changeRide(ride, index = null) {
