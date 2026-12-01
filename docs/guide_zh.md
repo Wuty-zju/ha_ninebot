@@ -192,6 +192,14 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 自动化也可直接调用 `ninebot.check_charge_target`，传入车辆设备 ID 和 `target_percent`。它读取 HA 最近收到的状态，分别返回低于目标、已达目标、未上报主电池电量或读数不可用。`received_at` 是 HA 收到状态的时间。读数过期或缺失时，蓝图保持安静。
 
+<a id="charging-history"></a>
+
+### 在家回看一次充电
+
+打开 **历史记录**，选择同一辆车的充电状态、主电池电量和充电功率，再选日期并放大到一次充电时段。几张图共享时间范围，可以对照电量上升和功率变化的时刻。在仪表盘添加 **历史图表** 卡片、选入相同实体，就能保留这个视图。[HA 历史记录](https://www.home-assistant.io/integrations/history/) · [历史图表卡片](https://www.home-assistant.io/dashboards/history-graph/)
+
+充电器配有独立计量插座时，还可以选入插座的累计电能。例如读数从 1.84 增至 2.12 kWh，表示两个观测时刻之间插座供电 0.28 kWh。将差值计入一次充电前，先核对期间有无电表清零或其他电器用电。按月结算可用 Utility Meter 从首个完整周期开始计量。行程中的 Wh 则记录车辆骑行耗电。[Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
+
 ## 常见问题
 
 | 问题 | 先检查 |

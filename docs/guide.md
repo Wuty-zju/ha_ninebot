@@ -192,6 +192,14 @@ Choose a vehicle, a departure time, weekdays and a main battery target. The blue
 
 Automations can also call `ninebot.check_charge_target` with a vehicle device ID and `target_percent`. It reads the existing status in Home Assistant. The response distinguishes a missed target, a reached target, missing main battery data and an unavailable reading. `received_at` is when Home Assistant received the status. A missed or expired reading leaves the reminder silent.
 
+<a id="charging-history"></a>
+
+### View a charge at home
+
+In **History**, select the vehicle’s charging state, main battery level and reported charging power. Set the date and zoom into one session. The graphs share a time window so you can see when the battery reading rose and when the power reading changed. To keep that view, add a **History graph** card and select the same entities. [Home Assistant History](https://www.home-assistant.io/integrations/history/) · [History graph card](https://www.home-assistant.io/dashboards/history-graph/)
+
+If the charger has a dedicated energy-monitoring plug, add its cumulative kWh reading. For example, a rise from 1.84 to 2.12 kWh means the socket supplied 0.28 kWh between those two observations. Check for meter resets and other loads before attributing that difference to a charge. A monthly Utility Meter can track the socket from its first full billing period. The vehicle’s ride energy in Wh measures a separate part of the journey. [Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
+
 ## Troubleshooting
 
 | Symptom | Check first |
