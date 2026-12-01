@@ -681,6 +681,7 @@ def ride_view(row: dict[str, Any]) -> dict[str, Any]:
 def trips_view(response: dict[str, Any], rides: list[dict[str, Any]]) -> AssistantView:
     coverage = mapping(response.get("coverage"))
     cursor = response.get("next_cursor")
+    skipped = coverage.get("skipped_conflicting_times_this_page")
     month_rows = response.get("months")
     months = [
         {
@@ -708,6 +709,10 @@ def trips_view(response: dict[str, Any], rides: list[dict[str, Any]]) -> Assista
             "page_as_of": timestamp(mapping(response.get("range")).get("as_of")),
             "months": months,
             "all_observed_lists_complete": flag(coverage.get("all_observed_lists_complete")),
+            "has_unplaced_departures": flag(coverage.get("has_unplaced_departures")),
+            "skipped_conflicting_times_this_page": (
+                skipped if type(skipped) is int and skipped >= 0 else None
+            ),
             "upstream_history_complete": "unverified",
             "missing_month_count": list_count(coverage.get("missing_months")),
             "partial_month_count": list_count(coverage.get("partial_months")),

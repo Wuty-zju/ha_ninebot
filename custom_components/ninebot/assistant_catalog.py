@@ -281,7 +281,9 @@ QUERY_SPECS = (
         "period, use date_basis=departure, sort=asc and limit=1. For rides that ended on the "
         "day in a weekly activity report use date_basis=end. Default newest departure first, "
         "including rides that overlap the period. Keep the date rule and order for the next page. "
-        "A page is not a period total. Use returned ride_id and query_month for details.",
+        "Use has_unplaced_departures and skipped_conflicting_times_this_page when explaining "
+        "an empty page or the first timed departure. A page is not a period total. "
+        "Use returned ride_id and query_month for details.",
         vol.Schema(
             {
                 **VEHICLE,

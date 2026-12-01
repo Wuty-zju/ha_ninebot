@@ -629,6 +629,21 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
         f"- Months without a recorded list: {'unknown' if missing is None else missing}.",
         *months,
     ]
+    unplaced = quality.get("has_unplaced_departures")
+    skipped = quality.get("skipped_conflicting_times_this_page")
+    if unplaced is not None and (
+        type(unplaced) is not bool or basis != "departure" or "cursor" in query
+    ):
+        return ""
+    if skipped is not None and (type(skipped) is not int or skipped < 0):
+        return ""
+    if unplaced is True:
+        lines.append(
+            "Some saved rides have incomplete times and may belong to these dates. "
+            "Only departures with usable times can be ordered."
+        )
+    if skipped:
+        lines.append(f"Saved rides omitted on this page because their times conflict: {skipped}.")
     for row in rides:
         ride = _object(row)
         fields, saved = _ride_fields(ride), ride.get("detail_saved")

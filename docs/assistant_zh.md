@@ -199,7 +199,7 @@ response_variable: next_answer
 | `get_vehicle_status` | 车辆，可选 `metric`、`pack_index` 或 `target_percent` | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。 |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
-| `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `sort`、`date_basis`、`limit`、`cursor` | 最多 31 天，默认每页 10 趟、上限 20 趟。默认按出发时间从近到远，包含午夜前已经出发的跨日行程。查询时段内最早出发的一趟，使用 `date_basis: departure`、`sort: asc`、`limit: 1`。周回顾中的某一天使用 `date_basis: end`。 |
+| `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `sort`、`date_basis`、`limit`、`cursor` | 最多 31 天，默认每页 10 趟、上限 20 趟。默认按出发时间从近到远，包含午夜前已经出发的跨日行程。查询时段内最早出发的一趟，使用 `date_basis: departure`、`sort: asc`、`limit: 1`。周回顾中的某一天使用 `date_basis: end`。出发列表的第一页会说明是否有时刻不全、可能落在所选日期的已存行程。每页另报因时刻冲突而跳过的车次。 |
 | `compare_recorded_trips` | 初次传入 2–5 个有序 `rides`，各含 `vehicle_ref`、`query_month`、`ride_id`。追问传 `selection_ref`，可用从 1 起算的 `exclude_position` 排除一趟 | 逐趟 Wh 和 Wh/km、加权结果，以及参与计算的行程序号和里程。回放链接另行核对定位权限。 |
 | `get_trip_detail` | 车辆、`ride_id`、`query_month`，可选 `open_map` | 按行程列表给出的标识和月份读取已存读数。需要回放时可请求[地图链接](#open-one-ride)，打开已保存在本机的轨迹。 |
 | `get_sync_health` | 车辆 | 已保存的不同车次、详情及简化轨迹数量、计划进度和请求节奏。 |
