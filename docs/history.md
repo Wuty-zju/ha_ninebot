@@ -124,7 +124,7 @@ limit: 20
 
 The resource and visual editor are bundled; no additional card repository is required. The integration registers a fixed static path, **not** dashboard resources/cards automatically. For `Custom element not found: ninebot-trip-card`, check that the resource loaded as a module, that the integration is loaded, then hard-reload the browser/app frontend. Find the installed integration version on its integration page.
 
-Open the date above the map to choose a ride. Distance, duration and energy belong to the current ride. Play starts at a saved sample. For rides with just a summary or endpoints, the primary button opens details.
+Open the date above the map to choose a ride. The map opens with its saved route and the ride’s distance, duration and energy. Choose **Recorded time** to explore where the selected vehicles were at a particular time.
 
 ![Two synthetic rides on one map, with the selected ride’s distance, duration and energy below.](assets/replay/ride-map-en.png)
 
@@ -150,7 +150,7 @@ limit: 40
 1. Open the date above the map and choose **Yesterday** for rides that overlap the previous Shanghai calendar day. This shortcut is available on the dashboard and in the HA archive. Select a ride to return to the map. **Filters** lets you choose another range or vehicle. The dashboard shows departure dates and times in your Home Assistant time zone.
 2. To overlay rides, turn on **Compare rides** in the picker and use **+** or **−** beside a ride. Up to five rides can share the map. Tap overlapping route markers to pick by vehicle and departure time. Switching routes preserves the viewport.
 3. Open **⋯** to compare the current ride with the selected total, focus a route, keep only the current ride or ask about the selection.
-4. Press **Play** or drag the slider to a saved sample. Dragging pauses playback. The slider gives the current ride's sample position and source sequence. When another route has a point at that position, its sequence is labelled with that route's map number. Gaps break the line and the whole-ride readings stay visible.
+4. Choose **Recorded time** and drag the clock to see each vehicle’s most recent observed position in the active ride’s time window. A gap removes that vehicle’s marker. Dragging stays local and keeps whole-ride totals in view.
 5. **Follow replay** keeps the cursor in view. **Show all routes** fits the selection. When the local archive changes, choose **Read latest** to update it.
 
 The comparison uses the summaries for the selected rides, including those with only a point, endpoints or no coordinates. The selected column includes the current ride. With a single ride, the card shows one value column.
@@ -161,9 +161,9 @@ The comparison uses the summaries for the selected rides, including those with o
 | Energy per km | Total Wh ÷ total km. |
 | Average speed | Total km ÷ total recorded hours. The two durations are both counted when rides overlap. |
 
-Each metric needs all applicable source readings. A dash and **2/3 rides usable** mean two of three selected rides have usable inputs for the metric. Confirmed zero contributes to totals and can be a numerator. Energy per km needs positive distance for each ride. Average speed needs positive, non-conflicting recorded duration for each ride. For example, two selected rides totaling 12 km, 45 minutes and 240 Wh show **16 km/h** and **20 Wh/km**. These are averages over whole rides. Playback follows saved point order, with exact point timing and speed units still unverified.
+Each metric needs all applicable source readings. A dash and **2/3 rides usable** mean two of three selected rides have usable inputs for the metric. Confirmed zero contributes to totals and can be a numerator. Energy per km needs positive distance for each ride. Average speed needs positive, non-conflicting recorded duration for each ride. For example, two selected rides totaling 12 km, 45 minutes and 240 Wh show **16 km/h** and **20 Wh/km**. These are averages over whole rides.
 
-In 2.2.13, the route chooser, map, replay slider and statistics use one selection. Scrubbing moves through the current ride’s saved samples. Its distance and energy totals stay fixed while the cursor moves. Trips with the same ride ID on two vehicles remain separate when you switch pages or months.
+The chooser, map and statistics share one ride selection. Each ride belongs to a vehicle and source month, so matching ride IDs on two vehicles stay separate.
 
 With VoiceOver, activate the numbered route button labeled with vehicle and departure time. The current route button has a pressed state. On iPhone, swipe up or down on the replay slider to change position. On Mac, use the slider adjustment commands. [Apple's VoiceOver guide](https://support.apple.com/guide/iphone/iph3e2e2281/ios)
 
@@ -173,7 +173,7 @@ If a saved ride has no detail yet, enable [detail preservation](#enable-preserva
 
 On a detailed saved route, **Relative speed · slow → fast** colors the active ride according to its own reported speed samples. Tap the legend to show the vehicle color alone. The map leaves gaps in the source open. A single speed value or an endpoint pair has no speed gradient.
 
-In the Home Assistant sidebar, open **Ninebot Ride Archive** and choose a ride to see its saved route. Choose **Recorded time** and drag to a clock time to locate one or more vehicles from HA Recorder. The active ride sets the window, up to six hours. If a vehicle has no positions during that window, its saved route stays visible. Only vehicles with a recorded position get a time cursor. Switching recorded time off and on reuses the observations for the current selection. Choosing a different time window reads that window from Recorder.
+Open the dashboard card or **Ninebot Ride Archive** in the Home Assistant sidebar. Choose a ride to see its saved route. Choose **Recorded time** and drag to a clock time to locate one or more vehicles from HA Recorder. The active ride sets the window, up to six hours. If a vehicle has no positions during that window, its saved route stays visible. Only vehicles with a recorded position get a time cursor. Switching recorded time off and on reuses the observations for the current selection. Choosing a different time window reads that window from Recorder.
 
 Home Assistant Recorder supplies these positions with their actual HA update times. Each selection reads local history once. An unavailable tracker or five minutes without an observation breaks the line. A vehicle has no cursor during a gap. Recorder retention, tracker permissions and the account’s location setting determine what appears. The trip archive retains its own route when Recorder has aged out. [Home Assistant History](https://www.home-assistant.io/integrations/history/)
 
@@ -181,7 +181,7 @@ Home Assistant Recorder supplies these positions with their actual HA update tim
 
 When Home Assistant supplies its Map Tiles integration and compatible map frontend, the card uses the default HA basemap and its light/dark styling. Tile requests follow Home Assistant's normal map service. On older frontends, a bundled [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) view shows and replays the routes without a basemap. [Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
 
-Enable **Show vehicle location** to display saved coordinates. The card plots them in their original coordinate system, which has yet to be verified. The playback cursor shows the fourth trail column as **Auxiliary track sample** when a value is present, including zero. Its physical meaning and unit remain unverified. The detail Action retains the original `distance_delta_raw` key.
+Enable **Show vehicle location** for saved coordinates. The map plots the original coordinates. The coordinate system and the physical meaning of the fourth trail column are unverified. Explicit ride-detail responses preserve that column as `distance_delta_raw`, including zero.
 
 The card clears private tracks on a user, connection or vehicle-filter change, loss of archive access, or removal from the dashboard. A date edit keeps selected routes only while the local archive subscription is active. List pages expire when the archive changes. Track geometry stays in browser memory for the open card. GPS returned by an explicit Action can also appear in automation traces.
 
