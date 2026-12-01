@@ -1,10 +1,10 @@
 /** Map-first ride library. The card controller owns all reads and playback. */
-import { formatEntityLabel, formatRideDuration, formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
+import { formatEntityLabel, formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
 import { digits } from './trip-browser.js';
 import { hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, onRouteTap } from './route-map.js';
 import { MAX_SELECTED_ROUTES, rideInsights } from './history-selection.js';
-import { HISTORY_STYLE } from './trip-card-style.js';
+import { RideStage, rideDate, rideReading, stageCopy, stageStyles } from './ride-stage.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
 
 function element(tag, className = '', text = '') {
@@ -37,11 +37,10 @@ function iconButton(icon, glyph, action, control, className) {
 }
 
 const BASE_METRICS = ['distance', 'duration', 'energy'];
-const METRIC_UNITS = { distance: 'km', energy: 'Wh', energy_intensity: 'Wh/km', average_speed: 'km/h' };
 
 function metricsTable() {
   const node = element('table', 'ride-statistics');
-  const caption = element('caption', 'sr-only');
+  const caption = element('caption', 'ride-visually-hidden');
   const head = node.createTHead().insertRow();
   const metricColumn = element('th'), current = element('th'), selection = element('th', 'selection-column');
   metricColumn.scope = current.scope = selection.scope = 'col';
@@ -63,98 +62,76 @@ function metricsTable() {
 export class TripCardView {
   constructor(card) {
     this.card = card;
+    this.chips = new Map();
     const shell = element('ha-card');
-    const header = element('header', 'card-heading');
-    const title = element('h2');
-    const messages = element('div', 'messages');
-    messages.setAttribute('role', 'status');
-    const activeRoute = element('span', 'sr-only');
+    card.shadowRoot.append(shell);
+    this.stage = new RideStage(shell, this.language);
+    stageStyles(card.shadowRoot);
+    const p = this.stage.parts;
+    const title = element('h2', 'stage-custom-title');
+    shell.prepend(title);
+    const activeRoute = element('span', 'ride-visually-hidden');
     activeRoute.setAttribute('role', 'status');
-    activeRoute.setAttribute('aria-live', 'polite');
     activeRoute.setAttribute('aria-atomic', 'true');
-    header.append(title, messages, activeRoute);
+    p.status.after(activeRoute);
 
-    const workspace = element('div', 'workspace');
-    const player = element('section', 'player');
-    const mapFrame = element('div', 'map-frame');
-    const placeholder = element('p', 'map-placeholder');
-    const mapTools = element('div', 'map-tools glass');
     const fit = iconButton('mdi:fit-to-screen-outline', '⌖', () => card.fitRoutes(), 'fit', 'map-tool');
     const follow = iconButton('mdi:crosshairs-gps', '◎', () => card.toggleFollow(), 'follow', 'map-tool');
-    mapTools.append(fit, follow);
+    p.tools.append(fit, follow);
     card.routeMap.element.className = 'map-surface';
-    mapFrame.append(card.routeMap.element, placeholder, mapTools);
+    p.viewport.prepend(card.routeMap.element);
+    const restart = iconButton('mdi:replay', '↶', () => card.seek(0), 'restart', 'stage-circle');
+    p.railEnd.append(restart);
+    p.slider.dataset.control = 'scrub';
+    p.play.dataset.control = 'play';
+    p.play.addEventListener('click', () => card.playOrPause());
+    p.slider.addEventListener('pointerdown', () => card.stopPlayback());
+    p.slider.addEventListener('input', () => card.seek(p.slider.valueAsNumber));
+    p.slider.addEventListener('change', () => card.seek(p.slider.valueAsNumber));
 
-    const playback = element('section', 'playback');
-    const auxiliary = element('p', 'note auxiliary-sample');
-    const chosen = element('h3', 'route-title');
-    const interval = element('p', 'interval');
-    const compare = element('div', 'compare-list');
-    const picker = element('dialog', 'route-picker');
-    const pickerTitle = element('h3');
+    const picker = element('dialog', 'stage-feature route-picker'), pickerTitle = element('h3');
     pickerTitle.id = 'route-picker-title';
     picker.setAttribute('aria-labelledby', pickerTitle.id);
-    const choices = element('div', 'pin-choices');
-    const cancel = button('', () => picker.close(), 'dismiss-picker');
+    const choices = element('div', 'pin-choices'), cancel = button('', () => picker.close(), 'dismiss-picker');
     picker.append(pickerTitle, choices, cancel);
+    shell.append(picker);
     picker.addEventListener('close', () => {
       if (picker.open) return;
       choices.replaceChildren();
-      if (this.returnToChoice) this.chips.get(card.selection.primary)?.focus.focus({ preventScroll: true });
+      if (this.returnToChoice) p.pick.focus({ preventScroll: true });
       this.returnToChoice = false;
     });
-    this.chips = new Map();
-    const selection = element('div', 'selection-tools');
-    const selectionLabel = element('span', 'note');
-    const keep = button('', () => {
-      card.keepCurrentRide();
-      this.chips.get(card.selection.primary)?.focus.focus({ preventScroll: true });
-    }, 'keep-current', 'keep-current');
-    selection.append(selectionLabel, keep);
-    const metrics = metricsTable();
-    const transport = element('div', 'transport glass');
-    const play = iconButton('mdi:play', '▶', () => card.playOrPause(), 'play', 'play');
-    const slider = element('input'), position = element('span', 'position');
-    slider.type = 'range';
-    slider.min = '0';
-    slider.step = '1';
-    slider.dataset.control = 'scrub';
-    slider.addEventListener('pointerdown', () => {
-      if (card.playback) card.stopPlayback();
-    });
-    const seekPoint = () => card.seek(Number(slider.value));
-    slider.addEventListener('input', seekPoint);
-    slider.addEventListener('change', seekPoint);
-    const seek = element('div', 'seek');
-    seek.append(slider, position);
-    const restart = iconButton('mdi:rewind', '↶', () => card.seek(0), 'restart', 'restart');
-    transport.append(play, seek, restart);
-    const quality = element('p', 'route-note');
-    const more = element('div', 'route-more');
-    mapFrame.append(transport);
-    this.questions = new RideSelectionQuestions();
-    playback.append(chosen, interval, selection, compare, metrics.node, auxiliary, quality, more, this.questions.element);
-    player.append(mapFrame, playback);
 
-    const library = element('section', 'library');
-    const heading = element('h3');
-    const coverage = element('p', 'note');
-    const filters = element('details', 'filters');
-    const range = element('summary');
-    const filterText = element('strong'), dates = element('span');
+    const filters = element('details', 'filters'), range = element('summary');
+    const filterText = element('strong'), dates = element('small'), toolbar = element('div', 'stage-filter-fields');
     range.append(filterText, dates);
-    const toolbar = element('div', 'toolbar');
     filters.append(range, toolbar);
-    const items = element('div', 'items');
-    const pager = element('footer', 'pager');
-    library.append(heading, filters, coverage, items, pager);
-    workspace.append(player, library);
-    shell.append(header, workspace, picker);
-    card.shadowRoot.append(element('style', '', HISTORY_STYLE), shell);
-    this.ui = { title, messages, activeRoute, picker, pickerTitle, choices, cancel, placeholder,
-      mapTools, fit, follow, playback, chosen, interval, compare, metrics, selection, selectionLabel, keep,
-      transport, play, slider, position, auxiliary, restart, quality, more, heading, coverage, range, filterText, dates,
-      toolbar, items, pager };
+    const coverage = element('p', 'note'), items = element('div', 'items'), pager = element('nav', 'pager');
+    const compareToggle = button('', () => {
+      this.comparing = !this.comparing;
+      this.renderLibrary(card.labels());
+    }, 'compare-mode');
+    p.library.append(filters, compareToggle, coverage, items, pager);
+    this.stage.onDismiss = () => {
+      if (this.comparing) {
+        this.comparing = false;
+        this.renderLibrary(card.labels());
+      }
+    };
+
+    const selection = element('div', 'selection-tools'), selectionLabel = element('span', 'note');
+    const keep = button('', () => { card.keepCurrentRide(); p.close.focus({ preventScroll: true }); }, 'keep-current');
+    selection.append(selectionLabel, keep);
+    const compare = element('div', 'compare-list');
+    const interval = element('p', 'note interval'), metrics = metricsTable();
+    const auxiliary = element('p', 'note auxiliary-sample'), quality = element('p', 'note route-note'), more = element('div');
+    this.questions = new RideSelectionQuestions();
+    p.details.append(interval, selection, compare, metrics.node, auxiliary, quality, more, this.questions.element);
+
+    this.ui = { title, messages: p.status, activeRoute, picker, pickerTitle, choices, cancel, placeholder: p.placeholder,
+      mapTools: p.tools, fit, follow, interval, compare, compareToggle, metrics, selection, selectionLabel, keep,
+      transport: p.transport, play: p.play, slider: p.slider, position: p.position, auxiliary, restart, quality,
+      more, coverage, range, filterText, dates, toolbar, items, pager };
   }
 
   get language() {
@@ -182,10 +159,7 @@ export class TripCardView {
   }
 
   reading(key, metric) {
-    const { value, precision } = metric;
-    if (value === null) return '—';
-    if (key === 'duration') return formatRideDuration(value, null, this.language);
-    return this.number(key === 'distance' ? value / 1000 : value, precision, METRIC_UNITS[key]);
+    return rideReading(key, metric, this.language);
   }
 
   renderMetrics(labels, { current, selected }, rideCount) {
@@ -216,27 +190,19 @@ export class TripCardView {
     }
   }
 
-  playbackInset() {
-    const dock = this.ui.transport;
-    return dock.offsetHeight ? dock.parentElement.clientHeight - dock.offsetTop + 8 : 0;
-  }
-
   updatePlayback(labels = this.card.labels(), replay = this.card.replayPosition) {
     if (this.card.resetting) return;
-    const { transport, play, restart, slider, position } = this.ui;
+    const { play, restart, slider, position } = this.ui;
     const { busy, playback } = this.card;
     const { index, count, point } = replay;
     const enabled = count > 0;
-    transport.hidden = !enabled;
+
     this.ui.follow.hidden = !enabled || this.card.routeMap.renderer?.canFollow === false;
     this.ui.follow.disabled = busy;
     nameControl(this.ui.follow, labels.follow_playback);
     this.ui.follow.setAttribute('aria-pressed', String(Boolean(this.card.follow && enabled)));
     const playing = Boolean(playback);
-    const symbol = play.firstElementChild;
-    symbol.setAttribute('icon', playing ? 'mdi:pause' : 'mdi:play');
-    symbol.textContent = playing ? '⏸' : '▶';
-    nameControl(play, playing ? labels.pause_points : labels.play_points);
+    this.stage.playback(enabled, playing, playing ? labels.pause_points : labels.play_points);
     nameControl(restart, labels.replay_restart);
     play.disabled = restart.disabled = slider.disabled = busy;
     slider.max = String(Math.max(0, count - 1));
@@ -316,7 +282,10 @@ export class TripCardView {
   renderLibrary(labels) {
     const { card, ui } = this;
     const { page, pageNumber } = card.browser;
-    ui.heading.textContent = labels.title;
+    const copy = stageCopy(this.language);
+    ui.compareToggle.textContent = copy.compare;
+    ui.compareToggle.hidden = !card.selection.primary;
+    ui.compareToggle.setAttribute('aria-pressed', String(Boolean(this.comparing)));
     ui.coverage.textContent = page ? [
       [labels.enumerated, page.coverage.enumerated_months],
       [labels.partial, page.coverage.partial_months],
@@ -325,15 +294,26 @@ export class TripCardView {
     ].filter(([, rows]) => rows?.length).map(([label, rows]) => `${label} ${rows.length}`).join(' · ') : '';
     const rows = page?.rides ?? [];
     const scroll = ui.items.scrollTop;
-    ui.items.replaceChildren(...rows.map((ride, index) => {
-      const key = trackKey(ride.device_id, ride), row = element('article', 'ride');
+    const visibleRows = [];
+    let lastDay;
+    rows.forEach((ride, index) => {
+      const key = trackKey(ride.device_id, ride), row = element('article', 'ride stage-row');
       const selected = card.selection.selected.has(key);
-      const choose = button('', () => card.choose(ride), `ride:${key}`, 'choose');
+      const choose = button('', () => {
+        if (card.busy) return;
+        if (this.comparing && selected) { card.activate(key); }
+        else card.choose(ride, Boolean(this.comparing));
+        this.stage.close();
+      }, `ride:${key}`, 'choose stage-ride');
       const time = this.timestamp(ride.start_time);
       const metrics = rideInsights([ride]);
-      const values = BASE_METRICS.map(key => this.reading(key, metrics[key])).filter(value => value !== '—');
-      choose.append(element('strong', '', time || ride.vehicle_label), element('small', '',
-        [time && ride.vehicle_label, ...values].filter(Boolean).join(' · ')));
+      const day = rideDate(ride.start_time, this.language, 'Asia/Shanghai', 'day');
+      if (day && day !== lastDay) visibleRows.push(element('h4', 'stage-day', day));
+      lastDay = day;
+      const identity = element('span');
+      identity.append(element('strong', '', ride.vehicle_label), element('small', '',
+        rideDate(ride.start_time, this.language, this.timeZone, 'time')));
+      choose.append(identity, element('span', '', this.reading('distance', metrics.distance)));
       // Disabled actions stay focusable when the current archive read rerenders the library.
       choose.setAttribute('aria-disabled', String(card.busy));
       choose.setAttribute('aria-pressed', String(key === card.selection.primary));
@@ -351,9 +331,11 @@ export class TripCardView {
       if (selected) overlay.style.setProperty('--route-color', this.routeColor(key));
       const selectionFull = card.selection.selected.size >= MAX_SELECTED_ROUTES;
       overlay.setAttribute('aria-disabled', String(card.busy || (!selected && selectionFull)));
+      overlay.hidden = !this.comparing;
       row.append(choose, overlay);
-      return row;
-    }));
+      visibleRows.push(row);
+    });
+    ui.items.replaceChildren(...visibleRows);
     if (page && !rows.length) ui.items.append(element('p', 'note empty', labels.empty));
     ui.items.scrollTop = scroll;
     const previous = button(labels.previous_page, () => card.browser.showPage(pageNumber - 1), 'previous');
@@ -396,6 +378,8 @@ export class TripCardView {
 
   dismissRouteChoices() {
     this.returnToChoice = false;
+    this.comparing = false;
+    this.stage.close();
     if (this.ui.picker.open) this.ui.picker.close();
     this.ui.choices.replaceChildren();
   }
@@ -404,6 +388,7 @@ export class TripCardView {
     const { card, ui } = this;
     card.removeRide(key);
     if (card.selection.selected.has(key)) return;
+    if (card.selection.selected.size < 2) { this.stage.parts.close.focus({ preventScroll: true }); return; }
     const next = this.chips.get(card.selection.primary)?.focus ??
       [...ui.items.querySelectorAll('.choose')].find(row => row.dataset.control === `ride:${key}`) ??
       ui.range;
@@ -472,11 +457,12 @@ export class TripCardView {
       labels.saved_without_points : ride?.detail_saved === false ? labels.detail_missing :
         card.busy ? labels.loading : labels.map_placeholder;
     nameControl(ui.fit, labels.fit_routes);
-    ui.playback.hidden = !ride;
-    ui.chosen.textContent = ride?.vehicle_label ?? '';
+    this.stage.present(ride, statistics.current, routes.length, this.timeZone);
+    ui.metrics.node.hidden = !ride;
     ui.interval.textContent = ride ?
       formatRideInterval(ride.start_time, ride.end_time, this.language, this.timeZone) : '';
     this.renderMetrics(labels, statistics, routes.length);
+    ui.compare.hidden = routes.length < 2;
     const title = ride ? this.routeTitle(primaryKey) : '';
     const announcement = title ? `${labels.active_route} · ${title}` : '';
     if (ui.activeRoute.textContent !== announcement) ui.activeRoute.textContent = announcement;
@@ -514,6 +500,7 @@ export class TripCardView {
     const notesText = ui.quality.textContent;
     void card.routeMap.update(rendered.map(route => route.track), card.browser.hass, labels, slots,
       rendered.map(route => this.routeTitle(route.key))).then(() => {
+      this.stage.parts.basemap.hidden = !card.routeMap.renderer?.container || !card.selection.primary;
       this.updatePlayback();
       if (visible && card.routeMap.renderer?.simplified && ui.quality.textContent === notesText && !track?.capped) {
         ui.quality.textContent = `${notesText} · ${labels.display_limit}`;
@@ -525,7 +512,9 @@ export class TripCardView {
   render(labels) {
     const { card, ui } = this;
     const active = card.shadowRoot.activeElement?.dataset.control;
-    ui.title.textContent = card.browser.config.title ?? labels.map_title;
+    this.stage.setLocale(this.language);
+    ui.title.textContent = card.browser.config.title ?? '';
+    ui.title.hidden = !ui.title.textContent;
     this.renderFilters(labels);
     this.renderMessages(labels);
     this.renderLibrary(labels);

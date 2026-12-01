@@ -75,7 +75,10 @@ try {
   await js('window.userEvents=[]; for(const type of ["pointerdown","pointerup","pointercancel","touchstart","touchend","click","change"])' +
     'document.addEventListener(type,e=>{const n=e.composedPath()[0];userEvents.push([type,n.dataset?.control||n.tagName,n.className,e.clientX,e.clientY]);' +
     'if(userEvents.length>12)userEvents.shift()},true)');
-  await click(dom + '.querySelectorAll(".overlay")[1]');
+  await click(dom + '.querySelector("[data-part=pick]")');
+  await click(dom + '.querySelector("[data-control=compare-mode]")', true);
+  await click(dom + '.querySelectorAll(".overlay")[1]', true);
+  await click(dom + '.querySelector("[data-part=close]")', true);
   await waitFor('fixtureCard.activeTrack?.label === "Synthetic B" && !fixtureCard.busy');
   const readCount = await js('return fixtureRequests.length');
   const metrics = () => js('return Array.from(' + dom + '.querySelectorAll(".ride-statistics .current-value"), n => n.textContent)');
@@ -83,7 +86,7 @@ try {
   assert.equal(initial[0], '2.4 km');
   assert.deepEqual(initial.slice(2), ['120 Wh', '50.0 Wh/km', '9.6 km/h']);
   await js('window.initialMap = fixtureCard.routeMap.renderer.map; window.initialChip = ' +
-    dom + '.querySelector(".focus-track")');
+    dom + '.querySelector("[data-part=pick]")');
   await click('fixtureCard.routeMap.root.querySelectorAll(".ninebot-route-pin")[1]');
   await waitFor(ui + 'picker.open');
   const dialog = await element(ui + 'picker');

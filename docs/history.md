@@ -124,7 +124,7 @@ limit: 20
 
 The resource and visual editor are bundled; no additional card repository is required. The integration registers a fixed static path, **not** dashboard resources/cards automatically. For `Custom element not found: ninebot-trip-card`, check that the resource loaded as a module, that the integration is loaded, then hard-reload the browser/app frontend. Find the installed integration version on its integration page.
 
-The card places the ride library next to the shared map on wide cards and below it in narrower columns. Distance, duration and energy follow the focused ride. The player sits over the map; the scale ruler helps put a route in context.
+Open the date above the map to choose a ride. Distance, duration and energy belong to the current ride. Play starts at a saved sample. For rides with just a summary or endpoints, the primary button opens details.
 
 Use `device_id: REPLACE_WITH_VEHICLE_DEVICE_ID` instead of `entity` if the calendar feature is off. For multiple vehicles (up to five, including different loaded accounts):
 
@@ -145,11 +145,11 @@ limit: 40
 
 ### Replay saved routes
 
-1. In **Filters**, pick the vehicles and the Shanghai business-date range. Open a row to focus a ride, use **+** to add it to the comparison and **×** to remove it. Select up to five authorized rides across vehicles, accounts or months. Changing dates preserves the selection while the archive connection is healthy. You can revisit the last five list pages locally.
-2. Choose a numbered route marker or its matching button below the map. Since **v2.2.11**, tapping overlapping markers opens a chooser with vehicle and departure time. Changing the current ride moves the cursor to its first saved point and keeps the map view.
-3. In **v2.2.12 preview**, read **Current ride** beside **All selected rides** in the **Saved ride statistics** table. Use **Keep current ride** to clear the other routes and continue from the same replay position, with no repeat archive read.
-4. Press **Play** or drag the slider to a saved point. Touching the slider pauses playback. The slider names the current ride and shows the saved point index and, where available, the source sequence. A jump in source sequence breaks the drawn line. Each summary describes the whole ride throughout playback.
-5. **Follow replay** tracks the point at your current zoom. **Show all routes** fits the selected routes above the controls. When **Local records updated** appears, select **Read latest** to reload the selection.
+1. Open the date above the map. Browse rides by day or use **Filters** to choose vehicles and Shanghai business dates. Select a ride to return to the map.
+2. To overlay rides, turn on **Compare rides** in the picker and use **+** or **−** beside a ride. Up to five rides can share the map. Tap overlapping route markers to pick by vehicle and departure time. Switching routes preserves the viewport.
+3. Open **⋯** to compare the current ride with the selected total, focus a route, keep only the current ride or ask about the selection.
+4. Press **Play** or drag the slider to a saved sample. Dragging pauses playback. The slider gives the sample index and its source sequence when available. Gaps break the line and the whole-ride readings stay visible.
+5. **Follow replay** keeps the cursor in view. **Show all routes** fits the selection. When the local archive changes, choose **Read latest** to update it.
 
 The comparison uses the summaries for the selected rides, including those with only a point, endpoints or no coordinates. The selected column includes the current ride. With a single ride, the card shows one value column.
 

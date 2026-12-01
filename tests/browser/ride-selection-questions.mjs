@@ -1,3 +1,4 @@
+import { addCardRide, openRideSheet } from './ride-stage.mjs';
 /** Exercise both authenticated map entry points using endpoint-only synthetic ride data. */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -93,16 +94,18 @@ async function check(browser, origin, isArchive) {
       if (isArchive) {
         await page.locator('#compare').click();
         await page.locator('#rides .ride').nth(index).click();
-      } else await page.locator('.ride .overlay').nth(index).click();
+      } else await addCardRide(page, page.locator('.ride .overlay').nth(index));
     }
 
     await compare(1);
     await compare(2);
     if (!isArchive) {
       // Reuse the second map slot after the third one was already assigned.
+      await openRideSheet(page, 'details');
       await page.locator('.route-chip .remove-track').nth(1).click();
       await compare(3);
     }
+    if (!isArchive) await openRideSheet(page, 'details');
     assert.equal(await rows.count(), 3);
     await ask.press('Enter');
     await input.waitFor();

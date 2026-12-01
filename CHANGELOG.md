@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.42
+
+- The trip card opens on the current route with its distance, duration and energy. Select the date to browse rides by day or compare up to five on the same map. The details sheet holds whole-ride comparisons and questions about the selection. Existing card configurations continue to work.
+
 ## 2.2.41
 
 - Use the existing Get period statistics action with `period: yesterday` or `last_week` to return a compact ride receipt. It gives distance, ride count, duration and energy, with measured days for each total. An iOS Companion shortcut can show the result directly. Ask Ninebot help for the setup steps in English or Chinese.

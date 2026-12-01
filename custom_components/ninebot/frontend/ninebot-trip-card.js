@@ -18,7 +18,7 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     this.routeMap = new RouteMap(() => {
       this.mapError = true;
       this.render();
-    }, () => this.view?.playbackInset() ?? 0, keys => {
+    }, () => 0, keys => {
       if (this.busy) return;
       if (keys.length === 1) this.activate(keys[0]);
       else if (keys.length) this.view.chooseRoute(keys);
@@ -199,6 +199,8 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     this.pageHidden = false;
     this.unbindConnection();
     this.browser.disconnect();
+    this.shadowRoot.replaceChildren();
+    this.view = null;
   }
   getCardSize() { return 10; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }

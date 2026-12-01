@@ -4,6 +4,8 @@ import { LocalTracks, hasEndpoints, trackKey } from './local-tracks.js';
 import { ROUTE_COLORS, RouteMap, onRouteTap } from './route-map.js';
 import { digits } from './trip-browser.js';
 import { formatRideDuration, formatRideInterval, formatTrackAuxiliary } from './trip-format.js';
+import { mountArchiveScene } from './archive-replay-scene.js';
+import { rideDate, rideReading } from './ride-stage.js';
 import { replayMarkup } from './archive-replay-template.js';
 import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
@@ -36,19 +38,24 @@ export function replayLocale(language) {
 }
 
 /** Shared full-page replay. Every private projection is owned by one mounted view. */
-export function mountReplay(root, locale, { detail, synthetic = false, onTrackError = () => {},
+export function mountReplay(root, locale, { detail, synthetic = false, redesigned = false, onTrackError = () => {},
   readCollectionRide, confirmCollectionExport, getMapHass = () => null, getQuestionsHass }) {
   const copy = REPLAY_COPY[locale], labels = LABELS[locale];
-  root.innerHTML = replayMarkup;
+  const stage = redesigned ? mountArchiveScene(root, locale, synthetic) : null;
+  if (!stage) root.innerHTML = replayMarkup;
   const el = id => root.querySelector('#' + id);
   root.querySelector('main').lang = locale;
   for (const node of root.querySelectorAll('[data-copy]')) {
     const key = node.dataset.copy;
     node.textContent = copy[key] ?? labels[key];
   }
-  if (synthetic) {
+  if (synthetic && !stage) {
     root.querySelector('[data-copy="mode"]').textContent = copy.sampleMode;
     root.querySelector('[data-copy="intro"]').textContent = copy.sampleIntro;
+  }
+  if (stage) {
+    el('fit').title = copy.fit;
+    el('fit').setAttribute('aria-label', copy.fit);
   }
   el('menu').setAttribute('aria-label', copy.menu);
   el('language').hidden = !synthetic;
@@ -138,7 +145,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
       picker.close();
       comparingNext = false;
       changeRide(route.ride);
-      rideButtons.get(route.key)?.focus({ preventScroll: true });
+      (stage?.parts.pick ?? rideButtons.get(route.key))?.focus({ preventScroll: true });
     };
     if (matches.length === 1) activate(matches[0]);
     else if (matches.length > 1) {
@@ -185,6 +192,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     selection.retainPrimary();
     selection.seek(0, archive.tracks);
     render(true);
+    stage?.close();
     el('map-heading').focus();
     if (selection.position(archive.tracks).count > 1) togglePlayback();
   }
@@ -205,7 +213,9 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
 
   function toggleComparison() {
     if (archive.busy || !selection.primary) return;
-    if (!questions && selection.selected.size > 1) {
+    if (stage) {
+      comparingNext = !comparingNext;
+    } else if (!questions && selection.selected.size > 1) {
       selection.retainPrimary();
     } else if (synthetic) {
       const current = selection.primary;
@@ -259,7 +269,13 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     el('compare').setAttribute('aria-pressed', String((!questions && comparing) || comparingNext));
     el('compare').textContent = synthetic ? copy.compareBoth : !questions && comparing ? copy.stopComparing :
       comparingNext ? copy.pickComparison : copy.compare;
-    el('keep-ride').hidden = !questions || !comparing;
+    if (stage) {
+      el('compare').disabled = archive.busy || !active || (!comparingNext && (routes.length >= MAX_SELECTED_ROUTES || !canAdd));
+      el('compare').textContent = comparingNext ? copy.pickComparison : copy.compare;
+      el('compare').setAttribute('aria-pressed', String(comparingNext));
+      stage.present(active?.ride, statistics.current, routes.length);
+    }
+    el('keep-ride').hidden = !(stage || questions) || !comparing;
     el('keep-ride').disabled = archive.busy;
     updateQuestions(routes);
     const activeText = active ? `${labels.active_route} · ${active.slot + 1} · ${active.ride.vehicle_label}` : '';
@@ -302,17 +318,22 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
         slots.push(ROUTE_COLORS.length - 1);
         titles.push(overlay.title);
       }
-      void map.update(tracks, getMapHass(), labels, slots, titles);
+      void map.update(tracks, getMapHass(), labels, slots, titles).then(() => {
+        if (stage) stage.parts.basemap.hidden = !map.renderer || !map.renderer.container;
+      });
       if (fit) map.fit();
     } else {
       map.clear();
+      if (stage) stage.parts.basemap.hidden = true;
     }
     renderPlayback(replay, active?.slot);
   }
 
   function renderPlayback({ index, count, point }, slot = selection.slots.get(selection.primary)) {
     el('transport').hidden = el('sample').hidden = !point;
-    el('play').textContent = timer !== null ? labels.pause_points : labels.play_points;
+    const playLabel = timer !== null ? labels.pause_points : labels.play_points;
+    if (stage) stage.playback(Boolean(point), timer !== null, playLabel);
+    else el('play').textContent = playLabel;
     scrubbing.max = String(Math.max(0, count - 1));
     scrubbing.value = String(index);
     const auxiliary = formatTrackAuxiliary(point, labels);
@@ -333,7 +354,8 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     if (timer === null) return;
     clearInterval(timer);
     timer = null;
-    el('play').textContent = labels.play_points;
+    if (stage) stage.playback(Boolean(selection.position(archive.tracks).count), false, labels.play_points);
+    else el('play').textContent = labels.play_points;
   }
 
   function seek(index) {
@@ -353,6 +375,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
       seek(current.index + 1);
     }, 450);
     if (index === count - 1) seek(0);
+    else if (stage) stage.playback(true, true, labels.pause_points);
     else el('play').textContent = labels.pause_points;
   }
 
@@ -364,6 +387,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     questions?.clear();
     pause();
     picker.close();
+    stage?.close();
     el('choices').replaceChildren();
     selection.clear();
     archive.clear();
@@ -390,12 +414,29 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
       rideButtons.clear();
       rideChecks.clear();
       const rows = [];
+      let lastDay;
       for (const ride of rides) {
         const key = trackKey(ride.device_id, ride);
         if (!ride.ride_id || rideButtons.has(key)) continue;
         const button = makeRideButton(ride, () => {
-          if (rides.includes(ride)) changeRide(ride);
+          if (!rides.includes(ride) || archive.busy) return;
+          changeRide(ride);
+          stage?.close();
         });
+        if (stage) {
+          const day = rideDate(ride.start_time, locale, 'Asia/Shanghai', 'day');
+          if (day && lastDay !== day) {
+            const heading = document.createElement('h3');
+            heading.className = 'stage-day';
+            heading.textContent = day;
+            rows.push(heading);
+          }
+          lastDay = day;
+          button.querySelector('.ride-time').textContent = [
+            rideDate(ride.start_time, locale, 'Asia/Shanghai', 'time'),
+            rideReading('distance', { value: ride.distance_m, precision: ride.precision?.mileages ?? 0 }, locale),
+          ].join(' · ');
+        }
         rideButtons.set(key, button);
         rows.push(readCollectionRide && collectionScope ? makeRideRow(ride, button) : button);
       }
@@ -434,6 +475,9 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     return selection.primary && { key: selection.primary, index: selection.position(archive.tracks).index };
   }
 
+  if (stage) stage.onDismiss = () => {
+    if (comparingNext) { comparingNext = false; render(false); }
+  };
   el('compare').addEventListener('click', toggleComparison);
   onRouteTap(el('compare'), toggleComparison);
   el('keep-ride').addEventListener('click', keepCurrentRide);
