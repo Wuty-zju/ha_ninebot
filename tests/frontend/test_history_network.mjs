@@ -28,6 +28,28 @@ test('map and dashboard share a Recorder read and recheck each caller before del
   assert.deepEqual(sent, ['first', 'second']);
 });
 
+test('restored access reopens the same Recorder window after the retired grant settles', async () => {
+  for (const rejected of [true, false]) {
+    let allowed = true, calls = 0;
+    const pending = Promise.withResolvers();
+    const hass = { user: { id: 'synthetic' }, connection: {},
+      callWS: () => ++calls === 1 ? pending.promise : Promise.resolve({ fresh: true }) };
+    const window = { device_ids: ['car'], start_time: 'first', end_time: 'last' };
+    const old = readRecordedPositions(hass, window, () => allowed);
+    const oldDenied = assert.rejects(old, /unauthorized/);
+    await tick();
+    allowed = false;
+    const again = readRecordedPositions(hass, window, () => true);
+    const joined = readRecordedPositions(hass, window, () => true);
+    await tick();
+    assert.equal(calls, 1);
+    if (rejected) pending.reject(new Error('unauthorized')); else pending.resolve({ retired: true });
+    assert.deepEqual(await Promise.all([again, joined]), [{ fresh: true }, { fresh: true }]);
+    await oldDenied;
+    assert.equal(calls, 2);
+  }
+});
+
 test('only pure local identical in-flight details share one request and never cache resolved GPS', async () => {
   let calls = 0, resolve;
   const hass = { user: { id: 'u' }, connection: {}, callWS: () => { calls++; return new Promise(done => { resolve = done; }); } };

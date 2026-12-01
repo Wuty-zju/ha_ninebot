@@ -12,6 +12,10 @@ export function readRecordedPositions(hass, data, allowed) {
   const devices = [...data.device_ids].sort();
   const key = JSON.stringify([user, devices, data.start_time, data.end_time]);
   let shared = queue.windows.get(key);
+  if (shared && ![...shared.guards].some(check => check())) {
+    // A restored view must establish fresh permissions after the retired read settles.
+    return shared.read.catch(() => {}).then(() => readRecordedPositions(hass, data, allowed));
+  }
   if (!shared) {
     const guards = new Set();
     const read = queue.tail.then(() => {
