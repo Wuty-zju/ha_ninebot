@@ -41,7 +41,7 @@ const ui = 'fixtureCard.view.ui.';
 async function click(expression) {
   // On iPhone the library and map occupy different screens. Finish scrolling before the tap.
   const modal = await js('return Boolean(' + expression + '.closest("dialog[open]"))');
-  if (!modal) await js(expression + '.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})');
+  await js(expression + '.scrollIntoView({block:arguments[0],inline:"nearest",behavior:"instant"})', modal ? 'nearest' : 'center');
   await request('POST', '/execute/async', { script:
     'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(null)))', args: [] });
   if (platform !== 'iOS') {
@@ -76,10 +76,13 @@ try {
     'document.addEventListener(type,e=>{const n=e.composedPath()[0];userEvents.push([type,n.dataset?.control||n.tagName,n.className,e.clientX,e.clientY]);' +
     'if(userEvents.length>12)userEvents.shift()},true)');
   await click(dom + '.querySelector("[data-part=pick]")');
+  await waitFor('fixtureCard.view.stage.parts.sheet.open');
   await click(dom + '.querySelector("[data-control=compare-mode]")');
+  await waitFor(ui + 'compareToggle.getAttribute("aria-pressed") === "true"');
   await click(dom + '.querySelectorAll(".overlay")[1]');
-  await click(dom + '.querySelector("[data-part=close]")');
   await waitFor('fixtureCard.activeTrack?.label === "Synthetic B" && !fixtureCard.busy');
+  await click(dom + '.querySelector("[data-part=close]")');
+  await waitFor('!fixtureCard.view.stage.parts.sheet.open');
   const readCount = await js('return fixtureRequests.length');
   const metrics = () => js('return Array.from(' + dom + '.querySelectorAll(".ride-statistics .current-value"), n => n.textContent)');
   const initial = await metrics();

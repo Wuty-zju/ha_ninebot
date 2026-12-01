@@ -111,6 +111,7 @@ export class TripCardView {
       this.comparing = !this.comparing;
       this.renderLibrary(card.labels());
     }, 'compare-mode');
+    onRouteTap(compareToggle, () => compareToggle.click());
     p.library.append(filters, compareToggle, coverage, items, pager);
     this.stage.onDismiss = () => {
       if (this.comparing) {
@@ -305,6 +306,7 @@ export class TripCardView {
         else card.choose(ride, Boolean(this.comparing));
         this.stage.close();
       }, `ride:${key}`, 'choose stage-ride');
+      onRouteTap(choose, () => choose.click());
       const time = this.timestamp(ride.start_time);
       const metrics = rideInsights([ride]);
       const day = rideDate(ride.start_time, this.language, this.timeZone, 'day');
@@ -325,6 +327,7 @@ export class TripCardView {
       });
       const overlay = button(selected ? '−' : '+',
         () => selected ? card.removeRide(key) : card.choose(ride, true), `overlay:${key}`, 'overlay');
+      onRouteTap(overlay, () => overlay.click());
       nameControl(overlay, [selected ? labels.remove_track : labels.compare, ride.vehicle_label, time]
         .filter(Boolean).join(' · '));
       overlay.setAttribute('aria-pressed', String(selected));
