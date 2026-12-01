@@ -21,7 +21,7 @@ from .compat import validation as vol
 from .const import DOMAIN
 from .ride_archive import ArchiveError, ArchiveFailure, RideArchive
 from .services import assert_query_scope, check_user_history_access, iso
-from .travel_statistics import energy_statistics
+from .travel_statistics import clock_overlap, energy_statistics
 
 VIEWS = "ninebot_assistant_ride_views"
 SELECTIONS = "ninebot_assistant_ride_selections"
@@ -122,7 +122,9 @@ async def async_archive_ride_row(
         distance / 1000 if distance is not None else None, ride.energy_raw, basis="ride_metrics"
     )
     conflict = "duration_time_difference" in ride.issues
-    disputed_clock = "conflicting_time_representations" in ride.issues
+    disputed_clock = bool(
+        {"reversed_timestamps", "conflicting_time_representations"} & set(ride.issues)
+    )
     return {
         "device_id": device_id,
         "vehicle_label": vehicle_label,
@@ -141,7 +143,11 @@ async def async_archive_ride_row(
         "precision": {k: v for k, v in ride.precision if k in {"mileages", "ec"}},
         "warnings": [
             issue
-            for issue in ("duration_time_difference", "conflicting_time_representations")
+            for issue in (
+                "duration_time_difference",
+                "conflicting_time_representations",
+                "reversed_timestamps",
+            )
             if issue in ride.issues
         ],
     }
@@ -298,6 +304,7 @@ async def async_compare_rides(
     *,
     selection_ref: str | None = None,
     expires: float | None = None,
+    overlap_language: str | None = None,
 ) -> AssistantView:
     selected_scopes = tuple(scopes.values())
     rows = []
@@ -358,6 +365,7 @@ async def async_compare_rides(
             "units": METRICS,
             "lowest_ride_positions": lowest_ride_positions(rows),
             "time_energy_tradeoffs": commute_tradeoffs(rows),
+            **({"clock_overlap": clock_overlap(rows)} if overlap_language else {}),
             "combined": {"energy_wh": energy, "energy_intensity_wh_per_km": intensity},
             "known_subset": {
                 "positions": positions,
@@ -372,6 +380,7 @@ async def async_compare_rides(
         evidence={
             "source_kind": "account_archive",
             "selection_basis": "selected_recorded_rides",
+            **({"language": overlap_language} if overlap_language else {}),
             "energy_intensity_basis": "sum_energy_wh_divided_by_sum_distance_km",
         },
     )

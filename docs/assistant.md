@@ -20,6 +20,8 @@ Ask “Which of these rides was both quick and efficient?” The comparison retu
 
 If you ask how to choose a commute, **Search help** can return the comparison steps with a versioned guide citation. A question about your own rides uses **Compare selected recorded rides** with the current selection. It reports how many rides had both duration and usable Wh/km. After removing a ride, the next comparison uses the order shown in the last reply.
 
+Select two to five saved rides and ask “Did these rides overlap?” The answer gives each pair’s common time in Shanghai time. Rides meeting at an endpoint have zero overlap. Missing or conflicting times remain unknown. The comparison uses departure and arrival clocks, including for older rides with only two map points.
+
 <a id="charging-report"></a>
 
 ## Check charging from your phone

@@ -309,10 +309,14 @@ QUERY_SPECS = (
         "energy per distance in Wh/km separately, including ties and missing coverage. "
         "For faster and more efficient rides together, use time_energy_tradeoffs.choices and "
         "state how many selected rides were eligible. Keep equally measured rides tied. "
+        "For simultaneous clock intervals, set include_clock_overlap=true. Use the returned "
+        "pairs in selection order. A zero is disjoint and null means missing timing. "
         "Use data.map_url verbatim as a clickable Markdown link when available. No GPS or cloud.",
         vol.Schema(
             {
                 vol.Optional("rides"): ride_selections,
+                vol.Optional("include_clock_overlap"): bool,
+                vol.Optional("language"): vol.In(("en", "zh-Hans")),
                 vol.Optional("selection_ref"): cursor_value,
                 vol.Optional("exclude_position"): partial(
                     bounded_integer, maximum=MAX_COMPARED_RIDES
