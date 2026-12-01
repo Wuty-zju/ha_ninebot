@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.63
+
+- Import the Monday ride summary to send last week’s ride count, distance, energy and weighted Wh/km to a phone or speaker. Partial weeks show the number of known days.
+- Find when you usually set off. A native script groups one vehicle’s archived departures by hour for 1–31 completed Shanghai dates. It returns all 24 counts and any tied peaks. You can enable an English or Chinese shared notification.
+- The hourly report distinguishes confirmed idle periods from gaps. If more than 500 rides match, it asks for a shorter range. Conflicting ride times are counted once across successive archive pages.
+
 ## 2.2.62
 
 - The history map now binds a Recorder window to the registered Ninebot tracker for each vehicle. Replacing or renaming a tracker retires loaded positions and pending reads in the dashboard and sidebar. The time slider includes actual observations since each current tracker’s last registry update.
