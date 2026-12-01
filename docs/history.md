@@ -329,6 +329,14 @@ For average energy use, read `summary.energy_intensity_wh_per_km`. The receipt d
 
 To compare two completed weeks, call `ninebot.get_statistics` for one device with `period: last_week`, `compare_previous_week: true` and `include_daily: false`. A past ISO week such as `2026-W40` selects that week and its predecessor. Read the dates, Wh, Wh/km and coverage in `comparison.periods`. The changes in `comparison.difference` subtract the previous week from the selected week. [Ask the Assistant about two weeks](assistant.md#weekly-energy-comparison)
 
+<a id="weekly-ride-summary"></a>
+
+### A weekly ride summary at home
+
+Import the weekly summary blueprint, choose one vehicle and set a Monday delivery time in Home Assistant’s local timezone. Add a Companion notification or an announcement as the delivery action. Use `{{ weekly_message }}` for its message. English and Simplified Chinese are available.
+
+The summary lists the last closed Shanghai week, with rides, km, Wh and distance-weighted Wh/km. A partial metric gives the number of known days, such as **pending (6/7)**. The change from the preceding week appears when both averages have complete evidence. To build a custom notification, read the structured `weekly` response in the same action. [Import weekly ride summary](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fautomation%2Fninebot%2Fweekly_rides.yaml)
+
 <a id="android-ride-glance"></a>
 
 ### Yesterday’s rides on Android and Wear OS
