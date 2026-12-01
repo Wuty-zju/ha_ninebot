@@ -7,6 +7,7 @@ import { mountArchiveScene } from './archive-replay-scene.js';
 import { includeRideDay, rideDate, rideReading } from './ride-stage.js';
 import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
+import { RecorderTimeline, observedWindow, positionAt } from './recorder-timeline.js';
 
 export const REPLAY_COPY = {
   'zh-Hans': {
@@ -16,6 +17,8 @@ export const REPLAY_COPY = {
     archiveId: '共同行程编号', empty: '暂无可用轨迹', noRides: '这段日期没有已保存行程。',
     loadFailed: '无法读取本地档案', mapFailed: '无法加载本地地图', coords: '坐标',
     previous: '上一页', next: '下一页', pages: '页码', morePoints: '读取更多采样点',
+    historyTime: '记录时间', historyEmpty: 'Recorder 在这段时间没有位置记录', historyLoading: '正在读取位置历史',
+    historyFailed: '暂时无法读取位置历史', historyDense: '这段时间的记录过多', noFix: '无定位观测',
   },
   en: {
     rides: 'Rides', compare: 'Compare another ride', stopComparing: 'Keep current ride',
@@ -24,6 +27,8 @@ export const REPLAY_COPY = {
     archiveId: 'Shared archive ride ID', empty: 'No saved route to display', noRides: 'No saved rides in this date range.',
     loadFailed: 'Could not read the local archive', mapFailed: 'Could not load the local map', coords: 'Coordinates',
     previous: 'Previous', next: 'Next', pages: 'Pages', morePoints: 'Read more saved points',
+    historyTime: 'Recorded time', historyEmpty: 'Recorder has no positions in this window', historyLoading: 'Reading position history',
+    historyFailed: 'Position history is unavailable', historyDense: 'Too many observations in this window', noFix: 'No position',
   },
 };
 
@@ -32,7 +37,7 @@ export function replayLocale(language) {
 }
 
 /** Shared full-page replay. Every private projection is owned by one mounted view. */
-export function mountReplay(root, locale, { detail, synthetic = false, onTrackError = () => {},
+export function mountReplay(root, locale, { detail, readPositions, synthetic = false, onTrackError = () => {},
   readCollectionRide, confirmCollectionExport, getMapHass = () => null, getQuestionsHass, chooseComparisonDates }) {
   const copy = REPLAY_COPY[locale], labels = LABELS[locale];
   const stage = mountArchiveScene(root, locale, synthetic);
@@ -56,6 +61,18 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
   if (questions) el('statistics').append(questions.element);
   const archive = new LocalTracks(detail, () => render(false));
   const map = new RouteMap(() => showMap(false, copy.mapFailed), () => 0, chooseOnMap);
+  const observed = new RecorderTimeline(readPositions, () => render(true), () => {
+    clear();
+    onTrackError('unauthorized');
+  });
+  const source = document.createElement('button');
+  source.type = 'button';
+  source.className = 'stage-source';
+  source.dataset.control = 'recorded-time';
+  source.textContent = copy.historyTime;
+  source.hidden = true;
+  source.addEventListener('click', () => { pause(); observed.toggle(); });
+  stage.parts.extra.append(source);
   const scrubbing = el('timeline'), picker = el('picker');
   const rideButtons = new Map(), rideChecks = new Map();
   const collection = mountRideCollection(el, locale, labels, { readRide: readCollectionRide, confirmExport: confirmCollectionExport, detail,
@@ -64,6 +81,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
       onTrackError(error?.translation_key ?? error?.code ?? error?.message);
     } });
   const number = new Intl.NumberFormat(locale);
+  let clockFormat, clockZone;
   const metricRows = new Map();
   let rides = [], timer = null, comparingNext = false, epoch = 0, resetting = false;
   let overlay = null, linked = false, pendingRead = null;
@@ -228,6 +246,9 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     if (resetting) return;
     const { routes, primaryKey, replay, statistics } = selection.snapshot(archive.tracks);
     const active = routes.find(route => route.key === primaryKey);
+    observed.select(!linked && readPositions ? observedWindow(active, routes) : null);
+    source.hidden = !observed.window;
+    source.setAttribute('aria-pressed', String(observed.active));
     const { track } = active ?? {};
     const mapped = routes.filter(route => route.track?.points.length);
     const comparing = routes.length > 1;
@@ -267,17 +288,21 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     if (hasEndpoints(track)) notes.push(labels.endpoints_only);
     else if (track?.kind === 'server_simplified' || track?.kind === 'single_point') notes.push(labels.simplified);
     else if (track && !track.points.length) notes.push(labels.saved_without_points);
-    if (replay.count) notes.push(labels.playback_note);
+    if (replay.count && !observed.active) notes.push(labels.playback_note);
     if (mapped.length) notes.push(labels.coordinate_note);
     el('quality').textContent = notes.join(' · ');
-    el('more-points').hidden = synthetic || !track || track.complete;
+    el('more-points').hidden = observed.active || synthetic || !track || track.complete;
     el('more-points').disabled = archive.busy;
 
-    const message = archive.busy ? labels.loading : rides.length ? copy.empty : copy.noRides;
-    showMap(mapped.length > 0 || overlay !== null, message);
-    if (mapped.length || overlay) {
-      const tracks = mapped.map(route => route.track);
-      const slots = mapped.map(route => route.slot), titles = mapped.map(routeTitle);
+    const selected = observed.active ? observed.tracks.filter(track => track.points.length) : mapped;
+    const message = observed.active ? ({ loading: copy.historyLoading, empty: copy.historyEmpty,
+      unavailable: copy.historyFailed, dense: copy.historyDense }[observed.state] ?? copy.historyEmpty)
+      : archive.busy ? labels.loading : rides.length ? copy.empty : copy.noRides;
+    showMap(selected.length > 0 || overlay !== null, message);
+    if (selected.length || overlay) {
+      const tracks = observed.active ? [...selected] : mapped.map(route => route.track);
+      const slots = selected.map(route => route.slot);
+      const titles = observed.active ? selected.map(t => t.title) : mapped.map(routeTitle);
       if (overlay) {
         tracks.push(overlay.track);
         slots.push(ROUTE_COLORS.length - 1);
@@ -295,6 +320,39 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
   }
 
   function renderPlayback(replay, slot = selection.slots.get(selection.primary)) {
+    if (observed.active) {
+      const ready = observed.state === 'ready';
+      stage.playback(false, false, '');
+      el('sample').textContent = '';
+      el('sample').hidden = true;
+      el('transport').hidden = !ready;
+      if (!ready) {
+        scrubbing.value = '0';
+        el('position').textContent = '';
+        scrubbing.removeAttribute('aria-valuetext');
+        return;
+      }
+      const { start, end } = observed.window;
+      const zone = getMapHass()?.config?.time_zone ?? 'Asia/Shanghai';
+      if (zone !== clockZone) {
+        clockFormat = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: zone });
+        clockZone = zone;
+      }
+      const clock = clockFormat.format(new Date(observed.time * 1000));
+      scrubbing.max = String(Math.ceil(end - start));
+      scrubbing.value = String(Math.round(observed.time - start));
+      el('timeline-label').textContent = copy.historyTime;
+      const [first, ...others] = observed.tracks.map(track => ({ slot: track.slot,
+        name: track.title, point: positionAt(track, observed.time) }));
+      const available = [first, ...others].map(item => item.point ? item.name : item.name + ' · ' + copy.noFix);
+      const reporting = Number(Boolean(first.point)) + others.filter(item => item.point).length;
+      el('position').textContent = !reporting ? clock + ' · ' + copy.noFix :
+        others.length ? clock + ' · ' + reporting + '/' + observed.tracks.length : clock;
+      scrubbing.setAttribute('aria-valuetext', [clock, ...available].join(' · '));
+      map.highlight(first.point, ROUTE_COLORS[first.slot], false, others.filter(item => item.point));
+      return;
+    }
+    el('timeline-label').textContent = copy.timeline;
     const { index, count, point } = replay;
     el('transport').hidden = el('sample').hidden = !point;
     const playLabel = timer !== null ? labels.pause_points : labels.play_points;
@@ -321,10 +379,18 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
   }
 
   function seek(index) {
+    if (observed.active) {
+      if (observed.state === 'ready') {
+        observed.time = Math.min(observed.window.end, observed.window.start + Math.max(0, index));
+        renderPlayback();
+      }
+      return;
+    }
     renderPlayback(selection.seek(index, archive.tracks));
   }
 
   function togglePlayback() {
+    if (observed.active) return;
     if (timer !== null) {
       pause();
       return;
@@ -345,6 +411,7 @@ export function mountReplay(root, locale, { detail, synthetic = false, onTrackEr
     pendingRead = null;
     linked = false;
     resetting = true;
+    observed.clear();
     questions?.clear();
     pause();
     picker.close();

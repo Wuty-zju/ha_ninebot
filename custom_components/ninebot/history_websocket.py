@@ -8,9 +8,12 @@ from time import monotonic
 from typing import Any, cast
 
 from homeassistant.auth import EVENT_USER_REMOVED, EVENT_USER_UPDATED
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components import websocket_api
+from homeassistant.components.recorder import get_instance
 from homeassistant.core import Context, Event, HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -21,6 +24,7 @@ from .assistant_views import archive_vehicle_label
 from .compat import validation as vol
 from .const import DOMAIN
 from .coordinator import NinebotCoordinator
+from .recorder_positions import GAP_SECONDS, MAX_WINDOW, PositionWindowFull, read_positions
 from .ride_archive import ArchiveError
 from .ride_comparison import (
     async_archive_ride_row,
@@ -32,6 +36,7 @@ from .ride_receipt import async_open_ride_receipt
 from .services import (
     assert_query_scope,
     async_check_history_access,
+    check_user_history_access,
     query_month,
     resolve_vehicle,
     ride_identifier,
@@ -44,6 +49,7 @@ DEBOUNCE = 0.25
 RETRY_DELAYS = (1, 5)
 ACCESS_INTERVAL = 10
 MAX_DISCOVERED = 100
+DEVICE_IDS = vol.All([vol.All(str, vol.Length(min=1, max=128))], vol.Length(min=1, max=5))
 
 
 @dataclass(frozen=True)
@@ -335,9 +341,7 @@ def _admit_feed(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "ninebot/history/subscribe",
-        vol.Required("device_ids"): vol.All(
-            [vol.All(str, vol.Length(min=1, max=128))], vol.Length(min=1, max=5)
-        ),
+        vol.Required("device_ids"): DEVICE_IDS,
         vol.Optional("include_track", default=False): bool,
         vol.Optional("view"): vol.All(str, vol.Match(r"^[a-f0-9]{32}$")),
     }
@@ -576,11 +580,103 @@ async def async_ride_summary(
         connection.send_result(message["id"], {"ride": row})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ninebot/history/positions",
+        vol.Required("device_ids"): DEVICE_IDS,
+        vol.Required("start_time"): vol.All(str, cv.datetime),
+        vol.Required("end_time"): vol.All(str, cv.datetime),
+    }
+)
+@websocket_api.async_response
+async def async_history_positions(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, message: dict[str, Any]
+) -> None:
+    """Read only the selected vehicles' native tracker observations in this window."""
+    devices = message["device_ids"]
+    start, end = message["start_time"], message["end_time"]
+    mid = message["id"]
+    if (
+        len(devices) != len(set(devices))
+        or start.utcoffset() is None
+        or end.utcoffset() is None
+        or start >= end
+        or end - start > MAX_WINDOW
+    ):
+        connection.send_error(mid, "invalid_format", "Choose distinct vehicles and up to six hours")
+        return
+    if "recorder" not in hass.config.components:
+        connection.send_error(mid, "recorder_unavailable", "Recorder history is unavailable")
+        return
+    context = connection.context(message)
+
+    async def scopes() -> dict[str, tuple[Scope, str]]:
+        user = await hass.auth.async_get_user(connection.user.id)
+        result = {}
+        registry = er.async_get(hass)
+        for device in devices:
+            entry, sn = resolve_vehicle(hass, device, require_live=False)
+            check_user_history_access(
+                hass, history_call(hass, context, device), user, entry.entry_id, include_track=True
+            )
+            assert_query_scope(hass, device, entry.entry_id, sn, True, require_live=False)
+            trackers = [
+                row.entity_id
+                for row in er.async_entries_for_device(registry, device)
+                if row.domain == "device_tracker"
+                and row.platform == DOMAIN
+                and row.config_entry_id == entry.entry_id
+                and row.disabled_by is None
+            ]
+            if (
+                len(trackers) != 1
+                or user is None
+                or not user.permissions.check_entity(trackers[0], POLICY_READ)
+            ):
+                raise Unauthorized(context=context)
+            co = entry.runtime_data.coordinator
+            result[device] = (
+                Scope(device, entry.entry_id, sn, co, co._generation, co._ownership.get(sn, 0)),
+                trackers[0],
+            )
+        return result
+
+    active: set[Any] = hass.data.setdefault("ninebot_recorder_map_reads", set())
+    if connection in active or len(active) >= 4:
+        connection.send_error(mid, "busy", "A position history query is already in progress")
+        return
+    active.add(connection)
+    try:
+        before = await scopes()
+        records = await get_instance(hass).async_add_executor_job(
+            read_positions, hass, start, end, [tracker for _, tracker in before.values()]
+        )
+        if before != await scopes():
+            raise Unauthorized(context=context)
+        connection.send_result(
+            mid,
+            {
+                "source": "recorder",
+                "gap_seconds": GAP_SECONDS,
+                "vehicles": {device: records[tracker] for device, (_, tracker) in before.items()},
+            },
+        )
+    except Unauthorized:
+        connection.send_error(mid, "unauthorized", "Position history access denied")
+    except PositionWindowFull:
+        connection.send_error(mid, "window_full", "Choose a shorter time window")
+    except (HomeAssistantError, OSError, ValueError):
+        connection.send_error(mid, "unavailable", "Position history is unavailable")
+    finally:
+        active.discard(connection)
+
+
 @callback
 def async_register_history_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, async_subscribe_history)
     websocket_api.async_register_command(hass, async_history_vehicles)
     websocket_api.async_register_command(hass, async_ride_summary)
+    websocket_api.async_register_command(hass, async_history_positions)
     websocket_api.async_register_command(hass, async_open_ride_view)
     websocket_api.async_register_command(hass, async_ask_ride_selection)
     websocket_api.async_register_command(hass, async_watch_ride_selection)

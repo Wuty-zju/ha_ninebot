@@ -1121,10 +1121,15 @@ async def test_compare_keeps_missing_measurements_unknown(hass, assistant, energ
 
 
 @pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)
-async def test_compare_requires_current_tracker_access_and_expires(hass, assistant):
+async def test_compare_requires_current_tracker_access_and_expires(
+    hass, assistant, freezer, monkeypatch
+):
     selections, payload = await compare_sample(hass, assistant)
     token = payload["data"]["map_url"].split("=")[1]
     devices = {row["vehicle_ref"] for row in selections}
+    # Revocation runs inside the real option listener, before its scheduled setup reload.
+    # Isolate that reload so the fixture still detects cloud reads from authorization.
+    monkeypatch.setattr(hass.config_entries, "async_reload", AsyncMock())
     with patch("custom_components.ninebot.ride_comparison.monotonic", return_value=float("inf")):
         with pytest.raises(Unauthorized):
             await async_validate_ride_view(hass, assistant.context, token, devices)
@@ -1138,6 +1143,10 @@ async def test_compare_requires_current_tracker_access_and_expires(hass, assista
     )
     with pytest.raises(Unauthorized):
         await async_validate_ride_view(hass, assistant.context, token, devices)
+    # The two real option updates schedule Home Assistant's delayed registry write.
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=10))
+    await hass.async_block_till_done()
 
 
 @pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)

@@ -166,6 +166,14 @@ export class NinebotArchivePanel extends HTMLElement {
     this._text = TEXT[locale];
     this._view = mountReplay(this.shadowRoot, locale, {
       detail: (service, data) => this._readDetail(service, data),
+      readPositions: async data => {
+        const scope = this._scope;
+        const allowed = () => !this._linked && data.device_ids.every(id => this._accountCanRead(scope, id));
+        if (!allowed()) throw new Error('unauthorized');
+        const result = await this._hass.callWS({ type: 'ninebot/history/positions', ...data });
+        if (!allowed()) throw new Error('unauthorized');
+        return result;
+      },
       getMapHass: () => this._hass,
       getQuestionsHass: () => this._online && !this._suspended ? this._hass : null,
       readCollectionRide: ref => this._collectionRide(ref),

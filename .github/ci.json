@@ -288,6 +288,7 @@
     "websocket": {
       "paths": [
         "custom_components/ninebot/history_websocket.py",
+        "custom_components/ninebot/recorder_positions.py",
         "custom_components/ninebot/__init__.py"
       ],
       "tests": [

@@ -64,7 +64,7 @@ export function hasEndpoints(track) {
 
 /** Gaps remain separate: never draw a road across rejected/missing source rows. */
 export function trackSegments(points, kind) {
-  if (kind !== 'sampled_unverified') return points.map(point => [point]);
+  if (kind !== 'sampled_unverified' && kind !== 'recorder_observations') return points.map(point => [point]);
   const segments = [];
   for (const point of points) {
     const segment = segments.at(-1);
