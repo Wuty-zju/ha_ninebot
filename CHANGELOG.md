@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.48
+
+- The Home Assistant ride archive can replay one or more vehicles at the same observed time. Select a ride, choose **Recorded time**, and drag across its duration. Positions come from local Recorder history. Gaps remain visible, and scrubbing uses the observations already loaded.
+
 ## 2.2.47
 
 - Day and week receipts report average energy use in Wh/km from the distance and energy of the same recorded rides. When a day lacks either measure, the receipt gives the covered days and their average separately. Home Assistant automations and phone shortcuts can read both from the compact response.

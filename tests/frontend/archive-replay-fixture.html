@@ -99,6 +99,13 @@ async function waitForRelease(service, device) {
 }
 async function callWS(message) {
   requests.push({ message });
+  if (message.type === 'ninebot/history/positions') {
+    if (message.device_ids.some(id => lost.has(id))) throw { code: 'unauthorized' };
+    const at = Date.parse(message.start_time) / 1000;
+    return {source: 'recorder', gap_seconds: 300, vehicles: Object.fromEntries(message.device_ids.map((id, i) =>
+      [id, [[at + i * 2, at + 10, 35 + i, 110], [at + 20, at + 20, null, null],
+        [at + 40, at + 40, 35 + i, 111]]]))};
+  }
   if (message.type === 'ninebot/open_ride_view' || message.type === 'ninebot/open_ride_receipt') {
     if (params.has('denied') || lost.size || message.view && message.view !== 'a'.repeat(32)) {
       throw { code: 'unauthorized' };

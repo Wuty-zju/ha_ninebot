@@ -81,6 +81,13 @@ function displayedPaths(track, labels) {
 }
 
 function nativePaths(track, labels) {
+  if (track.kind === 'recorder_observations') {
+    const paths = spaced(trackSegments(track.points, track.kind), 24);
+    return paths.map(path => ({ name: track.title, color: track.color, fullDatetime: true,
+      points: spaced(path, Math.max(2, Math.floor(720 / paths.length))).map(point => ({
+        point: location(point), timestamp: new Date(point.at * 1000),
+      })) }));
+  }
   // HA path markers display the trip start or end time. Ordinary samples
   // share the labelled trip start because their timestamps are unknown.
   const paths = spaced(displayedPaths(track, labels), 24);
@@ -151,8 +158,8 @@ class NativeRouteMap {
       return { id: `ninebot-peer-${slot}`, location: location(peer), element,
         elementSize: [13, 13], locationEditable: false, fit: false };
     });
-    this.map.editableLocations = point ? [{ id: 'ninebot-replay', location: location(point),
-      element: this.cursor, elementSize: [18, 18], locationEditable: false, fit: false }, ...markers, ...this.pins] : this.pins;
+    this.map.editableLocations = [...(point ? [{ id: 'ninebot-replay', location: location(point),
+      element: this.cursor, elementSize: [18, 18], locationEditable: false, fit: false }] : []), ...markers, ...this.pins];
   }
   fit(bottomInset) {
     if (this.bounds?.length) this.map.fitBounds(this.bounds, {

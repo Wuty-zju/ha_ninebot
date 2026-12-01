@@ -158,6 +158,21 @@ export async function checkArchiveReplay(browser, origin, output) {
     assert.deepEqual(await page.locator('td.current').allTextContents(), currentA);
     if (output) await page.screenshot({ path: join(output, 'local-archive-panel.png'), fullPage: true });
 
+    await page.getByRole('button', { name: 'Recorded time' }).click();
+    const clock = page.getByRole('slider', { name: 'Recorded time' });
+    await clock.waitFor();
+    const scrub = value => clock.evaluate((input, time) => {
+      input.value = time;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, value);
+    await scrub('25');
+    assert.match(await clock.getAttribute('aria-valuetext'), /No position/);
+    await scrub('45');
+    assert.doesNotMatch(await clock.getAttribute('aria-valuetext'), /No position/);
+    assert.equal(await page.evaluate(() => fixture.requests.filter(({ message }) =>
+      message.type === 'ninebot/history/positions').length), 1);
+    await page.getByRole('button', { name: 'Recorded time' }).click();
+
     await page.evaluate(() => {
       window.oldScope = fixture.panel._scope;
       fixture.hold('synthetic-b');

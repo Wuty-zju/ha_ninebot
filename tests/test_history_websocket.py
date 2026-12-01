@@ -6,15 +6,75 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from homeassistant.core import State
 from homeassistant.helpers import device_registry as dr
 
 from custom_components.ninebot import history_websocket as ws
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.const import CONF_COORDINATES
+from custom_components.ninebot.recorder_positions import timeline
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 NOW = datetime(2026, 10, 8, 10, tzinfo=UTC)
+
+
+def test_position_history_preserves_stationary_observations_and_breaks():
+    def state(seconds, value, attributes):
+        at = NOW + timedelta(seconds=seconds)
+        return State(
+            "device_tracker.synthetic", value, attributes, last_changed=at, last_updated=at
+        )
+
+    here = {"latitude": 0, "longitude": 1}
+    rows = [
+        state(0, "home", here),
+        state(12, "home", here),
+        state(18, "unknown", here),
+        state(35, "home", here),
+        state(500, "home", here),
+    ]
+    stamp = NOW.timestamp()
+    assert timeline(rows) == [
+        [stamp, stamp + 12, 0, 1],
+        [stamp + 18, stamp + 18, None, None],
+        [stamp + 35, stamp + 35, 0, 1],
+        [stamp + 500, stamp + 500, 0, 1],
+    ]
+
+
+async def test_position_history_checks_access_again_after_recorder_read(hass, replay_local):
+    device, client, _ = replay_local
+    hass.config.components.add("recorder")
+    user = SimpleNamespace(is_active=True, permissions=Mock())
+    user.permissions.access_all_entities.return_value = True
+    user.permissions.check_entity.return_value = True
+    revoke = False
+
+    async def read(_func, _hass, _start, _end, trackers):
+        if revoke:
+            user.is_active = False
+        return {trackers[0]: [[NOW.timestamp(), NOW.timestamp(), 0, 1]]}
+
+    request = {
+        "type": "ninebot/history/positions",
+        "device_ids": [device],
+        "start_time": NOW.isoformat(),
+        "end_time": (NOW + timedelta(minutes=5)).isoformat(),
+    }
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)),
+        patch.object(ws, "get_instance", return_value=SimpleNamespace(async_add_executor_job=read)),
+    ):
+        await client.send_json({**request, "id": 1})
+        result = (await client.receive_json())["result"]
+        assert result["source"] == "recorder"
+        assert result["vehicles"][device] == [[NOW.timestamp(), NOW.timestamp(), 0, 1]]
+        revoke = True
+        await client.send_json({**request, "id": 2})
+        denied = await client.receive_json()
+        assert denied["error"]["code"] == "unauthorized"
+        assert "result" not in denied
 
 
 @pytest.fixture(autouse=True)
