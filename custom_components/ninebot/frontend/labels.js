@@ -1,5 +1,6 @@
 export const LABELS = {
   "en": {
+    "relative_speed": "Relative speed · slow → fast",
     "ride_statistics": "Saved ride statistics",
     "ride_metric": "Metric",
     "energy_intensity": "Energy per km",
@@ -85,6 +86,7 @@ export const LABELS = {
     "previous_page": "Previous page"
   },
   "zh-Hans": {
+    "relative_speed": "相对速度 · 慢 → 快",
     "ride_statistics": "已保存行程统计",
     "ride_metric": "指标",
     "energy_intensity": "每公里能耗",
@@ -170,6 +172,7 @@ export const LABELS = {
     "previous_page": "上一页"
   },
   "zh-Hant": {
+    "relative_speed": "相對速度 · 慢 → 快",
     "ride_statistics": "已儲存行程統計",
     "ride_metric": "指標",
     "energy_intensity": "每公里用電量",
@@ -255,6 +258,7 @@ export const LABELS = {
     "previous_page": "上一頁"
   },
   "de": {
+    "relative_speed": "Relatives Tempo · langsam → schnell",
     "selected_rides": "Alle gewählten Fahrten",
     "map_title": "Fahrtenwiedergabe",
     "distance": "Strecke",
@@ -333,6 +337,7 @@ export const LABELS = {
     "previous_page": "Vorherige Seite"
   },
   "fr": {
+    "relative_speed": "Vitesse relative · lente → rapide",
     "selected_rides": "Tous les trajets sélectionnés",
     "map_title": "Relecture de trajet",
     "distance": "Distance",
@@ -411,6 +416,7 @@ export const LABELS = {
     "previous_page": "Page précédente"
   },
   "es": {
+    "relative_speed": "Velocidad relativa · lenta → rápida",
     "selected_rides": "Todos los trayectos seleccionados",
     "map_title": "Reproducción de trayectos",
     "distance": "Distancia",
@@ -489,6 +495,7 @@ export const LABELS = {
     "previous_page": "Página anterior"
   },
   "it": {
+    "relative_speed": "Velocità relativa · lenta → veloce",
     "selected_rides": "Tutti i viaggi selezionati",
     "map_title": "Riproduzione dei percorsi",
     "distance": "Distanza",
@@ -567,6 +574,7 @@ export const LABELS = {
     "previous_page": "Pagina precedente"
   },
   "pt": {
+    "relative_speed": "Velocidade relativa · lenta → rápida",
     "selected_rides": "Todas as viagens selecionadas",
     "map_title": "Reprodução de trajetos",
     "distance": "Distância",
@@ -645,6 +653,7 @@ export const LABELS = {
     "previous_page": "Página anterior"
   },
   "pt-BR": {
+    "relative_speed": "Velocidade relativa · lenta → rápida",
     "selected_rides": "Todas as viagens selecionadas",
     "map_title": "Reprodução de trajetos",
     "distance": "Distância",
@@ -723,6 +732,7 @@ export const LABELS = {
     "previous_page": "Página anterior"
   },
   "ru": {
+    "relative_speed": "Относительная скорость · медленно → быстро",
     "selected_rides": "Все выбранные поездки",
     "map_title": "Воспроизведение поездок",
     "distance": "Расстояние",
@@ -801,6 +811,7 @@ export const LABELS = {
     "previous_page": "Предыдущая страница"
   },
   "ja": {
+    "relative_speed": "相対速度 · 遅い → 速い",
     "selected_rides": "選択したすべての走行",
     "map_title": "走行リプレイ",
     "distance": "距離",
@@ -879,6 +890,7 @@ export const LABELS = {
     "previous_page": "前のページ"
   },
   "ko": {
+    "relative_speed": "상대 속도 · 느림 → 빠름",
     "selected_rides": "선택한 모든 주행",
     "map_title": "주행 다시 보기",
     "distance": "거리",
@@ -957,6 +969,7 @@ export const LABELS = {
     "previous_page": "이전 페이지"
   },
   "nl": {
+    "relative_speed": "Relatieve snelheid · traag → snel",
     "selected_rides": "Alle geselecteerde ritten",
     "map_title": "Ritten afspelen",
     "distance": "Afstand",
@@ -1035,6 +1048,7 @@ export const LABELS = {
     "previous_page": "Vorige pagina"
   },
   "pl": {
+    "relative_speed": "Prędkość względna · wolno → szybko",
     "selected_rides": "Wszystkie wybrane przejazdy",
     "map_title": "Odtwarzanie przejazdów",
     "distance": "Dystans",
@@ -1113,6 +1127,7 @@ export const LABELS = {
     "previous_page": "Poprzednia strona"
   },
   "uk": {
+    "relative_speed": "Відносна швидкість · повільно → швидко",
     "selected_rides": "Усі вибрані поїздки",
     "map_title": "Відтворення поїздок",
     "distance": "Відстань",
@@ -1191,6 +1206,7 @@ export const LABELS = {
     "previous_page": "Попередня сторінка"
   },
   "tr": {
+    "relative_speed": "Göreli hız · yavaş → hızlı",
     "selected_rides": "Seçilen tüm yolculuklar",
     "map_title": "Sürüşleri tekrar oynat",
     "distance": "Mesafe",
@@ -1269,6 +1285,7 @@ export const LABELS = {
     "previous_page": "Önceki sayfa"
   },
   "hi": {
+    "relative_speed": "सापेक्ष गति · धीमी → तेज़",
     "selected_rides": "सभी चुनी गई यात्राएँ",
     "map_title": "यात्रा फिर से देखें",
     "distance": "दूरी",
@@ -1347,6 +1364,7 @@ export const LABELS = {
     "previous_page": "पिछला पृष्ठ"
   },
   "id": {
+    "relative_speed": "Kecepatan relatif · lambat → cepat",
     "selected_rides": "Semua perjalanan terpilih",
     "map_title": "Putar ulang perjalanan",
     "distance": "Jarak",
@@ -1425,6 +1443,7 @@ export const LABELS = {
     "previous_page": "Halaman sebelumnya"
   },
   "th": {
+    "relative_speed": "ความเร็วสัมพัทธ์ · ช้า → เร็ว",
     "selected_rides": "การเดินทางที่เลือกทั้งหมด",
     "map_title": "เล่นเส้นทางย้อนหลัง",
     "distance": "ระยะทาง",
@@ -1503,6 +1522,7 @@ export const LABELS = {
     "previous_page": "หน้าก่อนหน้า"
   },
   "vi": {
+    "relative_speed": "Tốc độ tương đối · chậm → nhanh",
     "selected_rides": "Tất cả chuyến đã chọn",
     "map_title": "Phát lại chuyến đi",
     "distance": "Quãng đường",
@@ -1581,6 +1601,7 @@ export const LABELS = {
     "previous_page": "Trang trước"
   },
   "ar": {
+    "relative_speed": "السرعة النسبية · من البطيء إلى السريع",
     "selected_rides": "كل الرحلات المحددة",
     "map_title": "إعادة عرض الرحلات",
     "distance": "المسافة",

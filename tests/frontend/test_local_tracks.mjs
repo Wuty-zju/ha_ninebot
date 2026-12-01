@@ -1,9 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hasEndpoints, LocalTracks, trackKey, trackSegments }
+import { hasEndpoints, LocalTracks, relativeSpeedPaths, trackKey, trackSegments }
   from '../../custom_components/ninebot/frontend/local-tracks.js';
 
 const ride = { ride_id: 'synthetic-ride', query_month: '202609' };
+
+test('relative speed respects measured neighbours, missing samples, simplified routes and the layer budget', () => {
+  const speeds = [0, 0, 9, 9, null, 1, 9, 9, 9];
+  const points = speeds.map((speed_raw, i) => ({
+    sequence: i < 7 ? i : i + 2, latitude: 30, longitude: i, speed_raw,
+  }));
+  const track = { kind: 'sampled_unverified', points };
+  const paths = relativeSpeedPaths(track);
+  assert.deepEqual(new Set(paths.map(p => p.band)), new Set([0, 1, 2]));
+  for (const { points } of paths) {
+    for (let i = 1; i < points.length; i++) {
+      assert.equal(points[i].sequence, points[i - 1].sequence + 1);
+      assert.ok(Number.isFinite(points[i - 1].speed_raw) && Number.isFinite(points[i].speed_raw));
+    }
+  }
+  assert.strictEqual(relativeSpeedPaths(track), paths);
+  for (const kind of ['server_simplified', 'recorder_observations']) {
+    assert.deepEqual(relativeSpeedPaths({ ...track, kind }), []);
+  }
+  assert.deepEqual(relativeSpeedPaths({ ...track, points: points.map(p => ({ ...p, speed_raw: 7 })) }), []);
+  const fragmented = Array.from({ length: 260 }, (_, sequence) => ({
+    sequence, latitude: 30, longitude: sequence / 100, speed_raw: sequence % 4 === 0 ? null : sequence % 13,
+  }));
+  const dense = relativeSpeedPaths({ ...track, points: fragmented });
+  assert.ok(dense.length > 0 && dense.length <= 48);
+});
 function chunk(offset, total = 1025, revision = 1, points = undefined) {
   return { source_mode: 'ride_archive', query_month: ride.query_month,
     detail_context: { source_mode: 'ride_archive', archive_revision: revision,

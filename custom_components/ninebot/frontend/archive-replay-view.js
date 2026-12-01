@@ -61,6 +61,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   if (questions) el('statistics').append(questions.element);
   const archive = new LocalTracks(detail, () => render(false));
   const map = new RouteMap(() => showMap(false, copy.mapFailed), () => 0, chooseOnMap);
+  stage.onSpeedChange = () => render(false);
   const observed = new RecorderTimeline(readPositions, () => render(true), () => {
     clear();
     onTrackError('unauthorized');
@@ -295,6 +296,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     el('more-points').disabled = archive.busy;
 
     const selected = observed.active ? observed.tracks.filter(track => track.points.length) : mapped;
+    const speedTrack = stage.speedLayer(observed.active ? null : track, labels);
     const message = observed.active ? ({ loading: copy.historyLoading, empty: copy.historyEmpty,
       unavailable: copy.historyFailed, dense: copy.historyDense }[observed.state] ?? copy.historyEmpty)
       : archive.busy ? labels.loading : rides.length ? copy.empty : copy.noRides;
@@ -308,7 +310,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
         slots.push(ROUTE_COLORS.length - 1);
         titles.push(overlay.title);
       }
-      void map.update(tracks, getMapHass(), labels, slots, titles).then(() => {
+      void map.update(tracks, getMapHass(), labels, slots, titles, speedTrack).then(() => {
         stage.parts.basemap.hidden = !map.renderer || !map.renderer.container;
       });
       if (fit) map.fit();

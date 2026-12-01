@@ -22,6 +22,9 @@ export async function checkLinkedRides(browser, origin) {
       both();
     }));
     assert.equal(await map.count(), 1);
+    const speed = page.locator('[data-part="speed"]');
+    assert.ok(await map.evaluate(map => map.paths.length > 4));
+    await speed.click();
     assert.equal(await map.evaluate(map => map.paths.length), 4);
     assert.equal(await page.locator('td.selected').nth(2).innerText(), '210 Wh');
     assert.equal(await page.locator('td.selected').nth(3).innerText(), '58.3 Wh/km');

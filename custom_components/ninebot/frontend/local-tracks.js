@@ -77,6 +77,52 @@ export function trackSegments(points, kind) {
   return segments;
 }
 
+const speedLayers = new WeakMap();
+const MAX_SPEED_PATHS = 48;
+
+/** Relative levels within this saved route. Missing source rows break the overlay. */
+export function relativeSpeedPaths(track) {
+  if (track?.kind !== 'sampled_unverified' || track.points.length < 3) return [];
+  if (speedLayers.has(track)) return speedLayers.get(track);
+  const runs = [];
+  let previous, run, low = Infinity, high = -Infinity, edges = 0;
+  for (const point of track.points) {
+    if (previous && point.sequence === previous.sequence + 1 && point.segment === previous.segment &&
+        Number.isFinite(previous.speed_raw) && previous.speed_raw >= 0 &&
+        Number.isFinite(point.speed_raw) && point.speed_raw >= 0 &&
+        (point.latitude !== previous.latitude || point.longitude !== previous.longitude)) {
+      if (!run) { run = [previous]; runs.push(run); }
+      run.push(point);
+      edges++;
+      low = Math.min(low, previous.speed_raw, point.speed_raw);
+      high = Math.max(high, previous.speed_raw, point.speed_raw);
+    } else run = null;
+    previous = point;
+  }
+  const paths = [];
+  if (high > low && edges > 1) {
+    const step = Math.ceil(edges / MAX_SPEED_PATHS);
+    for (const run of runs) {
+      let last;
+      for (let start = 0; start < run.length - 1; start += step) {
+        const points = run.slice(start, start + step + 1);
+        const mean = points.reduce((sum, p) => sum + (p.speed_raw - low) / (high - low), 0) / points.length;
+        const band = Math.min(2, Math.floor(mean * 3));
+        if (last?.band === band) last.points.push(...points.slice(1));
+        else { last = { band, points }; paths.push(last); }
+      }
+    }
+  }
+  // Highly fragmented rides keep their complete base route and the longest measured sections.
+  if (paths.length > MAX_SPEED_PATHS) {
+    paths.sort((a, b) => b.points.length - a.points.length);
+    paths.length = MAX_SPEED_PATHS;
+  }
+  const result = new Set(paths.map(path => path.band)).size > 1 ? paths : [];
+  speedLayers.set(track, result);
+  return result;
+}
+
 export class LocalTracks {
   constructor(invoke, changed = () => {}) {
     this.invoke = invoke; this.changed = changed; this.epoch = 0; this.tracks = new Map();

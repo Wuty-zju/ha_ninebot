@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.49 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide follows the [development preview](../CHANGELOG.md). For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -170,6 +170,8 @@ With VoiceOver, activate the numbered route button labeled with vehicle and depa
 The card reads up to four chunks of 512 source rows at a time and retains up to 4,096 samples per ride in browser memory. Select **Read more saved points** to continue. A simplified route with two usable positions shows its start and end. A single usable position gets one marker. The archive retains any better saved geometry when later cloud data is simplified. Cloud reports of a 180-day detailed-track window are observations.
 
 If a saved ride has no detail yet, enable [detail preservation](#enable-preservation-and-synchronization) or fetch it explicitly using [Get trip detail](#query-actions). Check that it was saved, then choose **Read latest**.
+
+On a detailed saved route, **Relative speed · slow → fast** colors the active ride according to its own reported speed samples. Tap the legend to show the vehicle color alone. The map leaves gaps in the source open. A single speed value or an endpoint pair has no speed gradient.
 
 In the Home Assistant sidebar, open **Ninebot Ride Archive**, select a ride and choose **Recorded time** above the map. Drag to a time to see the last observed position of each selected vehicle. The current ride sets the time window (up to six hours). Compare rides from different vehicles to follow them on one clock. Choose **Recorded time** again to return to the saved route.
 

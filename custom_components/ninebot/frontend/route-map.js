@@ -1,8 +1,9 @@
 /** One map surface, with a native basemap where HA supplies the tile service. */
-import { hasEndpoints, trackSegments } from './local-tracks.js';
+import { hasEndpoints, relativeSpeedPaths, trackSegments } from './local-tracks.js';
 import { createRouteRenderer } from './route-renderer.js';
 
 export const ROUTE_COLORS = ['#168af9', '#e67723', '#9968df', '#1a9b7b', '#de567a'];
+export const SPEED_COLORS = ['#3669b0', '#15948a', '#dd8124'];
 
 const location = point => [point.latitude, point.longitude];
 
@@ -134,10 +135,23 @@ class NativeRouteMap {
   }
   setRoutes(tracks, labels) {
     this.pins = tracks.length > 1 ? tracks.map(routePin) : [];
-    this.map.paths = tracks.flatMap(track => nativePaths(track, labels));
+    this.paths = tracks.flatMap(track => nativePaths(track, labels));
     this.bounds = tracks.flatMap(trackBounds);
-    this.simplified = this.map.paths.reduce((total, path) => total + path.points.length, 0) <
+    this.simplified = this.paths.reduce((total, path) => total + path.points.length, 0) <
       tracks.reduce((total, track) => total + track.points.length, 0);
+  }
+  setSpeedLayer(speedTrack, labels) {
+    const paths = [...this.paths];
+    const layers = relativeSpeedPaths(speedTrack);
+    const time = new Date(speedTrack?.summary?.start_time ?? NaN);
+    if (layers.length && Number.isFinite(time.getTime())) {
+      const limit = Math.max(2, Math.floor(480 / layers.length));
+      for (const { band, points } of layers) {
+        paths.push({ name: labels.start, color: SPEED_COLORS[band], fullDatetime: true,
+          points: spaced(points, limit).map(p => ({ point: location(p), timestamp: time })) });
+      }
+    }
+    this.map.paths = paths;
   }
   followPoint(point, center) {
     const coords = location(point);
@@ -169,6 +183,7 @@ class NativeRouteMap {
   destroy() {
     this.map.removeEventListener('editable-location-clicked', this.selectPin);
     this.pins = [];
+    this.paths = [];
     this.map.paths = [];
     this.map.editableLocations = [];
     this.map.remove();
@@ -196,6 +211,7 @@ class OfflineRouteMap {
     this.map.attributionControl.setPrefix('Leaflet 1.9.4');
     L.control.scale({ imperial: false }).addTo(this.map);
     this.routes = L.layerGroup().addTo(this.map);
+    this.speed = L.layerGroup().addTo(this.map);
     this.peers = new Map();
     this.resize = new ResizeObserver(() => this.map.invalidateSize({ pan: false, debounceMoveend: true }));
     this.resize.observe(this.container);
@@ -237,6 +253,13 @@ class OfflineRouteMap {
         marker.addTo(this.routes);
         marker.getElement().setAttribute('aria-label', pin.title);
       }
+    }
+  }
+  setSpeedLayer(speedTrack) {
+    this.speed.clearLayers();
+    for (const { band, points } of relativeSpeedPaths(speedTrack)) {
+      this.library.polyline(points.map(location), { color: SPEED_COLORS[band], weight: 5,
+        interactive: false }).addTo(this.speed);
     }
     this.focus?.bringToFront();
   }
@@ -280,6 +303,7 @@ class OfflineRouteMap {
     this.resize.disconnect();
     this.highlight(null);
     this.routes.clearLayers();
+    this.speed.clearLayers();
     // Remove vectors before draining Canvas work owned by the renderer.
     this.renderer.remove();
     this.map.remove();
@@ -330,6 +354,7 @@ export class RouteMap {
     this.pending = null;
     this.root.replaceChildren();
     this.tracks = null;
+    this.speedTrack = null;
     this.slots = [];
     this.titles = [];
     this.labels = null;
@@ -337,12 +362,19 @@ export class RouteMap {
     this.peers = [];
     this.fitting = false;
   }
-  async update(tracks, hass, labels, slots = [], titles = []) {
+  async update(tracks, hass, labels, slots = [], titles = [], speedTrack = null) {
     if (this.labels === labels && this.tracks?.length === tracks.length &&
         this.titles?.length === titles.length && titles.every((title, index) => this.titles[index] === title) &&
         this.slots?.length === slots.length && slots.every((slot, index) => this.slots[index] === slot) &&
-        tracks.every((track, index) => this.tracks[index] === track)) return this.pending;
+        tracks.every((track, index) => this.tracks[index] === track)) {
+      if (this.speedTrack !== speedTrack) {
+        this.speedTrack = speedTrack;
+        this.renderer?.setSpeedLayer(speedTrack, labels);
+      }
+      return this.pending;
+    }
     this.tracks = tracks;
+    this.speedTrack = speedTrack;
     this.slots = slots;
     this.titles = titles;
     this.labels = labels;
@@ -372,6 +404,7 @@ export class RouteMap {
       ...track, slot: this.slots[index] ?? index, title: this.titles[index],
       color: ROUTE_COLORS[this.slots[index] ?? index],
     })), this.labels);
+    this.renderer.setSpeedLayer(this.speedTrack, this.labels);
     this.renderer.highlight(this.point, this.pointColor, this.peers);
     if (this.fitting) this.fit();
   }
