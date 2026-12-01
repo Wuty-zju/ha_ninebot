@@ -2,7 +2,7 @@
 import { MAX_SELECTED_ROUTES } from './history-selection.js';
 import { trackKey } from './local-tracks.js';
 import { onRouteTap } from './route-map.js';
-import { formatRideDuration } from './trip-format.js';
+import { formatRideDuration, formatRideInterval, rideInstant } from './trip-format.js';
 
 const COPY = {
   zh: {
@@ -11,7 +11,9 @@ const COPY = {
     total: '总耗电', average: '平均能耗', unknown: '未知', coverage: '有值 {known}/{total}',
     subtotal: '已知小计（第 {positions} 趟）', follow: '追问这组行程',
     tradeoffs: '兼顾用时和能耗', positions: '第 {n} 趟', comparable: '{known}/{total} 趟可比较',
-    example: '去掉第二趟呢？', send: '追问', map: '在地图打开本轮行程',
+    overlap: '行程重叠时长 · 上海时间', overlapPair: '第 {left}、{right} 趟',
+    overlapDuration: '重叠 {duration}', overlapUnknown: '未知（缺少可比较的起止时间）',
+    example: '这几趟时间重叠了多久？', send: '追问', map: '在地图打开本轮行程',
     busy: '正在读取已保存的行程…', ready: '本轮结果已更新。',
     invalid: '请按本轮编号提问，例如“去掉第二趟呢”。', expired: '问答权限或会话已失效，请重新提问。',
     unavailable: '无法读取所选行程，请重试。',
@@ -22,7 +24,9 @@ const COPY = {
     total: 'Total energy', average: 'Average energy per distance', unknown: 'Unknown', coverage: '{known}/{total} known',
     subtotal: 'Known subtotal (rides {positions})', follow: 'Follow up about these rides',
     tradeoffs: 'Time and energy together', positions: 'Ride positions {n}', comparable: '{known}/{total} rides comparable',
-    example: 'What if we drop the second ride?', send: 'Send follow-up', map: 'Open these rides on the map',
+    overlap: 'Ride time overlap · Shanghai time', overlapPair: 'Rides {left} and {right}',
+    overlapDuration: '{duration} of overlap', overlapUnknown: 'Unknown (ride timing unavailable)',
+    example: 'How long did these rides overlap?', send: 'Send follow-up', map: 'Open these rides on the map',
     busy: 'Reading saved rides…', ready: 'Results updated.',
     invalid: 'Use the current ride numbers, for example “What if we drop the second ride?”',
     expired: 'Access or the question session has expired. Ask again.', unavailable: 'Could not read the selected rides. Try again.',
@@ -33,9 +37,9 @@ const markup = `
   <style>
     .ride-questions { min-width: 0; margin-block-start: .65rem; padding: .7rem;
       border: 1px solid var(--replay-line, var(--line)); border-radius: .75rem; font-size: .875rem; line-height: 1.45; }
-    .ride-questions h3 { margin: 0 0 .35rem; font-size: .95rem; }
+    .ride-questions h3, .ride-questions h4 { margin: 0 0 .35rem; font-size: .95rem; }
     .ride-questions p { margin-block: .35rem; }
-    .ride-questions ol { margin-block: .3rem .6rem; padding-inline-start: 1.6rem; }
+    .ride-questions ol, .ride-questions ul { margin-block: .3rem .6rem; padding-inline-start: 1.6rem; }
     .ride-questions li { margin-block: .2rem; overflow-wrap: anywhere; }
     .ride-questions li small { display: block; }
     .ride-questions small, .ride-questions [role="status"] { color: var(--replay-muted, var(--muted)); }
@@ -67,6 +71,29 @@ const stopWatch = stop => { try { Promise.resolve(stop?.()).catch(() => {}); } c
 const mapUrl = value => typeof value === 'string' &&
   /^\/ninebot-archive\?view=[a-f0-9]{32}$/.test(value) ? value : null;
 
+function orderedOverlap(overlap, count) {
+  if (overlap?.basis !== 'recorded_start_end' || count < 2 || !Array.isArray(overlap.pairs) ||
+      overlap.pairs.length !== count * (count - 1) / 2) return null;
+  let index = 0;
+  for (let left = 1; left < count; left++) {
+    for (let right = left + 1; right <= count; right++) {
+      const pair = overlap.pairs[index++];
+      if (!Array.isArray(pair?.positions) || pair.positions.length !== 2 ||
+          pair.positions[0] !== left || pair.positions[1] !== right) return null;
+      const { overlap_s: seconds, starts_at: startsAt, ends_at: endsAt } = pair;
+      if (seconds === null || seconds === 0) {
+        if (startsAt !== null || endsAt !== null) return null;
+      } else {
+        const start = rideInstant(startsAt), end = rideInstant(endsAt);
+        // The archive can include microseconds, while browser dates retain milliseconds.
+        if (!Number.isFinite(seconds) || seconds < 0 || start === null || end === null || end < start ||
+            Math.abs(end - start - seconds * 1000) > 1) return null;
+      }
+    }
+  }
+  return overlap.pairs;
+}
+
 function orderedResult(receipt, expected, exact) {
   const { data, quality } = receipt ?? {};
   if (typeof data?.selection_ref !== 'string' || !data.selection_ref ||
@@ -82,8 +109,10 @@ function orderedResult(receipt, expected, exact) {
     const original = expected[position];
     routes.push({ ...original, ride: { ...ride, vehicle_label: ride.vehicle_label || original.ride.vehicle_label } });
   }
+  const overlap = orderedOverlap(data.clock_overlap, routes.length);
+  if (data.clock_overlap !== undefined && !overlap) return null;
   return { routes, ref: data.selection_ref, combined: data.combined, known: quality.known,
-    subtotal: data.known_subset, tradeoffs: data.time_energy_tradeoffs, map: mapUrl(data.map_url) };
+    overlap, subtotal: data.known_subset, tradeoffs: data.time_energy_tradeoffs, map: mapUrl(data.map_url) };
 }
 
 export class RideSelectionQuestions {
@@ -230,6 +259,29 @@ export class RideSelectionQuestions {
     this.summary.replaceChildren();
     this.summary.hidden = this.form.hidden = !result;
     if (result) {
+      if (result.overlap) {
+        const heading = document.createElement('h4');
+        heading.textContent = copy.overlap;
+        const pairs = document.createElement('ul');
+        pairs.setAttribute('data-clock-overlap', '');
+        const duration = new Intl.NumberFormat(locale, {
+          style: 'unit', unit: 'second', unitDisplay: 'long', maximumFractionDigits: 6,
+        });
+        for (const { positions: [left, right], overlap_s: seconds, starts_at: start, ends_at: end } of result.overlap) {
+          const row = document.createElement('li');
+          const label = copy.overlapPair.replace('{left}', number.format(left)).replace('{right}', number.format(right));
+          const detail = seconds === null ? copy.overlapUnknown :
+            copy.overlapDuration.replace('{duration}', duration.format(seconds));
+          row.textContent = `${label} · ${detail}`;
+          if (seconds > 0) {
+            const interval = document.createElement('small');
+            interval.textContent = formatRideInterval(start, end, locale, 'Asia/Shanghai');
+            row.append(interval);
+          }
+          pairs.append(row);
+        }
+        this.summary.append(heading, pairs);
+      }
       const add = text => {
         const row = document.createElement('p');
         row.textContent = text;

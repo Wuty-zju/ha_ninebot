@@ -17,6 +17,11 @@ async function connectQuestions(isArchive) {
       start_time: `2026-09-${day}T08:00:00Z`, end_time: `2026-09-${day}T08:10:00Z`,
       distance_m: distance, energy_wh: energy, energy_intensity_wh_per_km: energy === null ? null : energy / distance * 1000 };
   });
+  Object.assign(rides[1], { start_time: '2026-09-26T07:58:00Z', end_time: rides[0].start_time,
+    duration_s: 120, duration_h: 1 / 30 });
+  Object.assign(rides[2], { start_time: '2026-09-26T07:55:00Z', end_time: '2026-09-26T08:05:00Z' });
+  rides[3].warnings = ['conflicting_time_representations'];
+  const overlapQuestion = isArchive ? 'How long did these rides overlap?' : '这几趟时间重叠了多久？';
   const map = isArchive ? fixture.panel : fixtureCard;
   const hass = isArchive ? map._hass : fixtureHass;
   const subscribe = hass.connection.subscribeMessage.bind(hass.connection);
@@ -29,13 +34,14 @@ async function connectQuestions(isArchive) {
     state.watches.push(watch);
     return () => { watch.active = false; };
   };
-  map.hass = { ...hass, async callWS(message) {
+  map.hass = { ...hass, config: { ...hass.config, time_zone: 'America/New_York' }, async callWS(message) {
     if (message.type === 'ninebot/ask_ride_selection') {
       state.calls.push(message);
       if (message.question === 'unsupported') throw { code: 'invalid_arguments' };
+      const timing = message.question === overlapQuestion;
       const selected = message.rides ? message.rides.map(ref => rides.find(ride => ride.ride_id === ref.ride_id)) :
-        contexts.get(message.selection_ref).filter((_, index) => index !== 1);
-      const ref = `test-selection-${state.calls.length}`;
+        contexts.get(message.selection_ref).filter((_, index) => timing || index !== 1);
+      const ref = timing ? message.selection_ref : `test-selection-${state.calls.length}`;
       contexts.set(ref, selected);
       const known = selected.filter(row => row.energy_wh !== null);
       const energy = known.reduce((sum, row) => sum + row.energy_wh, 0);
@@ -50,6 +56,17 @@ async function connectQuestions(isArchive) {
         known_subset: { positions: known.map(row => selected.indexOf(row) + 1), distance_km: km,
           energy_wh: energy, energy_intensity_wh_per_km: energy / km } },
       quality: { selected: selected.length, known: { energy_wh: known.length, energy_intensity_wh_per_km: known.length } } };
+      if (timing) {
+        const pairs = selected.flatMap((left, index) => selected.slice(index + 1).map((right, offset) => {
+          const start = Math.max(Date.parse(left.start_time), Date.parse(right.start_time));
+          const end = Math.min(Date.parse(left.end_time), Date.parse(right.end_time));
+          const comparable = !left.warnings && !right.warnings;
+          return { positions: [index + 1, index + offset + 2], overlap_s: comparable ? Math.max(0, (end - start) / 1000) : null,
+            starts_at: comparable && end > start ? new Date(start).toISOString() : null,
+            ends_at: comparable && end > start ? new Date(end).toISOString() : null };
+        }));
+        receipt.data.clock_overlap = { basis: 'recorded_start_end', pairs };
+      }
       if (state.hold) await new Promise(resolve => { state.pending = resolve; });
       return receipt;
     }
@@ -70,7 +87,7 @@ async function connectQuestions(isArchive) {
 }
 
 async function check(browser, origin, isArchive) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, timezoneId: 'America/New_York' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
@@ -81,6 +98,7 @@ async function check(browser, origin, isArchive) {
     const ask = form.getByRole('button', { name: isArchive ? 'Ask about these rides' : '问这几趟', exact: true });
     const input = form.getByRole('textbox');
     const status = form.getByRole('status');
+    const overlap = form.locator('[data-clock-overlap]');
     const waitHidden = () => form.waitFor({ state: 'hidden' });
     if (isArchive) {
       await openArchiveFilters(page);
@@ -133,33 +151,55 @@ async function check(browser, origin, isArchive) {
     assert.equal(await input.inputValue(), 'unsupported');
     assert.equal(await rows.count(), 3);
 
+    const overlapQuestion = isArchive ? 'How long did these rides overlap?' : '这几趟时间重叠了多久？';
+    const askOverlap = async () => {
+      await input.fill(overlapQuestion);
+      await input.press('Enter');
+      await overlap.waitFor();
+    };
+    await askOverlap();
+    assert.deepEqual(await page.evaluate(() => questionsTest.calls.at(-1)), {
+      type: 'ninebot/ask_ride_selection', selection_ref: 'test-selection-1', question: overlapQuestion,
+    });
+    assert.match(await form.locator('h4').innerText(), isArchive ? /Shanghai time/ : /上海时间/);
+    assert.match(await overlap.innerText(), isArchive ? /Rides 1 and 3 · 300 seconds of overlap/ : /第 1、3 趟 · 重叠 300\s*秒/);
+    assert.match(await overlap.locator('small').first().innerText(),
+      isArchive ? /4:00:00\s*PM.*4:05:00\s*PM/ : /16:00:00.*16:05:00/);
+    assert.match(await overlap.innerText(), isArchive ? /Rides 1 and 2 · 0 seconds of overlap/ : /第 1、2 趟 · 未知/);
+
     const question = isArchive ? 'What if we drop the second ride?' : '去掉第二趟呢';
     await input.fill(question);
     if (!isArchive) await page.evaluate(() => fixtureCard.render());
     assert.equal(await input.evaluate(node => node.getRootNode().activeElement === node), true);
     await input.press('Enter');
-    await page.waitForFunction(() => questionsTest.watches.length === 2);
+    await page.waitForFunction(() => questionsTest.watches.length === 3);
     assert.deepEqual(await page.evaluate(() => questionsTest.calls.at(-1)), {
       type: 'ninebot/ask_ride_selection', selection_ref: 'test-selection-1', question,
     });
+    assert.equal(await overlap.count(), 0);
     assert.match(await rows.nth(1).innerText(), isArchive ? /Map route 3/ : /地图 3 号/);
     assert.match(await form.locator('[data-summary]').innerText(), /1\.2 km · 90 Wh · 75 Wh\/km/);
     assert.match(await form.locator('[data-summary]').innerText(), isArchive ? /1\/2 known/ : /有值 1\/2/);
     assert.equal(await form.getByRole('link').getAttribute('href'), '/ninebot-archive?view=' + 'a'.repeat(32));
     assert.deepEqual(await page.evaluate(() => questionsTest.watches.map(watch => [watch.active, watch.options])),
-      [[false, { resubscribe: false }], [true, { resubscribe: false }]]);
+      [[false, { resubscribe: false }], [false, { resubscribe: false }], [true, { resubscribe: false }]]);
+
+    await askOverlap();
+    assert.equal(await page.evaluate(() => questionsTest.calls.at(-1).selection_ref), 'test-selection-4');
+    assert.match(await overlap.innerText(), isArchive ? /Rides 1 and 2 · 300 seconds of overlap/ : /第 1、2 趟 · 重叠 300\s*秒/);
 
     // A retired watcher and replay rerenders cannot alter the active answer.
-    await page.evaluate(() => questionsTest.watches[0].listener({ valid: false }));
+    await page.evaluate(() => questionsTest.watches.at(-2).listener({ valid: false }));
     assert.equal(await input.isVisible(), true);
-    await page.evaluate(() => questionsTest.watches[1].listener({ valid: false }));
+    await page.evaluate(() => questionsTest.watches.at(-1).listener({ valid: false }));
     await input.waitFor({ state: 'hidden' });
+    assert.equal(await overlap.count(), 0);
     assert.match(await status.innerText(), isArchive ? /expired/ : /已失效/);
     assert.equal(await form.locator('a').getAttribute('href'), null);
 
     await page.evaluate(() => { questionsTest.rejectWatch = true; });
     await ask.click();
-    await page.waitForFunction(() => questionsTest.calls.length === 4);
+    await page.waitForFunction(() => questionsTest.calls.length === 6);
     assert.equal(await input.isVisible(), false);
     await page.evaluate(() => { questionsTest.rejectWatch = false; questionsTest.hold = true; });
     await ask.click();
@@ -177,7 +217,8 @@ async function check(browser, origin, isArchive) {
     await waitHidden();
     await page.evaluate(() => questionsTest.pending());
     assert.equal(await input.isVisible(), false);
-    assert.equal(await page.evaluate(() => questionsTest.watches.length), 2);
+    assert.equal(await overlap.count(), 0);
+    assert.equal(await page.evaluate(() => questionsTest.watches.length), 4);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
   } finally {
@@ -217,7 +258,7 @@ try {
   await offline.goto(origin + '/replay/');
   await offline.locator('#rides .ride').first().waitFor({ state: 'attached' });
   assert.equal(await offline.locator('.ride-questions').count(), 0);
-  console.log('Ride questions passed on both maps, including coverage, follow-ups, and single-ride links.');
+  console.log('Ride questions passed on both maps, including clock overlap, follow-ups, and single-ride links.');
 } finally {
   try { await browser?.close(); }
   finally { await new Promise(resolve => server.close(resolve)); }
