@@ -16,7 +16,7 @@ export function mountArchiveScene(root, locale, synthetic) {
   const menu = el('menu');
   menu.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   for (const [part, id] of Object.entries({ status: 'startup', body: 'workspace', viewport: 'viewport',
-    placeholder: 'map-message', play: 'play', transport: 'transport', slider: 'timeline',
+    placeholder: 'map-message', transport: 'transport', slider: 'timeline',
     position: 'position', timelineTitle: 'timeline-label' })) p[part].id = id;
   p.timelineTitle.dataset.copy = 'timeline';
   p.body.hidden = true;

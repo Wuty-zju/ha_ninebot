@@ -9,7 +9,10 @@ const both = ['3.6 km', '25 min', '210 Wh', '58.3 Wh/km', '8.6 km/h'];
 
 async function watch(page, origin) {
   const errors = [], external = [], requests = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => {
+    errors.push(error.message);
+    console.error('Standalone replay error:', error.stack);
+  });
   page.on('request', request => requests.push(request.url()));
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -58,7 +61,7 @@ export async function checkStandaloneReplay(browser, origin, output) {
     const ui = controls(desktop);
     const url = origin + '/replay/?lang=en';
     await desktop.goto(url);
-    await desktop.waitForFunction(() => previewMap?.renderer?.focus);
+    await desktop.waitForFunction(() => window.previewMap?.renderer?.focus);
     assert.equal(await desktop.locator('ninebot-trip-card, ha-map').count(), 0);
     assert.equal(await desktop.locator('.leaflet-container').count(), 1);
     const reads = await desktop.evaluate(() => detailReads);
@@ -168,7 +171,7 @@ export async function checkStandaloneReplay(browser, origin, output) {
     const { external, requests, errors } = await watch(mobile, origin);
     const ui = controls(mobile);
     await mobile.goto(origin + '/replay/?lang=en');
-    await mobile.waitForFunction(() => previewMap?.renderer?.focus);
+    await mobile.waitForFunction(() => window.previewMap?.renderer?.focus);
     const requestCount = requests.length;
     assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await mobile.evaluate(() => {
