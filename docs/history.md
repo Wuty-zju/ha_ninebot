@@ -52,7 +52,9 @@ Callers using the paged `projection: departure_hours` format can still add the 2
 
 Choose a calendar where you mark the actual time slots for commuting or another ride activity. In **Developer tools → Actions**, select **Ninebot: Summarize rides in calendar time slots**, then choose one vehicle and that calendar. With both dates blank, the report uses the previous Monday through Sunday in Shanghai. You can also select 1–7 completed dates.
 
-A ride counts when it departs on a selected date and fits fully inside one timed event. Two overlapping events count the same ride once. If the ride crosses the edge of every matching event, it appears in `overlap_only_rides`. All-day events have their own count and do not define ride times. For a ride that runs across Sunday midnight, its departure determines which week to query.
+A ride counts when it departs on a selected date and fits fully inside one timed event. Two overlapping events count the same ride once. A ride that departs on a selected date and only partly overlaps the timed events appears in `overlap_only_rides`. All-day events have their own count and do not define ride times. For a ride that runs across Sunday midnight, its departure determines which week to query.
+
+When a timed event spans or starts at the first midnight, `rides_in_progress_at_start` gives a separate lower bound for saved rides already underway then. With insufficient evidence, the count is empty. The ride totals still follow departure dates.
 
 The action returns the matched ride count, km, seconds, Wh and distance-weighted Wh/km. A zero energy reading counts as measured. If one ride lacks energy, the total and its Wh/km stay empty, with the number of measured rides shown alongside. Read `status` before reporting a weekly total. `partial` describes the observed matches, `insufficient_evidence` means the archive cannot establish a count, and `no_timed_windows` means the calendar supplied no usable times. For more than 128 calendar entries or 500 saved departures, request fewer days.
 
