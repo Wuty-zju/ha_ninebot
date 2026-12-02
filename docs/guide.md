@@ -186,6 +186,14 @@ Turn on vehicle events in the account options to receive a receipt when Home Ass
 
 For example, two charging transitions observed 48 minutes apart, from 42% to 80%, produce a 48-minute receipt with a change of +38 percentage points. Use `receipt.observed_duration_s`, `receipt.start_percent`, `receipt.end_percent` and `receipt.change_percentage_points` in your notification template. A missing level leaves the change empty. Connecting or unplugging can precede the next poll. Following a restart, ownership change or interrupted status stream, receipts resume with the next fully observed session.
 
+<a id="ride-activity-log"></a>
+
+### Keep a ride and charging log in Activity
+
+Enable **Vehicle events** in the Ninebot account options, then import the automation blueprint and choose one vehicle and a message language. After you enable the automation, **Activity** shows a receipt for each new confirmed ride and each charging session observed from start to finish. Use **Sources → Add target** to select the vehicle or its ride and vehicle-state event entities. [Import the ride and charging log](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.85%2Fblueprints%2Fautomation%2Fninebot%2Fride_activity_log.yaml) · [Home Assistant Activity](https://www.home-assistant.io/integrations/logbook/#custom-entries)
+
+Each receipt shows the available measurements, including any measured zero. Activity dates it when Home Assistant adds it and applies the configured Recorder retention period. Open the Ninebot archive for ride times or corrected details.
+
 ### Battery check before departure
 
 Choose a vehicle, a departure time, weekdays and a main battery target. The blueprint runs your chosen action when the latest reading is below the target. At 60% with a target of 80%, the shortfall is 20 percentage points. Set a Companion notification as the action to receive a reminder. [Import the departure check](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
