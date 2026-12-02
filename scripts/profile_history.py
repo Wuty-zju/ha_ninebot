@@ -204,11 +204,12 @@ def trigger_cost(actor):
                 names = [
                     row[0]
                     for row in db.execute(
-                        "SELECT name FROM sqlite_temp_master WHERE type='trigger'"
+                        "SELECT name FROM sqlite_temp_master WHERE type='trigger' "
+                        "AND tbl_name='rides'"
                     )
                 ]
                 for name in names:
-                    assert name.startswith("ninebot_catalog_") and name.replace("_", "").isalnum()
+                    assert name.startswith("ninebot_") and name.replace("_", "").isalnum()
                     db.execute(f'DROP TRIGGER temp."{name}"')
             started = time.perf_counter()
             for i in range(500):
@@ -224,7 +225,9 @@ def trigger_cost(actor):
             db.execute("RELEASE profile_triggers")
         assert catalog_version(db, vehicle) == before
     result["updates_per_sample"] = 500
-    result["scope"] = "one transaction, no fsync; rollback restores TEMP triggers and source rows"
+    result["scope"] = (
+        "one transaction, no fsync; rollback restores ride-table TEMP triggers and rows"
+    )
     return result
 
 
