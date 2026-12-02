@@ -1,8 +1,14 @@
 """Battery observation identity, separate from unverified physical device identity."""
 
 from decimal import Decimal
+from fractions import Fraction
 
 from .models import Battery, BatteryInfo
+
+
+def trip_range_margin(reported: float, distance: float, reserve: float) -> float:
+    """Subtract decimal kilometre readings without rounding at the reserve boundary."""
+    return float(Fraction(str(reported)) - Fraction(str(distance)) - Fraction(str(reserve)))
 
 
 def charge_gap_points(target: int, reported_soc: object, fresh: bool) -> float | None:

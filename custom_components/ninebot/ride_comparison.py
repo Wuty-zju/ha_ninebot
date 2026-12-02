@@ -1,6 +1,6 @@
 """Scalar-only archive comparisons and temporary, user-scoped selections for the HA map."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from copy import deepcopy
 from dataclasses import dataclass
 from fractions import Fraction
@@ -20,7 +20,7 @@ from .assistant_views import AssistantView, numeric
 from .compat import validation as vol
 from .const import DOMAIN
 from .ride_archive import ArchiveError, ArchiveFailure, RideArchive
-from .services import assert_query_scope, check_user_history_access, iso
+from .services import assert_query_scope, check_user_history_access, iso, status_sensor_scope
 from .travel_statistics import clock_overlap, energy_statistics
 
 VIEWS = "ninebot_assistant_ride_views"
@@ -162,12 +162,22 @@ class RideView:
 
 
 async def async_check_ride_scopes(
-    hass: HomeAssistant, context: Context, scopes: tuple[AssistantScope, ...], *, track: bool
+    hass: HomeAssistant,
+    context: Context,
+    scopes: tuple[AssistantScope, ...],
+    *,
+    track: bool,
+    precise_ranges: Collection[str] = (),
 ) -> None:
     """One fresh user lookup, then validate every grant and registry entry without yielding."""
     user = await hass.auth.async_get_user(context.user_id) if context.user_id else None
     if user is None or not user.is_active or not user.is_admin:
         raise Unauthorized(context=context)
+    for device_id in precise_ranges:
+        call = ServiceCall(
+            hass, DOMAIN, "check_trip_range", {"device_id": device_id}, context=context
+        )
+        status_sensor_scope(hass, call, user, "endurance", aliases=("remaining_range",))
     for scope in scopes:
         scope.assert_current(hass)
         if context.user_id != scope.context.user_id or (

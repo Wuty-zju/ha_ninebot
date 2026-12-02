@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.73
+
+- Ask how much reported range would remain after a known route and reserve. The answer includes the vehicle’s precise range and its observation time. A missing or stale reading leaves the margin unknown.
+- Departure-hour answers now give the total number of saved rides and the count in each busiest hour separately. Tied hours appear together with the original dates.
+- The status tool respects access to the precise-range sensor in individual readings, overviews and final answers.
+
 ## 2.2.72
 
 - Ask how to export saved rides to a personal calendar or calculate home charging costs from a dedicated plug. Ninebot returns a guide link for the installed version in English or Chinese.

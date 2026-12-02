@@ -31,7 +31,12 @@ from .assistant_catalog import (
     vehicle_reference,
 )
 from .assistant_evidence import CONTRACT, MAX_RECEIPTS, render_evidence_answer
-from .assistant_policy import AssistantError, AssistantScope, async_authorize, async_require_admin
+from .assistant_policy import (
+    AssistantError,
+    AssistantScope,
+    async_authorize,
+    async_require_admin,
+)
 from .assistant_queries import (
     MAX_VEHICLES,
     async_other_vehicle_choices,
@@ -172,6 +177,7 @@ class EvidenceTurn:
         self.business_date = period_dates("today", self.started_at)[0].isoformat()
         self.scopes: dict[str, AssistantScope] = {}
         self.trip_scopes: dict[str, AssistantScope] = {}
+        self.precise_ranges: set[str] = set()
         self.previous: dict[str, Any] | None = call.data.get("query_context")
         self.selected: str | None = call.data.get("device_id") or (
             self.previous["device_id"] if self.previous else None
@@ -194,9 +200,13 @@ class EvidenceTurn:
             await async_require_admin(self.hass, self.call.context)
             for scope in tuple(self.scopes.values()):
                 await scope.async_validate(self.hass)
-            if self.trip_scopes:
+            if self.trip_scopes or self.precise_ranges:
                 await async_check_ride_scopes(
-                    self.hass, self.call.context, tuple(self.trip_scopes.values()), track=False
+                    self.hass,
+                    self.call.context,
+                    tuple(self.trip_scopes.values()),
+                    track=False,
+                    precise_ranges=self.precise_ranges,
                 )
             # A later permission await may revoke an already checked vehicle.
             for scope in self.scopes.values():
@@ -327,6 +337,15 @@ class EvidenceTurn:
                 scope.assert_current(self.hass)
                 self.trip_scopes[target] = scope
         result = await tool.async_call(self.hass, tool_input, context)
+        if (
+            tool_input.tool_name == "ninebot__get_vehicle_status"
+            and not result.error
+            and "precise_range_km" in result.data.get("data", {})
+        ):
+            range_target = tool_input.tool_args.get("vehicle_ref")
+            if not isinstance(range_target, str) or range_target not in self.scopes:
+                self.deny()
+            self.precise_ranges.add(range_target)
         await self.async_validate()
         payload = copy.deepcopy(result.data)
         if tool_input.tool_name == "ninebot__get_vehicles" and not result.error:

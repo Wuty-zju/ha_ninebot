@@ -159,6 +159,8 @@ async def test_control_consent_does_not_grant_ai_access(
         pytest.raises(AssistantError, match="^not_authorized$"),
     ):
         await async_authorize(hass, Context(user_id="synthetic"), assistant_device)
+    # The control options also reload the entry. Finish it before the test HA shuts down.
+    await hass.async_block_till_done()
 
 
 async def test_options_default_off_empty_scope_and_existing_features_unchanged(

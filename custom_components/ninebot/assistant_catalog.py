@@ -13,7 +13,7 @@ from .assistant_views import METRIC_UNITS, STATUS_GROUPS
 from .compat import validation as vol
 from .history_actions import cursor_value
 from .recorded_actions import business_date
-from .services import bounded_integer, query_month, ride_identifier
+from .services import bounded_integer, query_month, ride_identifier, trip_range_km
 
 RELATIVE_PERIODS = ("today", "yesterday", "this_month", "last_month")
 
@@ -256,6 +256,8 @@ QUERY_SPECS = (
         "For a charging check, use charging_report in the user’s language. It reports main SOC, "
         "charging flag and measured W with separate observation times. For a user-specified "
         "charge level add target_percent (1–100) to see the remaining percentage points. "
+        "For a planned ride, use precise_range_km with distance_km for the whole journey "
+        "and the user's optional reserve_km. Ask for distance if it is unknown. "
         "Leave time to full unknown when the format is unverified. For up to four packs in "
         "report order, battery chemistry, Find My or cycle-count support use battery_packs. "
         "Set pack_index for one numbered pack. Find My support is a vehicle-reported feature. "
@@ -276,6 +278,8 @@ QUERY_SPECS = (
                 vol.Optional("language"): vol.In(("en", "zh-Hans")),
                 vol.Optional("pack_index"): partial(bounded_integer, maximum=1_000_000),
                 vol.Optional("target_percent"): partial(bounded_integer, maximum=100),
+                vol.Optional("distance_km"): trip_range_km,
+                vol.Optional("reserve_km"): trip_range_km,
             }
         ),
         operation=Operation.STATUS,
@@ -289,8 +293,10 @@ QUERY_SPECS = (
         "none is specified. Use today, yesterday, this_month, last_month, one YYYY-MM-DD "
         "date or one YYYY-MM month on or before today in Asia/Shanghai. "
         "For usual departure times use metric departure_hours and period last_28_days "
-        "for the last four completed weeks, or YYYY-MM-DD/YYYY-MM-DD for up to 31 completed "
-        "dates. On a vehicle follow-up reuse start_date/end_date as that exact interval. "
+        "for the preceding 28 completed Shanghai dates, or YYYY-MM-DD/YYYY-MM-DD for up to 31 "
+        "completed dates. Use evidence.summary for the count and peak clock hours. Buckets 0–23 "
+        "describe hours of day. Individual ride dates require a ride list. For the other vehicle "
+        "pass the previous vehicle_ref, absolute interval, metric and change=other_vehicle. "
         "The current month ends at today's business date. "
         "This is the archive timezone, not the browser timezone; "
         "no alternate timezone is accepted. "
@@ -546,6 +552,8 @@ def parameter_schema(value: object) -> dict[str, Any] | None:
         return {"type": "string", "minLength": 1, "maxLength": 240}
     if value is business_date:
         return {"type": "string", "format": "date"}
+    if value is trip_range_km:
+        return {"type": "number", "minimum": 0, "maximum": 5000}
     if value is business_month:
         return {"type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"}
     if value is date_span:

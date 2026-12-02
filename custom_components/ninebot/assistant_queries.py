@@ -57,6 +57,7 @@ from .assistant_views import (
     statistics_view,
     status_view,
     sync_view,
+    trip_range_view,
     trips_view,
     weekly_activity_view,
     weekly_energy_view,
@@ -417,12 +418,25 @@ async def _vehicle_query(
         target = args.get("target_percent")
         if target is not None and metric != "charging_report":
             raise AssistantError("invalid_arguments")
+        if "reserve_km" in args and "distance_km" not in args:
+            raise AssistantError("invalid_arguments")
+        if "distance_km" in args and metric != "precise_range_km":
+            raise AssistantError("invalid_arguments")
         groups = ("profile", "status", "battery") if metric is None else STATUS_GROUPS[metric]
         if metric is not None:
             query["language"] = args.get("language") or (
                 "zh-Hans" if hass.config.language.startswith("zh") else "en"
             )
             query["metric"] = metric
+        if "distance_km" in args:
+            plan = {"distance_km": args["distance_km"], "reserve_km": args.get("reserve_km", 0)}
+            result, attempts = await _action(hass, scope, "check_trip_range", plan)
+            view = trip_range_view(
+                result, plan["distance_km"], plan["reserve_km"], query["language"]
+            )
+            if view is None:
+                raise AssistantError("unsupported_capability")
+            return view, {**query, **plan, "local_action_attempts": attempts}
         if target is not None:
             query["target_percent"] = target
         if pack_index is not None:
@@ -434,6 +448,7 @@ async def _vehicle_query(
             metric=metric,
             pack_index=pack_index,
             target_percent=target,
+            include_precise_range=scope.precise_range,
         ), query
     if key == "get_statistics":
         start, end, monthly = _statistic_window(args, period_now or now)
@@ -442,7 +457,8 @@ async def _vehicle_query(
             result, attempts = await _action(
                 hass, scope, "get_recorded_trips", {**dates, "projection": "departure_profile"}
             )
-            view = departure_profile_view(result, start, end)
+            language = "zh-Hans" if hass.config.language.startswith("zh") else "en"
+            view = departure_profile_view(result, start, end, language)
             if view is None:
                 raise AssistantError("unsupported_capability")
             return view, {
@@ -450,7 +466,7 @@ async def _vehicle_query(
                 "period": args["period"],
                 "resolved_period": f"{start}/{end}",
                 "metric": DEPARTURE_METRIC,
-                "language": "zh-Hans" if hass.config.language.startswith("zh") else "en",
+                "language": language,
                 "local_action_attempts": attempts,
             }
         daily = not monthly
@@ -1030,6 +1046,18 @@ async def async_query(
                     )
                 else:
                     scope = await async_authorize(hass, context, args["vehicle_ref"], operation=key)
+                    if key == "get_vehicle_status" and args.get("metric") in (
+                        None,
+                        "precise_range_km",
+                    ):
+                        with_range = replace(scope, precise_range=True)
+                        try:
+                            await with_range.async_validate(hass)
+                        except AssistantError as err:
+                            if args.get("metric") is not None or err.code != "not_authorized":
+                                raise
+                        else:
+                            scope = with_range
                     scopes = [scope]
                     if key == "get_statistics" and (selected_other or args.get("other_vehicle")):
                         if _selected_vehicle is not None:
