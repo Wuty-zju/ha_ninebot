@@ -9,6 +9,7 @@ import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
 import { RecorderTimeline, observedWindow, recordedButton, recordedRoutes, recordedTimeText, renderRecordedRail } from './recorder-timeline.js';
 import { TrackCsvDownload } from './track-csv.js';
+import { SharedFootprints } from './shared-footprints.js';
 
 export const REPLAY_COPY = {
   'zh-Hans': {
@@ -60,6 +61,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   if (questions) el('statistics').append(questions.element);
   const archive = new LocalTracks(detail, () => render(false));
   const map = new RouteMap(() => showMap(false, copy.mapFailed), () => 0, chooseOnMap);
+  const footprints = new SharedFootprints(stage, map, chooseOnMap);
   stage.onSpeedChange = () => render(false);
   const observed = new RecorderTimeline(readPositions, () => render(true), () => {
     clear();
@@ -83,7 +85,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   const number = new Intl.NumberFormat(locale);
   const metricRows = new Map();
   let rides = [], comparingNext = false, epoch = 0, resetting = false;
-  let overlay = null, linked = false, pendingRead = null;
+  let overlay = null, linked = false, pendingRead = null, pickerOrigin = null;
   const getExportHass = getQuestionsHass ?? getMapHass;
   const trackExport = !synthetic && new TrackCsvDownload(detail, ride => {
     const activeEpoch = epoch, key = trackKey(ride.device_id, ride), hass = getExportHass();
@@ -144,10 +146,12 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
 
   function closeRoutePicker() {
     picker.close();
-    stage.parts.pick.focus({ preventScroll: true });
+    const target = pickerOrigin?.isConnected ? pickerOrigin : stage.parts.pick;
+    target.focus({ preventScroll: true });
+    pickerOrigin = null;
   }
 
-  function chooseOnMap(keys) {
+  function chooseOnMap(keys, origin = null) {
     if (picker.open || archive.busy) return;
     const { routes } = selection.snapshot(archive.tracks);
     const matches = routes.filter(route => keys.includes(route.key));
@@ -158,6 +162,8 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     };
     if (matches.length === 1) activate(matches[0]);
     else if (matches.length > 1) {
+      pickerOrigin = origin;
+      el('picker-title').textContent = origin ? labels.footprint_choose : labels.choose_route;
       const choices = matches.map(route => {
         const button = makeRideButton(route.ride, () => activate(route));
         setRideState(button, route, route.key === selection.primary);
@@ -251,6 +257,11 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   function render(fit) {
     if (resetting) return;
     const { routes, primaryKey, replay, statistics } = selection.snapshot(archive.tracks);
+    footprints.update(routes, labels, locale);
+    if (picker.open && pickerOrigin && !pickerOrigin.isConnected) {
+      closeRoutePicker();
+      el('choices').replaceChildren();
+    }
     const active = routes.find(route => route.key === primaryKey);
     observed.select(!linked && readPositions ? observedWindow(active, routes) : null);
     const observationMessage = recordedButton(source, observed, copy);
@@ -378,6 +389,8 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     resetting = true;
     observed.clear();
     questions?.clear();
+    footprints.clear();
+    pickerOrigin = null;
     picker.close();
     stage.close();
     el('choices').replaceChildren();
