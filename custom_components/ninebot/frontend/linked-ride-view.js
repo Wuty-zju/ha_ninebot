@@ -88,8 +88,8 @@ export class LinkedRideView {
     }
   }
 
-  async detail(service, data) {
-    const allowed = () => !this.closed && this.ready && this.rows?.has(trackKey(data.device_id, data));
+  async detail(service, data, current = () => true) {
+    const allowed = () => current() && !this.closed && this.ready && this.rows?.has(trackKey(data.device_id, data));
     if (!allowed() || service !== 'get_trip_detail' || data.local_only !== true || data.include_track !== true) {
       throw new Error('unauthorized');
     }

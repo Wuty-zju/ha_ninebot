@@ -115,6 +115,66 @@ async def test_position_history_checks_access_again_after_recorder_read(hass, re
             assert "result" not in denied
 
 
+async def test_position_history_keeps_other_vehicle_when_tracker_is_disabled(
+    hass, entry, app_client, hass_ws_client
+):
+    app_client.async_list_vehicles.return_value.append(
+        {"wnumber": "SecondSyntheticSN", "device_name": "Scooter", "vehicle_name": "Second"}
+    )
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_COORDINATES: True})
+    first, client, _ = await setup_local(hass, entry, app_client, hass_ws_client)
+    second = next(
+        device.id
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        if ("ninebot", "SecondSyntheticSN") in device.identifiers
+    )
+    hass.config.components.add("recorder")
+    registry = ws.er.async_get(hass)
+    tracker = next(
+        row
+        for row in ws.er.async_entries_for_device(registry, first)
+        if row.domain == "device_tracker"
+    )
+    current_entries = ws.er.async_entries_for_device
+
+    def entries(registry, device):
+        return [
+            attr.evolve(row, disabled_by=ws.er.RegistryEntryDisabler.USER)
+            if device == second and row.domain == "device_tracker"
+            else row
+            for row in current_entries(registry, device)
+        ]
+
+    user = SimpleNamespace(is_active=True, permissions=Mock())
+    user.permissions.access_all_entities.return_value = True
+    user.permissions.check_entity.return_value = True
+    positions = [[NOW.timestamp(), NOW.timestamp(), 0, 1]]
+    read = AsyncMock(return_value={tracker.entity_id: positions})
+    request = {
+        "type": "ninebot/history/positions",
+        "start_time": NOW.isoformat(),
+        "end_time": (NOW + timedelta(minutes=5)).isoformat(),
+    }
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)),
+        patch.object(ws, "get_instance", return_value=SimpleNamespace(async_add_executor_job=read)),
+        patch.object(ws.er, "async_entries_for_device", side_effect=entries),
+    ):
+        await client.send_json({**request, "id": 1, "device_ids": [first, second]})
+        assert (await client.receive_json())["result"]["vehicles"] == {first: positions, second: []}
+        assert set(read.await_args.args[-1]) == {tracker.entity_id}
+
+        await client.send_json({**request, "id": 2, "device_ids": [second]})
+        assert (await client.receive_json())["result"]["vehicles"] == {second: []}
+
+        user.permissions.access_all_entities.return_value = False
+        await client.send_json({**request, "id": 3, "device_ids": [first, second]})
+        denied = await client.receive_json()
+        assert denied["error"]["code"] == "unauthorized"
+        assert "result" not in denied
+        read.assert_awaited_once()
+
+
 @pytest.fixture(autouse=True)
 def clock(freezer, monkeypatch):
     freezer.move_to(NOW)

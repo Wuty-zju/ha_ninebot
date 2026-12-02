@@ -8,6 +8,7 @@ import { includeRideDay, rideDate, rideReading } from './ride-stage.js';
 import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
 import { RecorderTimeline, observedWindow, recordedButton, recordedRoutes, recordedTimeText, renderRecordedRail } from './recorder-timeline.js';
+import { TrackCsvDownload } from './track-csv.js';
 
 export const REPLAY_COPY = {
   'zh-Hans': {
@@ -83,6 +84,17 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   const metricRows = new Map();
   let rides = [], comparingNext = false, epoch = 0, resetting = false;
   let overlay = null, linked = false, pendingRead = null;
+  const getExportHass = getQuestionsHass ?? getMapHass;
+  const trackExport = !synthetic && new TrackCsvDownload(detail, ride => {
+    const activeEpoch = epoch, key = trackKey(ride.device_id, ride), hass = getExportHass();
+    return () => {
+      const current = getExportHass();
+      return activeEpoch === epoch && selection.primary === key && !document.hidden &&
+        !!hass?.user?.id && !!current && current.connected !== false && current.user?.id === hass.user.id &&
+        current.connection === hass.connection;
+    };
+  }, () => labels);
+  if (trackExport) el('more-points').after(trackExport.element);
 
   function makeRideButton(ride, activate) {
     const button = el('ride-template').content.firstElementChild.cloneNode(true);
@@ -285,6 +297,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     if (mapped.length) notes.push(labels.coordinate_note);
     el('more-points').hidden = observed.active || synthetic || !track || track.complete;
     el('more-points').disabled = archive.busy;
+    if (trackExport) trackExport.update(active?.ride, archive.busy);
 
     const selected = recordedRoutes(routes, observed).map(route => ({
       track: route.track, slot: route.slot, title: routeTitle(route),

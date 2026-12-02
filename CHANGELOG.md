@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.70
+
+- Keep comparing saved routes when one vehicle has no active location tracker. The map marks that vehicle’s missing Recorder observations and follows the others along the shared timeline.
+- Route and relative-speed overlays identify the ride’s departure time when individual samples have no timestamp. Recorder paths display their actual observation times.
+- Download a selected ride’s archived track samples from **Details** as a local CSV. It preserves source order, gaps and simplified endpoints. Each download checks location access.
+
 ## 2.2.69
 
 - Ask when a vehicle usually sets off. Ninebot can summarize the preceding 28 completed Shanghai dates or a chosen range and show each busiest hour, the ride count and archive coverage.

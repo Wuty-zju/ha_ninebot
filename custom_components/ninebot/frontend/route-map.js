@@ -68,7 +68,7 @@ function displayedPaths(track, labels) {
   const paths = routePaths(track);
   const started = track.summary.start_time;
   if (!hasEndpoints(track)) {
-    return paths.map(points => ({ points, name: labels.start, time: started }));
+    return paths.map(points => ({ points, name: labels.archive_sample_time, time: started }));
   }
   const [start, end] = paths;
   const startLabel = labels.track_start, endLabel = labels.end;
@@ -89,14 +89,15 @@ function nativePaths(track, labels) {
         point: location(point), timestamp: new Date(point.at * 1000),
       })) }));
   }
-  // HA path markers display the trip start or end time. Ordinary samples
-  // share the labelled trip start because their timestamps are unknown.
+  // HA formats a required Date for every path marker. Name the ride-level time explicitly.
   const paths = spaced(displayedPaths(track, labels), 24);
+  const sharedEndpoint = paths.length === 1 && hasEndpoints(track);
   const pointsPerPath = Math.max(2, Math.floor(720 / Math.max(1, paths.length)));
   return paths.flatMap(path => {
     const time = new Date(path.time ?? NaN);
     if (!Number.isFinite(time.getTime())) return [];
-    return [{ name: path.name, color: track.color, fullDatetime: true,
+    const name = sharedEndpoint ? `${path.name} · ${labels.ride_start_time}` : path.name;
+    return [{ name, color: track.color, fullDatetime: true,
       points: spaced(path.points, pointsPerPath).map(point => ({ point, timestamp: time })) }];
   });
 }
@@ -147,7 +148,7 @@ class NativeRouteMap {
     if (layers.length && Number.isFinite(time.getTime())) {
       const limit = Math.max(2, Math.floor(480 / layers.length));
       for (const { band, points } of layers) {
-        paths.push({ name: labels.start, color: SPEED_COLORS[band], fullDatetime: true,
+        paths.push({ name: labels.archive_sample_time, color: SPEED_COLORS[band], fullDatetime: true,
           points: spaced(points, limit).map(p => ({ point: location(p), timestamp: time })) });
       }
     }

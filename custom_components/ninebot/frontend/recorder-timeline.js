@@ -87,9 +87,14 @@ export function renderRecordedRail(stage, timeline, map, locale, zone, colors, f
   timelineTitle.textContent = copy.historyTime;
   const locations = timeline.tracks.map(track => ({ slot: track.slot, name: track.title,
     point: positionAt(track, timeline.time) }));
-  const reporting = locations.filter(item => item.point).length;
-  position.textContent = !reporting ? clock + ' · ' + copy.noFix :
-    locations.length > 1 ? clock + ' · ' + reporting + '/' + locations.length : clock;
+  const missing = locations.filter(item => !item.point);
+  let availability = '';
+  if (missing.length === locations.length) availability = copy.noFix;
+  else if (missing.length) {
+    const numbers = missing.map(item => '①②③④⑤'[item.slot]).join(' ');
+    availability = `${numbers} ${copy.noFix}`;
+  } else if (locations.length > 1) availability = `${locations.length}/${locations.length}`;
+  position.textContent = availability ? `${clock} · ${availability}` : clock;
   slider.setAttribute('aria-valuetext', [clock, ...locations.map(item =>
     item.point ? item.name : item.name + ' · ' + copy.noFix)].join(' · '));
   const [first, ...others] = locations;

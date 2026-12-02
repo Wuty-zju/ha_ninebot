@@ -76,6 +76,9 @@ window.fixtureHass = { user: { id: 'synthetic-reader' }, connection, connected: 
       const at = Date.parse(request.start_time) / 1000;
       return { source: 'recorder', gap_seconds: 300, vehicles: Object.fromEntries(request.device_ids.map(id => {
         const latitude = id === 'synthetic-a' ? 30 : 31;
+        if (params.has('partial-recorder')) {
+          return [id, id === 'synthetic-a' ? [[at, at, 30, 120], [at + 500, at + 500, 30.02, 120.2]] : []];
+        }
         return [id, [[at, at, latitude, 120], [at + 2, at + 4, latitude + .01, 120.1],
           [at + 20, at + 20, null, null], [at + 40, at + 40, latitude + .02, 120.2]]];
       })) };
@@ -89,7 +92,14 @@ window.fixtureHass = { user: { id: 'synthetic-reader' }, connection, connected: 
     if (request.service === 'get_recorded_trips') return { response: { source_mode: 'ride_archive', sort: 'desc', selection_version: 'a'.repeat(32) + ':1',
       rides: [{ ...ride, detail_saved: fixtureSaved }], next_cursor: null, coverage: { missing_months: [], partial_months: ['202609'], unknown_months: [], enumerated_months: ['202609'] } } };
     if (request.service !== 'get_trip_detail') throw new Error('Only history reads are allowed');
-    return { response: syntheticDetail(ride, data, { endpointsOnly, overlap }) };
+    const response = syntheticDetail(ride, data, {
+      endpointsOnly: endpointsOnly || (second && params.has('partial-recorder')), overlap,
+    });
+    if (params.has('coincident-endpoints') && response.ride.track.length === 2) {
+      const [start, end] = response.ride.track;
+      Object.assign(end, { latitude: start.latitude, longitude: start.longitude });
+    }
+    return { response };
   } };
 if (params.has('english')) fixtureHass.language = document.documentElement.lang = 'en';
 window.fixtureCard = document.createElement('ninebot-trip-card');

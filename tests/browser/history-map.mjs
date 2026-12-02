@@ -297,7 +297,14 @@ try {
   assert.equal(await native.count(), 1);
   assert.equal(await page.locator('.leaflet-container').count(), 0);
   const speed = page.locator('[data-part="speed"]');
-  assert.ok(await native.evaluate(map => map.paths.length > 2));
+  const archivedPaths = await native.evaluate(map => ({
+    count: map.paths.length,
+    names: [...new Set(map.paths.map(path => path.name))],
+    times: [...new Set(map.paths.flatMap(path => path.points.map(point => point.timestamp.toISOString())))],
+  }));
+  assert.ok(archivedPaths.count > 2);
+  assert.deepEqual(archivedPaths.names, ['整趟出发时间 · 采样时刻未知']);
+  assert.deepEqual(archivedPaths.times, ['2026-09-03T08:00:00.000Z']);
   await speed.click();
   const paths = await native.evaluate(map => map.paths.map(path => path.points.map(point => point.point[0])));
   assert.equal(paths.length, 2);
@@ -305,6 +312,11 @@ try {
   assert.equal(paths[1].length, 43);
   await clock.click();
   await page.waitForFunction(() => fixtureCard.observed.state === 'ready');
+  assert.deepEqual(await native.evaluate(map => map.paths.flatMap(path => path.points.map(point =>
+    point.timestamp.toISOString()))), [
+    '2026-09-03T08:00:00.000Z', '2026-09-03T08:00:02.000Z', '2026-09-03T08:00:40.000Z',
+  ]);
+  assert.equal(await native.evaluate(map => map.paths.every(path => path.name.includes('Synthetic A'))), true);
   await page.evaluate(() => {
     const map = fixtureCard.routeMap.renderer.map;
     window.savedNativeMap = map;
@@ -378,6 +390,12 @@ try {
     assert.equal(await page.evaluate(() => fixtureRequests.filter(call =>
       call.service === 'get_trip_detail' && call.service_data.local_only).length), 1);
   }
+  await page.goto(origin + '/?native&english&endpoints&coincident-endpoints');
+  await page.waitForFunction(() => !fixtureCard.busy && fixtureCard.routeMap.renderer?.map.paths.length);
+  assert.deepEqual(await native.evaluate(map => map.paths.map(path => ({
+    name: path.name, points: path.points.length, time: path.points[0].timestamp.toISOString(),
+  }))), [{ name: 'Start / End · Ride start time', points: 1, time: '2026-09-03T08:00:00.000Z' }]);
+  assert.equal(await page.getByRole('slider').count(), 0);
   // Real markers and the HA component contract must agree when two vehicles share a route.
   for (const nativeMode of [false, true]) {
     await page.goto(origin + '/?overlap&english' + (nativeMode ? '&native' : ''));
@@ -392,6 +410,8 @@ try {
       } else await page.locator('.ninebot-route-pin').last().click();
     };
     if (nativeMode) {
+      assert.deepEqual(await native.evaluate(map => [...new Set(map.paths.map(path => path.name))]),
+        ['Ride start time · Sample time unknown']);
       await showPicker();
     } else {
       // Replay the iPhone sequence where both touch events arrive and no click follows.
@@ -469,6 +489,33 @@ try {
   await page.setViewportSize({ width: 320, height: 720 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   if (output) await page.screenshot({ path: join(output, 'replay-mobile-partial.png'), fullPage: true });
+
+  // A saved route can be selected even when HA only has Recorder observations for the other vehicle.
+  await page.goto(origin + '/?native&partial-recorder');
+  await page.waitForFunction(() => !fixtureCard.busy && fixtureCard.routeMap.renderer);
+  await addCardRide(page, page.getByRole('button', { name: /加入比较 · Synthetic B/ }));
+  await page.waitForFunction(() => !fixtureCard.busy && fixtureCard.tracks.tracks.size === 2);
+  await clock.click();
+  await slider.waitFor();
+  assert.match(await slider.getAttribute('aria-valuetext'), /Synthetic B · 无定位观测.*Synthetic A/);
+  assert.match(await page.locator('[data-part="position"]').textContent(), /② 无定位观测/);
+  assert.ok((await slider.boundingBox()).width >= 44);
+  assert.deepEqual(await page.evaluate(() => fixtureCard.routeMap.tracks.map(track => track.kind)),
+    ['recorder_observations', 'server_simplified']);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.point), null);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.peers[0].point.latitude), 30);
+  const seek = seconds => slider.evaluate((control, value) => {
+    control.value = String(value);
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+  }, seconds);
+  await seek(301);
+  assert.deepEqual(await page.evaluate(() => fixtureCard.routeMap.peers), []);
+  await seek(500);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.peers[0].point.latitude), 30.02);
+  await page.evaluate(() => fixtureTrackFeeds.get('synthetic-b')({ type: 'closed', reason: 'denied' }));
+  await page.waitForFunction(() => !fixtureCard.observed.active);
+  assert.deepEqual(await page.evaluate(() => [...fixtureCard.tracks.tracks.values()].map(track => track.label)),
+    ['Synthetic A']);
   assert.equal(external.length, 0);
   assert.deepEqual(errors, []);
   console.log('Synthetic replay passed: one map, local reads, sample gaps, stable viewport, endpoint-only tracks and scope cleanup.');
