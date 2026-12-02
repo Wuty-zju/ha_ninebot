@@ -18,7 +18,7 @@ from .archive_timeline import (
     retained_months,
     valid_timed_ride,
 )
-from .archive_versions import catalog_version
+from .archive_versions import catalog_version, track_version
 from .detail_health import RecordedTrackStatus, recorded_track_status
 from .month_enumeration import RecordedEnumeration, empty_list_basis, recorded_enumeration
 
@@ -176,19 +176,14 @@ def recorded_page(
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
     membership = retained_months(db, vehicle)
     scoped = catalog_version(db, vehicle, membership)
-    # A saved detail can change geometry or gain a quality index without
-    # changing the ordinary ride catalog. Fence opted-in pages on any write;
-    # the catalog version also binds the cursor to this connection epoch.
-    track_revision = (
-        (db.total_changes, db.execute("PRAGMA data_version").fetchone()[0])
-        if include_track_status
-        else None
-    )
+    # The ordinary catalog tracks selection and detail presence. Quality pages
+    # also depend on indexed geometry, but other vehicles may keep syncing.
+    track_revision = track_version(db, vehicle) if include_track_status else None
     if cursor and (
         cursor.owner != owner
         or cursor.vehicle != vehicle
         or cursor.selection_version != scoped
-        or (sort == "asc" and cursor.revision != revision)
+        or (sort == "asc" and not include_track_status and cursor.revision != revision)
         or cursor.start != start
         or cursor.end != end
         or cursor.as_of != as_of

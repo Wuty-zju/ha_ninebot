@@ -256,3 +256,44 @@ async def test_quality_cursor_rejects_changes_to_recorded_selection(archive, wit
     assert expired.value.kind is ArchiveFailure.CURSOR
     updated = await page(archive)
     assert identity not in updated.track_status
+
+
+@pytest.mark.parametrize("sort", ["asc", "desc"])
+async def test_quality_pages_survive_progress_and_another_vehicles_detail(archive, sort):
+    first = await page(archive, sort=sort, limit=1)
+    assert first.next_cursor is not None
+    other = "second-vehicle"
+    await archive.async_record_month(
+        other, travel({"times": 1, "list": [ride("a", START)]}, MONTH), OBSERVED
+    )
+    await save_detail(archive, "a", "120,30,0,0;121,31,0,0", sn=other)
+    await update_index(archive, "INSERT INTO meta VALUES (?,?)", "synthetic-progress", "active")
+    following = await page(archive, sort=sort, limit=1, cursor=first.next_cursor)
+    assert len(following.records) == 1
+    assert first.records[0].ride.ride_id != following.records[0].ride.ride_id
+
+
+async def test_changed_detail_hash_and_rolled_back_index_write(archive):
+    await save_detail(archive, "stale-index", "120,30,0,0;121,31,0,0;122,32,0,0", simplified=False)
+    await save_detail(archive, "stale-index", "120,30,0,0;122,32,0,0", simplified=True, offset=3)
+    original = await page(archive, sort="desc", limit=1)
+    assert original.next_cursor is not None
+    target = key(vehicle_key(SN), "stale-index")
+
+    def interrupted():
+        db = archive._db()
+        with pytest.raises(RuntimeError), db:
+            db.execute("DELETE FROM meta WHERE key=?", (target,))
+            raise RuntimeError("Interrupted before committing")
+
+    await archive._run(interrupted)
+    assert await page(archive, sort="desc", limit=1, cursor=original.next_cursor)
+    await update_index(
+        archive,
+        "UPDATE details SET latest_hash=geometry_hash WHERE vehicle=? AND ride=?",
+        vehicle_key(SN),
+        "stale-index",
+    )
+    with pytest.raises(ArchiveError) as expired:
+        await page(archive, sort="desc", limit=1, cursor=original.next_cursor)
+    assert expired.value.kind is ArchiveFailure.CURSOR
