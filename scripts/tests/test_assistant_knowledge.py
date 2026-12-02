@@ -352,6 +352,16 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(result["matches"][0]["source_id"], "statistics_missing")
             self.assertIn("SK05", {row["id"] for row in result["procedures"]})
 
+    def test_saved_detail_title_selects_its_topic_even_when_answering_in_another_language(self):
+        catalog = k.load_catalog()
+        topic = next(entry for entry in catalog["entries"] if entry["procedure_id"] == "SK04")
+        query = "  " + topic["translations"]["en"]["title"].upper() + "  "
+        result = k.search_help(query, "zh-Hans", "2.2.78", include_procedures=True)
+        self.assertEqual([row["source_id"] for row in result["matches"]], [topic["id"]])
+        self.assertEqual(result["matches"][0]["title"], topic["translations"]["zh-Hans"]["title"])
+        self.assertEqual([row["id"] for row in result["procedures"]], ["SK04"])
+        self.assertEqual(k.search_help(query, "en", "2.3.0")["matches"], [])
+
     def test_support_topics_keep_existing_empty_history_and_login_help(self):
         for language in ("en", "zh-Hans"):
             for query, expected in (

@@ -220,7 +220,7 @@ response_variable: next_answer
 | `compare_recorded_trips` | 初次传入 2–5 个有序 `rides`，各含 `vehicle_ref`、`query_month`、`ride_id`。追问传 `selection_ref`，可用从 1 起算的 `exclude_position` 排除一趟 | 逐趟 Wh 和 Wh/km、加权结果，以及参与计算的行程序号和里程。回放链接另行核对定位权限。 |
 | `get_trip_detail` | 车辆、`ride_id`、`query_month`，可选 `open_map` | 按行程列表给出的标识和月份读取已存读数。需要回放时可请求[地图链接](#open-one-ride)，打开已保存在本机的轨迹。 |
 | `get_sync_health` | 车辆 | 已保存的不同车次、详情及简化轨迹数量、计划进度和请求节奏。 |
-| `search_help` | `query`，可选 `language`、`include_procedures` | 有版本和出处的公开帮助，可按需附带匹配的操作清单。 |
+| `search_help` | `query`，可选 `language`、`include_procedures` | 检索适用于已安装版本的公开帮助。输入完整中英文标题可直接打开该条目；比较通勤或从周报回看行程时，可以一并取得操作步骤。 |
 
 统计支持 `today`、`yesterday`、`this_month`、`last_month`、`YYYY-MM-DD` 或 `YYYY-MM`，范围从 2000 年到当前业务日期。日期采用 **Asia/Shanghai**。经 Action 在午夜前发起的问题会保留本轮开始时的业务日。在 Assist 或 MCP 中，同一问题的后续查询应沿用首份回执的明确日期。本月统计截止当前业务日。
 

@@ -269,6 +269,7 @@ def search_help(
     version = release_tuple(installed_version)
     language = "zh-Hans" if language.casefold().startswith("zh") else "en"
     query_terms = terms(query)
+    requested_title = query.strip().casefold()
     applicable = [
         entry
         for entry in catalog["entries"]
@@ -277,11 +278,17 @@ def search_help(
         < release_tuple(entry["applicable_versions"]["max_exclusive"])
     ]
     retired = {old for entry in applicable for old in entry["supersedes"]}
+    exact_titles: list[tuple[int, str, dict[str, Any]]] = []
     ranked: list[tuple[int, str, dict[str, Any]]] = []
     keyword_matches: list[tuple[int, str, dict[str, Any]]] = []
     matched_terms: dict[str, set[str]] = {}
     for entry in applicable:
         if entry["id"] in retired:
+            continue
+        if any(
+            text["title"].casefold() == requested_title for text in entry["translations"].values()
+        ):
+            exact_titles.append((0, entry["id"], entry))
             continue
         keywords, prose = index.entry_terms[entry["id"]]
         hits = query_terms & keywords
@@ -294,9 +301,9 @@ def search_help(
             target.append((score, entry["id"], entry))
     # Curated topic keywords distinguish intent from incidental prose mentions.
     # Keep prose-only discovery when no applicable topic has a keyword match.
-    ranked = keyword_matches or ranked
+    ranked = exact_titles or keyword_matches or ranked
     ranked.sort(key=lambda row: (-row[0], row[1]))
-    if keyword_matches:
+    if keyword_matches and not exact_titles:
         # An incidental word such as “location” adds no second intent when the
         # leading topic already matches that word and the requested activity.
         leading = matched_terms[ranked[0][1]]
