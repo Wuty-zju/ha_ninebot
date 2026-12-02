@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "Список поїздок",
-        "departure_hours": "Початок поїздок за годинами"
+        "departure_hours": "Початок поїздок за годинами",
+        "calendar_events": "Події календаря"
       }
     },
     "recorded_date_basis": {

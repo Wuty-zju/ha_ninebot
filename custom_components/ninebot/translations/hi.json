@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "यात्राओं की सूची",
-        "departure_hours": "घंटे के अनुसार प्रस्थान"
+        "departure_hours": "घंटे के अनुसार प्रस्थान",
+        "calendar_events": "कैलेंडर इवेंट"
       }
     },
     "recorded_date_basis": {

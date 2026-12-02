@@ -225,7 +225,13 @@ export class TripCardView {
         input.checked = browser.selected.has(index);
         input.disabled = busy;
         input.dataset.control = `vehicle:${index}`;
-        input.addEventListener('change', () => browser.select(index, input.checked));
+        input.addEventListener('change', () => {
+          browser.select(index, input.checked);
+          // Changing the vehicle clears private data; keep the picker at the control the user chose.
+          this.stage.open('library');
+          const selected = ui.toolbar.querySelector(`[data-control="vehicle:${index}"]`);
+          (selected && !selected.disabled ? selected : ui.range).focus({ preventScroll: true });
+        });
         label.prepend(input);
         vehicles.append(label);
       });
@@ -256,13 +262,14 @@ export class TripCardView {
     refresh.disabled = busy || browser.start > browser.end || !browser.selected.size;
     const device = browser.selected.size === 1 ? browser.resolved.get([...browser.selected][0]) : null;
     const ledger = button(labels.ledger_export, () => void this.exportLedger(device), 'ledger');
+    const calendar = button(labels.ledger_calendar, () => void this.exportLedger(device, 'ics'), 'calendar-export');
     const valid = device && ledgerRange(browser.start, browser.end);
     const result = this.ledger?.current() ? this.ledger : null;
-    ledger.disabled = !valid || busy || result?.pending === true;
+    ledger.disabled = calendar.disabled = !valid || busy || result?.pending === true;
     const note = element('small', 'note', !valid ? labels.ledger_scope :
       result?.pending ? labels.loading : result?.message ?? '');
     note.setAttribute('role', 'status');
-    ui.toolbar.replaceChildren(fragment, dates, quick, refresh, ledger, note);
+    ui.toolbar.replaceChildren(fragment, dates, quick, refresh, ledger, calendar, note);
   }
 
   updateLedgerScope(event) {
@@ -276,7 +283,7 @@ export class TripCardView {
     }
   }
 
-  async exportLedger(device) {
+  async exportLedger(device, format = 'csv') {
     const browser = this.card.browser, { start, end, epoch, hass } = browser;
     const index = [...browser.selected][0], actor = hass?.user?.id, connection = hass?.connection;
     const state = { device, revision: browser.streams.find(row => row.device === device)?.revision,
@@ -290,12 +297,17 @@ export class TripCardView {
     this.ledger = state;
     this.card.render();
     try {
-      const { count, file } = await readRideLedger({ device, start, end, current,
+      const copy = this.card.labels();
+      const { count, file, partial } = await readRideLedger({ device, start, end, current,
+        format, locale: this.language, labels: copy,
         read: data => browser.invoke('get_recorded_trips', data) });
       if (!current()) return;
-      const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
-      downloadFile(file, `ninebot-rides_${start}_${end}_${stamp}Z.csv`);
-      state.message = this.card.labels().ledger_saved.replace('{count}', String(count));
+      if (file) {
+        const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
+        downloadFile(file, `ninebot-rides_${start}_${end}_${stamp}Z.${format}`);
+      }
+      state.message = file ? copy.ledger_saved.replace('{count}', String(count)) : copy.empty;
+      if (partial) state.message += ' ' + copy.ledger_partial;
     } catch (error) {
       const copy = this.card.labels();
       state.message = error?.message === 'ledger_limit' ? copy.ledger_limit : copy.read_error;

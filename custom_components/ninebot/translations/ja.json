@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "走行履歴の一覧",
-        "departure_hours": "出発時刻の時間帯別件数"
+        "departure_hours": "出発時刻の時間帯別件数",
+        "calendar_events": "カレンダーの予定"
       }
     },
     "recorded_date_basis": {

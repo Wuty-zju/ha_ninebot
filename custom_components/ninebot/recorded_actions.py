@@ -48,7 +48,9 @@ RECORDED_SCHEMA = vol.Schema(
         vol.Optional("limit", default=20): partial(bounded_integer, maximum=100),
         vol.Optional("cursor"): cursor_value,
         vol.Optional("sort", default="asc"): vol.In(("asc", "desc")),
-        vol.Optional("projection", default="rides"): vol.In(("rides", "departure_hours", "calendar_events")),
+        vol.Optional("projection", default="rides"): vol.In(
+            ("rides", "departure_hours", "calendar_events")
+        ),
         vol.Optional("date_basis"): vol.In(DATE_BASES),
         vol.Optional("departures_only", default=False): bool,
     }
@@ -92,7 +94,10 @@ def calendar_event(ride: Ride, archive_owner: str, vehicle: str) -> dict[str, An
         "distance_m": ride.distance_m,
         "duration_s": ride.duration_s,
         "energy_wh": ride.energy_raw,
-        "warnings": ["duration_time_difference"] if "duration_time_difference" in ride.issues else [],
+        "precision": {key: digits for key, digits in ride.precision if key in ("mileages", "ec")},
+        "warnings": ["duration_time_difference"]
+        if "duration_time_difference" in ride.issues
+        else [],
     }
 
 
@@ -180,7 +185,9 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
         readings = {"departure_hours": counts}
     elif projection == "calendar_events":
         readings = {
-            "events": [calendar_event(row.ride, statistics.archive.owner, sn) for row in page.records]
+            "events": [
+                calendar_event(row.ride, statistics.archive.owner, sn) for row in page.records
+            ]
         }
     else:
         readings = {

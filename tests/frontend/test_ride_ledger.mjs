@@ -52,6 +52,37 @@ test('CSV discards partially collected rows after revocation, revision change, d
   assert.equal(count, 5);
 });
 
+test('date calendars preserve archive IDs, time and decimal readings, then recheck access before download', async () => {
+  const uid = '8'.repeat(64) + '@ninebot.invalid';
+  const event = { ...ride('private', null), calendar_uid: uid, distance_m: 1250, precision: { mileages: 2 } };
+  const receipt = { ...page([]), events: [event],
+    months: [{ month: '202610', observed_list_complete: true, received_at: '2026-11-01T00:00:00Z' }],
+    coverage: { all_observed_lists_complete: true, requested_months: ['202610'], skipped_conflicting_times_this_page: 0 } };
+  const runCalendar = read => readRideLedger({ device, start, end, read, current: () => true, format: 'ics',
+    locale: 'en', labels: { distance: 'Distance', duration: 'Duration', energy: 'Energy' } });
+  const calls = [];
+  const result = await runCalendar(async args => { calls.push(args); return receipt; });
+  assert.equal(result.count, 1);
+  assert.equal(result.partial, false);
+  assert.deepEqual(calls.map(call => [call.projection, call.limit]), [['calendar_events', 100], ['calendar_events', 1]]);
+  const text = (await result.file.text()).replaceAll('\r\n ', '');
+  assert.ok(text.includes('UID:' + uid + '\r\n'));
+  assert.match(text, /1.25 km/);
+  assert.match(text, /Energy Unknown/);
+  assert.doesNotMatch(text, /private-1|PRIVATE\(\)|120,30|synthetic/);
+  const stale = { ...receipt, months: [{ month: '202610', received_at: '2026-10-31T03:00:00Z' }] };
+  assert.equal((await runCalendar(async () => stale)).partial, true);
+  const empty = await runCalendar(async () => ({ ...stale, events: [] }));
+  assert.deepEqual(empty, { file: null, count: 0, partial: true });
+  await assert.rejects(runCalendar(async args => {
+    if (args.limit === 1) throw new Error('denied');
+    return receipt;
+  }), /denied/);
+  await assert.rejects(runCalendar(async args => args.limit === 1 ?
+    { ...receipt, selection_version: version + '1' } : receipt), /read_error/);
+  await assert.rejects(runCalendar(async () => ({ ...receipt, events: [{ ...event, calendar_uid: 'private' }] })), /read_error/);
+});
+
 test('calendar keeps a reliable interval and labels the separately reported ride duration', async () => {
   const { makeRideCalendar } = await import('../../custom_components/ninebot/frontend/ride-calendar.js');
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'location');

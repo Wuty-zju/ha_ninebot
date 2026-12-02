@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "Daftar perjalanan",
-        "departure_hours": "Keberangkatan per jam"
+        "departure_hours": "Keberangkatan per jam",
+        "calendar_events": "Acara kalender"
       }
     },
     "recorded_date_basis": {

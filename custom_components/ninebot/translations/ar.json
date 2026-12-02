@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "قائمة الرحلات",
-        "departure_hours": "عدد الرحلات حسب ساعة الانطلاق"
+        "departure_hours": "عدد الرحلات حسب ساعة الانطلاق",
+        "calendar_events": "أحداث التقويم"
       }
     },
     "recorded_date_basis": {

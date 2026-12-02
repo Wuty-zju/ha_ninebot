@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "行程清單",
-        "departure_hours": "按小時統計出發次數"
+        "departure_hours": "按小時統計出發次數",
+        "calendar_events": "日曆事件"
       }
     },
     "recorded_date_basis": {

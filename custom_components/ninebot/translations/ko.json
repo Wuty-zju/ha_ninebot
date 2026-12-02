@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "주행 목록",
-        "departure_hours": "시간대별 출발 건수"
+        "departure_hours": "시간대별 출발 건수",
+        "calendar_events": "캘린더 일정"
       }
     },
     "recorded_date_basis": {

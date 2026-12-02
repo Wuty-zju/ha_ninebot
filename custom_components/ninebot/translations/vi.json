@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "Danh sách chuyến đi",
-        "departure_hours": "Số lượt khởi hành theo giờ"
+        "departure_hours": "Số lượt khởi hành theo giờ",
+        "calendar_events": "Sự kiện lịch"
       }
     },
     "recorded_date_basis": {

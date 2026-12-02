@@ -17,7 +17,11 @@ from custom_components.ninebot import archive_browse
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.archive_browse import RecordedCursors
 from custom_components.ninebot.raw import Endpoint, build_record
-from custom_components.ninebot.recorded_actions import RECORDED_SCHEMA, business_date
+from custom_components.ninebot.recorded_actions import (
+    RECORDED_SCHEMA,
+    business_date,
+    calendar_event,
+)
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure, RideArchive
 from custom_components.ninebot.ride_comparison import async_archive_ride_row
 
@@ -508,6 +512,49 @@ async def test_action_departure_hours_counts_each_page_in_shanghai(hass, entry, 
     with pytest.raises(HomeAssistantError) as error:
         await call(hass, device, projection="departure_hours", date_basis="end", **filters)
     assert error.value.translation_key == "departure_hour_basis"
+
+
+async def test_calendar_events_follow_archive_identity_and_calendar_read_permission(
+    hass, entry, device, app_client
+):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    calendar = next(
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), device)
+        if row.domain == "calendar"
+    )
+    user = SimpleNamespace(is_active=True, permissions=Mock())
+    user.permissions.access_all_entities.return_value = False
+    user.permissions.check_entity.side_effect = lambda entity, perm: entity == calendar
+    context = Context(user_id="calendar-reader")
+    with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)):
+        page = await call(hass, device, context=context, projection="calendar_events")
+        user.is_active = False
+        with pytest.raises(Unauthorized):
+            await call(hass, device, context=context, projection="calendar_events")
+    assert "rides" not in page and page["pagination"]["returned"] == 3
+    event = page["events"][0]
+    assert set(event) == {
+        "calendar_uid",
+        "start_time",
+        "end_time",
+        "distance_m",
+        "duration_s",
+        "energy_wh",
+        "precision",
+        "warnings",
+    }
+    assert event["distance_m"] == 1200 and event["precision"]["mileages"] == 2
+    ride = sample().rides[0]
+    uid = event["calendar_uid"]
+    assert uid == calendar_event(ride, archive.owner, SN)["calendar_uid"]
+    corrected = replace(ride, ended_at=NOW, query_month="202611", energy_raw=0)
+    assert calendar_event(corrected, archive.owner, SN)["calendar_uid"] == uid
+    assert calendar_event(ride, "another-owner", SN)["calendar_uid"] != uid
+    assert calendar_event(ride, archive.owner, "another-vehicle")["calendar_uid"] != uid
+    assert len({row["calendar_uid"] for row in page["events"]}) == 3
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
 
 
 async def test_hourly_coverage_counts_possible_untimed_departures_only_in_scope(archive):
