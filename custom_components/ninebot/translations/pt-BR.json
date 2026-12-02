@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Para contar as saídas por hora, selecione a data de saída."
     },
+    "departure_profile_range": {
+      "message": "Escolha de 1 a 31 dias já encerrados no horário de Xangai, em ordem cronológica. Encurte o período se o limite de leitura do arquivo for excedido."
+    },
     "recorded_range": {
       "message": "Escolha até cinco anos em ordem cronológica. Reduza o intervalo se exceder o limite de leitura."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Lista de trajetos",
         "departure_hours": "Saídas por hora",
+        "departure_profile": "Relatório de saídas por hora",
         "calendar_events": "Eventos do calendário"
       }
     },

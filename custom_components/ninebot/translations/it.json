@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Per contare le partenze per ora, seleziona la data di partenza."
     },
+    "departure_profile_range": {
+      "message": "Scegli da 1 a 31 giorni conclusi secondo l’ora di Shanghai, in ordine cronologico. Riduci l’intervallo se viene superato il limite di lettura dell’archivio."
+    },
     "recorded_range": {
       "message": "Scegli fino a cinque anni in ordine cronologico. Riduci l’intervallo se il limite di lettura viene superato."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Elenco dei viaggi",
         "departure_hours": "Partenze per ora",
+        "departure_profile": "Resoconto delle partenze per ora",
         "calendar_events": "Eventi del calendario"
       }
     },

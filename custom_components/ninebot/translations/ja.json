@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "時間帯別に集計するには、出発日を基準にしてください。"
     },
+    "departure_profile_range": {
+      "message": "上海時間で終了済みの日を、日付順に1〜31日選択してください。アーカイブの読み取り上限を超えた場合は期間を短くしてください。"
+    },
     "recorded_range": {
       "message": "日付順に最大5年間を選択してください。読み取り上限を超えた場合は期間を短くしてください。"
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "走行履歴の一覧",
         "departure_hours": "出発時刻の時間帯別件数",
+        "departure_profile": "出発時間帯レポート",
         "calendar_events": "カレンダーの予定"
       }
     },

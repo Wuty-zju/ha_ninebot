@@ -104,6 +104,7 @@ MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MIN_FREE_BYTES = 32 * 1024 * 1024
 MAX_PENDING = 16
 MAX_PAGE = 100
+MAX_DEPARTURE_PROFILE_RIDES = 500
 MAX_PROFILES = 128
 T = TypeVar("T")
 
@@ -2714,18 +2715,21 @@ class RideArchive:
         date_basis: str | None = None,
         check_departure_coverage: bool = False,
         check_end_coverage: bool = False,
+        departure_profile: bool = False,
     ) -> RecordedPage:
-        """Calendar selection as revision-fenced pages, without cloud or writes."""
+        """Read a date page or the larger, unpaged departure report in one archive turn."""
         vehicle, start_key, end_key = vehicle_key(sn), utc_string(start), utc_string(end)
         as_of = cursor.as_of if cursor else utc_string(now)
         basis = recorded_date_basis(date_basis, departures_only)
+        max_limit = MAX_DEPARTURE_PROFILE_RIDES if departure_profile else MAX_PAGE
         if (
             sort not in ("asc", "desc")
             or start_key >= end_key
             or (end.astimezone(UTC) - start.astimezone(UTC)).total_seconds()
             > MAX_TIMELINE_DAYS * 86400
             or type(limit) is not int
-            or not 1 <= limit <= MAX_PAGE
+            or not 1 <= limit <= max_limit
+            or (departure_profile and (basis != "departure" or cursor is not None))
         ):
             raise ValueError("Invalid recorded range")
         zone = ZoneInfo(BUSINESS_TIMEZONE)
@@ -2747,8 +2751,9 @@ class RideArchive:
                     cursor,
                     sort,
                     basis,
-                    check_departure_coverage,
+                    check_departure_coverage or departure_profile,
                     check_end_coverage,
+                    include_saved_details=not departure_profile,
                 )
             except TimelineLimitError:
                 raise ArchiveError(ArchiveFailure.BUDGET) from None

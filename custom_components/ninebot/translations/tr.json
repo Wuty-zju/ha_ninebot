@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Saatlik sayım için kalkış tarihini seçin."
     },
+    "departure_profile_range": {
+      "message": "Şanghay saatine göre tamamlanmış 1–31 günü tarih sırasıyla seçin. Arşiv okuma sınırı aşılırsa tarih aralığını kısaltın."
+    },
     "recorded_range": {
       "message": "Tarih sırasıyla en fazla beş yıl seçin. Okuma sınırı aşılırsa aralığı daraltın."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Yolculuk listesi",
         "departure_hours": "Saate göre kalkış sayısı",
+        "departure_profile": "Saatlik kalkış raporu",
         "calendar_events": "Takvim etkinlikleri"
       }
     },

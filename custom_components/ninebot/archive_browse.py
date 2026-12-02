@@ -165,6 +165,8 @@ def recorded_page(
     date_basis: str = "overlap",
     check_departure_coverage: bool = False,
     check_end_coverage: bool = False,
+    *,
+    include_saved_details: bool = True,
 ) -> RecordedPage:
     """Single actor read, at most one output page; never load every ride first."""
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
@@ -321,7 +323,11 @@ def recorded_page(
                 pages,
             )
         )
-    ids = tuple(row.ride.ride_id for row in records if row.ride.ride_id is not None)
+    ids = (
+        tuple(row.ride.ride_id for row in records if row.ride.ride_id is not None)
+        if include_saved_details
+        else ()
+    )
     saved = (
         frozenset(
             row[0]

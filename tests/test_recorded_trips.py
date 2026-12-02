@@ -565,6 +565,19 @@ async def test_action_departure_hours_counts_each_page_in_shanghai(hass, entry, 
     assert last["departure_hours"] == [1] + [0] * 23
     assert "has_unplaced_departures" not in last["coverage"]
     assert last["next_cursor"] is None
+    archive = entry.runtime_data.coordinator.statistics.archive
+    with patch.object(archive, "async_recorded_page", wraps=archive.async_recorded_page) as read:
+        report = await call(hass, device, projection="departure_profile", **filters)
+    read.assert_awaited_once()
+    assert report == {
+        "start_date": "2026-10-06",
+        "end_date": "2026-10-06",
+        "time_zone": "Asia/Shanghai",
+        "status": "observed",
+        "observed_rides": 3,
+        "departure_hours": [1] + [0] * 6 + [2] + [0] * 16,
+        "peak_hours": [7],
+    }
     fallback = await call(hass, device, **filters)
     assert fallback["date_basis"] == "overlap" and "departure_hours" not in fallback
     assert len(fallback["rides"]) == 2
@@ -572,6 +585,89 @@ async def test_action_departure_hours_counts_each_page_in_shanghai(hass, entry, 
     with pytest.raises(HomeAssistantError) as error:
         await call(hass, device, projection="departure_hours", date_basis="end", **filters)
     assert error.value.translation_key == "departure_hour_basis"
+
+
+async def test_departure_profile_distinguishes_month_coverage_partial_and_zero(hass, entry, device):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    first_month, last_month = "202608", "202609"
+    dates = {"start_date": "2026-08-31", "end_date": "2026-09-30"}
+    scope = {**dates, "time_zone": "Asia/Shanghai"}
+    august_close = datetime(2026, 8, 31, 16, tzinfo=UTC)
+    september_close = datetime(2026, 9, 30, 16, tzinfo=UTC)
+
+    async def report():
+        return await call(hass, device, projection="departure_profile", **dates)
+
+    assert await report() == {**scope, "status": "insufficient_evidence"}
+    august = sample(("august",), month=first_month, start=august_close - timedelta(hours=6))
+    september_start = september_close - timedelta(hours=17)
+    timed = sample(("september",), month=last_month, start=september_start)
+    await archive.async_record_month(SN, timed, september_close)
+    await archive.async_record_month(SN, august, august_close - timedelta(seconds=1))
+    counts = [0] * 24
+    counts[7] = counts[18] = 1
+    observed = {
+        **scope,
+        "status": "observed",
+        "observed_rides": 2,
+        "departure_hours": counts,
+        "peak_hours": [7, 18],
+    }
+    partial = {**observed, "status": "partial"}
+    assert await report() == partial  # August's receipt was still August 31 in Shanghai.
+    await archive.async_record_month(SN, august, august_close)
+    assert await report() == observed
+
+    received = september_close + timedelta(seconds=1)
+    september = sample(("september", "untimed"), month=last_month, start=september_start)
+    untimed = replace(september.rides[1], ended_at=None)
+    await archive.async_record_month(
+        SN, replace(september, rides=(september.rides[0], untimed)), received
+    )
+    assert await report() == partial
+
+    payload = {"times": 0, "list": []}
+    received += timedelta(seconds=1)
+    for month in (first_month, last_month):
+        raw = build_record(Endpoint.TRAVEL, payload, received, month, backend_version="0.1.7")
+        await archive.async_record_month(SN, travel(payload, month), received, "0.1.7", raw=raw)
+    assert await report() == {
+        **observed,
+        "observed_rides": 0,
+        "departure_hours": [0] * 24,
+        "peak_hours": [],
+    }
+
+
+async def test_departure_profile_requires_closed_dates_and_caps_the_match(
+    hass, entry, device, freezer
+):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    with patch.object(archive, "async_recorded_page", wraps=archive.async_recorded_page) as read:
+        for start, end in (
+            ("2026-09-06", "2026-10-07"),  # 32 days
+            ("2026-10-07", "2026-10-06"),
+            ("2026-10-08", "2026-10-08"),  # Still the current Shanghai date.
+        ):
+            with pytest.raises(HomeAssistantError) as error:
+                await call(
+                    hass, device, projection="departure_profile", start_date=start, end_date=end
+                )
+            assert error.value.translation_key == "departure_profile_range"
+        read.assert_not_awaited()
+
+    dates = {"start_date": "2026-10-07", "end_date": "2026-10-07"}
+    ids = tuple(f"ride-{index:03}" for index in range(501))
+    for size, expected in ((500, "observed"), (501, "range_too_large")):
+        received = NOW + timedelta(seconds=size)
+        freezer.move_to(received)
+        await archive.async_record_month(SN, sample(ids=ids[:size]), received)
+        report = await call(hass, device, projection="departure_profile", **dates)
+        assert report["status"] == expected
+        if size == 500:
+            assert report["observed_rides"] == 500 and report["peak_hours"] == [18]
+        else:
+            assert report == {**dates, "time_zone": "Asia/Shanghai", "status": expected}
 
 
 async def test_calendar_events_follow_archive_identity_and_calendar_read_permission(
@@ -752,6 +848,15 @@ async def test_action_rejects_budget_unavailable_and_late_ownership(
     monkeypatch.setattr(archive, "async_recorded_page", lose_owner)
     with pytest.raises(HomeAssistantError) as error:
         await call(hass, device)
+    assert error.value.translation_key == "query_unavailable"
+    with pytest.raises(HomeAssistantError) as error:
+        await call(
+            hass,
+            device,
+            projection="departure_profile",
+            start_date="2026-10-07",
+            end_date="2026-10-07",
+        )
     assert error.value.translation_key == "query_unavailable"
     co.statistics.archive_ready = False
     with pytest.raises(HomeAssistantError) as error:

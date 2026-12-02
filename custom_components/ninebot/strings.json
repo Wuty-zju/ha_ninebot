@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Hourly counts require the departure date rule."
     },
+    "departure_profile_range": {
+      "message": "Choose 1–31 completed Shanghai dates in order. Narrow the range if the archive read limit is exceeded."
+    },
     "recorded_range": {
       "message": "Choose up to five years, in date order. If a read budget is exceeded, narrow the range."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Ride list",
         "departure_hours": "Departures by hour",
+        "departure_profile": "Departure hours report",
         "calendar_events": "Calendar events"
       }
     },

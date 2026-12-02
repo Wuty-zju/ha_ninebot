@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Pour compter les départs par heure, sélectionnez la date de départ."
     },
+    "departure_profile_range": {
+      "message": "Choisissez entre 1 et 31 jours révolus à Shanghai, dans l’ordre chronologique. Raccourcissez la période si la limite de lecture des archives est dépassée."
+    },
     "recorded_range": {
       "message": "Choisir jusqu’à cinq ans, dans l’ordre chronologique. Réduire la période si la limite de lecture est dépassée."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Liste des trajets",
         "departure_hours": "Départs par heure",
+        "departure_profile": "Rapport des départs par heure",
         "calendar_events": "Événements du calendrier"
       }
     },

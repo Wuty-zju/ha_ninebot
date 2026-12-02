@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "시간대별로 집계하려면 출발일을 기준으로 선택하세요."
     },
+    "departure_profile_range": {
+      "message": "상하이 시간 기준으로 지난 날짜를 시간 순서대로 1~31일 선택하세요. 보관 기록 읽기 한도를 초과하면 기간을 줄이세요."
+    },
     "recorded_range": {
       "message": "날짜순으로 최대 5년을 선택하세요. 읽기 한도를 초과하면 기간을 줄이세요."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "주행 목록",
         "departure_hours": "시간대별 출발 건수",
+        "departure_profile": "시간대별 출발 보고서",
         "calendar_events": "캘린더 일정"
       }
     },
