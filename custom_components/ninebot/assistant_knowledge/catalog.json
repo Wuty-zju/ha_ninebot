@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.64",
-  "source_version": "2.2.63",
+  "corpus_version": "1.2.66",
+  "source_version": "2.2.66",
   "entries": [
     {
       "id": "statistics_missing",
@@ -1918,6 +1918,99 @@
         }
       },
       "content_sha256": "03ebc77f6f2d4c640b35d42de1716ee396c6e2a8c614ef62e7ca6dd926089d13"
+    },
+    {
+      "id": "ride_calendar_download",
+      "applicable_versions": {
+        "min_inclusive": "2.2.65",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "6d4fa75c73f690a2f8eb3e62ade77419ab859895",
+        "sha256": "75ddb09513a002dc3c41b43943453c41503f8932c6aa6f8eb1a0a04698eb6423",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/6d4fa75c73f690a2f8eb3e62ade77419ab859895/docs/history.md#export-ride-calendar"
+      },
+      "translations": {
+        "en": {
+          "title": "Save rides to a personal calendar",
+          "text": "In the ride card, open Choose a ride → Date and vehicle filters. Pick one vehicle, select up to 31 Shanghai dates and choose Download calendar (ICS). The file includes up to 500 saved rides that ended in that period, with times and ride totals. A partial-coverage notice identifies gaps. A ride keeps its event ID when the same account is added again, or the archive moves to another HA installation. Your calendar app decides how a repeated import is handled.",
+          "keywords": [
+            "calendar download",
+            "export rides to my calendar",
+            "ICS file",
+            "iCalendar",
+            "import rides twice",
+            "duplicate events",
+            "date and vehicle filters"
+          ]
+        },
+        "zh-Hans": {
+          "title": "把行程导入自己的日历",
+          "text": "在行程卡片打开“选择行程 → 日期与车辆筛选”，选一辆车和最多 31 个上海日期，再选“下载行程日历”。文件包含这段日期内结束的已存行程，最多 500 趟，含起止时间和行程统计。日期有缺口时会提示。重新添加同一账号或迁移档案后，同一趟的事件标识保持一致，重复导入的显示方式取决于日历应用。",
+          "keywords": [
+            "导出日历",
+            "系统日历",
+            "保存到日历",
+            "导入自己的日历",
+            "行事历",
+            "ICS",
+            "重复导入",
+            "日历文件"
+          ]
+        }
+      },
+      "content_sha256": "5610f811373849b452496f9c4bea85cdd5023a833d2425934b555b58a2463808"
+    },
+    {
+      "id": "home_charging_cost",
+      "applicable_versions": {
+        "min_inclusive": "2.2.66",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "bebd93cfd402372d58d32275d0e2000a6d260e32",
+        "sha256": "f2b4aa0de9629c33999727c5d79d998b95192dfcc88a565f715f2e78b402e9e1",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/bebd93cfd402372d58d32275d0e2000a6d260e32/docs/guide.md#home-charging-cost"
+      },
+      "translations": {
+        "en": {
+          "title": "Estimate last month’s home charging cost",
+          "text": "Create the home charging cost script from the blueprint and run it as a Home Assistant administrator. Choose the dedicated plug’s cumulative Wh or kWh sensor, the fixed price per kWh and currency for that month. It uses Recorder for the previous full month in HA’s time zone. For example, 0.28 kWh at 0.62 CNY/kWh is 0.1736 CNY. Missing hourly totals or a month boundary between hourly buckets leaves the cost unavailable. Ride energy in Wh measures consumption while riding.",
+          "keywords": [
+            "charging bill",
+            "last month's charging cost",
+            "electricity cost",
+            "metered plug",
+            "fixed tariff",
+            "socket kWh",
+            "home charging estimate"
+          ]
+        },
+        "zh-Hans": {
+          "title": "估算上个月的家充电费",
+          "text": "用家充费用蓝图创建脚本，由 HA 管理员运行。选择充电专用插座的累计 Wh 或 kWh 电表、当月固定电价和币种。脚本按 HA 时区读取上一个完整月的 Recorder 统计。例如插座供电 0.28 kWh，按每度 0.62 元计算为 0.1736 元。缺小时读数，或当地月界落在两个整点统计之间时，费用留空。行程的 Wh 反映骑行耗电。",
+          "keywords": [
+            "家充电费",
+            "上个月充电花了多少钱",
+            "充电账单",
+            "上月充电费用",
+            "固定电价",
+            "插座电量",
+            "每度电"
+          ]
+        }
+      },
+      "content_sha256": "6870c4da6b06b99a346f323dbd81e58a4e7afe4db21cabbba2cfccd7ab8441e2"
     }
   ],
   "procedures": [
