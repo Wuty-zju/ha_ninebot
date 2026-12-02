@@ -5,9 +5,9 @@
 | Channel | Delivered scope |
 |---|---|
 | **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.41 preview** | Read [a day or week of ride statistics](history.md#shortcut-receipt) with one local Action. Calendar days, measurement coverage and the source of mileage travel with the result. |
+| **2.2.x development preview** | Compare vehicles on the recorded map, export saved rides, or ask for [household day and week totals](guide.md#household-ride-totals). [Preview changes](../CHANGELOG.md) |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.41 预览版**支持[日／周骑行小票](history_zh.md#shortcut-receipt)，一次本地动作返回日期、各项覆盖天数和里程依据。
+正式版 **v2.2.0** 包含原生实体、车辆控制、账号档案和可选 Assistant。开发预览版可在一张地图上按记录时间查看多辆车、导出已存行程，或询问[家庭日／周汇总](guide_zh.md#household-ride-totals)。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>

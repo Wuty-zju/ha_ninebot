@@ -2,7 +2,7 @@
 
 [简体中文](migration_zh.md) · [Documentation](README.md)
 
-This guide covers **v2.2.41 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/migration.md).
+This guide follows the development preview. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/migration.md).
 
 For a normal 2.2 update, keep the installed account and archive. If you are restoring an older release, confirm the archive compatibility before restarting. Check the historical sections only for a version that crosses those changes.
 
@@ -14,7 +14,7 @@ For a normal 2.2 update, keep the installed account and archive. If you are rest
 
 ## Move between 2.2 releases
 
-Use the existing account entry for **v2.2.0 stable** and the **v2.2.41 preview**. The preview uses the existing archive format, vehicle IDs, card type and module URL.
+Keep the existing account entry when updating. Vehicle IDs, the map card type and its module URL carry forward. v2.2.67 added archive schema 8 for verified month memberships. v2.2.77 adds schema 9 so repeated observations can share the same monthly source data. If a downgrade crosses one of these changes, restore the full Home Assistant backup made for the older version. [Archive rollback](#archive-schema-and-rollback)
 
 1. Install the complete package for the version you chose and follow Home Assistant's restart prompt. Verify the running version in **Devices & services → Ninebot**.
 2. Reload the dashboard and open a known saved ride. In the preview, select two rides and check that **Keep current ride** preserves the active playback position.
@@ -79,7 +79,7 @@ Historical manual-job entities were retired separately from the current automati
 
 ## Archive schema and rollback
 
-Archive migrations validate the source, check space and create an exclusive consistent `rides.schema<old>-<digest>.sqlite3` recovery copy before transactional schema changes. Source evidence and checkpoints are retained inside the account archive. After validated consolidation, inactive legacy files and schema safety copies are removed. Keep an external/full HA backup for rollback.
+Archive migrations validate the source, check space and create an exclusive consistent `rides.schema<old>-<digest>.sqlite3` recovery copy before transactional schema changes. Source evidence and checkpoints are retained inside the account archive. Consolidation retires validated legacy sources. The schema 8 to 9 upgrade retains its verified schema 8 recovery copy beside the account database. A full HA backup also covers the account settings, entity registry and integration version.
 
 Older versions may not read the upgraded schema or identity journal. Restore the matching full pre-upgrade backup in a deliberate recovery environment with the integration stopped. Keep the only recovery original intact; an older copy lacks data acquired after it was created. Do not overwrite a live archive, lower its schema marker manually or delete it to force setup.
 
