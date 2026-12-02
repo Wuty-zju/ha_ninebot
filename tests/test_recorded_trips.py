@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 import voluptuous as vol
+from archive_schema_fixture import set_legacy_version
 from homeassistant.core import Context, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import device_registry as dr
@@ -155,6 +156,65 @@ async def test_latest_complete_membership_partial_retention_and_cross_month_dedu
             assert len((await page(archive, limit=10)).records) == 1
     assert not (await page(archive)).records
     assert len((await archive.async_page(SN)).rides) == 3  # Evidence was not deleted.
+
+
+@pytest.mark.parametrize("legacy_backup", [False, True])
+async def test_complete_list_withdrawal_survives_partial_pages_and_backup_merge(
+    archive, tmp_path, legacy_backup
+):
+    month = "202610"
+
+    async def write(actor, ids, total, seconds):
+        when = NOW + timedelta(seconds=seconds)
+        value = {
+            "times": total,
+            "list": [
+                {
+                    "travel_id": identity,
+                    "start_time": int(START.timestamp()),
+                    "end_time": int(START.timestamp()) + 600,
+                    "mileages": 1,
+                    "ec": 100,
+                    "duration": 600,
+                }
+                for identity in ids
+            ],
+        }
+        await actor.async_record_month(
+            SN,
+            travel(value, month),
+            when,
+            "0.1.7",
+            raw=build_record(Endpoint.TRAVEL, value, when, month, backend_version="0.1.7"),
+        )
+
+    async def current(actor):
+        result = await page(actor, limit=10, now=NOW + timedelta(minutes=1))
+        return {row.ride.ride_id for row in result.records}
+
+    await write(archive, ("a", "b"), 2, 0)
+    await write(archive, ("a",), 1, 1)
+    await archive.async_backup(tmp_path / "exact.sqlite3")
+    if legacy_backup:
+        with sqlite3.connect(tmp_path / "exact.sqlite3") as db:
+            set_legacy_version(db, 7)
+    await write(archive, ("a", "c"), 3, 2)
+    assert await current(archive) == {"a", "c"}
+    assert await archive.async_detail_summary(SN, "b", month, guard=lambda: True) is None
+    assert {r.ride_id for r in (await archive.async_page(SN)).rides} == {"a", "b", "c"}
+    partial = RideArchive(tmp_path / "partial.sqlite3", "a" * 64)
+    try:
+        await partial.async_open()
+        await write(partial, ("a", "c"), 3, 2)
+        await partial.async_merge_archive(tmp_path / "exact.sqlite3")
+        assert await current(partial) == {"a", "c"}
+        await partial.async_backup(tmp_path / "combined.sqlite3")
+        await archive.async_merge_archive(tmp_path / "combined.sqlite3")
+        assert await current(archive) == {"a", "c"}
+        await write(partial, ("b",), 3, 3)
+        assert await current(partial) == {"a", "b", "c"}
+    finally:
+        await partial.async_close()
 
 
 async def test_favorite_with_disputed_clock_keeps_its_measurements(archive):

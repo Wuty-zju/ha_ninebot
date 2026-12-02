@@ -18,6 +18,7 @@ WATCHED = {
     "months": ("month", "data", "ids", "backend"),
     "membership": ("month", "ride", "latest"),
     "details": ("ride",),
+    "membership_witnesses": ("month", "ride", "eligible"),
 }
 
 

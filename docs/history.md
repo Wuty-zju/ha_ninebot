@@ -373,6 +373,12 @@ The widget follows those three entity states and their displayed units. A missin
 
 <a id="empty-archive-month"></a>
 
+### When the list of rides changes
+
+A complete monthly response or a verified run through every page identifies the rides in that vehicle's month. If a later response lists only part of the month, rides withdrawn by the complete list stay out of maps, calendars and daily totals. An explicit later listing can bring one back. For example, after a complete list of A and a partial page of A and C, the archive shows A and C. A count of three still means one ride is unaccounted for. A saved track for B remains available for backup and recovery.
+
+The account archive carries these observations across restarts and selected-vehicle imports. Upgrading recovers the most recent exact list when its local source is still available. An older partial archive can continue to show previously seen rides until a complete list supplies the missing evidence.
+
 ### A restored month reports zero rides
 
 An older backup can contain three saved trips and a later month summary reading zero. The map, calendar and local Assistant keep those three trips available with their saved details while list coverage is unverified. A matching original empty list or a verified empty page chain confirms the zero and removes those trips from the current list. Their archived records and details remain available for recovery. If this happens while paging, start a fresh query in either sort order.
@@ -447,6 +453,6 @@ Quality-only corrections keep newer scalar observations and selected geometry. E
 
 Use the current `sync_status`, `verify_status` or reconstruction result to distinguish pending/invalid/repaired/with-gaps outcomes. Do not delete private storage or manually replace a live database to improve a percentage. Keep unresolved Repairs and evidence for supported recovery. Detailed boundaries live in [architecture](architecture.md#storage-and-integrity); original version-specific behavior remains in [release history](../CHANGELOG.md).
 
-History belongs to the authenticated account, not the configuration entry. Removing/re-adding an account retains and reconnects its archive by default. Use the [archive export/import tools](guide.md#export-and-import-history-databases) for selected vehicles or multiple accounts; imports merge facts and better tracks without starting cloud queries. Distinct historical page evidence from merged sources remains inside the canonical schema 7 database; an absent discovery baseline can resume validated committed page coverage with in-flight request claims reset; an existing local baseline is never replaced.
+History belongs to the authenticated account, not the configuration entry. Removing/re-adding an account retains and reconnects its archive by default. Use the [archive export/import tools](guide.md#export-and-import-history-databases) for selected vehicles or multiple accounts; imports merge facts and better tracks without starting cloud queries. Distinct historical page evidence from merged sources remains inside the canonical account database; an absent discovery baseline can resume validated committed page coverage with in-flight request claims reset; an existing local baseline is never replaced.
 
 Some backups index one ride under adjacent source months. Merge accepts the overlap when one validated archive proves both memberships for the same account, vehicle and ride, and the detail identifiers agree. Importing either backup first retains the newest measurements and best verified route. A conflicting identity or unproven membership stops the import and leaves the original archive available.

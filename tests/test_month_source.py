@@ -8,11 +8,17 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from archive_schema_fixture import set_legacy_version
 
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.detail_codec import unpacked
 from custom_components.ninebot.raw import Endpoint, build_record
-from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure, RideArchive
+from custom_components.ninebot.ride_archive import (
+    SCHEMA_VERSION,
+    ArchiveError,
+    ArchiveFailure,
+    RideArchive,
+)
 
 NOW = datetime(2026, 10, 16, tzinfo=UTC)
 SN = "synthetic-month-source"
@@ -230,7 +236,7 @@ async def test_schema5_migration_keeps_original_backup_and_missing_source_explic
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("DROP TABLE month_sources")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=5")
+        set_legacy_version(db, 5)
     original = path.read_bytes()
     original_logical = logical_digest(path)
     migrated = RideArchive(path, OWNER)
@@ -242,7 +248,7 @@ async def test_schema5_migration_keeps_original_backup_and_missing_source_explic
         assert len(copies) == 1 and logical_digest(copies[0]) == original_logical
         assert hashlib.sha256(original).hexdigest() in copies[0].name
         with closing(sqlite3.connect(path)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 7
+            assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     finally:
         await migrated.async_close()
 
@@ -256,7 +262,7 @@ async def test_schema6_failed_ddl_keeps_schema5_and_recovery_copy(store, monkeyp
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("DROP TABLE month_sources")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=5")
+        set_legacy_version(db, 5)
     original = path.read_bytes()
     original_logical = logical_digest(path)
     monkeypatch.setattr(month_source, "SCHEMA", (*month_source.SCHEMA, "INVALID DDL"))
@@ -302,7 +308,7 @@ async def test_schema5_missing_detail_recovers_before_schema6_migration(store):
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("DROP TABLE month_sources")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=5")
+        set_legacy_version(db, 5)
     copy = path.with_name("rides.recovery-" + "1" * 32 + ".sqlite3")
     shutil.copyfile(path, copy)
     with closing(sqlite3.connect(path)) as db, db:
@@ -337,7 +343,7 @@ async def test_schema5_in_progress_reconstruction_keeps_old_recovery_point_after
         with closing(sqlite3.connect(target)) as db, db:
             db.execute("DROP TABLE month_sources")
             db.execute("DROP TABLE IF EXISTS archive_evidence")
-            db.execute("PRAGMA user_version=5")
+            set_legacy_version(db, 5)
     checksum = hashlib.sha256(copy.read_bytes()).hexdigest()
     with closing(sqlite3.connect(path)) as db, db:
         db.execute(

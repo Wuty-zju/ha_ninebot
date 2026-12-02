@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import pytest
 from aiohttp import FormData
+from archive_schema_fixture import set_legacy_version
 from homeassistant.setup import async_setup_component
 
 from custom_components.ninebot.archive_options import DOWNLOADS
@@ -24,6 +25,7 @@ from custom_components.ninebot.archive_resources import (
     export_workspace,
     finish_job,
 )
+from custom_components.ninebot.ride_archive import SCHEMA_VERSION
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
@@ -72,7 +74,7 @@ async def test_native_export_download_upload_and_confirm(
         assert manifest["export_id"] in filename
         assert manifest["scope_id"] in filename
         assert manifest["created_at"].endswith("+00:00")
-        assert manifest["accounts"][0]["schema"] == 7
+        assert manifest["accounts"][0]["schema"] == SCHEMA_VERSION
         assert manifest["accounts"][0]["vehicles"]
     response = await browser.get(download.split("?", 1)[0])
     assert response.status == 401
@@ -85,7 +87,7 @@ async def test_native_export_download_upload_and_confirm(
         database.write_bytes(members[record["file"]])
         with sqlite3.connect(database) as db:
             db.execute("DROP TABLE archive_evidence")
-            db.execute("PRAGMA user_version=6")
+            set_legacy_version(db, 6)
         members[record["file"]] = database.read_bytes()
         record.update(
             sha256=hashlib.sha256(database.read_bytes()).hexdigest(),

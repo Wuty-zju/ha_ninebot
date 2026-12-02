@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 from threading import Event
 
 import pytest
+from archive_schema_fixture import set_legacy_version
 
 from custom_components.ninebot import history_store
 from custom_components.ninebot.adapters import travel
@@ -17,6 +18,7 @@ from custom_components.ninebot.native_history import MOTOR_MONTH_CONTRACT
 from custom_components.ninebot.period_statistics import day_summary
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import (
+    SCHEMA_VERSION,
     ArchiveError,
     ArchiveFailure,
     RideArchive,
@@ -244,7 +246,7 @@ async def test_schema2_migration_preserves_original_and_creates_no_fake_baseline
         db.execute("DROP TABLE history_pages")
         db.execute("DROP TABLE history_roots")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=2")
+        set_legacy_version(db, 2)
     before = path.read_bytes()
     migrated = RideArchive(path, OWNER)
     try:
@@ -257,7 +259,7 @@ async def test_schema2_migration_preserves_original_and_creates_no_fake_baseline
             assert backup.execute("SELECT count(*) FROM rides").fetchone()[0] == 1
         assert (await migrated.async_month(SN, "202610")).travel.rides[0].ride_id == "legacy"
         with closing(sqlite3.connect(path)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 7
+            assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         await migrated.async_set_history_plan(SN, initial(), None, guard=lambda: True)
     finally:
         await migrated.async_close()
@@ -307,7 +309,7 @@ async def test_free_space_migration_preflight_does_not_touch_original(tmp_path, 
         db.execute("DROP TABLE history_pages")
         db.execute("DROP TABLE history_roots")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=2")
+        set_legacy_version(db, 2)
     before = path.read_bytes()
     monkeypatch.setattr(ride_archive.shutil, "disk_usage", lambda path: SimpleNamespace(free=0))
     migrated = RideArchive(path, OWNER)
@@ -597,7 +599,7 @@ async def test_schema3_migration_preserves_baseline_and_saves_recovery_copy(stor
         db.execute("DROP TABLE payload_quarantine")
         db.execute("DROP TABLE history_payloads")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=3")
+        set_legacy_version(db, 3)
     source_hash = hashlib.sha256(path.read_bytes()).hexdigest()
     reopened = RideArchive(path, OWNER)
     try:
@@ -611,7 +613,7 @@ async def test_schema3_migration_preserves_baseline_and_saves_recovery_copy(stor
         with closing(sqlite3.connect(backups[0])) as db:
             assert db.execute("PRAGMA user_version").fetchone()[0] == 3
         with closing(sqlite3.connect(path)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 7
+            assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     finally:
         await reopened.async_close()
 
@@ -1307,6 +1309,11 @@ async def enumerated_month(store):
 
 async def test_page_membership_proves_separate_records_without_changing_daily_totals(store):
     observed = datetime(2026, 11, 2, tzinfo=UTC)
+    # A stored older ID must not rejoin the two verified pages.
+    older = record(("superseded",), 1, received_at=observed - timedelta(days=1))
+    await store.async_record_month(
+        SN, travel(older.payload(), "202610"), older.received_at, older.backend_version, raw=older
+    )
     root = initial()
     for ride_id, km, seconds in (("long-distance", 8, 900), ("long-duration", 2, 1500)):
         row = {

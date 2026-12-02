@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from .archive_codec import decoded, restored_month, restored_ride, stamp
+from .archive_membership import visible_sql
 from .archive_timeline import (
     MAX_TIMELINE_BYTES,
     MAX_TIMELINE_RIDES,
@@ -28,7 +29,8 @@ def current_detail_mapping_sql(*, named: bool = False) -> str:
     return (
         "EXISTS (SELECT 1 FROM membership dm WHERE dm.vehicle=r.vehicle AND dm.ride=r.id "
         "AND dm.month=json_extract(r.data,'$.query_month') AND "
-        f"(dm.latest=1 OR dm.month IN (SELECT value FROM json_each({months}))))"
+        f"(dm.latest=1 OR dm.month IN (SELECT value FROM json_each({months}))) "
+        f"AND {visible_sql('dm')})"
     )
 
 
@@ -193,7 +195,7 @@ def recorded_page(
                 "UNION ALL SELECT 1 FROM membership m JOIN rides r "
                 "ON r.vehicle=m.vehicle AND r.id=m.ride WHERE m.vehicle=? "
                 "AND m.month BETWEEN ? AND ? AND (m.latest=1 OR m.month IN "
-                "(SELECT value FROM json_each(?))) AND r.started='' "
+                f"(SELECT value FROM json_each(?))) AND {visible_sql('m')} AND r.started='' "
                 "AND (r.ended IS NULL OR r.ended>?) LIMIT 1",
                 (
                     vehicle,
@@ -220,7 +222,7 @@ def recorded_page(
                 "UNION ALL SELECT 1 FROM membership m JOIN rides r "
                 "ON r.vehicle=m.vehicle AND r.id=m.ride WHERE m.vehicle=? "
                 "AND m.month BETWEEN ? AND ? AND (m.latest=1 OR m.month IN "
-                "(SELECT value FROM json_each(?))) AND r.ended IS NULL "
+                f"(SELECT value FROM json_each(?))) AND {visible_sql('m')} AND r.ended IS NULL "
                 "AND r.started<? AND r.started<=? LIMIT 1",
                 (
                     vehicle,

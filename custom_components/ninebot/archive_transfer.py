@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from . import archive_membership
 from .archive_codec import decoded, encoded, merged_ride, restored_ride, stamp
 from .detail_codec import scoped_ride, unpacked
 from .raw import Endpoint
@@ -109,7 +110,12 @@ def snapshot(db: sqlite3.Connection, target: Path, vehicles: tuple[str, ...] | N
 
 def validate(actor: "RideArchive", db: sqlite3.Connection) -> None:
     """Deep validation: bounds, strict codecs, foreign keys and raw digest/scope."""
-    actor._check(db)
+    from .ride_archive import SCHEMA_VERSION, ArchiveError, ArchiveFailure
+
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version not in (7, SCHEMA_VERSION):
+        raise ArchiveError(ArchiveFailure.SCHEMA)
+    actor._check(db, version=version, verify_membership_sources=True)
     for vehicle, identity, digest, body, observed, month, backend, endpoint in db.execute(
         "SELECT * FROM detail_payloads"
     ):
@@ -306,12 +312,22 @@ def _merge_rows(actor: "RideArchive", incoming: sqlite3.Connection, selected: se
                 continue
         actor._upsert_ride(vehicle, candidate, row[3])
     for row in incoming.execute("SELECT * FROM months"):
-        if row[0] not in selected:
+        vehicle, month = row[0], row[1]
+        if vehicle not in selected:
             continue
         old = db.execute(
-            "SELECT observed,revision FROM months WHERE vehicle=? AND month=?", row[:2]
+            "SELECT observed,revision,data,ids FROM months WHERE vehicle=? AND month=?", row[:2]
         ).fetchone()
+        prior_exact = archive_membership.current(db, vehicle, month)
+        if old is not None and prior_exact is None:
+            proof = archive_membership.existing(
+                db, vehicle, month, old[0], decoded(old[2])["summary"], actor._ids(old[3])
+            )
+            if proof is not None:
+                prior_exact = archive_membership.apply(db, vehicle, month, proof, None)
         if old is None or old[0] < row[3]:
+            if prior_exact is not None:
+                archive_membership.preserve_source(db, vehicle, month, prior_exact)
             replacement = (*row[:4], max(row[4], old[1] if old else 0) + 1, *row[5:])
             _insert(db, "months", replacement)
             db.execute("UPDATE membership SET latest=0 WHERE vehicle=? AND month=?", row[:2])
@@ -338,6 +354,9 @@ def _merge_rows(actor: "RideArchive", incoming: sqlite3.Connection, selected: se
     for row in incoming.execute("SELECT vehicle,month,ride,0 FROM membership"):
         if row[0] in selected:
             db.execute("INSERT OR IGNORE INTO membership VALUES (?,?,?,?)", row)
+    legacy_membership = incoming.execute("PRAGMA user_version").fetchone()[0] == 7
+    for vehicle in selected:
+        archive_membership.merge_vehicle(db, incoming, vehicle, legacy=legacy_membership)
     for row in incoming.execute("SELECT * FROM details"):
         vehicle, ride_id, latest_hash, geometry_hash, observed, revision, selection = row
         if vehicle not in selected:

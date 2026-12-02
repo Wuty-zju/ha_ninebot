@@ -193,10 +193,12 @@ def _shape(data: dict, *, month: str) -> tuple[tuple[str, ...], int | None, str 
     if not isinstance(rows, list) or len(rows) > MAX_RIDES:
         return (), total, "schema"
     ids = []
+    seen: set[str] = set()
     for row in rows:
         identity = opaque_id(row.get("travel_id")) if isinstance(row, dict) else None
-        if identity is None or identity in ids:
+        if identity is None or identity in seen:
             return (), total, "schema"
+        seen.add(identity)
         ids.append(identity)
     if total == 0 and not ids and summarize_month(data, month, ()).ride_count is None:
         return (), total, "unstable_total"
