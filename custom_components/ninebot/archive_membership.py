@@ -115,12 +115,32 @@ def current(db: sqlite3.Connection, vehicle: str, month: str) -> ExactList | Non
 
 
 def visible_sql(alias: str) -> str:
-    """Indexed exclusion only. Callers supply a fixed membership table alias."""
-    return (
-        "NOT EXISTS(SELECT 1 FROM membership_witnesses w WHERE "
-        f"w.vehicle={alias}.vehicle AND w.month={alias}.month AND w.ride={alias}.ride "
-        "AND w.eligible=0)"
-    )
+    """A withdrawal needs its source. Ordinary eligible rides skip these index lookups."""
+    return f"""NOT EXISTS (
+        SELECT 1 FROM membership_witnesses w
+        JOIN month_membership_checks c USING(vehicle,month)
+        WHERE w.vehicle={alias}.vehicle AND w.month={alias}.month AND w.ride={alias}.ride
+        AND w.eligible=0 AND CASE c.basis
+        WHEN 'monthly_response' THEN
+            EXISTS (SELECT 1 FROM month_sources s WHERE s.vehicle=c.vehicle AND s.month=c.month
+                    AND s.digest=c.source AND s.observed=c.observed)
+            OR EXISTS (SELECT 1 FROM archive_evidence e WHERE e.vehicle=c.vehicle AND e.kind='month'
+                       AND e.scope IN (c.month,'membership:'||c.month||':'||c.observed)
+                       AND e.digest=c.source AND e.observed=c.observed)
+        WHEN 'verified_pages' THEN NOT EXISTS (
+            WITH RECURSIVE page(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM page WHERE n<c.pages)
+            SELECT 1 FROM page WHERE NOT EXISTS (
+                SELECT 1 FROM history_pages p WHERE p.vehicle=c.vehicle AND p.plan=c.source
+                AND p.month=c.month AND p.page=page.n AND (length(p.body)>0 OR EXISTS (
+                    SELECT 1 FROM history_payloads b WHERE b.digest=p.digest
+                ) OR EXISTS (
+                    SELECT 1 FROM history_pages old WHERE old.digest=p.digest AND length(old.body)>0
+                ))
+            ) AND NOT EXISTS (
+                SELECT 1 FROM archive_evidence e WHERE e.vehicle=c.vehicle AND e.kind='page'
+                AND e.scope=c.source||':'||c.month||':'||page.n AND e.month=c.month
+            )
+        ) END)"""
 
 
 def observe(
