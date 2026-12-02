@@ -176,12 +176,36 @@ async def query(hass, assistant, key, **arguments):
     )
 
 
+async def test_four_week_departures_keep_the_receipt_range_after_midnight(hass, assistant, freezer):
+    from custom_components.ninebot.assistant_ask import QUERY_CONTEXT
+    from custom_components.ninebot.assistant_catalog import receipt_arguments
+
+    args = {"period": "last_28_days", "metric": "departure_hours"}
+    first, error = await query(hass, assistant, "get_statistics", **args)
+    assert not error
+    assert first["data"]["status"] == "partial"
+    assert first["data"]["observed_rides"] == first["data"]["departure_hours"][12] == 2
+    assert first["data"]["peak_hours"] == [12]
+    frozen = QUERY_CONTEXT(first["query_context"])
+    assert (frozen["start_date"], frozen["end_date"]) == ("2026-09-09", "2026-10-06")
+    freezer.move_to(NOW + timedelta(days=1))
+    repeated, error = await query(hass, assistant, "get_statistics", **receipt_arguments(frozen))
+    assert not error and repeated["query_context"] == frozen and repeated["data"] == first["data"]
+    receipt = {"tool": "ninebot__get_statistics", "result": repeated, "error": False}
+    answer = render_evidence_answer([receipt])
+    assert answer and "12:00" in answer["text"] and "2026-10-06" in answer["text"]
+    repeated["data"]["peak_hours"] = [0]
+    assert render_evidence_answer([receipt]) is None
+
+
 @pytest.mark.parametrize(
     "key,arguments",
     [
         ("get_vehicle_status", {"refresh": True}),
         ("get_vehicle_status", {"fields": ["latitude"]}),
         ("get_statistics", {"period": "all"}),
+        ("get_statistics", {"period": "last_28_days", "metric": "energy_wh"}),
+        ("get_statistics", {"period": "today", "metric": "departure_hours"}),
         ("get_statistics", {"period": "today", "sql": "SELECT *"}),
         ("get_statistics", {"period": "2026-02-30"}),
         ("get_statistics", {"period": "2026-2-01"}),

@@ -124,6 +124,12 @@ Ask “Did I use less energy per kilometre last week than the week before?” Us
 
 A gap now includes the available reason, such as a missing month, an observation taken too early or an incomplete ride list. Older archives can report zero without an original list. A matching month response or verified empty page is required to count a confirmed quiet day.
 
+### What time do I usually leave?
+
+Ask “What time did I usually leave in the last four weeks?” Choose a vehicle. The assistant counts departures in 24 hourly buckets for the last 28 **completed** Shanghai dates and reports every busiest hour, including ties. A midnight departure belongs to the new day. A record with unusable times can leave the period only partly covered.
+
+“And the other vehicle?” reuses the exact dates in the preceding answer and checks the other vehicle’s current statistics permission. The report comes from the local archive and contains only counts. In an MCP client use `get_statistics` with `metric: departure_hours` and `period: last_28_days`. A receipt’s `start_date` and `end_date` can be reused as `YYYY-MM-DD/YYYY-MM-DD`.
+
 ### Longest rides in a month
 
 Ask “How long was my longest ride last month?” The statistics tool can check both the longest duration and the longest distance; they may belong to different rides. Use `explain_statistics` with `metric: monthly_ride_records` and a month. A local automation can call `ninebot.get_statistics` with the same start and end month and `include_ride_records: true`. The result gives the largest measured values, ties and coverage. A whole-month record requires a closed month, a verified ride list and a valid reading for every ride. An incomplete archive gives the best observed value among saved rides. A ride may already be listed when its distance arrives later. The response dates the reading with its latest eligible observation and keeps the original month receipt in `month_received_at`.

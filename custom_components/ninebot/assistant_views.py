@@ -10,7 +10,7 @@ from typing import Any
 from .archive_browse import DATE_BASES
 from .archive_timeline import SELECTION_BASIS
 from .battery import charge_gap_points
-from .const import CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
+from .const import BUSINESS_TIMEZONE, CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
 from .exceptions import Endpoint as FailureEndpoint
 from .exceptions import EnvelopeCode, ErrorKind
 from .models import Battery, VehicleSnapshot
@@ -76,6 +76,45 @@ class AssistantView:
     quality: dict[str, Any] = field(default_factory=dict)
     evidence: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+
+
+def departure_profile_view(report: dict[str, Any], start: date, end: date) -> AssistantView | None:
+    """Validate the local report before allowing its counts into a model receipt."""
+    if (
+        report.get("start_date") != start.isoformat()
+        or report.get("end_date") != end.isoformat()
+        or report.get("time_zone") != BUSINESS_TIMEZONE
+        or not 0 <= (end - start).days < 31
+    ):
+        return None
+    status = report.get("status")
+    data = {"status": status}
+    if status in ("observed", "partial"):
+        hours, total, peaks = (
+            report.get(key) for key in ("departure_hours", "observed_rides", "peak_hours")
+        )
+        if (
+            not isinstance(hours, list)
+            or len(hours) != 24
+            or any(type(count) is not int or count < 0 for count in hours)
+            or type(total) is not int
+            or total != sum(hours)
+            or total > 500
+            or (status == "partial" and total == 0)
+            or not isinstance(peaks, list)
+            or any(type(hour) is not int for hour in peaks)
+        ):
+            return None
+        highest = max(hours)
+        if peaks != [hour for hour, count in enumerate(hours) if count == highest and count > 0]:
+            return None
+        data.update(observed_rides=total, departure_hours=hours, peak_hours=peaks)
+    elif status not in ("insufficient_evidence", "range_too_large"):
+        return None
+    return AssistantView(
+        data=data,
+        evidence={"source_kind": "local_departure_hours", "coverage_basis": "completed_departures"},
+    )
 
 
 def numeric(value: object) -> int | float | None:

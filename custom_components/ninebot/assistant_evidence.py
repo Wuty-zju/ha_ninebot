@@ -17,6 +17,7 @@ from .assistant_views import (
     RIDE_UNITS,
     STATUS_READINGS,
     archive_counts_view,
+    departure_profile_view,
     monthly_records_view,
     numeric,
     riding_days_view,
@@ -425,6 +426,72 @@ def _status_reading(payload: dict[str, Any]) -> str:
         f"{name}: {display} ({state}). "
         f"Local {group} snapshot observed at {_observation(group_info.get('received_at'))}."
     )
+
+
+def _departure_hours(payload: dict[str, Any]) -> str:
+    query, evidence = _object(payload.get("query")), _object(payload.get("evidence"))
+    start, end = _date(query.get("start_date")), _date(query.get("end_date"))
+    if (
+        start is None
+        or end is None
+        or query.get("metric") != "departure_hours"
+        or evidence.get("source_kind") != "local_departure_hours"
+        or evidence.get("coverage_basis") != "completed_departures"
+        or evidence.get("access_mode") != "local_only"
+    ):
+        return ""
+    report = departure_profile_view(
+        {
+            **_object(payload.get("data")),
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "time_zone": query.get("business_timezone"),
+        },
+        start,
+        end,
+    )
+    if report is None:
+        return ""
+    zh = query.get("language") == "zh-Hans"
+    data = report.data
+    lines = [
+        f"{start} – {end} · "
+        + ("上海时间 · 本地行程档案" if zh else "Asia/Shanghai · local ride archive")
+    ]
+    if data["status"] == "range_too_large":
+        lines.append(
+            "已超过 500 趟，请缩短日期范围。"
+            if zh
+            else "Over 500 departures matched. Choose a shorter period."
+        )
+    elif data["status"] == "insufficient_evidence":
+        lines.append(
+            "档案依据不足，无法确认这段时间的出发次数。"
+            if zh
+            else "Archive coverage is insufficient to establish a departure count."
+        )
+    else:
+        total = data["observed_rides"]
+        lines.append(
+            f"记录到 {total} 趟已结束行程，按出发时刻统计。"
+            if zh
+            else f"Recorded {total} completed rides by departure time."
+        )
+        if hours := data["peak_hours"]:
+            labels = ", ".join(f"{hour:02d}:00–{hour:02d}:59" for hour in hours)
+            count = data["departure_hours"][hours[0]]
+            lines.append(
+                f"最常出发的时段为 {labels}（每个时段 {count} 趟）。"
+                if zh
+                else f"Busiest hours: {labels} ({count} departures in each hour)."
+            )
+        if data["status"] == "partial":
+            lines.append(
+                "仅统计可定位出发时刻的已存行程，覆盖不完整。"
+                if zh
+                else "Coverage is partial. Only saved rides with usable times are counted."
+            )
+    return "\n".join(lines)
 
 
 def _statistics(payload: dict[str, Any], selected_metric: str | None = None) -> str:
@@ -1262,7 +1329,11 @@ def render_evidence_answer(
         elif tool == "ninebot__get_vehicle_status":
             text = _status_reading(payload)
         elif tool == "ninebot__get_statistics":
-            text = _statistics(payload)
+            text = (
+                _departure_hours(payload)
+                if _object(payload.get("query")).get("metric") == "departure_hours"
+                else _statistics(payload)
+            )
         elif tool == "ninebot__get_recorded_trips":
             text = _recorded_trips(payload)
         elif tool == "ninebot__compare_recorded_trips":

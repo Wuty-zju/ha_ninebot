@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import KW_ONLY, dataclass
+from datetime import date, timedelta
 from enum import StrEnum
 from functools import partial
 from typing import Any
@@ -24,15 +25,44 @@ def business_month(value: object) -> str:
 
 
 PERIOD = vol.Any(vol.In(RELATIVE_PERIODS), business_date, business_month)
+DEPARTURE_METRIC = "departure_hours"
+STATISTIC_METRICS = (*METRIC_UNITS, DEPARTURE_METRIC)
+COMPLETED_FOUR_WEEKS = "last_28_days"
+
+
+def date_span(value: object) -> str:
+    """One to 31 inclusive Shanghai dates in a portable tool receipt."""
+    if not isinstance(value, str) or len(value) != 21 or value[10] != "/":
+        raise vol.Invalid("Use YYYY-MM-DD/YYYY-MM-DD")
+    first, last = (date.fromisoformat(business_date(part)) for part in value.split("/", 1))
+    if not 0 <= (last - first).days < 31:
+        raise vol.Invalid("Use one to 31 consecutive dates")
+    return value
+
+
+STATISTIC_PERIOD = vol.Any(PERIOD, vol.In((COMPLETED_FOUR_WEEKS,)), date_span)
+
+
+def receipt_arguments(context: dict[str, Any]) -> dict[str, Any]:
+    """Resolve the dates shown on a prior receipt without reading today's clock."""
+    if "start_date" in context:
+        period = date_span(f"{context['start_date']}/{context['end_date']}")
+    else:
+        period = context.get("date") or context["month"]
+    return {
+        "period": period,
+        "metric": context["metric"],
+        **({"through_date": context["through_date"]} if "month" in context else {}),
+    }
 
 
 def statistic_change(*, allow_other: bool = True) -> Any:
     """Short answers change one field; an explicit compound question can change several."""
-    choices = (*RELATIVE_PERIODS, *METRIC_UNITS)
+    choices = (*RELATIVE_PERIODS, COMPLETED_FOUR_WEEKS, *STATISTIC_METRICS)
     fields = {
         vol.Required("vehicle"): vol.In(("previous", "other") if allow_other else ("previous",)),
-        vol.Optional("period"): PERIOD,
-        vol.Optional("metric"): vol.In(tuple(METRIC_UNITS)),
+        vol.Optional("period"): STATISTIC_PERIOD,
+        vol.Optional("metric"): vol.In(STATISTIC_METRICS),
     }
     if allow_other:
         choices += ("other_vehicle",)
@@ -40,9 +70,10 @@ def statistic_change(*, allow_other: bool = True) -> Any:
         vol.In(choices),
         business_date,
         business_month,
+        date_span,
         vol.Schema(fields),
-        vol.Schema({vol.Required("period"): PERIOD}),
-        vol.Schema({vol.Required("metric"): vol.In(tuple(METRIC_UNITS))}),
+        vol.Schema({vol.Required("period"): STATISTIC_PERIOD}),
+        vol.Schema({vol.Required("metric"): vol.In(STATISTIC_METRICS)}),
     )
 
 
@@ -56,7 +87,7 @@ def changed_statistic(arguments: dict[str, Any]) -> dict[str, Any]:
     period = args["period"]
     if (
         "metric" not in args
-        or period in RELATIVE_PERIODS
+        or period in (*RELATIVE_PERIODS, COMPLETED_FOUR_WEEKS)
         or "other_vehicle" in args
         or (len(period) == 7 and args.get("through_date", "")[:7] != period)
         or (len(period) != 7 and "through_date" in args)
@@ -65,7 +96,7 @@ def changed_statistic(arguments: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(change, dict):
         if change == "other_vehicle":
             change = {"vehicle": "other"}
-        elif change in METRIC_UNITS:
+        elif change in STATISTIC_METRICS:
             change = {"metric": change}
         else:
             change = {"period": change}
@@ -76,6 +107,14 @@ def changed_statistic(arguments: dict[str, Any]) -> dict[str, Any]:
     if "period" in change and change["period"] != period:
         args["period"] = change["period"]
         args.pop("through_date", None)
+    elif "/" in period and args["metric"] in METRIC_UNITS:
+        start, end = (date.fromisoformat(day) for day in date_span(period).split("/"))
+        if start == end:
+            args["period"] = start.isoformat()
+        elif start.day == 1 and start.month == end.month and (end + timedelta(days=1)).day == 1:
+            args.update(period=start.strftime("%Y-%m"), through_date=end.isoformat())
+        else:
+            raise vol.Invalid("Choose a day or a calendar month for this metric")
     return args
 
 
@@ -247,6 +286,9 @@ QUERY_SPECS = (
         "Read the user's selected vehicle and explicit business period. Ask for a period if "
         "none is specified. Use today, yesterday, this_month, last_month, one YYYY-MM-DD "
         "date or one YYYY-MM month on or before today in Asia/Shanghai. "
+        "For usual departure times use metric departure_hours and period last_28_days "
+        "for the last four completed weeks, or YYYY-MM-DD/YYYY-MM-DD for up to 31 completed "
+        "dates. On a vehicle follow-up reuse start_date/end_date as that exact interval. "
         "The current month ends at today's business date. "
         "This is the archive timezone, not the browser timezone; "
         "no alternate timezone is accepted. "
@@ -263,8 +305,8 @@ QUERY_SPECS = (
         vol.Schema(
             {
                 **VEHICLE,
-                vol.Required("period"): PERIOD,
-                vol.Optional("metric"): vol.In(tuple(METRIC_UNITS)),
+                vol.Required("period"): STATISTIC_PERIOD,
+                vol.Optional("metric"): vol.In(STATISTIC_METRICS),
                 vol.Optional("other_vehicle"): bool,
                 vol.Optional("selected_other_vehicle"): vehicle_reference,
                 vol.Optional("through_date"): business_date,
@@ -504,6 +546,11 @@ def parameter_schema(value: object) -> dict[str, Any] | None:
         return {"type": "string", "format": "date"}
     if value is business_month:
         return {"type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"}
+    if value is date_span:
+        return {
+            "type": "string",
+            "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}/20[0-9]{2}-[0-9]{2}-[0-9]{2}$",
+        }
     if value is query_month:
         return {"type": "string", "pattern": "^20[0-9]{2}(0[1-9]|1[0-2])$"}
     if value is ride_identifier:

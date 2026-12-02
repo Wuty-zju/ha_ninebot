@@ -21,7 +21,17 @@ from homeassistant.util import dt as dt_util
 from .archive_browse import recorded_date_basis
 from .archive_runtime import ArchiveStatistics
 from .assistant import current_access, tasks_ready
-from .assistant_catalog import BY_KEY, QUERY_SPECS, RELATIVE_PERIODS, TASK_SPECS, changed_statistic
+from .assistant_catalog import (
+    BY_KEY,
+    COMPLETED_FOUR_WEEKS,
+    DEPARTURE_METRIC,
+    QUERY_SPECS,
+    RELATIVE_PERIODS,
+    STATISTIC_METRICS,
+    TASK_SPECS,
+    changed_statistic,
+    receipt_arguments,
+)
 from .assistant_errors import TOOL_ERRORS, TOOL_TIMEOUT, checked_result, tool_failure
 from .assistant_knowledge import KnowledgeUnavailable, search_help
 from .assistant_limits import ReadLimitExceeded, read_slot
@@ -33,11 +43,11 @@ from .assistant_policy import (
     operation_allowed,
 )
 from .assistant_views import (
-    METRIC_UNITS,
     RIDE_UNITS,
     STATUS_GROUPS,
     AssistantView,
     archive_vehicle_label,
+    departure_profile_view,
     detail_view,
     mapping,
     monthly_records_view,
@@ -102,6 +112,27 @@ def period_dates(period: str, now: datetime) -> tuple[date, date]:
 
 def _statistic_window(args: dict[str, Any], now: datetime) -> tuple[date, date, bool]:
     period = args["period"]
+    if args.get("metric") == DEPARTURE_METRIC:
+        today = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+        monthly = period in ("last_month", "this_month") or len(period) == 7
+        if "through_date" in args and not monthly:
+            raise AssistantError("invalid_arguments")
+        if period == COMPLETED_FOUR_WEEKS:
+            start, end = today - timedelta(days=28), today - timedelta(days=1)
+        elif "/" in period:
+            start, end = (date.fromisoformat(part) for part in period.split("/"))
+        else:
+            start, end = period_dates(period, now)
+            if "through_date" in args:
+                cutoff = date.fromisoformat(args["through_date"])
+                if not start <= cutoff <= end:
+                    raise AssistantError("invalid_arguments")
+                end = cutoff
+            if end == today and monthly:
+                end -= timedelta(days=1)
+        if not start <= end < today:
+            raise AssistantError("invalid_arguments")
+        return start, end, False
     start, end = period_dates(period, now)
     monthly = period in {"this_month", "last_month"} or len(period) == 7
     if "through_date" in args:
@@ -110,6 +141,14 @@ def _statistic_window(args: dict[str, Any], now: datetime) -> tuple[date, date, 
         if args["through_date"] != end.isoformat():
             raise AssistantError("period_changed")
     return start, end, monthly
+
+
+def _receipt_dates(period: str, start: str, end: str) -> dict[str, str]:
+    if "/" in period:
+        return {"start_date": start, "end_date": end}
+    if len(period) == 7:
+        return {"month": period, "through_date": end}
+    return {"date": period}
 
 
 async def _action(
@@ -291,8 +330,13 @@ def other_vehicle_step(
     step = vehicle_selection_step(hass, choices)
     if "metric" in args:
         start, end, monthly = _statistic_window(args, now)
-        period = start.strftime("%Y-%m") if monthly else start.isoformat()
-        cutoff = {"through_date": end.isoformat()} if monthly else {}
+        period = (
+            f"{start}/{end}"
+            if args["metric"] == DEPARTURE_METRIC
+            else start.strftime("%Y-%m")
+            if monthly
+            else start.isoformat()
+        )
         for position, row in enumerate(step["choices"], 1):
             row["position"] = position
         step["query_context"] = {
@@ -300,8 +344,7 @@ def other_vehicle_step(
             "choice_ids": [row["device_id"] for row in step["choices"]],
             "device_id": anchor,
             "metric": args["metric"],
-            "month" if monthly else "date": period,
-            **cutoff,
+            **_receipt_dates(period, start.isoformat(), end.isoformat()),
         }
     return step
 
@@ -330,9 +373,7 @@ def _numbered_read(
         key = request_id
     arguments = {
         "vehicle_ref": pending["device_id"],
-        "period": pending.get("date") or pending["month"],
-        "metric": pending["metric"],
-        **({"through_date": pending["through_date"]} if "month" in pending else {}),
+        **receipt_arguments(pending),
     }
     menus[user_id, key] = (now + _MENU_LIFETIME, arguments, tuple(pending["choice_ids"]))
     for row in step["choices"]:
@@ -396,6 +437,22 @@ async def _vehicle_query(
         ), query
     if key == "get_statistics":
         start, end, monthly = _statistic_window(args, period_now or now)
+        if args.get("metric") == DEPARTURE_METRIC:
+            dates = {"start_date": start.isoformat(), "end_date": end.isoformat()}
+            result, attempts = await _action(
+                hass, scope, "get_recorded_trips", {**dates, "projection": "departure_profile"}
+            )
+            view = departure_profile_view(result, start, end)
+            if view is None:
+                raise AssistantError("unsupported_capability")
+            return view, {
+                **dates,
+                "period": args["period"],
+                "resolved_period": f"{start}/{end}",
+                "metric": DEPARTURE_METRIC,
+                "language": "zh-Hans" if hass.config.language.startswith("zh") else "en",
+                "local_action_attempts": attempts,
+            }
         daily = not monthly
         query = {
             "period": args["period"],
@@ -752,14 +809,10 @@ async def _response(
         "warnings": view.warnings,
     }
     period = query.get("resolved_period")
-    if args.get("metric") in METRIC_UNITS and isinstance(period, str):
+    if args.get("metric") in STATISTIC_METRICS and isinstance(period, str):
         response["query_context"] = {
             "device_id": args["vehicle_ref"],
-            **(
-                {"month": period, "through_date": query["end_date"]}
-                if len(period) == 7
-                else {"date": period}
-            ),
+            **_receipt_dates(period, query.get("start_date", period), query["end_date"]),
             "metric": args["metric"],
         }
     return checked_result(response)
@@ -930,7 +983,7 @@ async def async_query(
                     "change" in args
                     or "other_vehicle" in args
                     or "metric" not in args
-                    or args["period"] in RELATIVE_PERIODS
+                    or args["period"] in (*RELATIVE_PERIODS, COMPLETED_FOUR_WEEKS)
                     or (len(args["period"]) == 7) != ("through_date" in args)
                 ):
                     raise AssistantError("invalid_arguments")
