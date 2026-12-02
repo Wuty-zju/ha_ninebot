@@ -114,6 +114,7 @@ class RecordedPage:
     saved_detail_ids: frozenset[str] = frozenset()
     selection_version: str | None = None
     has_unplaced_departures: bool | None = None
+    has_unplaced_endings: bool | None = None
 
 
 class RecordedCursors:
@@ -161,6 +162,7 @@ def recorded_page(
     sort: str = "asc",
     date_basis: str = "overlap",
     check_departure_coverage: bool = False,
+    check_end_coverage: bool = False,
 ) -> RecordedPage:
     """Single actor read, at most one output page; never load every ride first."""
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
@@ -203,6 +205,35 @@ def recorded_page(
                     last_month,
                     json.dumps(membership.partial),
                     start,
+                ),
+            ).fetchone()
+            is not None
+        )
+    unplaced_endings = None
+    if check_end_coverage and date_basis == "end" and cursor is None:
+        # A known end places the missing interval precisely. For a missing end,
+        # only inspect active/retained rides from the relevant source months.
+        unplaced_endings = (
+            db.execute(
+                "SELECT 1 FROM rides WHERE vehicle=? AND ended>=? AND ended<? AND ended<=? "
+                f"AND (started='' OR ended<=started) AND {selection} "
+                "UNION ALL SELECT 1 FROM membership m JOIN rides r "
+                "ON r.vehicle=m.vehicle AND r.id=m.ride WHERE m.vehicle=? "
+                "AND m.month BETWEEN ? AND ? AND (m.latest=1 OR m.month IN "
+                "(SELECT value FROM json_each(?))) AND r.ended IS NULL "
+                "AND r.started<? AND r.started<=? LIMIT 1",
+                (
+                    vehicle,
+                    start,
+                    end,
+                    as_of,
+                    *arguments,
+                    vehicle,
+                    first_month,
+                    last_month,
+                    json.dumps(membership.partial),
+                    end,
+                    as_of,
                 ),
             ).fetchone()
             is not None
@@ -310,4 +341,5 @@ def recorded_page(
         saved,
         scoped if sort == "desc" else None,
         unplaced,
+        unplaced_endings,
     )

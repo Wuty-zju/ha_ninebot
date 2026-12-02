@@ -1,5 +1,7 @@
 """Read-only local date pages; opening a browser never schedules cloud queries."""
 
+import hashlib
+import json
 import re
 from datetime import date, datetime, time, timedelta
 from functools import partial
@@ -16,6 +18,7 @@ from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE
 from .history_actions import cursor_value
 from .ride_archive import ArchiveError, ArchiveFailure
+from .ride_models import Ride
 from .services import (
     assert_query_scope,
     async_check_history_access,
@@ -45,7 +48,9 @@ RECORDED_SCHEMA = vol.Schema(
         vol.Optional("limit", default=20): partial(bounded_integer, maximum=100),
         vol.Optional("cursor"): cursor_value,
         vol.Optional("sort", default="asc"): vol.In(("asc", "desc")),
-        vol.Optional("projection", default="rides"): vol.In(("rides", "departure_hours")),
+        vol.Optional("projection", default="rides"): vol.In(
+            ("rides", "departure_hours", "calendar_events")
+        ),
         vol.Optional("date_basis"): vol.In(DATE_BASES),
         vol.Optional("departures_only", default=False): bool,
     }
@@ -76,15 +81,37 @@ async def async_first_ride_date(hass: HomeAssistant, call: ServiceCall) -> dict[
     }
 
 
+def calendar_event(ride: Ride, archive_owner: str, vehicle: str) -> dict[str, Any]:
+    """A portable event for an explicitly requested, authorized calendar export."""
+    # A retained or transferred account archive keeps its owner. HA registry IDs,
+    # corrected times and the query month may change during the life of a ride.
+    identity = json.dumps(["ninebot-ride-calendar-v1", archive_owner, vehicle, ride.ride_id])
+    uid = hashlib.sha256(identity.encode()).hexdigest()
+    return {
+        "calendar_uid": uid + "@ninebot.invalid",
+        "start_time": iso(ride.started_at),
+        "end_time": iso(ride.ended_at),
+        "distance_m": ride.distance_m,
+        "duration_s": ride.duration_s,
+        "energy_wh": ride.energy_raw,
+        "precision": {key: digits for key, digits in ride.precision if key in ("mileages", "ec")},
+        "warnings": ["duration_time_difference"]
+        if "duration_time_difference" in ride.issues
+        else [],
+    }
+
+
 async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     # Internal callers may bypass the registered service schema defaults.
     sort = call.data.get("sort", "asc")
-    hourly = call.data.get("projection") == "departure_hours"
+    projection = call.data.get("projection", "rides")
+    hourly = projection == "departure_hours"
     if hourly and call.data.get("date_basis") not in (None, "departure"):
         raise validation_error("departure_hour_basis")
     try:
         basis = recorded_date_basis(
-            call.data.get("date_basis"), hourly or call.data.get("departures_only", False)
+            call.data.get("date_basis", "end" if projection == "calendar_events" else None),
+            hourly or call.data.get("departures_only", False),
         )
     except ValueError:
         raise validation_error("recorded_range") from None
@@ -122,6 +149,7 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             sort=sort,
             date_basis=basis,
             check_departure_coverage=basis == "departure",
+            check_end_coverage=projection == "calendar_events" and basis == "end",
         )
     except ValueError:
         raise validation_error("recorded_range") from None
@@ -157,6 +185,12 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             assert row.ride.started_at is not None  # The archive selects valid timed rides.
             counts[row.ride.started_at.astimezone(zone).hour] += 1
         readings = {"departure_hours": counts}
+    elif projection == "calendar_events":
+        readings = {
+            "events": [
+                calendar_event(row.ride, statistics.archive.owner, sn) for row in page.records
+            ]
+        }
     else:
         readings = {
             "rides": [
@@ -225,6 +259,11 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             **(
                 {"has_unplaced_departures": page.has_unplaced_departures}
                 if page.has_unplaced_departures is not None
+                else {}
+            ),
+            **(
+                {"has_unplaced_endings": page.has_unplaced_endings}
+                if page.has_unplaced_endings is not None
                 else {}
             ),
         },

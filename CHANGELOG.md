@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.65
+
+- Download a personal calendar for one vehicle and up to 31 dates from the dashboard ride card. Events include saved times, distance, duration and energy in the selected language. The date export works with ride-history permission alone.
+- Date exports keep the same event ID when an account is re-added, its archive moves to another Home Assistant installation, or a ride time is corrected. The download checks the current permission and archive revision, and reports incomplete local coverage.
+
 ## 2.2.64
 
 - Ask how to move the recorded-time clock on a multi-vehicle map, export rides to Numbers or Excel, set a departure battery reminder, or use the weekly and hourly ride reports. Guide answers cite the instructions for the installed release in English and Chinese.

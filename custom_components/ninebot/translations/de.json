@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "Fahrtenliste",
-        "departure_hours": "Abfahrten pro Stunde"
+        "departure_hours": "Abfahrten pro Stunde",
+        "calendar_events": "Kalendertermine"
       }
     },
     "recorded_date_basis": {

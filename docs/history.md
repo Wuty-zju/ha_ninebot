@@ -44,13 +44,17 @@ For a custom script, set `projection: departure_hours` on `ninebot.get_recorded_
 
 <a id="export-ride-calendar"></a>
 
-## Add selected rides to a personal calendar
+## Export rides to a personal calendar
 
-In **Ride collections**, choose **Export format → Calendar with exact ride times → Download calendar (ICS)**. Home Assistant checks the selected vehicles again at download. A ride with conflicting clock readings is omitted from the calendar; its recorded energy can still be compared. Open the file in a calendar app and choose its destination. On a Mac, choose **File → Import** in Calendar. To keep the events on the Mac, choose an **On My Mac** calendar. [Apple Calendar import](https://support.apple.com/guide/calendar/icl1023/mac)
+**A range of dates.** In the dashboard ride card, open **Choose a ride → Date and vehicle filters**. Select one vehicle and up to 31 dates, then choose **Download calendar (ICS)**. The card exports saved rides that ended on those Shanghai dates, up to 500 per file. It needs permission to read the vehicle’s ride history. The file contains times, distance, duration and energy. Each event has an opaque ID derived from the account archive, vehicle and ride. Re-adding the same account, moving its archive to another HA installation or correcting a ride’s time preserves that ID. A calendar app decides how it handles another import with the same IDs.
+
+A partial-coverage notice means some selected dates lack a complete local month receipt observed after those dates, or a ride may fall within the range but has missing, reversed or conflicting timestamps. An empty selection produces no file. Each download rechecks access and the archive revision. Automations can use the same events with `ninebot.get_recorded_trips`, `date_basis: end` and `projection: calendar_events`. [iCalendar event identifiers](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.4.7)
+
+**A hand-picked collection.** In **Ride collections**, choose **Export format → Calendar with exact ride times → Download calendar (ICS)**. Home Assistant checks the selected vehicles again at download. A ride with conflicting clock readings is omitted from the calendar; its recorded energy can still be compared. Open the file in a calendar app and choose its destination. On a Mac, choose **File → Import** in Calendar. To keep the events on the Mac, choose an **On My Mac** calendar. [Apple Calendar import](https://support.apple.com/guide/calendar/icl1023/mac)
 
 Each event carries its recorded start and end, distance, duration and energy. When the reported riding time differs from the interval between departure and arrival, the event lists both. Your calendar displays the time in its own timezone. The file carries these readings and an opaque event identifier. Events are marked private and free. The browser rechecks access to the selection and reports how many events have usable intervals. Repeated references to the same ride produce one event. Conflicting times are skipped. Re-exporting the same ride keeps its event identifier when the HA address, signed-in HA user, Ninebot account and vehicle identity are the same. Calendar applications handle repeated imports according to their own rules.
 
-Calendar export uses HTTPS or localhost. The existing **Ride calendar** option adds a calendar entity to the HA sidebar for continuous local browsing. The downloaded file is a snapshot of your selection. [HA calendar](https://www.home-assistant.io/integrations/calendar/)
+Collection downloads use HTTPS or localhost. The two export methods have separate event IDs. For repeat imports into one destination, keep using the same method. Enable **Ride calendar** to browse the live local archive from the HA calendar sidebar. [HA calendar](https://www.home-assistant.io/integrations/calendar/)
 
 <a id="ride-quiz"></a>
 

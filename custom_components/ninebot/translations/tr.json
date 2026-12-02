@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "Yolculuk listesi",
-        "departure_hours": "Saate göre kalkış sayısı"
+        "departure_hours": "Saate göre kalkış sayısı",
+        "calendar_events": "Takvim etkinlikleri"
       }
     },
     "recorded_date_basis": {

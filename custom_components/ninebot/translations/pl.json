@@ -1390,7 +1390,8 @@
     "recorded_projection": {
       "options": {
         "rides": "Lista przejazdów",
-        "departure_hours": "Liczba rozpoczęć jazdy według godziny"
+        "departure_hours": "Liczba rozpoczęć jazdy według godziny",
+        "calendar_events": "Wydarzenia w kalendarzu"
       }
     },
     "recorded_date_basis": {
