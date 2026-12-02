@@ -34,6 +34,7 @@ from .assistant_catalog import (
     receipt_arguments,
 )
 from .assistant_errors import TOOL_ERRORS, TOOL_TIMEOUT, checked_result, tool_failure
+from .assistant_evidence import household_summary
 from .assistant_knowledge import KnowledgeUnavailable, search_help
 from .assistant_limits import ReadLimitExceeded, read_slot
 from .assistant_policy import (
@@ -827,7 +828,7 @@ async def _response(
         await async_check_ride_scopes(hass, scopes[0].context, tuple(scopes), track=False)
     else:
         await _validate_scopes(hass, scopes)
-    response = {
+    response: dict[str, Any] = {
         "schema_version": 1,
         "request_id": request_id,
         **({"vehicle_ref": args["vehicle_ref"]} if "vehicle_ref" in args else {}),
@@ -841,6 +842,11 @@ async def _response(
         },
         "warnings": view.warnings,
     }
+    if scopes and scopes[0].operation == HOUSEHOLD_TOOL:
+        summary = household_summary(response)
+        if not summary:
+            raise AssistantError("unsupported_capability")
+        response["evidence"]["summary"] = summary
     period = query.get("resolved_period")
     if args.get("metric") in STATISTIC_METRICS and isinstance(period, str):
         response["query_context"] = {
@@ -904,6 +910,19 @@ async def _household_query(
     totals = mapping(response.get("totals"))
     known = mapping(response.get("known_vehicles"))
     paired = mapping(response.get("energy_intensity_coverage"))
+
+    # Treat query time separately from the last observation of each archive.
+    def local_observation(value: object) -> str | None:
+        if not isinstance(value, str):
+            return None
+        try:
+            stamp = datetime.fromisoformat(value)
+            return (
+                stamp.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).isoformat() if stamp.tzinfo else None
+            )
+        except (OverflowError, ValueError):
+            return None
+
     data = {
         "totals": {key: totals.get(key) for key in (*METRICS, "energy_intensity_wh_per_km")},
         "known_vehicles": {key: known.get(key) for key in METRICS},
@@ -916,7 +935,11 @@ async def _household_query(
         "vehicles": [
             {
                 "vehicle_ref": row["device_id"],
-                "last_observed_at": row.get("last_observed_at"),
+                "last_observed_at": local_observation(row.get("last_observed_at")),
+                "distance_days_by_basis": {
+                    key: mapping(row.get("distance_days_by_basis")).get(key, 0)
+                    for key in ("server_daily_chart", "returned_unique_rides")
+                },
                 "known_days": {key: mapping(row.get("known_days")).get(key) for key in METRICS},
                 "measurements": {key: mapping(row.get("measurements")).get(key) for key in METRICS},
             }
@@ -934,7 +957,6 @@ async def _household_query(
             evidence={
                 "source_kind": "local_household_statistics",
                 "ride_date_basis": response["ride_date_basis"],
-                "generated_at": response["as_of"],
             },
         ),
         {

@@ -445,7 +445,8 @@ def _status_reading(payload: dict[str, Any]) -> str:
     )
 
 
-def _household(payload: dict[str, Any]) -> str:
+def household_summary(payload: dict[str, Any]) -> str:
+    """Render the same checked account-free totals for the model and native answer."""
     query, evidence = _object(payload.get("query")), _object(payload.get("evidence"))
     data, quality = _object(payload.get("data")), _object(payload.get("quality"))
     first, last = _date(query.get("start_date")), _date(query.get("end_date"))
@@ -479,7 +480,7 @@ def _household(payload: dict[str, Any]) -> str:
     units = _object(data.get("units"))
     for metric, en, cn, unit in (
         ("ride_count", "Rides", "行程数", None),
-        ("distance_km", "Distance", "里程", "km"),
+        ("distance_km", "Daily mileage total", "按日汇总里程", "km"),
         ("duration_s", "Duration", "时长", "s"),
         ("energy_wh", "Energy", "耗电", "Wh"),
         ("energy_intensity_wh_per_km", "Average energy", "平均能耗", "Wh/km"),
@@ -519,6 +520,15 @@ def _household(payload: dict[str, Any]) -> str:
                 if zh
                 else "The covered rides have zero distance, so a per-kilometre rate is unavailable."
             )
+    if any(
+        _object(_object(row).get("distance_days_by_basis")).get("server_daily_chart")
+        for row in rows
+    ):
+        lines.append(
+            "按日汇总里程包含九号日里程图。"
+            if zh
+            else "The daily mileage includes the vehicle's daily chart."
+        )
     dates = [_observation(_object(row).get("last_observed_at")) for row in rows]
     for pos, observed_at in enumerate(dates, 1):
         if observed_at != "unrecorded":
@@ -1393,7 +1403,7 @@ def render_evidence_answer(
         elif tool == "ninebot__get_vehicle_status":
             text = _status_reading(payload)
         elif tool == "ninebot__get_household_statistics":
-            text = _household(payload)
+            text = household_summary(payload)
         elif tool == "ninebot__get_statistics":
             text = (
                 _departure_hours(payload)

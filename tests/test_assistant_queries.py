@@ -486,6 +486,10 @@ async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_d
     )
     assert answer is not None and "25 Wh/km" in answer["text"] and "2026-10-06" in answer["text"]
     assert "300 Wh 和 12 km" in answer["text"]
+    summary = actual["evidence"]["summary"]
+    assert summary in answer["text"] and "按日汇总里程" in summary
+    assert "+08:00" in actual["data"]["vehicles"][0]["last_observed_at"]
+    assert "generated_at" not in actual["evidence"]
     assert "SyntheticSN" not in json.dumps(actual)
     for forbidden, kwargs in (
         ({**args, "vehicle_refs": [other.id, other.id]}, {}),

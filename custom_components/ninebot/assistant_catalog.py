@@ -260,8 +260,10 @@ QUERY_SPECS = (
         "Add distance, ride count, duration and total energy for two to five vehicles the user "
         "has selected, for one date or Shanghai week. Supply their distinct vehicle_ref values "
         "in the selected order. Ask which vehicles if the selection or repeated names are unclear. "
-        "Use the reported weighted Wh/km and per-metric coverage. A missing vehicle reading "
-        "leaves the corresponding household total unknown. No location or cloud access.",
+        "Quote the receipt summary. Average Wh/km uses ride_energy_wh and ride_distance_km "
+        "from the same rides. Daily mileage can include a separate chart. For observations "
+        "use each vehicle’s last_observed_at and its supplied time zone. A missing vehicle "
+        "reading leaves that household total unknown.",
         vol.Schema(
             {
                 vol.Required("vehicle_refs"): HOUSEHOLD_VEHICLES,
