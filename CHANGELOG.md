@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.83
+
+- Generate a **ride yearbook** with a native Home Assistant script. Select a vehicle and choose last year or the completed months of this Shanghai calendar year. The report includes distance, riding time, energy and trip count.
+- Each metric shows how many months support it. Months with missing readings stay out of its subtotal. When all twelve months have mileage, the report lists every month tied for the highest positive distance. Use the structured response in an automation or send the short report to your phone.
+
 ## 2.2.82
 
 - On the shared map’s **Recorded time** slider, see whether each vehicle was observed at the cursor, was reported at the same position before and after it, or was last seen a few seconds earlier. An unavailable tracker or expired observation removes its marker.
