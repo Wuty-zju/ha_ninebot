@@ -227,6 +227,12 @@ Home Assistant records tracker history under the entity ID. The time slider show
 
 Home Assistant Recorder supplies these positions with their actual HA update times. Each selection reads local history once. An unavailable tracker or five minutes without an observation breaks the line. A vehicle has no cursor during a gap. Recorder retention, tracker permissions and the account’s location setting determine what appears. The trip archive retains its own route when Recorder has aged out. [Home Assistant History](https://www.home-assistant.io/integrations/history/)
 
+### Where did these rides pass through the same area?
+
+Select at least two saved rides on the card or in **Ninebot Ride Archive**. Open **Shared sampled areas** below the map. Each numbered square marks a fixed map cell with samples from two or more selected rides. Click a square or its matching area button, then choose the ride by vehicle and departure time. Use the same controls with Tab and Enter or Space.
+
+The browser compares the already loaded archive samples. Zooming or dragging the Recorder clock keeps the grid fixed. Multiple samples from one ride count once per cell. Endpoint-only, thinned and incomplete tracks have separate coverage counts. A shared cell shows where both routes have observations. Simultaneous travel requires timestamps from both vehicles.
+
 ### Export one ride’s track samples
 
 In the dashboard card or the **Ninebot Ride Archive** sidebar, select a saved ride, open **Details** and choose **Download archived track samples (CSV)**. The file stays on your device and contains precise coordinates. Each row preserves the source sequence, coordinates, speed and auxiliary reading. A sequence gap identifies a missing source sample. The two ends of a simplified ride are labeled separately.
