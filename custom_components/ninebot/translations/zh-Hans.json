@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "请填写起止日期，选择 1–7 个已结束的上海日期。两项留空可查上周。"
+    },
+    "household_duplicate_vehicle": {
+      "message": "同一辆车只需选择一个 Home Assistant 设备。"
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "结束日期",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "家庭行程汇总",
+      "description": "按天或周汇总最多五辆车的本地行程。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "period": {
+          "name": "日或周",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

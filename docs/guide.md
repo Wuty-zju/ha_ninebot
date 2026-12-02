@@ -237,6 +237,32 @@ For a monthly message, run your saved script from an automation after the first 
 {% endif %}
 ```
 
+<a id="monthly-distance-goal"></a>
+
+## Check a monthly distance goal
+
+Set a kilometre goal for one vehicle. The script compares it with the latest monthly distance in the local archive and returns the kilometres remaining at the time of that reading. Choose this or last month in Shanghai time. An old reading retains its date, and a closed month with no later observation is marked as awaiting confirmation. [Import the monthly distance goal blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.75%2Fblueprints%2Fscript%2Fninebot%2Fmonthly_distance_goal.yaml)
+
+You can run the saved script from an automation or from **Perform action** in iOS Shortcuts. To display the current month on a dashboard, add a native Gauge card, choose the vehicle’s **Current month distance** sensor in kilometres and set the gauge maximum to your goal. [Gauge card](https://www.home-assistant.io/dashboards/gauge/) · [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/#perform-action)
+
+<a id="household-ride-totals"></a>
+
+## Add up a household’s rides
+
+In **Developer tools → Actions**, choose **Ninebot: Household ride totals**. Select up to five vehicles and a day or week. The default is last Monday through Sunday in Shanghai. The action reads each distinct vehicle’s local archive once. It also works when the selected vehicles belong to different Ninebot accounts that you can access.
+
+```yaml
+action: ninebot.get_household_statistics
+data:
+  device_id:
+    - <first HA vehicle device ID>
+    - <second HA vehicle device ID>
+  period: yesterday
+response_variable: riding
+```
+
+Use `riding.totals` in a notification or shortcut. If one vehicle lacks energy data, its distance can still contribute to the total distance. Total energy then stays unknown, and `known_vehicles.energy_wh` shows how many vehicles have energy readings across the full period. Each vehicle row includes its last observed time and the number of dates with each measurement. Average energy divides the total Wh by the distance of the same rides. Two vehicles with 200 Wh over 10 km and 100 Wh over 2 km give **25 Wh/km**. The dashboard mileage chart can assign distance to a different date for a ride crossing midnight.
+
 ## Run an action after arriving in a zone
 
 To turn on the entryway light when your Ninebot arrives home, enable the vehicle's location display and select its **location tracker**, the **Home** zone and the light action. You can choose any Home Assistant zone and set the required stay. The default is 30 seconds. You can also choose your own Companion notification. [Import the zone arrival blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)

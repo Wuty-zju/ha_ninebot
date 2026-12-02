@@ -92,6 +92,20 @@ get_calendar_ride_summary:
       selector:
         date:
 
+get_household_statistics:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+          multiple: true
+    period:
+      default: last_week
+      example: yesterday
+      selector:
+        text:
+
 get_recorded_trips:
   fields:
     device_id:

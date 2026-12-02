@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "Podaj obie daty dla 1–7 zakończonych dni w Szanghaju albo pozostaw oba pola puste dla poprzedniego tygodnia."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Wybierz tylko jedno urządzenie Home Assistant dla każdego pojazdu."
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "Data końcowa",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Podsumowanie przejazdów domowników",
+      "description": "Podsumowuje lokalnie zapisane przejazdy maksymalnie pięciu pojazdów w ciągu dnia lub tygodnia.",
+      "fields": {
+        "device_id": {
+          "name": "Pojazdy"
+        },
+        "period": {
+          "name": "Dzień lub tydzień",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

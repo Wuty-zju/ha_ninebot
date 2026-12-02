@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "上海時間で終了した 1～7 日間の開始日と終了日を入力してください。両方を空欄にすると先週を集計します。"
+    },
+    "household_duplicate_vehicle": {
+      "message": "同じ車両には Home Assistant のデバイスを1つだけ選択してください。"
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "終了日",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "家族の走行記録の集計",
+      "description": "最大5台の車両について、ローカルの走行記録を日別または週別に集計します。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "period": {
+          "name": "日または週",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

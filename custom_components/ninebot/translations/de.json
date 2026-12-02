@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "Beide Daten für 1–7 abgeschlossene Tage in Shanghai eingeben oder für die letzte Woche leer lassen."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Wähle für jedes Fahrzeug nur ein Home-Assistant-Gerät."
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "Enddatum",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Fahrtenübersicht für den Haushalt",
+      "description": "Lokale Fahrten von bis zu fünf Fahrzeugen für einen Tag oder eine Woche zusammenfassen.",
+      "fields": {
+        "device_id": {
+          "name": "Fahrzeuge"
+        },
+        "period": {
+          "name": "Tag oder Woche",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
