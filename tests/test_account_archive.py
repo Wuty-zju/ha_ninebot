@@ -241,6 +241,7 @@ async def test_schema8_migration_keeps_fresh_rollback_without_reimport(hass, ent
             assert db.execute("SELECT id FROM rides").fetchall() == [("ride",)]
 
 
+@pytest.mark.usefixtures("entry")
 async def test_schema8_full_archive_skips_only_the_published_rollback(hass):
     canonical = account_path(hass, UID)
     actor = await populated(canonical)
@@ -287,6 +288,7 @@ async def test_schema8_full_archive_skips_only_the_published_rollback(hass):
         ]
 
 
+@pytest.mark.usefixtures("entry")
 async def test_failed_schema8_migration_does_not_seal_a_replacement_on_retry(hass):
     canonical = account_path(hass, UID)
     actor = await populated(canonical)

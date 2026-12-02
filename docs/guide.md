@@ -353,6 +353,8 @@ In the account’s **Configure** form, select **Export or import history databas
 
 Packages are private GPS records, not diagnostics. Transfer them securely; they are not encrypted by the integration. Uploads are limited to 100 MiB compressed and 512 MiB expanded, at most 16 accounts. Earlier packages may include up to 16 source snapshots per account; these are consolidated rather than kept as separate databases. New exports contain one SQLite per account. Distinct historical originals live inside the main database and count toward its capacity. Verified old migration/import copies are automatically removed; failed or unrecognized files are retained for review. Back up the full HA configuration before upgrading; keep external exports for migration or rollback.
 
+The archive stores identical monthly responses once while keeping the date, vehicle and page of every observation. On the first upgrade from archive format 8, existing data stays readable and Ninebot prepares a recovery copy. An account at its configured capacity can still open and export its trips when sufficient disk space is available. A filtered export keeps just the originals needed by the selected vehicles.
+
 If an earlier import still shows only the start and end of a ride, import the original backup that contains its detailed route once more. The archive can use the older path, including repeated observations at a stop, while keeping the latest ride detail. Rides for which every available copy contains only endpoints keep those endpoints.
 
 ## Connection interruptions
