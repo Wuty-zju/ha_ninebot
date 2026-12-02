@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "현재 또는 과거의 날짜나 주를 선택하세요. 시작 월과 종료 월을 비워 두고 클라우드 새로 고침을 끄세요."
+    },
+    "calendar_summary_dates": {
+      "message": "상하이 시간 기준 이미 끝난 1~7일의 시작일과 종료일을 입력하거나, 지난주를 조회하려면 둘 다 비워 두세요."
     }
   },
   "issues": {
@@ -1072,6 +1075,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "주행 거리와 주행 가능 거리 비교",
+      "description": "이동 거리와 예비 거리를 차량이 보고한 정밀 주행 가능 거리와 비교합니다.",
+      "fields": {
+        "device_id": {
+          "name": "차량"
+        },
+        "distance_km": {
+          "name": "이동 거리"
+        },
+        "reserve_km": {
+          "name": "예비 거리"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "목표 충전량 확인",
       "description": "주 배터리의 최근 충전량을 목표와 비교하여 차이를 퍼센트포인트로 반환합니다.",
@@ -1349,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "캘린더 시간대에 포함된 주행 요약",
+      "description": "출발과 도착이 같은 일정 시간 안에 있는 저장된 주행을 집계합니다. 기본 기간은 상하이 시간으로 지난주 월요일부터 일요일까지입니다.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "주행 시간대가 있는 캘린더"
+        },
+        "start_date": {
+          "name": "시작 날짜",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "종료 날짜",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Escolha um dia ou uma semana atual ou anterior. Deixe ambos os meses em branco e desative a atualização a partir da nuvem."
+    },
+    "calendar_summary_dates": {
+      "message": "Introduza as duas datas para 1 a 7 dias completos em Xangai ou deixe-as em branco para a semana passada."
     }
   },
   "issues": {
@@ -1072,6 +1075,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Verificar a autonomia para o percurso",
+      "description": "Compara a distância do percurso e a reserva com a autonomia precisa indicada pelo veículo.",
+      "fields": {
+        "device_id": {
+          "name": "Veículo"
+        },
+        "distance_km": {
+          "name": "Distância do percurso"
+        },
+        "reserve_km": {
+          "name": "Distância de reserva"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Verificar o objetivo de carga",
       "description": "Compara a última leitura da bateria principal com o objetivo e devolve a diferença em pontos percentuais.",
@@ -1349,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Resumir viagens nos períodos do calendário",
+      "description": "Conta as viagens guardadas que decorrem inteiramente durante um evento com horário. Por predefinição, usa a semana passada, de segunda-feira a domingo em Xangai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Calendário com horários das viagens"
+        },
+        "start_date": {
+          "name": "Data inicial",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Data final",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

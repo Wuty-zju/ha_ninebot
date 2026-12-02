@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Wybierz bieżący lub miniony dzień albo tydzień. Pozostaw oba pola miesiąca puste i wyłącz odświeżanie z chmury."
+    },
+    "calendar_summary_dates": {
+      "message": "Podaj obie daty dla 1–7 zakończonych dni w Szanghaju albo pozostaw oba pola puste dla poprzedniego tygodnia."
     }
   },
   "issues": {
@@ -1072,6 +1075,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Sprawdź zasięg na trasę",
+      "description": "Porównuje długość trasy i zapas z dokładnym zasięgiem zgłoszonym przez pojazd.",
+      "fields": {
+        "device_id": {
+          "name": "Pojazd"
+        },
+        "distance_km": {
+          "name": "Długość trasy"
+        },
+        "reserve_km": {
+          "name": "Zapas na trasę"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Sprawdź docelowy poziom naładowania",
       "description": "Porównuje ostatni odczyt głównego akumulatora z celem i zwraca różnicę w punktach procentowych.",
@@ -1349,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Podsumuj przejazdy w przedziałach z kalendarza",
+      "description": "Zlicza zapisane przejazdy mieszczące się w całości w jednym wydarzeniu z określonymi godzinami. Domyślny zakres to poprzedni tydzień od poniedziałku do niedzieli według czasu w Szanghaju.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Kalendarz z godzinami przejazdów"
+        },
+        "start_date": {
+          "name": "Data początkowa",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Data końcowa",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

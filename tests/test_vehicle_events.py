@@ -5,13 +5,15 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.const import EVENT_STATE_CHANGED
-from homeassistant.core import Context
+from homeassistant.core import Context, SupportsResponse
 from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ninebot.demand import Need, entity_context
 from custom_components.ninebot.exceptions import ErrorKind, NinebotError
+from custom_components.ninebot.services import TRIP_RANGE_SCHEMA
 from custom_components.ninebot.vehicle_events import (
     EVENT_CHARGE_RECEIPT,
     StatusEventCursor,
@@ -178,6 +180,96 @@ async def test_departure_check_uses_authorized_fresh_main_battery(hass, entry, a
     await entry.runtime_data.coordinator._group(SN, "status", force=True)
     unavailable = await check()
     assert unavailable["state"] == "unavailable" and unavailable["received_at"] is None
+
+
+def test_trip_range_rejects_invalid_distances():
+    data = {"device_id": "synthetic-vehicle", "distance_km": 24.5}
+    assert TRIP_RANGE_SCHEMA(data)["reserve_km"] == 0
+    for field in ("distance_km", "reserve_km"):
+        for value in (True, -0.01, float("nan"), float("inf"), 5001, "broken", None):
+            with pytest.raises(vol.Invalid):
+                TRIP_RANGE_SCHEMA({**data, field: value})
+    with pytest.raises(vol.Invalid):
+        TRIP_RANGE_SCHEMA({"device_id": "synthetic-vehicle"})
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_trip_range_uses_only_authorized_precise_status(
+    hass, entry, app_client, vehicle, freezer
+):
+    registry = er.async_get(hass)
+    device_id = registry.async_get(vehicle).device_id
+    precise_sensor = next(
+        row.entity_id
+        for row in er.async_entries_for_device(registry, device_id)
+        if row.platform == "ninebot" and row.translation_key == "endurance"
+    )
+    assert hass.services.supports_response("ninebot", "check_trip_range") is SupportsResponse.ONLY
+
+    async def check(distance=24, reserve=8, context=None):
+        return await hass.services.async_call(
+            "ninebot",
+            "check_trip_range",
+            {"device_id": device_id, "distance_km": distance, "reserve_km": reserve},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+
+    other_ranges = {"estimate_mileage": 70, "ai_estimate_mileage": 85}
+    await report(hass, entry, app_client, {**other_ranges, "precise_estimate_mileage": 40})
+    app_client.reset_mock()
+    received = (await check())["received_at"]
+    assert received == NOW.isoformat()
+    assert await check() == {
+        "state": "within_reported_range",
+        "distance_km": 24,
+        "reserve_km": 8,
+        "precise_range_km": 40,
+        "margin_km": 8,
+        "received_at": received,
+        "source": "local_status",
+        "source_field": "precise_estimate_mileage",
+    }
+
+    user = Mock(is_active=True)
+    user.permissions.access_all_entities.return_value = False
+    context = Context(user_id="read-limited")
+    with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)):
+        user.permissions.check_entity.side_effect = lambda entity, _: entity != precise_sensor
+        with pytest.raises(Unauthorized):
+            await check(context=context)
+        user.permissions.check_entity.side_effect = lambda entity, _: entity == precise_sensor
+        assert (await check(context=context))["margin_km"] == 8
+        user.is_active = False
+        with pytest.raises(Unauthorized):
+            await check(context=context)
+    assert not app_client.mock_calls
+
+    for value, distance, reserve, state, margin in (
+        (0.3, 0.1, 0.2, "within_reported_range", 0),
+        (0, 24, 8, "exceeds_reported_range", -32),
+        (None, 24, 8, "not_reported", None),
+    ):
+        await report(hass, entry, app_client, {**other_ranges, "precise_estimate_mileage": value})
+        app_client.reset_mock()
+        response = await check(distance, reserve)
+        assert response["state"] == state
+        assert response["precise_range_km"] == value and response["margin_km"] == margin
+        assert not app_client.mock_calls
+
+    await report(hass, entry, app_client, {"precise_estimate_mileage": 40})
+    coordinator = entry.runtime_data.coordinator
+    app_client.async_get_status.side_effect = NinebotError(ErrorKind.CONNECTION)
+    await coordinator._group(SN, "status", force=True)
+    app_client.reset_mock()
+    unavailable = await check()
+    assert unavailable["state"] == "unavailable" and unavailable["margin_km"] is None
+    freezer.tick(timedelta(seconds=coordinator.polling.max_age("status") + 1))
+    stale = await check()
+    assert stale["state"] == "stale" and stale["received_at"] == received
+    assert stale["precise_range_km"] is None and stale["margin_km"] is None
+    assert not app_client.mock_calls
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")

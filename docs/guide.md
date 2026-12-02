@@ -194,6 +194,23 @@ To check on your way out, add a **Tag** under **Additional triggers** and choose
 
 Automations can also call `ninebot.check_charge_target` with a vehicle device ID and `target_percent`. It reads the existing status in Home Assistant. The response distinguishes a missed target, a reached target, missing main battery data and an unavailable reading. `received_at` is when Home Assistant received the status. A missed or expired reading leaves the reminder silent.
 
+<a id="trip-range-check"></a>
+
+### Compare a route with the reported range
+
+Before a 24 km journey, you might want 8 km of range left at the end. In **Developer tools → Actions**, select **Ninebot: Check trip range**, choose the vehicle and enter those distances. With a fresh precise range of 40 km, the result is `within_reported_range` and `margin_km: 8`. A negative margin returns `exceeds_reported_range`. The comparison uses the vehicle’s latest precise range and receipt time. Riding conditions can change the actual range.
+
+```yaml
+action: ninebot.check_trip_range
+data:
+  device_id: YOUR_NINEBOT_DEVICE_ID
+  distance_km: 24
+  reserve_km: 8
+response_variable: trip_range
+```
+
+Use `state` before displaying a margin. A missing precise reading (`not_reported`), an expired status (`stale`) or an unavailable vehicle reading (`unavailable`) leaves the margin empty. Home Assistant reads its local status once. The caller needs read access to the vehicle’s precise range sensor.
+
 <a id="charging-history"></a>
 
 ### View a charge at home

@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Выберите текущий или прошедший день либо неделю. Оставьте оба поля месяца пустыми и отключите обновление из облака."
+    },
+    "calendar_summary_dates": {
+      "message": "Введите обе даты для 1–7 завершённых дней по времени Шанхая или оставьте их пустыми для прошлой недели."
     }
   },
   "issues": {
@@ -1072,6 +1075,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Проверить запас хода для поездки",
+      "description": "Сравнивает расстояние поездки и резерв с точным запасом хода, сообщённым транспортным средством.",
+      "fields": {
+        "device_id": {
+          "name": "Транспортное средство"
+        },
+        "distance_km": {
+          "name": "Расстояние поездки"
+        },
+        "reserve_km": {
+          "name": "Резерв расстояния"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Проверить целевой заряд",
       "description": "Сравнивает последнее показание основной батареи с целью и возвращает разницу в процентных пунктах.",
@@ -1349,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Сводка поездок за интервалы календаря",
+      "description": "Учитывает сохранённые поездки, которые целиком укладываются в одно событие с указанным временем. По умолчанию берётся прошлая неделя с понедельника по воскресенье по времени Шанхая.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Календарь с интервалами поездок"
+        },
+        "start_date": {
+          "name": "Начальная дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Конечная дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

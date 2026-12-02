@@ -3,6 +3,7 @@
 import hashlib
 from collections.abc import Awaitable, Callable
 from datetime import datetime
+from fractions import Fraction
 from functools import partial
 from typing import Any, cast
 
@@ -27,7 +28,7 @@ from .coordinator import NinebotCoordinator
 from .exceptions import ErrorKind, NinebotError
 from .identity import device_sn, legacy_uids, scoped_uid
 from .models import TravelMonth
-from .parsing import integer, previous_month
+from .parsing import integer, number, previous_month
 from .raw import Endpoint, RawRecord
 from .ride_archive import ArchiveError, ArchiveFailure
 from .ride_models import Ride, RideDetail
@@ -63,6 +64,22 @@ def target_percent(value: object) -> int:
     if percent is None:
         raise vol.Invalid("Choose a whole percentage from 0 to 100")
     return percent
+
+
+def trip_range_km(value: object) -> float:
+    distance = number(value, 0, 5000)
+    if distance is None:
+        raise vol.Invalid("Choose a distance from 0 to 5000 km")
+    return distance
+
+
+TRIP_RANGE_SCHEMA = vol.Schema(
+    {
+        vol.Required("device_id"): cv.string,
+        vol.Required("distance_km"): trip_range_km,
+        vol.Optional("reserve_km", default=0): trip_range_km,
+    }
+)
 
 
 def point_offset(value: object) -> int:
@@ -779,8 +796,15 @@ async def async_entity_migration(hass: HomeAssistant, call: ServiceCall) -> dict
     return identities.export(sn)
 
 
-async def async_check_charge_target(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    """Read the current main battery for an automation or a permitted HA user."""
+async def async_status_sensor_scope(
+    hass: HomeAssistant,
+    call: ServiceCall,
+    key: str,
+    *,
+    aliases: tuple[str, ...] = (),
+    match_translation_key: bool = False,
+) -> tuple[NinebotConfigEntry, str]:
+    """Authorize a status Action from this vehicle's corresponding sensor."""
     user_id = call.context.user_id
     user = await hass.auth.async_get_user(user_id) if user_id else None
     if user_id and (not user or not user.is_active):
@@ -788,18 +812,28 @@ async def async_check_charge_target(hass: HomeAssistant, call: ServiceCall) -> d
     device_id = call.data["device_id"]
     entry, sn = resolve_vehicle(hass, device_id, require_live=False)
     if user and not user.permissions.access_all_entities(POLICY_READ):
-        primary_ids = {scoped_uid(entry, sn, "battery"), *legacy_uids(sn, "battery")}
+        sensor_ids = {scoped_uid(entry, sn, key)}
+        sensor_ids.update(uid for alias in (key, *aliases) for uid in legacy_uids(sn, alias))
         rows = er.async_entries_for_device(er.async_get(hass), device_id)
         if not any(
             row.platform == DOMAIN
             and row.domain == "sensor"
             and row.config_entry_id == entry.entry_id
             and row.disabled_by is None
-            and (row.translation_key == "battery" or row.unique_id in primary_ids)
+            and (
+                row.unique_id in sensor_ids
+                or (match_translation_key and row.translation_key == key)
+            )
             and user.permissions.check_entity(row.entity_id, POLICY_READ)
             for row in rows
         ):
             raise Unauthorized(context=call.context, permission=POLICY_READ)
+    return entry, sn
+
+
+async def async_check_charge_target(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """Read the current main battery for an automation or a permitted HA user."""
+    entry, sn = await async_status_sensor_scope(hass, call, "battery", match_translation_key=True)
     observation = entry.runtime_data.coordinator.status_observation(sn)
     target = call.data["target_percent"]
     soc = observation.battery_percent if observation else None
@@ -817,9 +851,44 @@ async def async_check_charge_target(hass: HomeAssistant, call: ServiceCall) -> d
     }
 
 
+async def async_check_trip_range(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """Compare a known route and reserve with a cached precise range receipt."""
+    entry, sn = await async_status_sensor_scope(
+        hass, call, "endurance", aliases=("remaining_range",)
+    )
+    coordinator = entry.runtime_data.coordinator
+    snapshot = coordinator.data[sn]
+    observation = coordinator.status_observation(sn)
+    received_at = snapshot.status_freshness.succeeded_at
+    distance, reserve = call.data["distance_km"], call.data["reserve_km"]
+    precise_range = snapshot.status.range_precise if observation else None
+    margin = None
+    if precise_range is not None:
+        # Compare the decimal readings exactly at the boundary of the reserve.
+        margin = Fraction(str(precise_range)) - Fraction(str(distance)) - Fraction(str(reserve))
+        state = "within_reported_range" if margin >= 0 else "exceeds_reported_range"
+    elif observation is not None:
+        state = "not_reported"
+    elif received_at is not None and not coordinator.fresh(sn, "status"):
+        state = "stale"
+    else:
+        state = "unavailable"
+    return {
+        "state": state,
+        "distance_km": distance,
+        "reserve_km": reserve,
+        "precise_range_km": precise_range,
+        "margin_km": float(margin) if margin is not None else None,
+        "received_at": iso(received_at),
+        "source": "local_status",
+        "source_field": "precise_estimate_mileage",
+    }
+
+
 @callback
 def async_register_actions(hass: HomeAssistant) -> None:
     """Actions remain available in editors when no account is loaded."""
+    from .commute_calendar import CALENDAR_SCHEMA, async_calendar_summary
     from .history_actions import HISTORY_SCHEMA, async_history_query
     from .recorded_actions import RECORDED_SCHEMA, async_first_ride_date, async_recorded_query
     from .statistics_actions import STATISTICS_SCHEMA, async_statistics_query
@@ -835,12 +904,26 @@ def async_register_actions(hass: HomeAssistant) -> None:
         ),
         supports_response=SupportsResponse.ONLY,
     )
+    hass.services.async_register(
+        DOMAIN,
+        "check_trip_range",
+        partial(async_check_trip_range, hass),
+        schema=TRIP_RANGE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
 
     hass.services.async_register(
         DOMAIN,
         "get_first_ride_date",
         partial(async_scoped_action, hass, async_first_ride_date),
         schema=vol.Schema({vol.Required("device_id"): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "get_calendar_ride_summary",
+        partial(async_calendar_summary, hass),
+        schema=CALENDAR_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(

@@ -46,6 +46,26 @@
 
 使用分页格式 `projection: departure_hours` 的调用方仍可逐页累加同一小时的次数，直到 `next_cursor` 为空。解读零次前，请核对月列表的回执时间和第一页的 `coverage.has_unplaced_departures`。
 
+<a id="calendar-ride-summary"></a>
+
+### 按日历时段统计通勤
+
+选择一本标有实际通勤或其他骑行时段的日历。在 **开发者工具 → 动作** 选择 **Ninebot：统计日历时段内的行程**，选好一辆车和日历。起止日期都留空时默认查上海时间上一个周一至周日，也可以指定 1–7 个已经结束的日期。
+
+行程须在所选日期出发，且从出发到结束都落在同一个定时日程内。两个日程重叠，同一趟只统计一次。如果行程仅与时段部分重叠，计入 `overlap_only_rides`。全天事件会单独计数。周日跨午夜的行程按出发日归周。
+
+结果包含匹配趟数、公里、秒、Wh 和按里程加权的 Wh/km。明确上报的 0 Wh 参与计算。如果一趟没报耗电，总耗电与平均能耗留空，同时列出有读数的趟数。`partial` 表示只能说明已观测的匹配行程；`insufficient_evidence` 表示档案不足以判定趟数；`no_timed_windows` 表示这本日历在该范围没有可用的定时时段。一轮最多处理 128 条日程、500 趟已存行程，超过时可缩短日期范围。
+
+调用者需要能读取该车辆的历史，并有权读取及使用所选 HA 日历。动作只从日程取时段，回执和脚本变量均省去标题、地点与备注。车辆数据取自本地档案，日历由用户已配置的 HA 提供方读取。[HA 日历动作](https://www.home-assistant.io/actions/calendar.get_events/)
+
+```yaml
+action: ninebot.get_calendar_ride_summary
+data:
+  device_id: YOUR_NINEBOT_DEVICE_ID
+  calendar_entity_id: calendar.commute
+response_variable: commutes
+```
+
 <a id="export-ride-calendar"></a>
 
 ## 把行程导入个人日历

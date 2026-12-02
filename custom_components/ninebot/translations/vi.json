@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Chọn ngày hoặc tuần hiện tại hay trước đó. Để trống cả hai tháng và tắt làm mới từ đám mây."
+    },
+    "calendar_summary_dates": {
+      "message": "Nhập cả hai ngày để chọn từ 1 đến 7 ngày đã kết thúc theo giờ Thượng Hải hoặc để trống cả hai để xem tuần trước."
     }
   },
   "issues": {
@@ -1072,6 +1075,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Kiểm tra tầm hoạt động cho chuyến đi",
+      "description": "So sánh quãng đường chuyến đi và phần dự phòng với tầm hoạt động chính xác do xe báo cáo.",
+      "fields": {
+        "device_id": {
+          "name": "Xe"
+        },
+        "distance_km": {
+          "name": "Quãng đường chuyến đi"
+        },
+        "reserve_km": {
+          "name": "Quãng đường dự phòng"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Kiểm tra mức sạc mục tiêu",
       "description": "So sánh mức sạc mới nhất của pin chính với mục tiêu và trả về chênh lệch theo điểm phần trăm.",
@@ -1349,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Tổng hợp chuyến đi trong các khung giờ trên lịch",
+      "description": "Đếm các chuyến đã lưu có giờ bắt đầu và kết thúc nằm trọn trong một sự kiện có giờ cụ thể. Mặc định dùng tuần trước, từ thứ Hai đến Chủ nhật theo giờ Thượng Hải.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Lịch có khung giờ đi xe"
+        },
+        "start_date": {
+          "name": "Ngày bắt đầu",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Ngày kết thúc",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

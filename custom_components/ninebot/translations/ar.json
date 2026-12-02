@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "اختر يوماً أو أسبوعاً حالياً أو سابقاً. اترك شهري البداية والنهاية فارغين وأوقف التحديث السحابي."
+    },
+    "calendar_summary_dates": {
+      "message": "أدخل التاريخين لاختيار يوم إلى سبعة أيام مكتملة بتوقيت شنغهاي أو اتركهما فارغين للأسبوع الماضي."
     }
   },
   "issues": {
@@ -1072,6 +1075,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "فحص مدى الرحلة",
+      "description": "قارن مسافة الرحلة والاحتياطي بالمدى الدقيق الذي أبلغت عنه المركبة.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة"
+        },
+        "distance_km": {
+          "name": "مسافة الرحلة"
+        },
+        "reserve_km": {
+          "name": "المسافة الاحتياطية"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "التحقق من مستوى الشحن المستهدف",
       "description": "يقارن أحدث قراءة للبطارية الرئيسية بالهدف ويعيد الفرق بالنقاط المئوية.",
@@ -1349,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "تلخيص الرحلات ضمن فترات التقويم",
+      "description": "يحسب الرحلات المحفوظة التي تقع بالكامل ضمن حدث له وقت بداية ونهاية. الفترة الافتراضية هي الأسبوع الماضي من الاثنين إلى الأحد بتوقيت شنغهاي.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "التقويم الذي يحدد أوقات الرحلات"
+        },
+        "start_date": {
+          "name": "تاريخ البداية",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "تاريخ النهاية",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

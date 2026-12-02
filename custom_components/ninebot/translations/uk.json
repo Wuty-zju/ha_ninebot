@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Виберіть поточний або минулий день чи тиждень. Залиште обидва поля місяця порожніми й вимкніть оновлення з хмари."
+    },
+    "calendar_summary_dates": {
+      "message": "Введіть обидві дати для 1–7 завершених днів за часом Шанхая або залиште їх порожніми для минулого тижня."
     }
   },
   "issues": {
@@ -1072,6 +1075,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Перевірити запас ходу для поїздки",
+      "description": "Порівнює відстань поїздки та резерв із точним запасом ходу, повідомленим транспортним засобом.",
+      "fields": {
+        "device_id": {
+          "name": "Транспортний засіб"
+        },
+        "distance_km": {
+          "name": "Відстань поїздки"
+        },
+        "reserve_km": {
+          "name": "Резерв відстані"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Перевірити цільовий заряд",
       "description": "Порівнює останній показник основної батареї з ціллю і повертає різницю у відсоткових пунктах.",
@@ -1349,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Зведення поїздок за проміжками календаря",
+      "description": "Підраховує збережені поїздки, що повністю вкладаються в одну подію із зазначеним часом. Типовий період — минулий тиждень з понеділка до неділі за часом Шанхая.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Календар із часом поїздок"
+        },
+        "start_date": {
+          "name": "Початкова дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Кінцева дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

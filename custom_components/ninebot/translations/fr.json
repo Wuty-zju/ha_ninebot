@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Choisissez un jour ou une semaine en cours ou passée. Laissez les deux mois vides et désactivez l’actualisation depuis le cloud."
+    },
+    "calendar_summary_dates": {
+      "message": "Saisissez les deux dates pour 1 à 7 jours écoulés à Shanghai ou laissez-les vides pour la semaine précédente."
     }
   },
   "issues": {
@@ -1072,6 +1075,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Vérifier l’autonomie pour le trajet",
+      "description": "Compare la distance du trajet et la marge avec l’autonomie précise indiquée par le véhicule.",
+      "fields": {
+        "device_id": {
+          "name": "Véhicule"
+        },
+        "distance_km": {
+          "name": "Distance du trajet"
+        },
+        "reserve_km": {
+          "name": "Distance de réserve"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Vérifier le niveau de charge cible",
       "description": "Compare la dernière mesure de la batterie principale à la cible et renvoie l’écart en points de pourcentage.",
@@ -1349,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Récapituler les trajets dans les créneaux du calendrier",
+      "description": "Compte les trajets enregistrés entièrement compris dans un événement avec horaires. Par défaut, la période va du lundi au dimanche de la semaine précédente à Shanghai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Calendrier des créneaux de trajet"
+        },
+        "start_date": {
+          "name": "Date de début",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Date de fin",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

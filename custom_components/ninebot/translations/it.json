@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Scegli un giorno o una settimana corrente o passata. Lascia vuoti entrambi i mesi e disattiva l’aggiornamento dal cloud."
+    },
+    "calendar_summary_dates": {
+      "message": "Inserisci entrambe le date per 1–7 giorni conclusi a Shanghai o lasciale vuote per la scorsa settimana."
     }
   },
   "issues": {
@@ -1072,6 +1075,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Verifica l’autonomia per il tragitto",
+      "description": "Confronta la distanza del tragitto e la riserva con l’autonomia precisa riportata dal veicolo.",
+      "fields": {
+        "device_id": {
+          "name": "Veicolo"
+        },
+        "distance_km": {
+          "name": "Distanza del tragitto"
+        },
+        "reserve_km": {
+          "name": "Distanza di riserva"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Verifica il livello di carica desiderato",
       "description": "Confronta l’ultima lettura della batteria principale con il livello desiderato e restituisce la differenza in punti percentuali.",
@@ -1349,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Riepiloga i viaggi nelle fasce del calendario",
+      "description": "Conta i viaggi salvati svolti interamente durante un evento con orario. Per impostazione predefinita considera la scorsa settimana, da lunedì a domenica a Shanghai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Calendario delle fasce di viaggio"
+        },
+        "start_date": {
+          "name": "Data iniziale",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Data finale",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }
