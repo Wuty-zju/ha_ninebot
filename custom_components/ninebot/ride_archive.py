@@ -103,6 +103,7 @@ DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MIN_FREE_BYTES = 32 * 1024 * 1024
 V8_SCHEMA_HEADROOM_PAGES = 16
+V8_ROLLBACK_RECEIPT = "schema8_rollback"
 MAX_PENDING = 16
 MAX_PAGE = 100
 MAX_DEPARTURE_PROFILE_RIDES = 500
@@ -279,7 +280,6 @@ class RideArchive:
         self._close_task: asyncio.Task[None] | None = None
         self.write_paused = False
         self.backup_paused = False
-        self.new_schema_backup: Path | None = None
         self._space_checked_at = 0.0
         self._recovery_seals: dict[str, tuple[tuple[int, int, int], float]] = {}
 
@@ -778,7 +778,7 @@ class RideArchive:
                 ):
                     raise ArchiveError(ArchiveFailure.SCHEMA)
             if version < SCHEMA_VERSION:
-                self.new_schema_backup = self._migrate(version)
+                self._migrate(version)
         else:
             self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             os.chmod(self.path.parent, 0o700)
@@ -828,7 +828,7 @@ class RideArchive:
             db.close()
             raise
 
-    def _migrate(self, version: int) -> Path | None:
+    def _migrate(self, version: int) -> None:
         """Validate first, save an exclusive consistent backup, then atomic DDL."""
         free = shutil.disk_usage(self.path.parent).free
         reserve = self.path.stat().st_size * 2 + MIN_FREE_BYTES
@@ -838,7 +838,7 @@ class RideArchive:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         destination = self.path.with_name(f"rides.schema{version}-{digest}.sqlite3")
         db = sqlite3.connect(self.path)
-        created = False
+        backup_digest = None
         try:
             pages = db.execute("PRAGMA page_count").fetchone()[0]
             size = db.execute("PRAGMA page_size").fetchone()[0]
@@ -863,9 +863,10 @@ class RideArchive:
                     finally:
                         target.close()
                     with temporary.open("rb") as stream:
+                        if version == 8:
+                            backup_digest = hashlib.file_digest(stream, "sha256").hexdigest()
                         os.fsync(stream.fileno())
                     os.link(temporary, destination)
-                    created = True
                 finally:
                     temporary.unlink(missing_ok=True)
             elif destination.is_symlink():
@@ -910,6 +911,13 @@ class RideArchive:
                             key.removeprefix("history_audit:"),
                             replace(restored_audit(value), changed=True),
                         )
+                if backup_digest is not None:
+                    # Commit the provenance with the migration so reopening can
+                    # distinguish this exact rollback copy from independent sources.
+                    db.execute(
+                        "INSERT OR REPLACE INTO meta VALUES (?,?)",
+                        (V8_ROLLBACK_RECEIPT, f"{digest}:{backup_digest}"),
+                    )
                 db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._check(db)
                 db.commit()
@@ -918,7 +926,6 @@ class RideArchive:
                 raise
         finally:
             db.close()
-        return destination if version == 8 and created else None
 
     @staticmethod
     def _ids(value: str) -> tuple[str, ...]:

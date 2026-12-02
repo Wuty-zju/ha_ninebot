@@ -225,13 +225,54 @@ async def test_schema8_migration_keeps_fresh_rollback_without_reimport(hass, ent
     assert canonical.exists() is retain
     assert fresh.exists() is retain
     if retain:
+        before = canonical.read_bytes()
+        with patch.object(account_archive, "_copy_source") as copied:
+            for _ in range(2):
+                await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+        copied.assert_not_called()
+        assert fresh.exists() and canonical.read_bytes() == before
+
+        # The same copy is a valid recovery source when its primary is absent.
+        canonical.unlink()
         await async_prepare_account(hass, UID, 100 * 1024 * 1024)
         assert not fresh.exists()
         with sqlite3.connect(canonical) as db:
-            assert db.execute("SELECT id FROM rides ORDER BY id").fetchall() == [
-                ("only-in-older-copy",),
-                ("ride",),
-            ]
+            assert db.execute("SELECT id FROM rides").fetchall() == [("ride",)]
+
+
+async def test_schema8_full_archive_skips_only_the_published_rollback(hass):
+    canonical = account_path(hass, UID)
+    actor = await populated(canonical)
+    await actor.async_close()
+    with sqlite3.connect(canonical) as db:
+        set_legacy_version(db, 8)
+        db.commit()
+        db.execute("VACUUM")
+    quota = canonical.stat().st_size
+    await async_prepare_account(hass, UID, quota)
+    [rollback] = list(canonical.parent.glob("rides.schema8-*.sqlite3"))
+    before = canonical.read_bytes()
+    with (
+        patch.object(account_archive, "_copy_source") as copied,
+        patch.object(account_archive.ir, "async_create_issue") as repair,
+    ):
+        await async_prepare_account(hass, UID, quota)
+    copied.assert_not_called()
+    repair.assert_not_called()
+    assert rollback.exists() and canonical.read_bytes() == before
+
+    # A different archive placed at the sealed name can add independent evidence.
+    replacement = canonical.with_name("replacement.sqlite3")
+    independent = await populated(replacement, identity="replacement-ride")
+    await independent.async_close()
+    replacement.replace(rollback)
+    await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+    assert not rollback.exists()
+    with sqlite3.connect(canonical) as db:
+        assert db.execute("SELECT id FROM rides ORDER BY id").fetchall() == [
+            ("replacement-ride",),
+            ("ride",),
+        ]
 
 
 async def test_unknown_files_refuse_entire_removal(hass):

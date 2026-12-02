@@ -13,10 +13,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from .archive_resources import finish_job, temporary_workspace
-from .archive_transfer import readonly, snapshot
+from .archive_transfer import digest_file, readonly, snapshot
 from .backup import ACTORS_KEY, backup_active, register_archive, unregister_archive
 from .const import DOMAIN
-from .ride_archive import SCHEMA_VERSION, ArchiveError, ArchiveFailure, RideArchive
+from .ride_archive import (
+    SCHEMA_VERSION,
+    V8_ROLLBACK_RECEIPT,
+    ArchiveError,
+    ArchiveFailure,
+    RideArchive,
+)
 
 CONF_RETAIN_ARCHIVE = "retain_history_database"
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
@@ -41,12 +47,13 @@ def account_lock(hass: HomeAssistant, uid: str) -> asyncio.Lock:
     )
 
 
-def _sources(hass: HomeAssistant, uid: str, new_schema_backup: Path | None = None) -> list[Path]:
+def _sources(hass: HomeAssistant, uid: str) -> list[Path]:
     """Only managed names/locations; never scan session files or another account."""
     root = Path(hass.config.path(".storage", DOMAIN))
     canonical = account_path(hass, uid)
     candidates: list[Path] = []
     active_recovery = False
+    rollback: tuple[Path, str] | None = None
     if canonical.is_file() and not canonical.is_symlink():
         try:
             db = readonly(canonical)
@@ -62,6 +69,20 @@ def _sources(hass: HomeAssistant, uid: str, new_schema_backup: Path | None = Non
                         "SELECT value FROM meta WHERE key LIKE 'payload_search:%'"
                     )
                 )
+                if (
+                    db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+                    and db.execute("SELECT value FROM meta WHERE key='owner'").fetchone()
+                    == (owner_key(uid),)
+                ):
+                    receipt = db.execute(
+                        "SELECT value FROM meta WHERE key=?", (V8_ROLLBACK_RECEIPT,)
+                    ).fetchone()
+                    if receipt and isinstance(receipt[0], str):
+                        source, _, digest = receipt[0].partition(":")
+                        if _HEX.fullmatch(source) and _HEX.fullmatch(digest):
+                            rollback = (
+                                canonical.with_name(f"rides.schema8-{source}.sqlite3"), digest
+                            )
             finally:
                 db.close()
         except (OSError, ValueError, sqlite3.Error):
@@ -82,10 +103,11 @@ def _sources(hass: HomeAssistant, uid: str, new_schema_backup: Path | None = Non
                 known
                 and path.suffix == ".sqlite3"
                 and path != canonical
-                and path != new_schema_backup
                 and not path.is_symlink()
                 and path.is_file()
             ):
+                if rollback and path == rollback[0] and _matches_rollback(path, rollback[1]):
+                    continue
                 candidates.append(path)
 
     archives = root / "archives"
@@ -148,6 +170,15 @@ def _identity(path: Path) -> tuple[int, int, int, int]:
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
+def _matches_rollback(path: Path, digest: str) -> bool:
+    """Skip a published rollback copy only while its complete bytes still match."""
+    try:
+        before = _identity(path)
+        return digest_file(path) == digest and _identity(path) == before
+    except (ArchiveError, OSError):
+        return False
+
+
 def _discard(source: Path, expected: tuple[int, int, int, int], boundary: Path) -> None:
     """Only a checked, unchanged, inactive source after the destination committed."""
     if _identity(source) != expected or source.resolve() != source.absolute():
@@ -196,10 +227,7 @@ async def async_prepare_account(hass: HomeAssistant, uid: str, max_bytes: int) -
         register_archive(hass, actor)
         try:
             await actor.async_open()
-            # The safety copy from this storage-only migration adds no evidence.
-            sources = await hass.async_add_executor_job(
-                _sources, hass, uid, actor.new_schema_backup
-            )
+            sources = await hass.async_add_executor_job(_sources, hass, uid)
             failed = False
             for source in sources:
                 if actor.write_paused or any(
