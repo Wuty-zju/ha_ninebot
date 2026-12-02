@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.72
+
+- Ask how to export saved rides to a personal calendar or calculate home charging costs from a dedicated plug. Ninebot returns a guide link for the installed version in English or Chinese.
+- Repeated help requests reuse an index of the bundled public guides. Each reply receives its own copy of the citations.
+
 ## 2.2.71
 
 - Use **Check trip range** in an automation to compare a planned distance and reserve with the vehicle’s latest precise range. The response includes the margin in kilometres, the source field and when Home Assistant received the status.
