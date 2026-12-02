@@ -126,9 +126,15 @@ A gap now includes the available reason, such as a missing month, an observation
 
 ### What time do I usually leave?
 
+The receipt lists the total ride count and the count in each busiest hour separately. With five rides and two each at 07:00 and 18:00, both hours appear. The local archive supplies the date range and hourly counts.
+
 Ask “What time did I usually leave in the last four weeks?” Choose a vehicle. The assistant counts departures in 24 hourly buckets for the last 28 **completed** Shanghai dates and reports every busiest hour, including ties. A midnight departure belongs to the new day. A record with unusable times can leave the period only partly covered.
 
 “And the other vehicle?” reuses the exact dates in the preceding answer and checks the other vehicle’s current statistics permission. The report comes from the local archive and contains only counts. In an MCP client use `get_statistics` with `metric: departure_hours` and `period: last_28_days`. A receipt’s `start_date` and `end_date` can be reused as `YYYY-MM-DD/YYYY-MM-DD`.
+
+### Will the reported range cover a planned trip?
+
+Ask “I have 24 km to ride and want to keep 8 km in reserve. How much range would remain?” Supply the whole route, including the return if relevant. With 40 km of fresh **precise range**, the answer gives a margin of 8 km and the observation time. When the reading is missing or stale, the answer explains the gap. The tool checks current vehicle consent and permission to read its precise-range sensor before returning the result. In MCP use `get_vehicle_status` with `metric: precise_range_km`, `distance_km` and optional `reserve_km`.
 
 ### Longest rides in a month
 

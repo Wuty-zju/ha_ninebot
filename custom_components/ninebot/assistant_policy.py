@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from homeassistant.auth.models import User
 from homeassistant.core import Context, HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
@@ -12,11 +13,10 @@ from .assistant_errors import AssistantError as AssistantError
 from .backup import backup_active
 from .const import DOMAIN
 from .runtime import NinebotConfigEntry, RuntimeData
-from .services import async_check_history_access, resolve_vehicle
+from .services import check_user_history_access, resolve_vehicle, status_sensor_scope
 
 
-async def async_require_admin(hass: HomeAssistant, context: Context | None) -> str:
-    """Native API selection alone does not check active users or cached calls."""
+async def _active_admin(hass: HomeAssistant, context: Context | None) -> User:
     if (
         context is None
         or context.user_id is None
@@ -25,6 +25,13 @@ async def async_require_admin(hass: HomeAssistant, context: Context | None) -> s
         or not user.is_admin
     ):
         raise Unauthorized(context=context)
+    return user
+
+
+async def async_require_admin(hass: HomeAssistant, context: Context | None) -> str:
+    """Return the identity from the authenticated Home Assistant request."""
+    await _active_admin(hass, context)
+    assert context is not None and context.user_id is not None
     return context.user_id
 
 
@@ -56,6 +63,7 @@ class AssistantScope:
     ownership: int
     revision: int = 0
     operation: str | None = None
+    precise_range: bool = False
 
     def assert_current(self, hass: HomeAssistant) -> None:
         try:
@@ -95,23 +103,20 @@ class AssistantScope:
 
     async def async_validate(self, hass: HomeAssistant) -> None:
         try:
-            # Retain the existing HA history permission contract as well as
-            # the separate per-account AI consent. Never create a new Context.
-            await async_check_history_access(
+            user = await _active_admin(hass, self.context)
+            self.assert_current(hass)
+            call = ServiceCall(
                 hass,
-                ServiceCall(
-                    hass,
-                    DOMAIN,
-                    "get_recorded_trips",
-                    {"device_id": self.vehicle_ref},
-                    context=self.context,
-                ),
-                self.entry.entry_id,
+                DOMAIN,
+                "get_recorded_trips",
+                {"device_id": self.vehicle_ref},
+                context=self.context,
             )
-            await async_require_admin(hass, self.context)
+            check_user_history_access(hass, call, user, self.entry.entry_id)
+            if self.precise_range:
+                status_sensor_scope(hass, call, user, "endurance", aliases=("remaining_range",))
         except Unauthorized as err:
             raise AssistantError("not_authorized") from err
-        self.assert_current(hass)
 
 
 async def async_authorize(

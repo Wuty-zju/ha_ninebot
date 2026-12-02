@@ -22,6 +22,7 @@ from .assistant_views import (
     numeric,
     riding_days_view,
     statistics_period_complete,
+    trip_range_view,
 )
 from .battery import charge_gap_points
 from .const import BUSINESS_TIMEZONE
@@ -401,9 +402,25 @@ def _status_reading(payload: dict[str, Any]) -> str:
     metric = query.get("metric")
     if metric == "battery_packs":
         return _battery_packs(payload)
-    if _object(payload.get("evidence")).get("source_kind") != "runtime_snapshot":
-        return ""
+    evidence = _object(payload.get("evidence"))
     data, quality = _object(payload.get("data")), _object(payload.get("quality"))
+    if metric == "precise_range_km" and "distance_km" in query:
+        if evidence.get("access_mode") != "local_only":
+            return ""
+        report = {
+            **data,
+            "distance_km": query.get("distance_km"),
+            "reserve_km": query.get("reserve_km"),
+            "received_at": quality.get("received_at"),
+            "source": evidence.get("source_kind"),
+            "source_field": evidence.get("source_field"),
+        }
+        view = trip_range_view(
+            report, query.get("distance_km"), query.get("reserve_km"), str(query.get("language"))
+        )
+        return str(view.evidence["summary"]) if view is not None else ""
+    if evidence.get("source_kind") != "runtime_snapshot":
+        return ""
     if metric == "charging_report":
         return _charging_report(
             data, quality, query.get("language") == "zh-Hans", query.get("target_percent")
@@ -449,49 +466,11 @@ def _departure_hours(payload: dict[str, Any]) -> str:
         },
         start,
         end,
+        "zh-Hans" if query.get("language") == "zh-Hans" else "en",
     )
     if report is None:
         return ""
-    zh = query.get("language") == "zh-Hans"
-    data = report.data
-    lines = [
-        f"{start} – {end} · "
-        + ("上海时间 · 本地行程档案" if zh else "Asia/Shanghai · local ride archive")
-    ]
-    if data["status"] == "range_too_large":
-        lines.append(
-            "已超过 500 趟，请缩短日期范围。"
-            if zh
-            else "Over 500 departures matched. Choose a shorter period."
-        )
-    elif data["status"] == "insufficient_evidence":
-        lines.append(
-            "档案依据不足，无法确认这段时间的出发次数。"
-            if zh
-            else "Archive coverage is insufficient to establish a departure count."
-        )
-    else:
-        total = data["observed_rides"]
-        lines.append(
-            f"记录到 {total} 趟已结束行程，按出发时刻统计。"
-            if zh
-            else f"Recorded {total} completed rides by departure time."
-        )
-        if hours := data["peak_hours"]:
-            labels = ", ".join(f"{hour:02d}:00–{hour:02d}:59" for hour in hours)
-            count = data["departure_hours"][hours[0]]
-            lines.append(
-                f"最常出发的时段为 {labels}（每个时段 {count} 趟）。"
-                if zh
-                else f"Busiest hours: {labels} ({count} departures in each hour)."
-            )
-        if data["status"] == "partial":
-            lines.append(
-                "仅统计可定位出发时刻的已存行程，覆盖不完整。"
-                if zh
-                else "Coverage is partial. Only saved rides with usable times are counted."
-            )
-    return "\n".join(lines)
+    return str(report.evidence["summary"])
 
 
 def _statistics(payload: dict[str, Any], selected_metric: str | None = None) -> str:

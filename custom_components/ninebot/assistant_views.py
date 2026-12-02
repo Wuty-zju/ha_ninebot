@@ -9,7 +9,7 @@ from typing import Any
 
 from .archive_browse import DATE_BASES
 from .archive_timeline import SELECTION_BASIS
-from .battery import charge_gap_points
+from .battery import charge_gap_points, trip_range_margin
 from .const import BUSINESS_TIMEZONE, CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
 from .exceptions import Endpoint as FailureEndpoint
 from .exceptions import EnvelopeCode, ErrorKind
@@ -78,7 +78,52 @@ class AssistantView:
     warnings: list[str] = field(default_factory=list)
 
 
-def departure_profile_view(report: dict[str, Any], start: date, end: date) -> AssistantView | None:
+def _departure_summary(data: dict[str, Any], start: date, end: date, language: str) -> str:
+    """Use the same clock-hour labels in native tool receipts and in HA answers."""
+    zh = language == "zh-Hans"
+    lines = [
+        f"{start} – {end} · "
+        + ("上海时间 · 本地行程档案" if zh else "Asia/Shanghai · local ride archive")
+    ]
+    if data["status"] == "range_too_large":
+        lines.append(
+            "已超过 500 趟，请缩短日期范围。"
+            if zh
+            else "Over 500 departures matched. Choose a shorter period."
+        )
+    elif data["status"] == "insufficient_evidence":
+        lines.append(
+            "档案依据不足，无法确认这段时间的出发次数。"
+            if zh
+            else "Archive coverage is insufficient to establish a departure count."
+        )
+    else:
+        total = data["observed_rides"]
+        lines.append(
+            f"记录到 {total} 趟已结束行程，按出发时刻统计。"
+            if zh
+            else f"Recorded {total} completed rides by departure time."
+        )
+        if hours := data["peak_hours"]:
+            labels = ", ".join(f"{hour:02d}:00–{hour:02d}:59" for hour in hours)
+            count = data["departure_hours"][hours[0]]
+            lines.append(
+                f"最常出发的时段为 {labels}（每个时段 {count} 趟）。"
+                if zh
+                else f"Busiest hours: {labels} ({count} departures in each hour)."
+            )
+        if data["status"] == "partial":
+            lines.append(
+                "仅统计可定位出发时刻的已存行程，覆盖不完整。"
+                if zh
+                else "Coverage is partial. Only saved rides with usable times are counted."
+            )
+    return "\n".join(lines)
+
+
+def departure_profile_view(
+    report: dict[str, Any], start: date, end: date, language: str
+) -> AssistantView | None:
     """Validate the local report before allowing its counts into a model receipt."""
     if (
         report.get("start_date") != start.isoformat()
@@ -113,7 +158,12 @@ def departure_profile_view(report: dict[str, Any], start: date, end: date) -> As
         return None
     return AssistantView(
         data=data,
-        evidence={"source_kind": "local_departure_hours", "coverage_basis": "completed_departures"},
+        evidence={
+            "source_kind": "local_departure_hours",
+            "coverage_basis": "completed_departures",
+            "histogram_index": "Shanghai hour of day (0–23)",
+            "summary": _departure_summary(data, start, end, language),
+        },
     )
 
 
@@ -124,6 +174,83 @@ def numeric(value: object) -> int | float | None:
         return value if math.isfinite(value) else None
     except OverflowError:
         return None
+
+
+def trip_range_view(
+    report: dict[str, Any], distance: object, reserve: object, language: str
+) -> AssistantView | None:
+    """Keep only a coherent native precise-range comparison for this plan."""
+    route, buffer = numeric(distance), numeric(reserve)
+    if (
+        report.get("source") != "local_status"
+        or report.get("source_field") != "precise_estimate_mileage"
+        or route is None
+        or buffer is None
+        or not (0 <= route <= 5000 and 0 <= buffer <= 5000)
+        or numeric(report.get("distance_km")) != route
+        or numeric(report.get("reserve_km")) != buffer
+    ):
+        return None
+    state, received = report.get("state"), report.get("received_at")
+    if received is not None:
+        if not isinstance(received, str) or len(received) > 64:
+            return None
+        try:
+            if datetime.fromisoformat(received).tzinfo is None:
+                return None
+        except ValueError:
+            return None
+    precise, margin = numeric(report.get("precise_range_km")), numeric(report.get("margin_km"))
+    if state in ("within_reported_range", "exceeds_reported_range"):
+        if (
+            received is None
+            or precise is None
+            or precise < 0
+            or margin is None
+            or margin != trip_range_margin(precise, route, buffer)
+            or (margin >= 0) != (state == "within_reported_range")
+        ):
+            return None
+    elif (
+        state not in ("not_reported", "stale", "unavailable")
+        or (state in ("not_reported", "stale") and received is None)
+        or report.get("precise_range_km") is not None
+        or report.get("margin_km") is not None
+    ):
+        return None
+    zh = language == "zh-Hans"
+    plan = (
+        f"计划路程 {route:g} km，预留 {buffer:g} km。"
+        if zh
+        else f"Planned distance {route:g} km with {buffer:g} km in reserve."
+    )
+    if precise is not None and margin is not None:
+        if zh:
+            outcome = f"还差 {-margin:g} km" if margin < 0 else f"余量 {margin:g} km"
+            reading = f"上报精准续航 {precise:g} km，{outcome}。"
+        else:
+            outcome = f"short by {-margin:g} km" if margin < 0 else f"margin {margin:g} km"
+            reading = f"Reported precise range {precise:g} km, {outcome}."
+    elif state == "stale":
+        reading = "上次续航读数已过期。" if zh else "The last range reading is stale."
+    elif state == "not_reported":
+        reading = (
+            "车辆尚未上报精准续航。" if zh else "The vehicle has not reported a precise range."
+        )
+    else:
+        reading = "当前无法读取车辆状态。" if zh else "The vehicle status is currently unavailable."
+    summary = f"{plan} {reading}"
+    if received is not None:
+        summary += f" · {received}"
+    return AssistantView(
+        data={"state": state, "precise_range_km": precise, "margin_km": margin},
+        quality={"received_at": received},
+        evidence={
+            "source_kind": "local_status",
+            "source_field": "precise_estimate_mileage",
+            "summary": summary,
+        },
+    )
 
 
 def flag(value: object) -> bool | None:
@@ -216,6 +343,7 @@ def status_view(
     metric: str | None = None,
     pack_index: int | None = None,
     target_percent: int | None = None,
+    include_precise_range: bool = True,
 ) -> AssistantView:
     status, battery = snapshot.status, snapshot.battery
     values = {
@@ -231,6 +359,8 @@ def status_view(
         "emergency_soc_percent": numeric(battery.emergency_soc),
         "charging_power_w": numeric(battery.charging_power_raw),
     }
+    if metric is None and not include_precise_range:
+        del values["precise_range_km"]
     groups = {}
     for group in fresh:
         stamp = getattr(snapshot, f"{group}_freshness")
@@ -325,7 +455,7 @@ def status_view(
         data={
             **values,
             "units": {
-                **{key: unit for key, (_, unit, _) in STATUS_READINGS.items() if unit},
+                **{key: STATUS_READINGS[key][1] for key in values if STATUS_READINGS[key][1]},
                 **PACK_UNITS,
             },
             "cached_pack_count": battery.returned_pack_count

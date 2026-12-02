@@ -3,7 +3,6 @@
 import hashlib
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from fractions import Fraction
 from functools import partial
 from typing import Any, cast
 
@@ -20,7 +19,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DurationConverter
 
 from . import adapters
-from .battery import charge_gap_points
+from .battery import charge_gap_points, trip_range_margin
 from .compat import device_entry_ids, is_child_device
 from .compat import validation as vol
 from .const import CONF_COORDINATES, DEFAULT_COORDINATES, DOMAIN
@@ -807,7 +806,22 @@ async def async_status_sensor_scope(
     """Authorize a status Action from this vehicle's corresponding sensor."""
     user_id = call.context.user_id
     user = await hass.auth.async_get_user(user_id) if user_id else None
-    if user_id and (not user or not user.is_active):
+    return status_sensor_scope(
+        hass, call, user, key, aliases=aliases, match_translation_key=match_translation_key
+    )
+
+
+def status_sensor_scope(
+    hass: HomeAssistant,
+    call: ServiceCall,
+    user: User | None,
+    key: str,
+    *,
+    aliases: tuple[str, ...] = (),
+    match_translation_key: bool = False,
+) -> tuple[NinebotConfigEntry, str]:
+    """Check the current registry and an already resolved user in the same event-loop turn."""
+    if call.context.user_id and (not user or not user.is_active):
         raise Unauthorized(context=call.context, permission=POLICY_READ)
     device_id = call.data["device_id"]
     entry, sn = resolve_vehicle(hass, device_id, require_live=False)
@@ -864,8 +878,7 @@ async def async_check_trip_range(hass: HomeAssistant, call: ServiceCall) -> dict
     precise_range = snapshot.status.range_precise if observation else None
     margin = None
     if precise_range is not None:
-        # Compare the decimal readings exactly at the boundary of the reserve.
-        margin = Fraction(str(precise_range)) - Fraction(str(distance)) - Fraction(str(reserve))
+        margin = trip_range_margin(precise_range, distance, reserve)
         state = "within_reported_range" if margin >= 0 else "exceeds_reported_range"
     elif observation is not None:
         state = "not_reported"
@@ -878,7 +891,7 @@ async def async_check_trip_range(hass: HomeAssistant, call: ServiceCall) -> dict
         "distance_km": distance,
         "reserve_km": reserve,
         "precise_range_km": precise_range,
-        "margin_km": float(margin) if margin is not None else None,
+        "margin_km": margin,
         "received_at": iso(received_at),
         "source": "local_status",
         "source_field": "precise_estimate_mileage",

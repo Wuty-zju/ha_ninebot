@@ -199,8 +199,88 @@ async def test_four_week_departures_keep_the_receipt_range_after_midnight(hass, 
     receipt = {"tool": "ninebot__get_statistics", "result": repeated, "error": False}
     answer = render_evidence_answer([receipt])
     assert answer and "12:00" in answer["text"] and "2026-10-06" in answer["text"]
+    assert repeated["evidence"]["summary"] in answer["text"]
+    assert repeated["evidence"]["histogram_index"] == "Shanghai hour of day (0–23)"
+    repeated["evidence"]["summary"] = "Unexpected departure date"
+    assert render_evidence_answer([receipt]) == answer
     repeated["data"]["peak_hours"] = [0]
     assert render_evidence_answer([receipt]) is None
+
+    # Histogram positions are Shanghai hours. Counts in the busiest hour are not ride totals.
+    hours = [0] * 24
+    hours[7], hours[12], hours[18] = 2, 1, 2
+    repeated["data"].update(observed_rides=5, departure_hours=hours, peak_hours=[7, 18])
+    repeated["query"]["language"] = "zh-Hans"
+    answer = render_evidence_answer([receipt])
+    assert answer and all(
+        word in answer["text"] for word in ("5 趟", "07:00–07:59", "18:00–18:59", "每个时段 2 趟")
+    )
+
+
+async def test_trip_plan_keeps_precise_range_and_rechecks_sensor_access(hass, assistant):
+    args = {"metric": "precise_range_km", "distance_km": 24, "reserve_km": 8, "language": "zh-Hans"}
+    snapshot = assistant.co.data[SN]
+    other_ranges = {"estimate_mileage": 70, "ai_estimate_mileage": 85}
+    assistant.co.data[SN] = replace(
+        snapshot, status=status({**other_ranges, "precise_estimate_mileage": 40})
+    )
+    result, error = await query(hass, assistant, "get_vehicle_status", **args)
+    assert not error
+    assert result["data"] == {
+        "state": "within_reported_range",
+        "precise_range_km": 40,
+        "margin_km": 8,
+    }
+    receipt = {"tool": "ninebot__get_vehicle_status", "result": result, "error": False}
+    answer = render_evidence_answer([receipt])
+    assert answer and result["evidence"]["summary"] in answer["text"]
+    assert "余量 8 km" in answer["text"] and NOW.isoformat() in answer["text"]
+    result["data"]["margin_km"] = 24
+    assert render_evidence_answer([receipt]) is None
+
+    assistant.co.data[SN] = replace(snapshot, status=status(other_ranges))
+    missing, error = await query(hass, assistant, "get_vehicle_status", **args)
+    assert not error and missing["data"] == {
+        "state": "not_reported",
+        "precise_range_km": None,
+        "margin_km": None,
+    }
+    assert "尚未上报精准续航" in missing["evidence"]["summary"]
+
+    precise_id = next(
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), assistant.device)
+        if row.platform == "ninebot" and row.translation_key == "endurance"
+    )
+    blocked = set()
+    assistant.principal.permissions.access_all_entities.return_value = False
+    assistant.principal.permissions.check_entity = lambda entity_id, _: entity_id not in blocked
+    original = hass.services.async_call
+
+    async def on_return(domain, service, *values, **options):
+        result = await original(domain, service, *values, **options)
+        if domain == "ninebot" and service == "check_trip_range":
+            blocked.add(precise_id)
+        return result
+
+    with patch.object(type(hass.services), "async_call", new=AsyncMock(side_effect=on_return)):
+        denied, error = await query(hass, assistant, "get_vehicle_status", **args)
+    assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
+    direct, error = await query(hass, assistant, "get_vehicle_status", metric="precise_range_km")
+    assert error and direct["error"]["code"] == "not_authorized"
+    overview, error = await query(hass, assistant, "get_vehicle_status")
+    assert not error and "battery_soc_percent" in overview["data"]
+    assert (
+        "precise_range_km" not in overview["data"]
+        and "precise_range_km" not in overview["data"]["units"]
+    )
+    assert "precise_range_km" not in overview["quality"]["metrics"]
+
+    turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=assistant.context))
+    turn.precise_ranges.add(assistant.device)
+    with pytest.raises(Unauthorized):
+        await turn.async_validate()
+    assert turn.denied
 
 
 @pytest.mark.parametrize(
@@ -208,6 +288,8 @@ async def test_four_week_departures_keep_the_receipt_range_after_midnight(hass, 
     [
         ("get_vehicle_status", {"refresh": True}),
         ("get_vehicle_status", {"fields": ["latitude"]}),
+        ("get_vehicle_status", {"metric": "precise_range_km", "reserve_km": 5}),
+        ("get_vehicle_status", {"metric": "estimated_range_km", "distance_km": 20}),
         ("get_statistics", {"period": "all"}),
         ("get_statistics", {"period": "last_28_days", "metric": "energy_wh"}),
         ("get_statistics", {"period": "today", "metric": "departure_hours"}),
