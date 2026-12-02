@@ -589,11 +589,12 @@ async def test_action_departure_hours_counts_each_page_in_shanghai(hass, entry, 
 
 async def test_departure_profile_distinguishes_month_coverage_partial_and_zero(hass, entry, device):
     archive = entry.runtime_data.coordinator.statistics.archive
-    first_month, last_month = "202608", "202609"
-    dates = {"start_date": "2026-08-31", "end_date": "2026-09-30"}
+    # Setup already observed the current and previous months with newer receipts.
+    first_month, last_month = "202508", "202509"
+    dates = {"start_date": "2025-08-31", "end_date": "2025-09-30"}
     scope = {**dates, "time_zone": "Asia/Shanghai"}
-    august_close = datetime(2026, 8, 31, 16, tzinfo=UTC)
-    september_close = datetime(2026, 9, 30, 16, tzinfo=UTC)
+    august_close = datetime(2025, 8, 31, 16, tzinfo=UTC)
+    september_close = datetime(2025, 9, 30, 16, tzinfo=UTC)
 
     async def report():
         return await call(hass, device, projection="departure_profile", **dates)
