@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.66
+
+- Estimate last month’s home charging cost from the charger’s dedicated energy meter, a fixed price per kWh and a currency of your choice. The optional script blueprint returns the result locally and can pass it to a Home Assistant action such as a phone notification.
+- The report follows the Home Assistant calendar month. Missing hourly readings, an unavailable opening measurement or a calendar boundary between hourly samples leave the cost unreported. A measured zero is preserved.
+
 ## 2.2.65
 
 - Download a personal calendar for one vehicle and up to 31 dates from the dashboard ride card. Events include saved times, distance, duration and energy in the selected language. The date export works with ride-history permission alone.
