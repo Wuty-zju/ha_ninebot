@@ -229,6 +229,18 @@ class ArchiveStatistics(TravelStatisticsStore):
         saved = self._month_snapshots.get((sn, month)) if self.archive_ready else None
         return saved[2] if saved is not None else None
 
+    async def async_month_summary_view(
+        self, sn: str, months: tuple[str, ...]
+    ) -> ArchiveStatisticsView:
+        key = self.vehicle_key(sn)
+        if self.archive_ready:
+            records = await self.archive.async_month_summaries(sn, months)
+        else:
+            records = tuple(row for month in months if (row := self.month(sn, month)) is not None)
+        return ArchiveStatisticsView(
+            source_mode=self.source_mode, records={(key, row.month): row for row in records}
+        )
+
     async def async_view(
         self, sn: str, months: tuple[str, ...], *, verify_month: tuple[str, datetime] | None = None
     ) -> StatisticsReader:

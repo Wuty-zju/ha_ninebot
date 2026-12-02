@@ -257,4 +257,35 @@ async def async_calendar_summary(hass: HomeAssistant, call: ServiceCall) -> dict
         return {**report, "status": "calendar_unavailable"}
     months = list(dict.fromkeys((first.strftime("%Y%m"), last.strftime("%Y%m"))))
     covered = complete_departure_evidence(page, last, months, now, zone)
-    return {**report, **counts, **calendar_summary(page, windows, covered)}
+    result = {**report, **counts, **calendar_summary(page, windows, covered)}
+    if page.next_cursor or not any(a <= start < b for a, b in windows.times):
+        return result
+
+    # One indexed instant is enough because the qualifying window contains start.
+    boundary_page = None
+    error = None
+    try:
+        boundary_page = await statistics.archive.async_recorded_page(
+            sn, start, start + timedelta(microseconds=1), now, date_basis="overlap"
+        )
+    except ArchiveError as err:
+        error = err
+    await check_access()
+    if not calendar_available():
+        return {**report, "status": "calendar_unavailable"}
+    if error is not None:
+        statistics.record_error(error)
+
+    observed = 0
+    if boundary_page is not None and boundary_page.revision == page.revision:
+        observed = sum(
+            (begins := row.ride.started_at) is not None
+            and (ends := row.ride.ended_at) is not None
+            and begins < start < ends
+            for row in boundary_page.records
+        )
+    result["rides_in_progress_at_start"] = {
+        "status": "partial" if observed else "insufficient_evidence",
+        "observed_rides": observed or None,
+    }
+    return result

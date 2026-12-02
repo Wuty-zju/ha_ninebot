@@ -156,21 +156,15 @@ class ArchiveStatisticsView:
             summary = travel.summary
             assert summary is not None
             key = (vehicle_key(sn), travel.month)
-            records[key] = StoredMonth(
-                travel.month,
+            records[key] = StoredMonth.from_summary(
+                summary,
                 archived.received_at.isoformat(),
                 archived.revision,
-                summary.mileage_km,
-                summary.energy_wh,
-                summary.ride_count,
-                summary.duration_s,
-                tuple(row.distance_km for row in summary.daily_mileage)
-                if summary.chart_status == "valid"
-                else (),
-                summary.chart_status,
-                None if archived.empty_list_basis == "unverified" else summary.list_complete,
                 archived.returned_ids,
-                archived.backend_version,
+                list_complete=None
+                if archived.empty_list_basis == "unverified"
+                else summary.list_complete,
+                backend_version=archived.backend_version,
             )
             candidates = (
                 travel.rides if archived.statistics_rides is None else archived.statistics_rides

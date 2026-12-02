@@ -517,13 +517,14 @@ async def async_statistics_query(hass: HomeAssistant, call: ServiceCall) -> dict
     # A first-of-month day can include a ride from the previous month's list.
     read_months = (previous_month(months[0]), *months) if needs_previous else months
     try:
-        view = (
-            await co.statistics.async_view(
+        if records:
+            view = await co.statistics.async_view(
                 sn, read_months, verify_month=(months[0], dt_util.utcnow())
             )
-            if records
-            else await co.statistics.async_view(sn, read_months)
-        )
+        elif window is None and not call.data["include_daily"]:
+            view = await co.statistics.async_month_summary_view(sn, read_months)
+        else:
+            view = await co.statistics.async_view(sn, read_months)
     except ArchiveError as err:
         co.statistics.record_error(err)
         raise validation_error("statistics_unavailable") from err

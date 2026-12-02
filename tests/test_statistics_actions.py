@@ -125,6 +125,42 @@ async def test_cached_series_sources_real_zero_gaps_and_read_only_current_state(
     app_client.async_control.assert_not_awaited()
 
 
+async def test_month_totals_use_receipts_without_loading_individual_rides(
+    hass, entry, statistics_device
+):
+    statistics = entry.runtime_data.coordinator.statistics
+    months = ("202608", "202609", "202610")
+    sn = "SyntheticSN"
+    # This zero month has no original list receipt. Its totals are still reported.
+    await statistics.archive.async_record_month(
+        sn, travel({"times": 0, "total_mileages": 0, "list": []}, "202609"), NOW
+    )
+    full_view = await statistics.async_view(sn, months)
+    expected = statistics_response(full_view, sn, months, NOW, False)
+    with patch(
+        "custom_components.ninebot.ride_archive.restored_ride",
+        side_effect=AssertionError("A month totals query loaded an individual ride"),
+    ):
+        actual = await hass.services.async_call(
+            "ninebot",
+            "get_statistics",
+            {
+                "device_id": statistics_device,
+                "start_month": months[0],
+                "end_month": months[-1],
+                "include_daily": False,
+            },
+            blocking=True,
+            return_response=True,
+        )
+    assert actual.pop("query") == {"refresh_requested": False, "max_month_queries": 0}
+    assert actual == expected
+    assert actual["months"][0]["distance_km"] is None
+    assert actual["months"][1]["distance_km"] == 0
+    assert actual["months"][1]["list_complete"] is None
+    assert actual["months"][2]["distance_km"] == 14.8
+
+
 async def test_explicit_refresh_cache_correction_scope_and_daily_disable(
     hass, entry, app_client, statistics_device, freezer
 ):

@@ -2351,12 +2351,54 @@ class RideArchive:
             task_state(encoded(state))
             db.execute("UPDATE meta SET value=? WHERE key=?", (encoded(state), key))
 
-    async def async_months(self, sn: str, months: tuple[str, ...]) -> tuple[ArchiveMonth, ...]:
-        """One serialized read for at most six selected months plus the boundary."""
+    @staticmethod
+    def _validate_month_range(months: tuple[str, ...]) -> None:
         if not 1 <= len(months) <= 7 or len(set(months)) != len(months):
             raise ValueError("Invalid archive month range")
         for month in months:
             previous_month(month)
+
+    async def async_month_summaries(
+        self, sn: str, months: tuple[str, ...]
+    ) -> tuple[StoredMonth, ...]:
+        """Read only the monthly receipts needed by a scalar statistics response."""
+        self._validate_month_range(months)
+        vehicle = vehicle_key(sn)
+
+        def read() -> tuple[StoredMonth, ...]:
+            db = self._db()
+            placeholders = ",".join("?" for _ in months)
+            rows = db.execute(
+                "SELECT month,data,observed,revision,backend,ids FROM months "
+                f"WHERE vehicle=? AND month IN ({placeholders}) ORDER BY month",
+                (vehicle, *months),
+            )
+            result = []
+            for month, data, observed, revision, backend, ids_data in rows:
+                summary = restored_month(decoded(data)).summary
+                assert summary is not None
+                ids = self._ids(ids_data)
+                complete = summary.list_complete
+                if summary.ride_count == 0 and not ids:
+                    if empty_list_basis(db, vehicle, month, observed) == "unverified":
+                        complete = None
+                result.append(
+                    StoredMonth.from_summary(
+                        summary,
+                        stamp(observed).isoformat(),
+                        revision,
+                        ids,
+                        list_complete=complete,
+                        backend_version=backend,
+                    )
+                )
+            return tuple(result)
+
+        return await self._run(read)
+
+    async def async_months(self, sn: str, months: tuple[str, ...]) -> tuple[ArchiveMonth, ...]:
+        """One serialized read for at most six selected months plus the boundary."""
+        self._validate_month_range(months)
         key = vehicle_key(sn)
         return await self._run(
             lambda: tuple(found for month in months if (found := self._month(key, month)))
@@ -2366,10 +2408,7 @@ class RideArchive:
         self, sn: str, months: tuple[str, ...], *, verify_month: tuple[str, datetime] | None = None
     ) -> tuple[ArchiveMonth, ...]:
         """Read retained partial memberships without changing upstream response semantics."""
-        if not 1 <= len(months) <= 7 or len(set(months)) != len(months):
-            raise ValueError("Invalid archive month range")
-        for month in months:
-            previous_month(month)
+        self._validate_month_range(months)
         return await self._run(
             partial(self._statistics_months, vehicle_key(sn), months, verify_month=verify_month)
         )
