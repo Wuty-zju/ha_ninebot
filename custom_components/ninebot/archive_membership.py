@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from . import month_payloads
 from .archive_codec import stamp
-from .archive_evidence import MONTH_SCOPE, month_scope_column, put_month
+from .archive_evidence import put_month
 from .const import MAX_RESPONSE_BYTES
 from .detail_codec import CorruptPayload, unpacked
 from .history_plan import MAX_PAGES
@@ -128,7 +128,11 @@ def visible_sql(alias: str) -> str:
                     AND s.digest=c.source AND s.observed=c.observed)
             OR EXISTS (SELECT 1 FROM archive_evidence e WHERE e.vehicle=c.vehicle AND e.kind='month'
                        AND e.month=c.month
-                       AND {MONTH_SCOPE} IN (c.month,'membership:'||c.month||':'||c.observed)
+                       AND e.scope IN (c.month,'membership:'||c.month||':'||c.observed)
+                       AND e.digest=c.source AND e.observed=c.observed)
+            OR EXISTS (SELECT 1 FROM archive_evidence e WHERE e.vehicle=c.vehicle AND e.kind='month'
+                       AND e.month=c.month
+                       AND e.receipt_scope IN (c.month,'membership:'||c.month||':'||c.observed)
                        AND e.digest=c.source AND e.observed=c.observed)
         WHEN 'verified_pages' THEN NOT EXISTS (
             WITH RECURSIVE page(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM page WHERE n<c.pages)
@@ -251,8 +255,6 @@ def preserve_source(db: sqlite3.Connection, vehicle: str, month: str, exact: Exa
         if row is not None:
             inline, observed, backend, endpoint, key = row
             body = month_payloads.resolve(db, inline, key)
-            if not isinstance(body, bytes):
-                raise CorruptPayload("Missing authoritative month original")
             put_month(
                 db,
                 (
@@ -283,31 +285,33 @@ def _preserved_page(
         ).fetchall()
     else:
         link = month_payloads.column(db)
-        scope = month_scope_column(db)
         providers = tuple(sorted(PAGE_CONTRACTS))
         known = ",".join("?" for _ in providers)
         acceptable = f"backend='0.1.7' AND (endpoint IS NULL OR endpoint IN ({known}))"
-        rows = db.execute(
-            f"SELECT digest,body,observed,backend,endpoint,{link} FROM month_sources"
-            f" WHERE vehicle=? AND month=? AND digest=? AND observed=? AND {acceptable} UNION ALL"
-            f" SELECT digest,body,observed,backend,endpoint,{link} FROM archive_evidence"
-            f" WHERE vehicle=? AND kind='month' AND month=? AND {scope} IN (?,?)"
-            f" AND digest=? AND observed=? AND {acceptable} LIMIT 1",
-            (
-                vehicle,
-                month,
-                exact.source,
-                exact.observed,
-                *providers,
-                vehicle,
-                month,
-                month,
-                f"membership:{month}:{exact.observed}",
-                exact.source,
-                exact.observed,
-                *providers,
-            ),
-        ).fetchall()
+        fields = f"digest,body,observed,backend,endpoint,{link}"
+        source = (exact.source, exact.observed, *providers)
+        queries = [
+            f"SELECT {fields} FROM month_sources"
+            f" WHERE vehicle=? AND month=? AND digest=? AND observed=? AND {acceptable}"
+        ]
+        params = [vehicle, month, *source]
+        scopes = ("scope", "receipt_scope") if month_payloads.supported(db) else ("scope",)
+        for scope in scopes:
+            queries.append(
+                f"SELECT {fields} FROM archive_evidence"
+                f" WHERE vehicle=? AND kind='month' AND month=? AND {scope} IN (?,?)"
+                f" AND digest=? AND observed=? AND {acceptable}"
+            )
+            params.extend(
+                (
+                    vehicle,
+                    month,
+                    month,
+                    f"membership:{month}:{exact.observed}",
+                    *source,
+                )
+            )
+        rows = db.execute(" UNION ALL ".join(queries) + " LIMIT 1", params).fetchall()
     if len(rows) != 1:
         return None
     digest, inline, observed, backend, endpoint, key = rows[0]

@@ -16,12 +16,14 @@ from .archive_resources import finish_job, temporary_workspace
 from .archive_transfer import readonly, snapshot
 from .backup import ACTORS_KEY, backup_active, register_archive, unregister_archive
 from .const import DOMAIN
-from .ride_archive import ArchiveError, ArchiveFailure, RideArchive
+from .ride_archive import SCHEMA_VERSION, ArchiveError, ArchiveFailure, RideArchive
 
 CONF_RETAIN_ARCHIVE = "retain_history_database"
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
+_LEGACY_SCHEMAS = "|".join(str(version) for version in range(1, SCHEMA_VERSION))
 _DB = re.compile(
-    r"rides(?:\.schema[1-7]-[0-9a-f]{64}|\.recovery-[0-9a-f]+)?\.sqlite3(?:-(?:journal|wal|shm))?\Z"
+    rf"rides(?:\.schema(?:{_LEGACY_SCHEMAS})-[0-9a-f]{{64}}|\.recovery-[0-9a-f]+)?"
+    r"\.sqlite3(?:-(?:journal|wal|shm))?\Z"
 )
 
 
@@ -39,7 +41,7 @@ def account_lock(hass: HomeAssistant, uid: str) -> asyncio.Lock:
     )
 
 
-def _sources(hass: HomeAssistant, uid: str) -> list[Path]:
+def _sources(hass: HomeAssistant, uid: str, new_schema_backup: Path | None = None) -> list[Path]:
     """Only managed names/locations; never scan session files or another account."""
     root = Path(hass.config.path(".storage", DOMAIN))
     canonical = account_path(hass, uid)
@@ -80,6 +82,7 @@ def _sources(hass: HomeAssistant, uid: str) -> list[Path]:
                 known
                 and path.suffix == ".sqlite3"
                 and path != canonical
+                and path != new_schema_backup
                 and not path.is_symlink()
                 and path.is_file()
             ):
@@ -181,8 +184,6 @@ async def async_prepare_account(hass: HomeAssistant, uid: str, max_bytes: int) -
             def old_schema() -> bool:
                 if not target.exists():
                     return False
-                from .ride_archive import SCHEMA_VERSION
-
                 db = readonly(target)
                 try:
                     return db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION
@@ -195,11 +196,13 @@ async def async_prepare_account(hass: HomeAssistant, uid: str, max_bytes: int) -
         register_archive(hass, actor)
         try:
             await actor.async_open()
-            # Opening an older canonical DB creates its schema safety copy.
-            sources = await hass.async_add_executor_job(_sources, hass, uid)
+            # The safety copy from this storage-only migration adds no evidence.
+            sources = await hass.async_add_executor_job(
+                _sources, hass, uid, actor.new_schema_backup
+            )
             failed = False
             for source in sources:
-                if any(
+                if actor.write_paused or any(
                     other is not actor and other.path == source
                     for other in hass.data.get(ACTORS_KEY, {}).values()
                 ):

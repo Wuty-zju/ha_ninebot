@@ -13,6 +13,7 @@ from archive_schema_fixture import set_legacy_version
 
 from custom_components.ninebot import (
     archive_evidence,
+    archive_membership,
     archive_transfer,
     month_payloads,
     month_source,
@@ -22,6 +23,7 @@ from custom_components.ninebot.detail_codec import unpacked
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import (
     SCHEMA_VERSION,
+    V8_SCHEMA_HEADROOM_PAGES,
     ArchiveError,
     ArchiveFailure,
     RideArchive,
@@ -362,6 +364,58 @@ async def test_schema8_open_keeps_originals_inline_then_export_compacts(
         await migrated.async_close()
 
 
+@pytest.mark.parametrize("reduced_pages", [0, 4])
+async def test_schema8_capacity_upgrade_keeps_read_export_and_rollback(
+    store, tmp_path, reduced_pages
+):
+    await save(store, source())
+    path = store.path
+    await store.async_close()
+    with closing(sqlite3.connect(path)) as db:
+        with db:
+            set_legacy_version(db, 8)
+            observations = (
+                utc_string(NOW - timedelta(seconds=seconds)) for seconds in range(1, 641)
+            )
+            db.executemany(
+                "INSERT INTO archive_evidence SELECT vehicle,'month',?,digest,body,?,"
+                " month,backend,endpoint FROM month_sources",
+                ((f"membership:202610:{when}", when) for when in observations),
+            )
+        db.execute("VACUUM")
+        assert db.execute("PRAGMA freelist_count").fetchone() == (0,)
+        original_pages = db.execute("PRAGMA page_count").fetchone()[0]
+        page_size = db.execute("PRAGMA page_size").fetchone()[0]
+    legacy_digest = logical_digest(path)
+    quota = (original_pages - reduced_pages) * page_size
+    migrated = RideArchive(path, OWNER, max_bytes=quota)
+    try:
+        await migrated.async_open()
+        assert migrated.max_bytes == quota and migrated.write_paused
+        assert (await inspect(migrated)).status == "match"
+        [rollback] = list(path.parent.glob("rides.schema8-*.sqlite3"))
+        assert logical_digest(rollback) == legacy_digest
+        with closing(sqlite3.connect(path)) as db:
+            pages = db.execute("PRAGMA page_count").fetchone()[0]
+            assert original_pages < pages <= original_pages + V8_SCHEMA_HEADROOM_PAGES
+            assert db.execute("SELECT count(*) FROM month_payloads").fetchone() == (0,)
+        with pytest.raises(ArchiveError) as blocked:
+            await save(migrated, source(received=NOW + timedelta(minutes=1), ec=3))
+        assert blocked.value.kind is ArchiveFailure.CAPACITY
+
+        exported = tmp_path / "full-capacity-export.sqlite3"
+        await migrated.async_export_archive(exported)
+        with closing(sqlite3.connect(exported)) as db:
+            assert db.execute("SELECT count(*) FROM month_payloads").fetchone() == (1,)
+            assert db.execute(
+                "SELECT count(*) FROM archive_evidence WHERE payload_key IS NOT NULL"
+            ).fetchone() == (640,)
+        assert await migrated.async_set_capacity((pages + 16) * page_size, guard=lambda: True)
+        assert await save(migrated, source(received=NOW + timedelta(minutes=1), ec=3))
+    finally:
+        await migrated.async_close()
+
+
 async def test_month_evidence_preserves_distinct_bytes_for_same_canonical_digest(store):
     await save(store, source())
     with closing(sqlite3.connect(store.path)) as db, db:
@@ -383,6 +437,12 @@ async def test_month_evidence_preserves_distinct_bytes_for_same_canonical_digest
             original,
             alternative,
         }
+    await save(store, source(received=NOW + timedelta(minutes=1), times=2))
+    with closing(sqlite3.connect(store.path)) as db, db:
+        # Exercise the variant lookup when every ordinary slot refers elsewhere.
+        db.execute("DELETE FROM archive_evidence WHERE receipt_scope IS NULL")
+        exact = archive_membership.current(db, vehicle, month)
+        assert exact is not None and archive_membership.matches_source(db, vehicle, month, exact)
 
 
 async def test_schema5_migration_keeps_original_backup_and_missing_source_explicit(store):

@@ -106,8 +106,6 @@ def original_row(
         return None
     digest, inline, observed, backend, endpoint, parser, key = row
     body = month_payloads.resolve(db, inline, key)
-    if not isinstance(body, bytes):
-        raise CorruptPayload("Invalid compressed month source")
     return vehicle, month, digest, body, observed, backend, endpoint, parser
 
 

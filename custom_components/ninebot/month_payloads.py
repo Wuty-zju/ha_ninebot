@@ -18,7 +18,8 @@ SCHEMA = (
     "CREATE INDEX archive_evidence_payload ON archive_evidence(payload_key)"
     " WHERE payload_key IS NOT NULL",
     "CREATE INDEX archive_month_receipts ON archive_evidence"
-    " (vehicle,month,observed,digest,coalesce(receipt_scope,scope)) WHERE kind='month'",
+    " (vehicle,month,observed,digest,receipt_scope)"
+    " WHERE kind='month' AND receipt_scope IS NOT NULL",
 )
 COLUMNS = {"month_payloads": ("id", "body")}
 
@@ -60,8 +61,10 @@ def store(db: sqlite3.Connection, body: bytes) -> str:
     return key
 
 
-def resolve(db: sqlite3.Connection, inline: bytes | None, key: str | None) -> bytes | None:
+def resolve(db: sqlite3.Connection, inline: bytes | None, key: str | None) -> bytes:
     if key is None:
+        if not isinstance(inline, bytes) or not 0 < len(inline) <= MAX_COMPRESSED:
+            raise CorruptPayload("Invalid inline original")
         return inline
     row = _stored(db, key) if inline == b"" and _key(key) else None
     if not row or row[0] is None or hashlib.sha256(row[0]).hexdigest() != key:

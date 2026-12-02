@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import random
 import sqlite3
 import zipfile
 from datetime import UTC, datetime, timedelta
@@ -12,7 +13,7 @@ import pytest
 from archive_schema_fixture import set_legacy_version
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ninebot import async_remove_entry
+from custom_components.ninebot import account_archive, async_remove_entry
 from custom_components.ninebot.account_archive import (
     CONF_RETAIN_ARCHIVE,
     account_path,
@@ -173,6 +174,64 @@ async def test_opt_out_deletes_only_own_account(hass, entry):
     await async_remove_entry(hass, entry)
     assert not first.path.parent.exists()
     assert other.path.exists()
+
+
+@pytest.mark.parametrize("retain", [True, False])
+async def test_schema8_migration_keeps_fresh_rollback_without_reimport(hass, entry, retain):
+    canonical = account_path(hass, UID)
+    actor = await populated(canonical)
+    await actor.async_close()
+    # An independently saved archive adds a ride the canonical archive lacks.
+    older = canonical.with_name("rides.schema8-" + "a" * 64 + ".sqlite3")
+    previous = await populated(older, identity="only-in-older-copy")
+    await previous.async_close()
+    with sqlite3.connect(older) as db:
+        set_legacy_version(db, 8)
+
+    current = RideArchive(canonical, owner_key(UID))
+    try:
+        await current.async_open()
+        at = NOW + timedelta(minutes=1)
+        body = {
+            "times": 1,
+            "list": [{"travel_id": "ride"}],
+            "synthetic_padding": random.Random(9).randbytes(40_000).hex(),
+        }
+        raw = build_record(Endpoint.TRAVEL, body, at, "202610", backend_version="0.1.7")
+        await current.async_record_month(SN, travel(body, "202610"), at, "0.1.7", raw=raw)
+    finally:
+        await current.async_close()
+    with sqlite3.connect(canonical) as db:
+        set_legacy_version(db, 8)
+    digest = hashlib.sha256(canonical.read_bytes()).hexdigest()
+    fresh = canonical.with_name(f"rides.schema8-{digest}.sqlite3")
+
+    with patch.object(
+        account_archive, "_copy_source", wraps=account_archive._copy_source
+    ) as copied:
+        await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+    assert [call.args[0] for call in copied.call_args_list] == [older]
+    assert not older.exists() and fresh.exists()
+    with sqlite3.connect(canonical) as db:
+        assert db.execute("SELECT count(*) FROM month_payloads").fetchone() == (0,)
+        assert db.execute("SELECT id FROM rides ORDER BY id").fetchall() == [
+            ("only-in-older-copy",),
+            ("ride",),
+        ]
+
+    if not retain:
+        hass.config_entries.async_update_entry(entry, options={CONF_RETAIN_ARCHIVE: False})
+    await async_remove_entry(hass, entry)
+    assert canonical.exists() is retain
+    assert fresh.exists() is retain
+    if retain:
+        await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+        assert not fresh.exists()
+        with sqlite3.connect(canonical) as db:
+            assert db.execute("SELECT id FROM rides ORDER BY id").fetchall() == [
+                ("only-in-older-copy",),
+                ("ride",),
+            ]
 
 
 async def test_unknown_files_refuse_entire_removal(hass):

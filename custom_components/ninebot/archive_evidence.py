@@ -44,7 +44,7 @@ def _valid_scope(value: object) -> bool:
 def _month_receipt_id(
     scope: str, observed: str, month: str, backend: str | None, endpoint: str | None, key: str
 ) -> str:
-    tag = encoded((scope, observed, month, backend, endpoint, key))
+    tag = encoded({"scope": scope, "observation": [observed, month, backend, endpoint], "key": key})
     return f"month-receipt:{month}:{hashlib.sha256(tag.encode()).hexdigest()}"
 
 
@@ -176,8 +176,6 @@ def absorb(db: sqlite3.Connection, source: sqlite3.Connection, vehicles: set[str
                     ).fetchone()
                 elif kind == "month":
                     body = month_payloads.resolve(source, row[4], row[9])
-                    if not isinstance(body, bytes):
-                        raise CorruptPayload("Missing month original")
                     active = original_row(db, vehicle, scope) if scope == row[6] else None
                     if not active or active[2:7] != (digest, body, row[5], row[7], row[8]):
                         put_month(db, (*row[:4], body, *row[5:9]))
