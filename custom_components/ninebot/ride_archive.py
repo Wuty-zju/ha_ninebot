@@ -2668,6 +2668,7 @@ class RideArchive:
         departures_only: bool = False,
         date_basis: str | None = None,
         check_departure_coverage: bool = False,
+        check_end_coverage: bool = False,
     ) -> RecordedPage:
         """Calendar selection as revision-fenced pages, without cloud or writes."""
         vehicle, start_key, end_key = vehicle_key(sn), utc_string(start), utc_string(end)
@@ -2702,6 +2703,7 @@ class RideArchive:
                     sort,
                     basis,
                     check_departure_coverage,
+                    check_end_coverage,
                 )
             except TimelineLimitError:
                 raise ArchiveError(ArchiveFailure.BUDGET) from None

@@ -57,7 +57,8 @@ test('date calendars preserve archive IDs, time and decimal readings, then reche
   const event = { ...ride('private', null), calendar_uid: uid, distance_m: 1250, precision: { mileages: 2 } };
   const receipt = { ...page([]), events: [event],
     months: [{ month: '202610', observed_list_complete: true, received_at: '2026-11-01T00:00:00Z' }],
-    coverage: { all_observed_lists_complete: true, requested_months: ['202610'], skipped_conflicting_times_this_page: 0 } };
+    coverage: { all_observed_lists_complete: true, requested_months: ['202610'],
+      skipped_conflicting_times_this_page: 0, has_unplaced_endings: false } };
   const runCalendar = read => readRideLedger({ device, start, end, read, current: () => true, format: 'ics',
     locale: 'en', labels: { distance: 'Distance', duration: 'Duration', energy: 'Energy' } });
   const calls = [];
@@ -70,6 +71,13 @@ test('date calendars preserve archive IDs, time and decimal readings, then reche
   assert.match(text, /1.25 km/);
   assert.match(text, /Energy Unknown/);
   assert.doesNotMatch(text, /private-1|PRIVATE\(\)|120,30|synthetic/);
+  const incomplete = { ...receipt, coverage: { ...receipt.coverage, has_unplaced_endings: true },
+    events: [{ ...event, precision: {}, energy_wh: 2.5 }] };
+  const legacy = await runCalendar(async () => incomplete);
+  assert.equal(legacy.partial, true);
+  const legacyText = (await legacy.file.text()).replaceAll('\r\n ', '');
+  assert.match(legacyText, /1.25 km/);
+  assert.match(legacyText, /2.5 Wh/);
   const stale = { ...receipt, months: [{ month: '202610', received_at: '2026-10-31T03:00:00Z' }] };
   assert.equal((await runCalendar(async () => stale)).partial, true);
   const empty = await runCalendar(async () => ({ ...stale, events: [] }));

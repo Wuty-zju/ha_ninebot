@@ -533,6 +533,7 @@ async def test_calendar_events_follow_archive_identity_and_calendar_read_permiss
         with pytest.raises(Unauthorized):
             await call(hass, device, context=context, projection="calendar_events")
     assert "rides" not in page and page["pagination"]["returned"] == 3
+    assert page["date_basis"] == "end" and page["coverage"]["has_unplaced_endings"] is False
     event = page["events"][0]
     assert set(event) == {
         "calendar_uid",
@@ -586,6 +587,53 @@ async def test_hourly_coverage_counts_possible_untimed_departures_only_in_scope(
         snapshot = travel({"times": 1, "list": [raw]}, "202610")
         await archive.async_record_month(SN, snapshot, NOW + timedelta(seconds=index))
         assert await coverage() is expected
+
+
+async def test_calendar_end_coverage_counts_only_current_and_retained_possible_intervals(archive):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
+    tomorrow = midnight + timedelta(days=1)
+    arrived = int(midnight.timestamp()) + 90
+    normal = {"travel_id": "normal", "start_time": arrived - 60, "end_time": arrived}
+
+    async def record(vehicle, rows, seconds, *, count=None):
+        snapshot = travel({"times": len(rows) if count is None else count, "list": rows}, "202610")
+        await archive.async_record_month(vehicle, snapshot, NOW + timedelta(seconds=seconds))
+
+    async def check(vehicle):
+        page = await archive.async_recorded_page(
+            vehicle,
+            midnight,
+            tomorrow,
+            NOW + timedelta(hours=1),
+            date_basis="end",
+            check_end_coverage=True,
+        )
+        assert [row.ride.ride_id for row in page.records] == ["normal"]
+        return page.has_unplaced_endings
+
+    for index, (start, end, expected) in enumerate(
+        (
+            (None, arrived, True),
+            (arrived + 1, arrived, True),
+            (arrived, arrived, True),
+            (arrived, None, True),
+            (None, None, True),
+            (None, int(midnight.timestamp()) - 1, False),
+            (int(tomorrow.timestamp()), None, False),
+        )
+    ):
+        missing = {"travel_id": f"untimed-{index}", "mileages": "0.7"}
+        if start is not None:
+            missing["start_time"] = start
+        if end is not None:
+            missing["end_time"] = end
+        vehicle = f"calendar-{index}"
+        await record(vehicle, [normal, missing], 0)
+        assert await check(vehicle) is expected
+        await record(vehicle, [normal], 1, count=2)
+        assert await check(vehicle) is expected
+        await record(vehicle, [normal], 2)
+        assert await check(vehicle) is False
 
 
 async def test_action_scope_revision_expiry_range_and_unload(

@@ -41,9 +41,10 @@ function csvRow(ride, { date, elapsed }) {
     duration === '' ? 'duration_unreported' : differs ? 'duration_differs' : 'consistent'].join(',');
 }
 
-function completeCalendarPage(page, end) {
+function completeCalendarPage(page, end, firstPage) {
   if (!page.coverage?.all_observed_lists_complete || page.coverage.skipped_conflicting_times_this_page > 0)
     return false;
+  if (firstPage && page.coverage.has_unplaced_endings !== false) return false;
   const months = page.coverage.requested_months;
   if (!Array.isArray(months) || !months.length || !Array.isArray(page.months)) return false;
   return months.every(month => {
@@ -81,13 +82,19 @@ export async function readRideLedger({ device, start, end, read, current, format
     const page = await load(cursor ? { ...args, cursor } : args);
     const batch = calendar ? page.events : page.rides;
     if (!Array.isArray(batch) || batch.length > pageSize) throw new Error('read_error');
-    if (calendar && !completeCalendarPage(page, end)) partial = true;
+    if (calendar && !completeCalendarPage(page, end, !cursor)) partial = true;
     for (const ride of batch) {
       const id = calendar ? ride?.calendar_uid : ride?.ride_id;
       if (typeof id !== 'string' || !id || ids.has(id)) throw new Error('read_error');
       ids.add(id);
       const interval = rideInterval(ride, start, end);
-      rows.push(calendar ? ride : csvRow(ride, interval));
+      if (calendar) {
+        // Legacy archives keep the number but may omit its scale. A maximum
+        // display precision preserves the reading without adding trailing zeros.
+        rows.push({ ...ride, precision: { mileages: 6, ec: 6, ...ride.precision } });
+      } else {
+        rows.push(csvRow(ride, interval));
+      }
     }
     cursor = page.next_cursor;
     if (cursor != null) {
@@ -100,7 +107,10 @@ export async function readRideLedger({ device, start, end, read, current, format
   if (calendar) {
     const result = await makeArchiveCalendar(rows, locale, labels);
     // Recheck the user's current permission and catalog revision before handing off a portable file.
-    if (result.file) await load({ ...args, limit: 1 });
+    if (result.file) {
+      const final = await load({ ...args, limit: 1 });
+      if (!completeCalendarPage(final, end, true)) partial = true;
+    }
     return { ...result, partial: partial || result.count < rows.length };
   }
   return { count: rows.length, file: new Blob(['\uFEFF', [columns.join(','), ...rows].join('\r\n'), '\r\n'],

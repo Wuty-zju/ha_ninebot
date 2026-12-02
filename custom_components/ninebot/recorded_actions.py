@@ -110,7 +110,8 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
         raise validation_error("departure_hour_basis")
     try:
         basis = recorded_date_basis(
-            call.data.get("date_basis"), hourly or call.data.get("departures_only", False)
+            call.data.get("date_basis", "end" if projection == "calendar_events" else None),
+            hourly or call.data.get("departures_only", False),
         )
     except ValueError:
         raise validation_error("recorded_range") from None
@@ -148,6 +149,7 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             sort=sort,
             date_basis=basis,
             check_departure_coverage=basis == "departure",
+            check_end_coverage=projection == "calendar_events" and basis == "end",
         )
     except ValueError:
         raise validation_error("recorded_range") from None
@@ -257,6 +259,11 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             **(
                 {"has_unplaced_departures": page.has_unplaced_departures}
                 if page.has_unplaced_departures is not None
+                else {}
+            ),
+            **(
+                {"has_unplaced_endings": page.has_unplaced_endings}
+                if page.has_unplaced_endings is not None
                 else {}
             ),
         },
