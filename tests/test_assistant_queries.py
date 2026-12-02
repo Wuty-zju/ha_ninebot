@@ -1807,6 +1807,11 @@ async def test_recorded_pages_are_local_bounded_and_cursor_replay_is_explicit(
         "started in the date range, earliest departure first"
         in render_evidence_answer([row])["text"]
     )
+    assert earliest["quality"]["has_unplaced_departures"] is False
+    earliest["quality"].update(has_unplaced_departures=True, skipped_conflicting_times_this_page=1)
+    timing_answer = render_evidence_answer([row])["text"]
+    assert "Only departures with usable times can be ordered." in timing_answer
+    assert "times conflict: 1" in timing_answer
     earliest["evidence"]["date_basis"] = "overlap"
     assert render_evidence_answer([row]) is None
 

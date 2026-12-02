@@ -32,6 +32,12 @@ blueprint:
             - {label: Friday, value: fri}
             - {label: Saturday, value: sat}
             - {label: Sunday, value: sun}
+    extra_triggers:
+      name: Additional triggers
+      description: Also check on the selected days when a tag is scanned or another trigger fires.
+      default: []
+      selector:
+        trigger:
     target:
       name: Battery target
       default: 80
@@ -52,6 +58,7 @@ mode: single
 triggers:
   - trigger: time
     at: !input check_time
+  - triggers: !input extra_triggers
 conditions:
   - condition: time
     weekday: !input days

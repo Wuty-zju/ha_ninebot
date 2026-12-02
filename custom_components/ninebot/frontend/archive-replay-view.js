@@ -321,8 +321,8 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
       renderRecordedRail(stage, observed, map, locale, getMapHass()?.config?.time_zone ?? 'Asia/Shanghai', ROUTE_COLORS);
       return;
     }
-    stage.playback(false, false, '');
     if (!synthetic) {
+      el('transport').hidden = true;
       el('sample').textContent = el('position').textContent = '';
       el('sample').hidden = true;
       scrubbing.value = '0';

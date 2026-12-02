@@ -188,9 +188,25 @@ For example, two charging transitions observed 48 minutes apart, from 42% to 80%
 
 ### Battery check before departure
 
-Choose a vehicle, a departure time, weekdays and a main battery target. The blueprint runs your chosen action when the latest reading is below the target. At 60% with a target of 80%, the shortfall is 20 percentage points. Set a Companion notification as the action to receive a reminder. [Import the departure check](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.56%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+Choose a vehicle, a departure time, weekdays and a main battery target. The blueprint runs your chosen action when the latest reading is below the target. At 60% with a target of 80%, the shortfall is 20 percentage points. Set a Companion notification as the action to receive a reminder. [Import the departure check](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+
+To check on your way out, add a **Tag** under **Additional triggers** and choose the NFC tag by the door. Scanning it with the Companion app runs the same check on your selected weekdays. Leave the extra triggers empty for a schedule-only reminder. [Set up a Home Assistant tag](https://www.home-assistant.io/integrations/tag/)
 
 Automations can also call `ninebot.check_charge_target` with a vehicle device ID and `target_percent`. It reads the existing status in Home Assistant. The response distinguishes a missed target, a reached target, missing main battery data and an unavailable reading. `received_at` is when Home Assistant received the status. A missed or expired reading leaves the reminder silent.
+
+<a id="charging-history"></a>
+
+### View a charge at home
+
+In **History**, select the vehicle’s charging state, main battery level and reported charging power. Set the date and zoom into one session. The graphs share a time window so you can see when the battery reading rose and when the power reading changed. To keep that view, add a **History graph** card and select the same entities. [Home Assistant History](https://www.home-assistant.io/integrations/history/) · [History graph card](https://www.home-assistant.io/dashboards/history-graph/)
+
+If the charger has a dedicated energy-monitoring plug, add its cumulative kWh reading. For example, a rise from 1.84 to 2.12 kWh means the socket supplied 0.28 kWh between those two observations. Check for meter resets and other loads before attributing that difference to a charge. A monthly Utility Meter can track the socket from its first full billing period. The vehicle’s ride energy in Wh measures a separate part of the journey. [Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
+
+## Run an action after arriving in a zone
+
+To turn on the entryway light when your Ninebot arrives home, enable the vehicle's location display and select its **location tracker**, the **Home** zone and the light action. You can choose any Home Assistant zone and set the required stay. The default is 30 seconds. You can also choose your own Companion notification. [Import the zone arrival blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)
+
+Home Assistant starts timing when the tracker enters the zone from a known outside position updated within the previous five minutes. Leaving the zone or losing the location cancels the wait. After a restart or a return from an unavailable location, the automation waits for a new observed crossing. The check uses existing tracker updates locally in Home Assistant.
 
 ## Troubleshooting
 

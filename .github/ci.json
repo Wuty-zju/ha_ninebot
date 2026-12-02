@@ -298,7 +298,9 @@
     },
     "services": {
       "paths": [
-        "custom_components/ninebot/services.py"
+        "custom_components/ninebot/services.py",
+        "custom_components/ninebot/battery.py",
+        "custom_components/ninebot/services.yaml"
       ],
       "tests": [
         "tests/test_services.py",
@@ -323,7 +325,8 @@
         "custom_components/ninebot/binary_sensor.py",
         "custom_components/ninebot/device_tracker.py",
         "custom_components/ninebot/image.py",
-        "custom_components/ninebot/number.py"
+        "custom_components/ninebot/number.py",
+        "custom_components/ninebot/battery.py"
       ],
       "tests": [
         "tests/test_setup_entities.py",
@@ -346,7 +349,8 @@
         "scripts/tests/test_assistant_ollama.py",
         "scripts/tests/test_assistant_evaluation.py",
         "custom_components/ninebot/assistant_knowledge/**",
-        "custom_components/ninebot/ride_comparison.py"
+        "custom_components/ninebot/ride_comparison.py",
+        "custom_components/ninebot/battery.py"
       ],
       "tests": [
         "tests/test_archive_lifecycle.py",
@@ -360,6 +364,19 @@
         "tests/test_assistant_preview.py",
         "tests/test_assistant_panel.py",
         "tests/test_assistant_ask.py"
+      ]
+    },
+    "charging": {
+      "paths": [
+        "custom_components/ninebot/battery.py",
+        "blueprints/automation/ninebot/charge_target.yaml",
+        "blueprints/automation/ninebot/charge_receipt.yaml",
+        "blueprints/automation/ninebot/departure_charge.yaml"
+      ],
+      "tests": [
+        "tests/test_battery.py",
+        "tests/test_vehicle_events.py",
+        "tests/test_debug_and_model_options.py"
       ]
     }
   },

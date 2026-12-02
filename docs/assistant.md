@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-**2.2.41 preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+**Development preview.** Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -48,7 +48,7 @@ The same report includes the main battery chemistry and the vehicle’s reported
 
 ## Open one saved ride
 
-Ask “Show me the route for my ride home last Friday.” Select the vehicle and departure time if several rides match. The Assistant can resolve the ride from the local archive, read its saved detail and return **Open this ride on the map**. The panel replays the saved samples in order. Older rides with only two points show their endpoints.
+Ask “Show me the route for my ride home last Friday.” Select the vehicle and departure time if several rides match. The Assistant can resolve the ride from the local archive, read its saved detail and return **Open this ride on the map**. The panel draws the saved route. Select **Recorded time** to see where Home Assistant observed each chosen vehicle at a particular time. A ride with only endpoints still shows those positions. [Map and timeline](history.md#replay-saved-routes)
 
 A single-ride map link lasts ten minutes and belongs to the signed-in Home Assistant user. The vehicle must have saved points and you must have location and tracker access. In an external MCP client, open the returned path on the Home Assistant instance you connected. For an ordinary question about distance or duration, the tool reads just the scalar detail.
 
@@ -199,7 +199,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 | `get_vehicle_status` | `vehicle_ref`, optional `metric`, `pack_index` or `target_percent` | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
-| `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `sort`, `date_basis`, `limit`, `cursor` | Lists up to 31 days, default 10 and maximum 20 rides per page. Newest first by default. Use `date_basis: departure` for the first departure in a period (`sort: asc`, `limit: 1`) and `end` for a weekly report day. The default, `overlap`, includes rides underway at midnight. |
+| `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `sort`, `date_basis`, `limit`, `cursor` | Lists up to 31 days, default 10 and maximum 20 rides per page. Newest first by default. Use `date_basis: departure` for the first departure in a period (`sort: asc`, `limit: 1`) and `end` for a weekly report day. The default, `overlap`, includes rides underway at midnight. The first departure page flags saved rides with incomplete times that could fall in the range. Each page reports any entries omitted for conflicting timestamps. |
 | `compare_recorded_trips` | Two to five ordered `rides` with `vehicle_ref`, `query_month`, `ride_id`; for follow-ups, `selection_ref` and an optional one-based `exclude_position` | Per-ride Wh and Wh/km, weighted results, measured positions and their distance. A separate map link requires replay access. |
 | `get_trip_detail` | Vehicle, `ride_id`, `query_month`, optional `open_map` | Read saved measurements for the ID and month from the ride list. Request a [map link](#open-one-ride) to replay its locally saved geometry. |
 | `get_sync_health` | Vehicle | Distinct saved rides, verified/simplified details, plan progress and request pacing. |

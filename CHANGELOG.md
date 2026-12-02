@@ -2,6 +2,18 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.64
+
+- Ask how to move the recorded-time clock on a multi-vehicle map, export rides to Numbers or Excel, set a departure battery reminder, or use the weekly and hourly ride reports. Guide answers cite the instructions for the installed release in English and Chinese.
+- Map comparison help distinguishes whole-ride totals from the location marker at a chosen time. Earlier previews keep their original replay instructions.
+- The map card and its editor choose the same language for regional settings. Traditional Chinese in Taiwan and Hong Kong, German in Austria and Brazilian Portuguese now resolve to the matching existing translations.
+- The dashboard shares English fallback strings across its 21 languages. The label module is about 39 kB smaller before compression.
+- Battery and charging changes now run their affected integration checks without selecting the entire runtime suite. Public metadata still passes HACS and Hassfest.
+- Compare a charging session with a dedicated household meter in native Home Assistant History. The guide shows how to read the energy used across one session.
+- An Assistant request for the earliest departure now flags saved rides with missing times. If a page omits a ride with conflicting clocks, the receipt includes that count.
+- Run a chosen Home Assistant action after a vehicle enters a zone and stays there. The optional arrival blueprint defaults to 30 seconds and cancels when the vehicle leaves or loses location.
+- The departure battery check also accepts native Home Assistant triggers. Scan a tag by the door on a selected weekday to check the vehicle’s latest main battery reading.
+
 ## 2.2.63
 
 - Import the Monday ride summary to send last week’s ride count, distance, energy and weighted Wh/km to a phone or speaker. Partial weeks show the number of known days.

@@ -188,9 +188,25 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 ### 出门前检查电量
 
-选择车辆、出门时间、星期和主电池目标电量，低于目标时运行你指定的动作。例如，目标 80%、当前 60%，相差 20 个百分点。选择手机通知动作，就能在出门前收到提醒。[导入出门前电量检查](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.56%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+选择车辆、出门时间、星期和主电池目标电量，低于目标时运行你指定的动作。例如，目标 80%、当前 60%，相差 20 个百分点。选择手机通知动作，就能在出门前收到提醒。[导入出门前电量检查](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+
+想在出门时再查一次，可在 **Additional triggers（附加触发条件）** 中选择 **标签** 并选中门边的 NFC 标签。用 Companion 扫描时，会在已选星期运行同一次电量检查。只用定时提醒时留空即可。[配置 HA 标签](https://www.home-assistant.io/integrations/tag/)
 
 自动化也可直接调用 `ninebot.check_charge_target`，传入车辆设备 ID 和 `target_percent`。它读取 HA 最近收到的状态，分别返回低于目标、已达目标、未上报主电池电量或读数不可用。`received_at` 是 HA 收到状态的时间。读数过期或缺失时，蓝图保持安静。
+
+<a id="charging-history"></a>
+
+### 在家回看一次充电
+
+打开 **历史记录**，选择同一辆车的充电状态、主电池电量和充电功率，再选日期并放大到一次充电时段。几张图共享时间范围，可以对照电量上升和功率变化的时刻。在仪表盘添加 **历史图表** 卡片、选入相同实体，就能保留这个视图。[HA 历史记录](https://www.home-assistant.io/integrations/history/) · [历史图表卡片](https://www.home-assistant.io/dashboards/history-graph/)
+
+充电器配有独立计量插座时，还可以选入插座的累计电能。例如读数从 1.84 增至 2.12 kWh，表示两个观测时刻之间插座供电 0.28 kWh。将差值计入一次充电前，先核对期间有无电表清零或其他电器用电。按月结算可用 Utility Meter 从首个完整周期开始计量。行程中的 Wh 则记录车辆骑行耗电。[Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
+
+## 到达区域后执行动作
+
+例如骑车到家后打开玄关灯，先启用车辆位置显示，再选择这辆车的**定位实体**、**家**区域和开灯动作。也可以选择其他 Home Assistant 区域，调整停留时间，或改用自己的 Companion 通知。默认停留 30 秒。[导入区域到达蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)
+
+从五分钟内更新的有效区域外位置进入后，Home Assistant 才开始计时。离开区域或定位失效会取消等待。重启后或从定位不可用恢复时，自动化会等到下一次观测到从外面进入。区域判断在 Home Assistant 内使用已有的定位更新。
 
 ## 常见问题
 
