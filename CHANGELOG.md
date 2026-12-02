@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.80
+
+- A monthly home-charging receipt can now use the cumulative cost sensor of the charger’s dedicated plug, including time-of-use prices and credits. The fixed-price estimate remains available for homes using a single tariff.
+- Energy and cost are checked separately against local Recorder history. A missing cost leaves the measured kWh visible, and a recorded zero stays zero.
+
 ## 2.2.79
 
 - Review saved track quality by ride and date with `ninebot.get_recorded_trips`. The local result separates a missing detail, an explicitly simplified response, two unlabelled samples, and a longer track already preserved. Other vehicles can keep syncing while you page through this vehicle’s saved tracks.
