@@ -3,6 +3,8 @@
 import hashlib
 import json
 import re
+from copy import deepcopy
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -208,25 +210,50 @@ def validate_catalog(catalog: Any) -> dict[str, Any]:
     return catalog
 
 
-@lru_cache(maxsize=1)
-def load_catalog() -> dict[str, Any]:
-    """Lazy package-only read; callers run it in HA's executor, never at setup."""
-    try:
-        with CATALOG.open("rb") as stream:
-            data = stream.read(MAX_CATALOG_BYTES + 1)
-        if len(data) > MAX_CATALOG_BYTES:
-            raise KnowledgeUnavailable("knowledge_catalog_too_large")
-        return validate_catalog(json.loads(data))
-    except (OSError, UnicodeError, ValueError, RecursionError) as err:
-        raise KnowledgeUnavailable("knowledge_unavailable") from err
-
-
 def terms(text: str) -> set[str]:
     """English/code tokens and Han bigrams; no model or index dependency."""
     result = set(re.findall(r"[a-z0-9_]+", text.casefold())) - STOP_WORDS
     for phrase in re.findall(r"[\u3400-\u9fff]+", text):
         result.update(phrase[index : index + 2] for index in range(len(phrase) - 1))
     return result
+
+
+@dataclass(frozen=True, slots=True)
+class HelpIndex:
+    """Only packaged public text is indexed. Search terms from callers are temporary."""
+
+    catalog: dict[str, Any]
+    digest: str
+    entry_terms: dict[str, tuple[set[str], set[str]]]
+
+
+def index_catalog(catalog: dict[str, Any]) -> HelpIndex:
+    entry_terms = {}
+    for entry in catalog["entries"]:
+        texts = entry["translations"].values()
+        keywords = terms(" ".join(word for text in texts for word in text["keywords"]))
+        prose = terms(" ".join(text["title"] + " " + text["text"] for text in texts))
+        entry_terms[entry["id"]] = (keywords, prose)
+    digest = hashlib.sha256(json.dumps(catalog, ensure_ascii=False, sort_keys=True).encode())
+    return HelpIndex(catalog, digest.hexdigest(), entry_terms)
+
+
+@lru_cache(maxsize=1)
+def load_help_index() -> HelpIndex:
+    """Read and index the packaged edition on the first query in HA's executor."""
+    try:
+        with CATALOG.open("rb") as stream:
+            data = stream.read(MAX_CATALOG_BYTES + 1)
+        if len(data) > MAX_CATALOG_BYTES:
+            raise KnowledgeUnavailable("knowledge_catalog_too_large")
+        return index_catalog(validate_catalog(json.loads(data)))
+    except (OSError, UnicodeError, ValueError, RecursionError) as err:
+        raise KnowledgeUnavailable("knowledge_unavailable") from err
+
+
+def load_catalog() -> dict[str, Any]:
+    """Return the validated edition for release checks and source verification."""
+    return load_help_index().catalog
 
 
 def search_help(
@@ -237,7 +264,8 @@ def search_help(
         raise KnowledgeUnavailable("invalid_help_query")
     if type(include_procedures) is not bool:
         raise KnowledgeUnavailable("invalid_help_options")
-    catalog = load_catalog()
+    index = load_help_index()
+    catalog = index.catalog
     version = release_tuple(installed_version)
     language = "zh-Hans" if language.casefold().startswith("zh") else "en"
     query_terms = terms(query)
@@ -255,9 +283,7 @@ def search_help(
     for entry in applicable:
         if entry["id"] in retired:
             continue
-        texts = entry["translations"].values()
-        keywords = terms(" ".join(word for text in texts for word in text["keywords"]))
-        prose = terms(" ".join(text["title"] + " " + text["text"] for text in texts))
+        keywords, prose = index.entry_terms[entry["id"]]
         hits = query_terms & keywords
         keyword_hits = len(hits)
         if hits:
@@ -281,9 +307,7 @@ def search_help(
         ]
     result: dict[str, Any] = {
         "corpus_version": catalog["corpus_version"],
-        "corpus_sha256": hashlib.sha256(
-            json.dumps(catalog, ensure_ascii=False, sort_keys=True).encode()
-        ).hexdigest(),
+        "corpus_sha256": index.digest,
         "retrieval_contract": "lexical-v2",
         "procedure_contract": "read-workflows-v1",
         "installed_version": installed_version,
@@ -342,4 +366,4 @@ def search_help(
     result["more_available"] = procedure_omitted or len(ranked) > len(result["matches"])
     if ranked and not result["matches"]:
         result["match_status"] = "no_match_within_limit"
-    return result
+    return deepcopy(result)

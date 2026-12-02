@@ -12,10 +12,10 @@ from scripts.check_assistant_knowledge import knowledge as k
 
 class KnowledgeTests(unittest.TestCase):
     def setUp(self):
-        k.load_catalog.cache_clear()
+        k.load_help_index.cache_clear()
 
     def tearDown(self):
-        k.load_catalog.cache_clear()
+        k.load_help_index.cache_clear()
 
     def test_midnight_queries_keep_per_metric_attribution_and_browsing_separate(self):
         for query in ("跨零点那趟算哪天？", "跨午夜", "cross midnight attribution"):
@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 43)
-        self.assertEqual(catalog["corpus_version"], "1.2.64")
-        self.assertEqual(catalog["source_version"], "2.2.63")
+        self.assertEqual(len(catalog["entries"]), 45)
+        self.assertEqual(catalog["corpus_version"], "1.2.66")
+        self.assertEqual(catalog["source_version"], "2.2.66")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -719,7 +719,7 @@ class KnowledgeTests(unittest.TestCase):
         for value in (0, 1, "true", "false", None, [], {}):
             with (
                 self.subTest(value=value),
-                patch.object(k, "load_catalog") as load,
+                patch.object(k, "load_help_index") as load,
                 self.assertRaises(k.KnowledgeUnavailable),
             ):
                 k.search_help("budget", "en", "2.1.2", include_procedures=value)
@@ -800,6 +800,51 @@ class KnowledgeTests(unittest.TestCase):
         self.assertIn("Battery score", units["translations"]["en"]["text"])
         self.assertIn("最高速度", units["translations"]["zh-Hans"]["text"])
 
+    def test_calendar_export_and_plug_cost_have_their_own_versioned_answers(self):
+        for language, query, release, previous, topic, required in (
+            (
+                "en",
+                "export rides to my calendar",
+                "2.2.65",
+                "2.2.64",
+                "ride_calendar_download",
+                "500",
+            ),
+            (
+                "zh-Hans",
+                "把行程导入自己的日历",
+                "2.2.65",
+                "2.2.64",
+                "ride_calendar_download",
+                "下载行程日历",
+            ),
+            (
+                "en",
+                "Home charging cost last month",
+                "2.2.66",
+                "2.2.65",
+                "home_charging_cost",
+                "Recorder",
+            ),
+            ("zh-Hans", "上个月充电花了多少钱", "2.2.66", "2.2.65", "home_charging_cost", "插座"),
+        ):
+            with self.subTest(query=query):
+                match = k.search_help(query, language, release)["matches"][0]
+                self.assertEqual(match["source_id"], topic)
+                self.assertIn(required, match["text"])
+                earlier = k.search_help(query, language, previous)["matches"]
+                self.assertNotIn(topic, [item["source_id"] for item in earlier])
+
+    def test_repeated_queries_index_only_public_text_and_keep_citations_independent(self):
+        with patch.object(k, "index_catalog", wraps=k.index_catalog) as build:
+            first = k.search_help("waiting budget", "en", "2.2.64", include_procedures=True)
+            original = first["matches"][0]["source"]["url"]
+            first["matches"][0]["source"]["url"] = "https://invalid.example"
+            second = k.search_help("waiting budget", "en", "2.2.64", include_procedures=True)
+            self.assertEqual(second["matches"][0]["source"]["url"], original)
+            self.assertEqual(second["corpus_sha256"], first["corpus_sha256"])
+            self.assertEqual(build.call_count, 1)
+
     def test_citation_matches_the_verified_source_and_actual_corpus_in_both_languages(self):
         catalog = k.load_catalog()
         entries = {row["id"]: row for row in catalog["entries"]}
@@ -830,7 +875,7 @@ class KnowledgeTests(unittest.TestCase):
             translation["title"] = "] (https://invalid.example) [Injected]"
         entry["content_sha256"] = k.content_hash(entry)
         k.validate_catalog(catalog)
-        with patch.object(k, "load_catalog", return_value=catalog):
+        with patch.object(k, "load_help_index", return_value=k.index_catalog(catalog)):
             match = k.search_help("fourth column", "en", "2.1.4")["matches"][0]
         self.assertEqual(match["source_id"], "sample_units")
         self.assertEqual(
@@ -1032,7 +1077,7 @@ class KnowledgeTests(unittest.TestCase):
         replacement["content_sha256"] = k.content_hash(replacement)
         catalog["entries"].append(replacement)
         k.validate_catalog(catalog)
-        with patch.object(k, "load_catalog", return_value=catalog):
+        with patch.object(k, "load_help_index", return_value=k.index_catalog(catalog)):
             ids = [row["source_id"] for row in k.search_help("unknown", "en", "2.1.1")["matches"]]
         self.assertIn("statistics_new", ids)
         self.assertNotIn("statistics_missing", ids)
