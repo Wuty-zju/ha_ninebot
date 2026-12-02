@@ -312,21 +312,22 @@ def _merge_rows(actor: "RideArchive", incoming: sqlite3.Connection, selected: se
                 continue
         actor._upsert_ride(vehicle, candidate, row[3])
     for row in incoming.execute("SELECT * FROM months"):
-        if row[0] not in selected:
+        vehicle, month = row[0], row[1]
+        if vehicle not in selected:
             continue
         old = db.execute(
             "SELECT observed,revision,data,ids FROM months WHERE vehicle=? AND month=?", row[:2]
         ).fetchone()
-        prior_exact = archive_membership.current(db, *row[:2])
+        prior_exact = archive_membership.current(db, vehicle, month)
         if old is not None and prior_exact is None:
             proof = archive_membership.existing(
-                db, *row[:2], old[0], decoded(old[2])["summary"], actor._ids(old[3])
+                db, vehicle, month, old[0], decoded(old[2])["summary"], actor._ids(old[3])
             )
             if proof is not None:
-                prior_exact = archive_membership.apply(db, *row[:2], proof, None)
+                prior_exact = archive_membership.apply(db, vehicle, month, proof, None)
         if old is None or old[0] < row[3]:
             if prior_exact is not None:
-                archive_membership.preserve_source(db, *row[:2], prior_exact)
+                archive_membership.preserve_source(db, vehicle, month, prior_exact)
             replacement = (*row[:4], max(row[4], old[1] if old else 0) + 1, *row[5:])
             _insert(db, "months", replacement)
             db.execute("UPDATE membership SET latest=0 WHERE vehicle=? AND month=?", row[:2])
