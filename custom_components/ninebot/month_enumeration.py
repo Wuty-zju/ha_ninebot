@@ -20,6 +20,9 @@ class RecordedEnumeration:
     pages: int
     rides: int
     received_at: datetime
+    first_received_at: datetime | None = None
+    identities: frozenset[str] | None = None
+    plan_id: str | None = None
 
 
 def _ids(value: str | None) -> tuple[str, ...] | None:
@@ -44,6 +47,8 @@ def recorded_enumeration(
     observed: str,
     reported: int | None,
     as_of: str,
+    *,
+    include_members: bool = False,
 ) -> RecordedEnumeration | None:
     """Only the current month's exact receipt can match one completed page chain.
 
@@ -106,6 +111,7 @@ def recorded_enumeration(
     parent_set = set(parent_ids)
     seen: dict[str, int] = {}
     last_ids: tuple[str, ...] = ()
+    first_observed: datetime | None = None
     last_observed: datetime | None = None
     for expected, row in enumerate(
         db.execute(
@@ -135,6 +141,8 @@ def recorded_enumeration(
             return None
         if at > observed_at or (last_observed is not None and at < last_observed):
             return None
+        if expected == 1:
+            first_observed = at
         before = len(seen)
         for identity in ids:
             seen.setdefault(identity, page)
@@ -157,7 +165,14 @@ def recorded_enumeration(
         for identity, first, ride, latest in indexed
     ):
         return None
-    return RecordedEnumeration(pages, known, observed_at)
+    return RecordedEnumeration(
+        pages,
+        known,
+        observed_at,
+        first_observed,
+        frozenset(seen) if include_members else None,
+        plan_id if include_members else None,
+    )
 
 
 def empty_list_basis(

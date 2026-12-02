@@ -6,11 +6,13 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from archive_schema_fixture import set_legacy_version
 
 from custom_components.ninebot.archive_audit import FAULT_PREFIX
 from custom_components.ninebot.history_plan import HistoryPlan
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import (
+    SCHEMA_VERSION,
     ArchiveError,
     ArchiveFailure,
     RideArchive,
@@ -498,7 +500,7 @@ async def test_schema4_migration_preserves_payloads_cursor_and_old_schema_backup
         db.execute("DROP TABLE payload_checks")
         db.execute("DROP TABLE payload_quarantine")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=4")
+        set_legacy_version(db, 4)
         originals = db.execute(
             "SELECT vehicle,ride,hash,body FROM detail_payloads ORDER BY ride"
         ).fetchall()
@@ -511,7 +513,7 @@ async def test_schema4_migration_preserves_payloads_cursor_and_old_schema_backup
         assert after.changed and not after.payloads_verified
         assert (await migrated.async_object_checks(SN)).pending == 4
         with closing(sqlite3.connect(path)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 7
+            assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
             assert (
                 db.execute(
                     "SELECT vehicle,ride,hash,body FROM detail_payloads ORDER BY ride"
@@ -552,7 +554,7 @@ async def test_schema5_failed_ddl_rolls_back_original_with_recovery_copy(archive
         db.execute("DROP TABLE payload_checks")
         db.execute("DROP TABLE payload_quarantine")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=4")
+        set_legacy_version(db, 4)
         bodies = db.execute("SELECT body FROM detail_payloads ORDER BY ride").fetchall()
     monkeypatch.setattr(object_checks, "SCHEMA", (object_checks.SCHEMA[0], "INVALID MIGRATION DDL"))
     migrated = RideArchive(path, OWNER)

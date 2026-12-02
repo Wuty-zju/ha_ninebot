@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 from zoneinfo import ZoneInfo
 
+from . import archive_membership
 from .archive_audit import AuditPlan
 from .archive_browse import (
     RecordedCursor,
@@ -97,7 +98,7 @@ if TYPE_CHECKING:
     from .month_tasks import MonthTask
     from .preservation import DetailBudget, DetailScope, DetailScopeState, PreservationTask
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MIN_FREE_BYTES = 32 * 1024 * 1024
@@ -439,6 +440,7 @@ class RideArchive:
         *,
         allow_time_index_drift: bool = False,
         allow_missing_detail_payloads: bool = False,
+        verify_membership_sources: bool = False,
     ) -> None:
         if db.execute("PRAGMA user_version").fetchone()[0] != version:
             raise ArchiveError(ArchiveFailure.SCHEMA)
@@ -456,6 +458,7 @@ class RideArchive:
             | (CHECK_COLUMNS if version >= 5 else {})
             | (SOURCE_COLUMNS if version >= 6 else {})
             | (EVIDENCE_COLUMNS if version >= 7 else {})
+            | (archive_membership.COLUMNS if version >= 8 else {})
         )
         if tables != columns_by_table.keys():
             raise ArchiveError(ArchiveFailure.SCHEMA)
@@ -668,6 +671,8 @@ class RideArchive:
                 raise ValueError("Invalid archived ride index")
             stamp(observed)
 
+        if version >= 8:
+            archive_membership.check(db, originals=verify_membership_sources)
         if version >= 7:
             from .archive_evidence import check as check_evidence
 
@@ -739,7 +744,7 @@ class RideArchive:
             probe = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
             try:
                 version = probe.execute("PRAGMA user_version").fetchone()[0]
-                if version not in (1, 2, 3, 4, 5, 6, SCHEMA_VERSION):
+                if version not in (1, 2, 3, 4, 5, 6, 7, SCHEMA_VERSION):
                     raise ArchiveError(ArchiveFailure.SCHEMA)
                 missing_details = False
                 try:
@@ -785,6 +790,7 @@ class RideArchive:
                         *CHECK_SCHEMA,
                         *SOURCE_SCHEMA,
                         *EVIDENCE_SCHEMA,
+                        *archive_membership.SCHEMA,
                     ):
                         db.execute(sql)
                     db.executemany(
@@ -863,9 +869,11 @@ class RideArchive:
                     *(HISTORY_SCHEMA if version < 3 else PAYLOAD_SCHEMA if version == 3 else ()),
                     *(CHECK_SCHEMA if version < 5 else ()),
                     *(SOURCE_SCHEMA if version < 6 else ()),
-                    *EVIDENCE_SCHEMA,
+                    *(EVIDENCE_SCHEMA if version < 7 else ()),
+                    *archive_membership.SCHEMA,
                 ):
                     db.execute(sql)
+                archive_membership.seed_legacy(db)
                 # Preserve cursors/counts, but don't promote a pre-schema5 scan
                 # into a certificate for the new stable-identity receipt store.
                 from .archive_audit import put as put_audit
@@ -1092,6 +1100,18 @@ class RideArchive:
                     # An ordered cloud receipt cannot withdraw known activity
                     # from an empty snapshot. Explicit local corrections can.
                     raise ArchiveError(ArchiveFailure.MONTH_CONFLICT)
+            exact = archive_membership.current(db, vehicle, travel.month)
+            if before and exact is None and before[1] != observed:
+                prior = archive_membership.existing(
+                    db,
+                    vehicle,
+                    travel.month,
+                    before[1],
+                    decoded(before[0])["summary"],
+                    self._ids(before[4]),
+                )
+                if prior is not None:
+                    exact = archive_membership.apply(db, vehicle, travel.month, prior, exact)
             changed = not before or (before[0], before[3], before[4]) != (data, backend, ids_data)
             # Old backups can gain or lose proof of zero without changing the summary rows.
             old_empty = (
@@ -1109,6 +1129,10 @@ class RideArchive:
             )
             from .month_source import put as put_month_source
 
+            listed, complete = archive_membership.listed_ids(raw, travel.month, ids)
+            exact_response = travel.summary.list_complete is True and complete
+            if raw is not None and exact is not None and not exact_response:
+                archive_membership.preserve_source(db, vehicle, travel.month, exact)
             put_month_source(db, vehicle, travel.month, observed, backend, raw)
             db.execute(
                 "UPDATE membership SET latest=0 WHERE vehicle=? AND month=?"
@@ -1122,6 +1146,16 @@ class RideArchive:
                     "CONFLICT(vehicle,month,ride) DO UPDATE SET latest=1",
                     (vehicle, travel.month, identity),
                 )
+            archive_membership.observe(
+                db,
+                vehicle,
+                travel.month,
+                ((ride_id, observed if listed else None) for ride_id in ids),
+                exact,
+            )
+            if exact_response:
+                authoritative = archive_membership.monthly(db, vehicle, travel.month, observed, ids)
+                archive_membership.apply(db, vehicle, travel.month, authoritative, exact)
             if changed:
                 self._revision(bump=True)
             # Facts and the job checkpoint commit or roll back together.
@@ -1392,6 +1426,15 @@ class RideArchive:
             "INSERT INTO membership VALUES (?,?,?,?)",
             ((vehicle, month, ride_id, latest) for month, latest in memberships),
         )
+        for month, _ in memberships:
+            db = self._db()
+            archive_membership.observe(
+                db,
+                vehicle,
+                month,
+                ((ride_id, None),),
+                archive_membership.current(db, vehicle, month),
+            )
 
     def _worker_owned(self, loop: asyncio.AbstractEventLoop, guard: Callable[[], bool]) -> bool:
         permitted: Future[bool] = Future()
@@ -1450,7 +1493,7 @@ class RideArchive:
             # Crash between backup publication and recording its hash: reuse
             # only a structurally checked copy carrying this exact job/scope.
             source_version = target.execute("PRAGMA user_version").fetchone()[0]
-            if source_version not in (5, 6, SCHEMA_VERSION):
+            if source_version not in (5, 6, 7, SCHEMA_VERSION):
                 raise RecoveryPointError("Unverified local recovery schema")
             self._check(target, source_version, allow_time_index_drift=True)
             captured = get(target, vehicle)
@@ -2384,7 +2427,8 @@ class RideArchive:
             for ride_id, body, observed in self._db().execute(
                 "SELECT r.id,r.data,r.observed FROM rides r JOIN membership m "
                 "ON m.vehicle=r.vehicle AND m.ride=r.id "
-                f"WHERE m.vehicle=? AND m.month=?{latest}",
+                f"WHERE m.vehicle=? AND m.month=?{latest} "
+                f"AND {archive_membership.visible_sql('m')}",
                 (vehicle, month),
             ):
                 count += 1
@@ -2475,7 +2519,8 @@ class RideArchive:
                 "SELECT r.data FROM rides r JOIN membership m "
                 "ON m.vehicle=r.vehicle AND m.ride=r.id "
                 "WHERE r.vehicle=? AND r.id=? AND m.month=? "
-                "AND (m.latest=1 OR m.month IN (SELECT value FROM json_each(?)))",
+                "AND (m.latest=1 OR m.month IN (SELECT value FROM json_each(?))) "
+                f"AND {archive_membership.visible_sql('m')}",
                 (vehicle, ride_id, month, retained_month_parameter(db, vehicle)),
             ).fetchone()
             return replace(restored_ride(decoded(row[0])), query_month=month) if row else None
@@ -2862,6 +2907,19 @@ class RideArchive:
                             "INSERT OR IGNORE INTO membership VALUES (?,?,?,1)",
                             (vehicle, row.month, identity),
                         )
+                exact = archive_membership.current(db, vehicle, row.month)
+                if exact is not None:
+                    archive_membership.observe(
+                        db,
+                        vehicle,
+                        row.month,
+                        (
+                            (identity, None)
+                            for identity in row.returned_ids
+                            if self._ride(vehicle, identity) is not None
+                        ),
+                        exact,
+                    )
             db.execute("INSERT INTO meta VALUES ('legacy_import_sha',?)", (fingerprint,))
             if prepared or ride_rows:
                 self._revision(bump=True)
@@ -3632,6 +3690,18 @@ class RideArchive:
                                     "INSERT OR IGNORE INTO membership VALUES (?,?,?,0)",
                                     (expected.vehicle, raw.query_month, ride.ride_id),
                                 )
+                            # A stopped or older page stays available as source evidence. It
+                            # cannot advance a later confirmed membership.
+                            exact = archive_membership.current(
+                                db, expected.vehicle, raw.query_month
+                            )
+                            archive_membership.observe(
+                                db,
+                                expected.vehicle,
+                                raw.query_month,
+                                ((ride.ride_id, None) for ride in normalized.rides if ride.ride_id),
+                                exact,
+                            )
                             if changed:
                                 self._revision(bump=True)
                         else:
@@ -3648,6 +3718,15 @@ class RideArchive:
                         from .gap_recovery import link_completed
 
                         assert raw.query_month is not None
+                        observed = utc_string(raw.received_at)
+                        exact = archive_membership.current(db, expected.vehicle, raw.query_month)
+                        proof = archive_membership.from_pages(
+                            db, expected.vehicle, raw.query_month, observed, receipt.total, exact
+                        )
+                        if proof is not None:
+                            archive_membership.apply(
+                                db, expected.vehicle, raw.query_month, proof, exact
+                            )
                         link_completed(db, receipt.root, raw.query_month, raw.received_at)
                 return receipt
             except HistoryConflict:

@@ -14,6 +14,7 @@ def database():
         "CREATE TABLE rides(vehicle,id,data,started,ended,observed);"
         "CREATE TABLE months(vehicle,month,data,ids,backend,observed);"
         "CREATE TABLE membership(vehicle,month,ride,latest);"
+        "CREATE TABLE membership_witnesses(vehicle,month,ride,seen,eligible);"
         "CREATE TABLE details(vehicle,ride,latest_hash);"
         "CREATE TABLE progress(vehicle,value);"
     )
@@ -66,6 +67,7 @@ def test_epochs_are_connection_local_and_do_not_change_saved_schema(tmp_path):
         "CREATE TABLE rides(vehicle,id,data,started,ended,observed)",
         "CREATE TABLE months(vehicle,month,data,ids,backend,observed)",
         "CREATE TABLE membership(vehicle,month,ride,latest)",
+        "CREATE TABLE membership_witnesses(vehicle,month,ride,seen,eligible)",
         "CREATE TABLE details(vehicle,ride,latest_hash)",
     ):
         db.execute(statement)

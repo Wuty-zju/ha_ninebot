@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from archive_schema_fixture import set_legacy_version
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ninebot import async_remove_entry
@@ -504,7 +505,7 @@ async def test_cleanup_consolidates_b105_layout_and_schema6_only_ride(hass, entr
         await actor.async_close()
         with sqlite3.connect(path) as db:
             db.execute("DROP TABLE archive_evidence")
-            db.execute("PRAGMA user_version=6")
+            set_legacy_version(db, 6)
     await async_prepare_account(hass, UID, 100 * 1024 * 1024)
     actor = RideArchive(canonical, owner_key(UID))
     try:

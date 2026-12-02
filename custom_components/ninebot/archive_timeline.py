@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from .archive_codec import decoded, restored_ride, stamp
+from .archive_membership import visible_sql
 from .month_enumeration import empty_list_basis
 from .ride_models import Ride
 
@@ -120,7 +121,8 @@ def current_selection(
     partial = (retained or retained_months(db, vehicle)).partial
     include_partial = f" OR month IN ({','.join('?' for _ in partial)})" if partial else ""
     return (
-        f"id IN (SELECT ride FROM membership WHERE vehicle=? AND (latest=1{include_partial}))",
+        f"id IN (SELECT m.ride FROM membership m WHERE m.vehicle=? AND (latest=1{include_partial}) "
+        f"AND {visible_sql('m')})",
         (vehicle, *partial),
     )
 
