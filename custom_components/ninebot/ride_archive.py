@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 from zoneinfo import ZoneInfo
 
-from . import archive_membership
+from . import archive_membership, month_payloads
 from .archive_audit import AuditPlan
 from .archive_browse import (
     RecordedCursor,
@@ -98,10 +98,12 @@ if TYPE_CHECKING:
     from .month_tasks import MonthTask
     from .preservation import DetailBudget, DetailScope, DetailScopeState, PreservationTask
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = month_payloads.VERSION
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MIN_FREE_BYTES = 32 * 1024 * 1024
+V8_SCHEMA_HEADROOM_PAGES = 16
+V8_ROLLBACK_RECEIPT = "schema8_rollback"
 MAX_PENDING = 16
 MAX_PAGE = 100
 MAX_DEPARTURE_PROFILE_RIDES = 500
@@ -197,6 +199,21 @@ def utc_string(value: datetime) -> str:
     result = value.astimezone(UTC).isoformat(timespec="microseconds")
     stamp(result)
     return result
+
+
+type ArchiveFileIdentity = tuple[int, int, int, int, int]
+
+
+def archive_file_identity(info: os.stat_result) -> ArchiveFileIdentity:
+    changed_ns = getattr(info, "st_ctime_ns", 0) or 0
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, changed_ns
+
+
+def rollback_file_identity(identity: ArchiveFileIdentity) -> str:
+    # Windows ctime is creation time. A whole-second change time can also miss edits.
+    if os.name != "posix" or min(identity) <= 0 or identity[-1] % 1_000_000_000 == 0:
+        return ""
+    return ",".join(map(str, identity))
 
 
 SCHEMA = (
@@ -367,7 +384,7 @@ class RideArchive:
         """Consistent private snapshot on the account's existing SQL actor."""
         from .archive_transfer import snapshot
 
-        await self._run(lambda: snapshot(self._db(), target, vehicles))
+        await self._run(lambda: snapshot(self._db(), target, vehicles, compact_months=True))
 
     async def async_merge_archive(
         self,
@@ -461,6 +478,10 @@ class RideArchive:
             | (EVIDENCE_COLUMNS if version >= 7 else {})
             | (archive_membership.COLUMNS if version >= 8 else {})
         )
+        if version >= month_payloads.VERSION:
+            columns_by_table |= month_payloads.COLUMNS
+            columns_by_table["month_sources"] += ("payload_key",)
+            columns_by_table["archive_evidence"] += ("payload_key", "receipt_scope")
         if tables != columns_by_table.keys():
             raise ArchiveError(ArchiveFailure.SCHEMA)
         for table, columns in columns_by_table.items():
@@ -682,6 +703,8 @@ class RideArchive:
             from .month_source import check as check_month_sources
 
             check_month_sources(db)
+        if version >= month_payloads.VERSION:
+            month_payloads.check(db)
 
         if version >= 5:
             from .object_checks import check as check_objects
@@ -745,7 +768,7 @@ class RideArchive:
             probe = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
             try:
                 version = probe.execute("PRAGMA user_version").fetchone()[0]
-                if version not in (1, 2, 3, 4, 5, 6, 7, SCHEMA_VERSION):
+                if not 1 <= version <= SCHEMA_VERSION:
                     raise ArchiveError(ArchiveFailure.SCHEMA)
                 missing_details = False
                 try:
@@ -792,6 +815,7 @@ class RideArchive:
                         *SOURCE_SCHEMA,
                         *EVIDENCE_SCHEMA,
                         *archive_membership.SCHEMA,
+                        *month_payloads.SCHEMA,
                     ):
                         db.execute(sql)
                     db.executemany(
@@ -821,13 +845,25 @@ class RideArchive:
 
     def _migrate(self, version: int) -> None:
         """Validate first, save an exclusive consistent backup, then atomic DDL."""
-        if shutil.disk_usage(self.path.parent).free < self.path.stat().st_size * 2 + MIN_FREE_BYTES:
+        free = shutil.disk_usage(self.path.parent).free
+        reserve = self.path.stat().st_size * 2 + MIN_FREE_BYTES
+        if free < reserve:
             raise ArchiveError(ArchiveFailure.CAPACITY)
         with self.path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         destination = self.path.with_name(f"rides.schema{version}-{digest}.sqlite3")
         db = sqlite3.connect(self.path)
+        backup_receipt = None
         try:
+            pages = db.execute("PRAGMA page_count").fetchone()[0]
+            size = db.execute("PRAGMA page_size").fetchone()[0]
+            limit = max(pages, self.max_bytes // size)
+            if version == 8:
+                # Empty tables and partial indexes need a few pages even at quota.
+                # The regular actor enforces the configured budget after this DDL.
+                limit = pages + V8_SCHEMA_HEADROOM_PAGES
+                if free < reserve + V8_SCHEMA_HEADROOM_PAGES * size:
+                    raise ArchiveError(ArchiveFailure.CAPACITY)
             if not destination.exists():
                 descriptor, filename = tempfile.mkstemp(
                     prefix=".ninebot-migration-", dir=self.path.parent
@@ -843,7 +879,16 @@ class RideArchive:
                         target.close()
                     with temporary.open("rb") as stream:
                         os.fsync(stream.fileno())
-                    os.link(temporary, destination)
+                        os.link(temporary, destination)
+                        if version == 8:
+                            # Removing the staging link changes ctime. Seal the final inode.
+                            temporary.unlink()
+                            identity = archive_file_identity(os.fstat(stream.fileno()))
+                            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+                            if archive_file_identity(destination.lstat()) != identity:
+                                raise ArchiveError(ArchiveFailure.BUSY)
+                            fingerprint = rollback_file_identity(identity)
+                            backup_receipt = f"{digest}:{checksum}:{fingerprint}"
                 finally:
                     temporary.unlink(missing_ok=True)
             elif destination.is_symlink():
@@ -854,9 +899,7 @@ class RideArchive:
                     self._check(target, version)
                 finally:
                     target.close()
-            pages = db.execute("PRAGMA page_count").fetchone()[0]
-            size = db.execute("PRAGMA page_size").fetchone()[0]
-            db.execute(f"PRAGMA max_page_count={max(pages, self.max_bytes // size)}")
+            db.execute(f"PRAGMA max_page_count={limit}")
             db.execute("BEGIN IMMEDIATE")
             try:
                 from .archive_evidence import SCHEMA as EVIDENCE_SCHEMA
@@ -871,22 +914,31 @@ class RideArchive:
                     *(CHECK_SCHEMA if version < 5 else ()),
                     *(SOURCE_SCHEMA if version < 6 else ()),
                     *(EVIDENCE_SCHEMA if version < 7 else ()),
-                    *archive_membership.SCHEMA,
+                    *(archive_membership.SCHEMA if version < 8 else ()),
+                    *month_payloads.SCHEMA,
                 ):
                     db.execute(sql)
-                archive_membership.seed_legacy(db)
-                # Preserve cursors/counts, but don't promote a pre-schema5 scan
-                # into a certificate for the new stable-identity receipt store.
-                from .archive_audit import put as put_audit
-                from .archive_audit import restored as restored_audit
+                if version < 8:
+                    archive_membership.seed_legacy(db)
+                    # Keep the legacy invalidation policy. The v8 upgrade adds
+                    # storage only, so its existing audit receipts stay valid.
+                    from .archive_audit import put as put_audit
+                    from .archive_audit import restored as restored_audit
 
-                for key, value in db.execute(
-                    "SELECT key,value FROM meta WHERE key LIKE 'history_audit:%'"
-                ).fetchall():
-                    put_audit(
-                        db,
-                        key.removeprefix("history_audit:"),
-                        replace(restored_audit(value), changed=True),
+                    for key, value in db.execute(
+                        "SELECT key,value FROM meta WHERE key LIKE 'history_audit:%'"
+                    ).fetchall():
+                        put_audit(
+                            db,
+                            key.removeprefix("history_audit:"),
+                            replace(restored_audit(value), changed=True),
+                        )
+                if backup_receipt is not None:
+                    # Commit the provenance with the migration so reopening can
+                    # distinguish this exact rollback copy from independent sources.
+                    db.execute(
+                        "INSERT OR REPLACE INTO meta VALUES (?,?)",
+                        (V8_ROLLBACK_RECEIPT, backup_receipt),
                     )
                 db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._check(db)
@@ -1494,7 +1546,7 @@ class RideArchive:
             # Crash between backup publication and recording its hash: reuse
             # only a structurally checked copy carrying this exact job/scope.
             source_version = target.execute("PRAGMA user_version").fetchone()[0]
-            if source_version not in (5, 6, 7, SCHEMA_VERSION):
+            if not 5 <= source_version <= SCHEMA_VERSION:
                 raise RecoveryPointError("Unverified local recovery schema")
             self._check(target, source_version, allow_time_index_drift=True)
             captured = get(target, vehicle)

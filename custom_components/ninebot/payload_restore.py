@@ -37,12 +37,14 @@ def copied_body(
     digest: str,
     metadata: tuple,
 ) -> bytes | None:
+    from .ride_archive import SCHEMA_VERSION
+
     if path.is_symlink():
         return None
     try:
         source = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0)
         try:
-            if source.execute("PRAGMA user_version").fetchone()[0] not in {2, 3, 4, 5, 6, 7, 8}:
+            if not 2 <= source.execute("PRAGMA user_version").fetchone()[0] <= SCHEMA_VERSION:
                 return None
             if source.execute("SELECT value FROM meta WHERE key='owner'").fetchone() != (owner,):
                 return None

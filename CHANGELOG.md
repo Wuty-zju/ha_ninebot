@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.77
+
+- Save identical monthly business responses once per account. Each receipt keeps its own observation time, vehicle, source month and page. Vehicle exports include only the originals their records use.
+- An archive at its configured limit can finish the format upgrade and remain readable when disk space permits. The original format-8 recovery copy stays available. Subsequent startups recognize an unchanged copy without rereading the file.
+
 ## 2.2.76
 
 - Monthly totals and distance goals can read a saved month without decoding each individual ride. The answer keeps the original coverage, observation time and reported zero values.
