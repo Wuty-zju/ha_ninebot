@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.85
+
+- Add ride and charging receipts to **Home Assistant Activity** with an optional automation blueprint. Select a vehicle and a message language. Completed rides show their reported duration, distance and energy. Observed charging sessions show the start and end percentages when present.
+- Compare a phone or bike computer GPX in the standalone replay example. Its dashed route now shows the distance between recorded points within each segment. File timestamps give segment duration when coverage is complete. The file stays in the browser and keeps its own measurements.
+
 ## 2.2.84
 
 - In **Recorded time**, choose **Next time with all positions** to jump across gaps and find the next part of the timeline with a usable reading for every selected vehicle. Each marker keeps its own observation time. The dashboard and sidebar reuse the loaded history.
