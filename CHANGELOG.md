@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.74
+
+- Select two or more saved routes on the same Home Assistant map to see where their recorded positions fall in the same area. Open a highlighted area to choose a trip, even when routes overlap.
+- The overlay uses the samples already on screen. Endpoint-only trips stay available for comparison, and the native location-history timeline remains available alongside the routes.
+
 ## 2.2.73
 
 - Ask how much reported range would remain after a known route and reserve. The answer includes the vehicle’s precise range and its observation time. A missing or stale reading leaves the margin unknown.
