@@ -95,6 +95,54 @@ def put(
 
 
 @dataclass(frozen=True)
+class RecordedTrackStatus:
+    """One selected ride's detail presence and matching indexed geometry facts."""
+
+    detail_saved: bool
+    geometry_kind: GeometryKind | None = None
+    latest_kind: GeometryKind | None = None
+    latest_simplified: bool | None = None
+    valid_points: int | None = None
+    invalid_points: int | None = None
+    scan_complete: bool | None = None
+
+
+def recorded_track_status(
+    db: sqlite3.Connection, vehicle: str, identities: tuple[str, ...]
+) -> dict[str, RecordedTrackStatus]:
+    """Read matching quality for a bounded archive page without opening detail payloads."""
+    if not identities:
+        return {}
+    result = dict.fromkeys(identities, RecordedTrackStatus(detail_saved=False))
+    placeholders = ",".join("?" for _ in identities)
+    for ride, latest, geometry, value in db.execute(
+        "SELECT d.ride,d.latest_hash,d.geometry_hash,m.value FROM details d "
+        "LEFT JOIN meta m ON m.key='detail_health:'||d.vehicle||':'||d.ride "
+        f"WHERE d.vehicle=? AND d.ride IN ({placeholders})",
+        (vehicle, *identities),
+    ):
+        result[ride] = RecordedTrackStatus(detail_saved=True)
+        if not isinstance(value, str):
+            continue
+        try:
+            quality = validate(value)
+        except ValueError:
+            continue
+        if (quality["latest_hash"], quality["geometry_hash"]) != (latest, geometry):
+            continue
+        result[ride] = RecordedTrackStatus(
+            detail_saved=True,
+            geometry_kind=GeometryKind(quality["geometry_kind"]),
+            latest_kind=GeometryKind(quality["latest_kind"]),
+            latest_simplified=quality["latest_simplified"],
+            valid_points=quality["valid_points"],
+            invalid_points=quality["invalid_points"],
+            scan_complete=quality["scan_complete"],
+        )
+    return result
+
+
+@dataclass(frozen=True)
 class ArchiveRideCounts:
     total: int
     simplified: int

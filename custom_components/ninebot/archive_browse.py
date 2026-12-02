@@ -19,6 +19,7 @@ from .archive_timeline import (
     valid_timed_ride,
 )
 from .archive_versions import catalog_version
+from .detail_health import RecordedTrackStatus, recorded_track_status
 from .month_enumeration import RecordedEnumeration, empty_list_basis, recorded_enumeration
 
 
@@ -94,6 +95,7 @@ class RecordedCursor:
     sort: str = "asc"
     selection_version: str | None = None
     date_basis: str = "overlap"
+    track_revision: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -117,6 +119,7 @@ class RecordedPage:
     selection_version: str | None = None
     has_unplaced_departures: bool | None = None
     has_unplaced_endings: bool | None = None
+    track_status: dict[str, RecordedTrackStatus] | None = None
 
 
 class RecordedCursors:
@@ -167,11 +170,20 @@ def recorded_page(
     check_end_coverage: bool = False,
     *,
     include_saved_details: bool = True,
+    include_track_status: bool = False,
 ) -> RecordedPage:
     """Single actor read, at most one output page; never load every ride first."""
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
     membership = retained_months(db, vehicle)
     scoped = catalog_version(db, vehicle, membership)
+    # A saved detail can change geometry or gain a quality index without
+    # changing the ordinary ride catalog. Fence opted-in pages on any write;
+    # the catalog version also binds the cursor to this connection epoch.
+    track_revision = (
+        (db.total_changes, db.execute("PRAGMA data_version").fetchone()[0])
+        if include_track_status
+        else None
+    )
     if cursor and (
         cursor.owner != owner
         or cursor.vehicle != vehicle
@@ -182,6 +194,7 @@ def recorded_page(
         or cursor.as_of != as_of
         or cursor.sort != sort
         or cursor.date_basis != date_basis
+        or cursor.track_revision != track_revision
     ):
         raise RecordedCursorMismatch
     selection, arguments = current_selection(db, vehicle, membership)
@@ -286,6 +299,7 @@ def recorded_page(
                 sort,
                 scoped,
                 date_basis,
+                track_revision,
             )
             break
         records.append(ArchivedRide(ride, stamp(observed)))
@@ -325,21 +339,25 @@ def recorded_page(
         )
     ids = (
         tuple(row.ride.ride_id for row in records if row.ride.ride_id is not None)
-        if include_saved_details
+        if include_saved_details or include_track_status
         else ()
     )
-    saved = (
-        frozenset(
-            row[0]
-            for row in db.execute(
-                "SELECT ride FROM details WHERE vehicle=? AND ride IN "
-                f"({','.join('?' for _ in ids)})",
-                (vehicle, *ids),
+    track_status = recorded_track_status(db, vehicle, ids) if include_track_status else None
+    if track_status is not None:
+        saved = frozenset(ride for ride, status in track_status.items() if status.detail_saved)
+    else:
+        saved = (
+            frozenset(
+                row[0]
+                for row in db.execute(
+                    "SELECT ride FROM details WHERE vehicle=? AND ride IN "
+                    f"({','.join('?' for _ in ids)})",
+                    (vehicle, *ids),
+                )
             )
+            if ids
+            else frozenset()
         )
-        if ids
-        else frozenset()
-    )
     return RecordedPage(
         tuple(records),
         revision,
@@ -350,4 +368,5 @@ def recorded_page(
         scoped if sort == "desc" else None,
         unplaced,
         unplaced_endings,
+        track_status,
     )
