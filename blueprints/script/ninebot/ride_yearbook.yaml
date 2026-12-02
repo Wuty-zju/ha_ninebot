@@ -89,11 +89,26 @@ sequence:
                 status=status, metrics=result.metrics, farthest_months=result.farthest) }}
       yearbook_message: |-
         {%- set zh = message_language == 'zh-Hans' -%}
+        {%- macro short_duration(seconds) -%}
+          {%- set second_unit = '秒' if zh else ' sec' -%}
+          {%- if seconds < 60 -%}
+            {{ (seconds | string).removesuffix('.0') }}{{ second_unit }}
+          {%- else -%}
+            {%- set total = (seconds + 0.5) | int -%}
+            {%- set parts = [(total // 3600, '小时' if zh else ' hr'),
+                             (total % 3600 // 60, '分钟' if zh else ' min'),
+                             (total % 60, second_unit)] -%}
+            {%- for value, label in parts if value > 0 -%}
+              {{ value }}{{ label }}{{ ' ' if not loop.last else '' }}
+            {%- endfor -%}
+          {%- endif -%}
+        {%- endmacro -%}
         {%- macro reading(metric, unit='') -%}
           {%- if metric.observed is none -%}
             {{ '待补齐' if zh else 'Pending' }} ({{ metric.covered_months }}/{{ yearbook.month_count }})
           {%- else -%}
-            {{ (metric.observed | string).removesuffix('.0') }}{{ ' ' ~ unit if unit else '' }}
+            {{ short_duration(metric.observed) if unit == 's'
+               else (metric.observed | string).removesuffix('.0') ~ (' ' ~ unit if unit else '') }}
             {%- if metric.covered_months < yearbook.month_count -%}
               {{ ' · 观察小计' if zh else ' · observed subtotal' }} ({{ metric.covered_months }}/{{ yearbook.month_count }})
             {%- endif -%}
