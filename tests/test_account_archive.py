@@ -124,8 +124,8 @@ def month(identity="ride", sn=SN):
 
 async def populated(path, uid=UID, identity="ride", sn=SN):
     actor = RideArchive(path, owner_key(uid))
-    await actor.async_open()
     try:
+        await actor.async_open()
         await actor.async_record_profiles(
             (VehicleProfile(sn, "Scooter", "Model"),), NOW, complete=True
         )
@@ -249,7 +249,8 @@ async def test_schema8_migration_keeps_fresh_rollback_without_reimport(hass, ent
 
 
 @pytest.mark.usefixtures("entry")
-async def test_schema8_full_archive_skips_only_the_published_rollback(hass):
+async def test_schema8_full_archive_skips_only_the_published_rollback(hass, tmp_path):
+    hass.config.config_dir = str(tmp_path)
     canonical = account_path(hass, UID)
     actor = await populated(canonical)
     await actor.async_close()
@@ -296,7 +297,8 @@ async def test_schema8_full_archive_skips_only_the_published_rollback(hass):
 
 
 @pytest.mark.usefixtures("entry")
-async def test_failed_schema8_migration_does_not_seal_a_replacement_on_retry(hass):
+async def test_failed_schema8_migration_does_not_seal_a_replacement_on_retry(hass, tmp_path):
+    hass.config.config_dir = str(tmp_path)
     canonical = account_path(hass, UID)
     actor = await populated(canonical)
     await actor.async_close()
@@ -335,8 +337,9 @@ async def test_failed_schema8_migration_does_not_seal_a_replacement_on_retry(has
     ],
 )
 async def test_unsafe_schema8_migration_preserves_the_active_archive(
-    hass, monkeypatch, fault, failure
+    hass, tmp_path, monkeypatch, fault, failure
 ):
+    hass.config.config_dir = str(tmp_path)
     path = account_path(hass, UID)
     archive = await populated(path)
     await archive.async_close()
@@ -376,7 +379,8 @@ async def test_unsafe_schema8_migration_preserves_the_active_archive(
 
 
 @pytest.mark.parametrize("fault", ["bad-receipt", "sidecar", "unreadable-digest"])
-async def test_unproven_schema8_rollback_remains_a_candidate(hass, monkeypatch, fault):
+async def test_unproven_schema8_rollback_remains_a_candidate(hass, tmp_path, monkeypatch, fault):
+    hass.config.config_dir = str(tmp_path)
     path = account_path(hass, UID)
     archive = await populated(path)
     await archive.async_close()
@@ -403,7 +407,8 @@ async def test_unproven_schema8_rollback_remains_a_candidate(hass, monkeypatch, 
     assert path.is_file() and rollback.is_file()
 
 
-async def test_damaged_primary_and_foreign_sources_stay_out_of_automatic_restore(hass):
+async def test_damaged_primary_and_foreign_sources_stay_out_of_automatic_restore(hass, tmp_path):
+    hass.config.config_dir = str(tmp_path)
     path = account_path(hass, UID)
     path.parent.mkdir(parents=True)
     path.write_bytes(b"synthetic unreadable archive")
@@ -428,7 +433,8 @@ async def test_damaged_primary_and_foreign_sources_stay_out_of_automatic_restore
     assert damaged.exists() and foreign.path.exists() and unowned.exists()
 
 
-async def test_preparation_respects_running_backup_and_open_writer(hass):
+async def test_preparation_respects_running_backup_and_open_writer(hass, tmp_path):
+    hass.config.config_dir = str(tmp_path)
     path = account_path(hass, UID)
     writer = await populated(path)
     try:
@@ -448,7 +454,8 @@ async def test_preparation_respects_running_backup_and_open_writer(hass):
         await writer.async_close()
 
 
-async def test_unknown_files_refuse_entire_removal(hass):
+async def test_unknown_files_refuse_entire_removal(hass, tmp_path):
+    hass.config.config_dir = str(tmp_path)
     actor = await populated(account_path(hass, UID))
     await actor.async_close()
     actor.path.parent.joinpath("personal.txt").write_text("preserve")
