@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Yolculuk menzilini kontrol et",
+      "description": "Yolculuk mesafesini ve yedek mesafeyi aracın bildirdiği hassas menzille karşılaştırır.",
+      "fields": {
+        "device_id": {
+          "name": "Araç"
+        },
+        "distance_km": {
+          "name": "Yolculuk mesafesi"
+        },
+        "reserve_km": {
+          "name": "Yedek mesafe"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Pil şarj hedefini kontrol et",
       "description": "Ana pilin son şarj düzeyini hedefle karşılaştırır ve farkı yüzde puan olarak verir.",

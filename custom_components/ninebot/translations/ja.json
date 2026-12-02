@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "走行距離と航続距離を確認",
+      "description": "予定の走行距離と余裕分を、車両が報告した精密推定航続距離と比較します。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "distance_km": {
+          "name": "予定の走行距離"
+        },
+        "reserve_km": {
+          "name": "余裕分の距離"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "目標充電率を確認",
       "description": "主バッテリーの最新の充電率と目標値を比較し、差をパーセントポイントで返します。",

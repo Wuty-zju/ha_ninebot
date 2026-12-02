@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Check trip range",
+      "description": "Compare the trip distance and reserve with the vehicle's reported precise range.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "distance_km": {
+          "name": "Trip distance"
+        },
+        "reserve_km": {
+          "name": "Reserve distance"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Check battery target",
       "description": "Compare the latest main battery reading with a target and return the difference in percentage points.",

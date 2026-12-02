@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Comprobar la autonomía del trayecto",
+      "description": "Compara la distancia del trayecto y la reserva con la autonomía precisa indicada por el vehículo.",
+      "fields": {
+        "device_id": {
+          "name": "Vehículo"
+        },
+        "distance_km": {
+          "name": "Distancia del trayecto"
+        },
+        "reserve_km": {
+          "name": "Distancia de reserva"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Comprobar el objetivo de carga",
       "description": "Compara la última lectura de la batería principal con el objetivo y devuelve la diferencia en puntos porcentuales.",

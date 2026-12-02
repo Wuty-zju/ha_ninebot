@@ -16,6 +16,34 @@ check_charge_target:
           unit_of_measurement: "%"
           mode: box
 
+check_trip_range:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+    distance_km:
+      required: true
+      example: 24
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: any
+          unit_of_measurement: km
+          mode: box
+    reserve_km:
+      default: 0
+      example: 8
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: any
+          unit_of_measurement: km
+          mode: box
+
 ask:
   fields:
     question:

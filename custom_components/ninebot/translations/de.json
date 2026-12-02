@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Reichweite für die Fahrt prüfen",
+      "description": "Vergleicht die Fahrtstrecke und die Reserve mit der vom Fahrzeug gemeldeten präzisen Reichweite.",
+      "fields": {
+        "device_id": {
+          "name": "Fahrzeug"
+        },
+        "distance_km": {
+          "name": "Fahrtstrecke"
+        },
+        "reserve_km": {
+          "name": "Reichweitenreserve"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Ladeziel prüfen",
       "description": "Vergleicht den letzten Ladestand der Hauptbatterie mit dem Ziel und gibt die Differenz in Prozentpunkten zurück.",

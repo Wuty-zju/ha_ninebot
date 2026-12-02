@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Kiểm tra tầm hoạt động cho chuyến đi",
+      "description": "So sánh quãng đường chuyến đi và phần dự phòng với tầm hoạt động chính xác do xe báo cáo.",
+      "fields": {
+        "device_id": {
+          "name": "Xe"
+        },
+        "distance_km": {
+          "name": "Quãng đường chuyến đi"
+        },
+        "reserve_km": {
+          "name": "Quãng đường dự phòng"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Kiểm tra mức sạc mục tiêu",
       "description": "So sánh mức sạc mới nhất của pin chính với mục tiêu và trả về chênh lệch theo điểm phần trăm.",

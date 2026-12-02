@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Bereik voor de rit controleren",
+      "description": "Vergelijk de ritafstand en reserve met het nauwkeurige bereik dat het voertuig heeft gemeld.",
+      "fields": {
+        "device_id": {
+          "name": "Voertuig"
+        },
+        "distance_km": {
+          "name": "Ritafstand"
+        },
+        "reserve_km": {
+          "name": "Reserveafstand"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Laaddoel controleren",
       "description": "Vergelijkt de laatste meting van de hoofdaccu met het doel en geeft het verschil in procentpunten.",

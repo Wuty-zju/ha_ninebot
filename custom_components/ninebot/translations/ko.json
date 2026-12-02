@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "주행 거리와 주행 가능 거리 비교",
+      "description": "이동 거리와 예비 거리를 차량이 보고한 정밀 주행 가능 거리와 비교합니다.",
+      "fields": {
+        "device_id": {
+          "name": "차량"
+        },
+        "distance_km": {
+          "name": "이동 거리"
+        },
+        "reserve_km": {
+          "name": "예비 거리"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "목표 충전량 확인",
       "description": "주 배터리의 최근 충전량을 목표와 비교하여 차이를 퍼센트포인트로 반환합니다.",

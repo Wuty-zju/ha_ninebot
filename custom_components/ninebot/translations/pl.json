@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Sprawdź zasięg na trasę",
+      "description": "Porównuje długość trasy i zapas z dokładnym zasięgiem zgłoszonym przez pojazd.",
+      "fields": {
+        "device_id": {
+          "name": "Pojazd"
+        },
+        "distance_km": {
+          "name": "Długość trasy"
+        },
+        "reserve_km": {
+          "name": "Zapas na trasę"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Sprawdź docelowy poziom naładowania",
       "description": "Porównuje ostatni odczyt głównego akumulatora z celem i zwraca różnicę w punktach procentowych.",

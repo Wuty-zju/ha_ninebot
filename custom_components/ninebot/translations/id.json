@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Periksa jarak tempuh perjalanan",
+      "description": "Bandingkan jarak perjalanan dan cadangan dengan perkiraan jarak tempuh presisi yang dilaporkan kendaraan.",
+      "fields": {
+        "device_id": {
+          "name": "Kendaraan"
+        },
+        "distance_km": {
+          "name": "Jarak perjalanan"
+        },
+        "reserve_km": {
+          "name": "Jarak cadangan"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "Periksa target daya baterai",
       "description": "Membandingkan pembacaan terakhir baterai utama dengan target dan memberikan selisih dalam poin persentase.",

@@ -1072,6 +1072,21 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "核对行程续航",
+      "description": "把计划路程和预留里程与车辆上报的精准续航比较。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "预留里程"
+        }
+      }
+    },
     "check_charge_target": {
       "name": "检查目标电量",
       "description": "将最近一次主电池电量与目标比较，返回还差的百分点。",
