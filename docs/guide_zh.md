@@ -202,6 +202,24 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 充电器配有独立计量插座时，还可以选入插座的累计电能。例如读数从 1.84 增至 2.12 kWh，表示两个观测时刻之间插座供电 0.28 kWh。将差值计入一次充电前，先核对期间有无电表清零或其他电器用电。按月结算可用 Utility Meter 从首个完整周期开始计量。行程中的 Wh 则记录车辆骑行耗电。[Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
 
+<a id="home-charging-cost"></a>
+
+### 上月在家充电花了多少钱
+
+导入 **Ninebot home charging cost for last month** 蓝图，创建脚本，选择充电器独用插座的累计 Wh 或 kWh 传感器，填写上月整月适用的固定电价和币种。用 HA 管理员账号运行，结算月份按 HA 所设时区计算。[导入充电费用蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.66%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder 统计](https://www.home-assistant.io/actions/recorder.get_statistics/)
+
+例如，插座记录 0.28 kWh，电价为每度 0.62 元，按量电费为 0.1736 元，保留两位小数为 0.17 元。脚本返回插座供电量、单价、币种和估算费用。缺少月初基线或任一小时的累计读数时返回 `insufficient_statistics`。当地月界落在 Recorder 两个整点之间时返回 `unavailable_hour_alignment`。插座跨午夜离线，恢复时上报的用电量可能归入次月。车辆档案中的骑行耗电另按 Wh 记录。
+
+要收到月度小票，可以让自动化在每月一日凌晨一点后运行脚本，在 **Action when the report is ready** 选择自己的手机通知，并在消息中填写：
+
+```jinja
+{% if report.status == 'estimate' %}
+  充电 {{ report.recorded_wall_energy_kwh }} 度，估算 {{ report.estimated_energy_cost | round(2) }} {{ report.currency }}
+{% else %}
+  本次未生成月账单（{{ report.status }}）。
+{% endif %}
+```
+
 ## 到达区域后执行动作
 
 例如骑车到家后打开玄关灯，先启用车辆位置显示，再选择这辆车的**定位实体**、**家**区域和开灯动作。也可以选择其他 Home Assistant 区域，调整停留时间，或改用自己的 Companion 通知。默认停留 30 秒。[导入区域到达蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)

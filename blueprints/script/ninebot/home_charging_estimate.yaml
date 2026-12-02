@@ -1,0 +1,103 @@
+blueprint:
+  name: Ninebot home charging cost for last month
+  description: >-
+    Estimate last month’s electricity cost from a dedicated charging plug and
+    one price per kWh. The month follows Home Assistant’s local time zone.
+    An administrator can run the script and use its response in another action.
+  domain: script
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    plug:
+      name: Dedicated charging plug energy total
+      description: Select the cumulative Wh or kWh sensor for this charger.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: energy
+    fixed_rate:
+      name: Fixed price per kWh for the reported month
+      selector:
+        number:
+          min: 0
+          step: any
+          mode: box
+    currency:
+      name: Currency code
+      description: Three letters, such as CNY or EUR.
+      selector:
+        text:
+    on_report:
+      name: Action when the report is ready
+      description: Optional. Use the report variable in a notification or another local action.
+      default: []
+      selector:
+        action:
+
+mode: queued
+max: 3
+sequence:
+  - variables:
+      meter: !input plug
+      price: !input fixed_rate
+      currency_input: !input currency
+      window: >-
+        {% set end = now().replace(day=1, hour=0, minute=0, second=0, microsecond=0) %}
+        {% set start = (end - timedelta(days=1)).replace(day=1) %}
+        {{ dict(start=start.isoformat(), end=end.isoformat(),
+                baseline=(as_timestamp(start) - 3600) | timestamp_utc) }}
+      currency_code: "{{ currency_input | trim | upper }}"
+      preflight: >-
+        {% if not is_number(price) or price | float < 0 or not currency_code is match('^[A-Z]{3}$') %}
+          invalid_rate_or_currency
+        {% elif state_attr(meter, 'device_class') != 'energy'
+            or state_attr(meter, 'unit_of_measurement') not in ['kWh', 'Wh']
+            or state_attr(meter, 'state_class') not in ['total_increasing', 'total'] %}
+          invalid_meter
+        {% elif as_timestamp(window.start) % 3600 != 0 or as_timestamp(window.end) % 3600 != 0 %}
+          unavailable_hour_alignment
+        {% else %}
+          ready
+        {% endif %}
+      report: "{{ dict(meter=meter, start=window.start, end=window.end, status=preflight) }}"
+  - if:
+      - condition: template
+        value_template: "{{ preflight == 'ready' }}"
+    then:
+      - action: recorder.get_statistics
+        data:
+          statistic_ids: "{{ [meter] }}"
+          start_time: "{{ window.baseline }}"
+          end_time: "{{ window.end }}"
+          period: hour
+          types: [sum]
+          units:
+            energy: kWh
+        response_variable: rows
+      - variables:
+          report: >-
+            {% set baseline = as_timestamp(window.baseline) %}
+            {% set expected = ((as_timestamp(window.end) - baseline) / 3600) | int %}
+            {% set available = rows.statistics.get(meter, []) %}
+            {% set coverage = namespace(complete=(available | count == expected), previous=none) %}
+            {% for row in available %}
+              {% set subtotal = row.get('sum') %}
+              {% if as_timestamp(row.get('start'), none) != baseline + loop.index0 * 3600 or not is_number(subtotal)
+                 or (coverage.previous is not none and subtotal | float < coverage.previous) %}
+                {% set coverage.complete = false %}
+              {% endif %}
+              {% set coverage.previous = subtotal | float if is_number(subtotal) else none %}
+            {% endfor %}
+            {% if coverage.complete %}
+              {% set consumption = (available[-1].sum | float) - (available[0].sum | float) %}
+              {{ dict(report, status='estimate', recorded_wall_energy_kwh=consumption | round(9),
+                      price_per_kwh=price | float, currency=currency_code,
+                      estimated_energy_cost=(consumption * (price | float)) | round(9)) }}
+            {% else %}
+              {{ dict(report, status='insufficient_statistics', expected_hourly_buckets=expected,
+                      recorded_hourly_buckets=available | count) }}
+            {% endif %}
+  - sequence: !input on_report
+  - stop: Monthly charging report
+    response_variable: report
