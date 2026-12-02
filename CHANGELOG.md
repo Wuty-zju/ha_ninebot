@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.82
+
+- On the shared map’s **Recorded time** slider, see whether each vehicle was observed at the cursor, was reported at the same position before and after it, or was last seen a few seconds earlier. An unavailable tracker or expired observation removes its marker.
+- The slider announces each vehicle’s number, name and observation status, including when two vehicles share a name. Dragging continues to use the loaded Recorder window.
+
 ## 2.2.81
 
 - When repeated connection failures affect one vehicle and the cause is uncertain, another vehicle may make one due status request. A successful reply restores that vehicle’s normal status updates during the cooldown.

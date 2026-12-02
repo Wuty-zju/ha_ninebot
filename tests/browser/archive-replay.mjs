@@ -162,10 +162,14 @@ export async function checkArchiveReplay(browser, origin, output) {
       input.value = time;
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }, value);
+    await scrub('5');
+    assert.match(await clock.getAttribute('aria-valuetext'), /Between matching readings/);
+    await scrub('10');
+    assert.match(await clock.getAttribute('aria-valuetext'), /Observed at this time/);
     await scrub('25');
     assert.match(await clock.getAttribute('aria-valuetext'), /No position/);
     await scrub('45');
-    assert.doesNotMatch(await clock.getAttribute('aria-valuetext'), /No position/);
+    assert.match(await clock.getAttribute('aria-valuetext'), /5 s earlier/);
     assert.equal(await page.evaluate(() => fixture.requests.filter(({ message }) =>
       message.type === 'ninebot/history/positions').length), 1);
     await page.getByRole('button', { name: 'Recorded time' }).click();

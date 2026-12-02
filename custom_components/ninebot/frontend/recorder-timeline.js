@@ -39,10 +39,14 @@ export function readRecordedPositions(hass, data, allowed) {
 const CLOCK_TEXT = {
   en: { historyTime: 'Recorded time', historyEmpty: 'Recorder has no positions in this window',
     historyLoading: 'Reading position history', historyFailed: 'Position history is unavailable',
-    historyDense: 'This window has too many observations', noFix: 'No position recorded' },
+    historyDense: 'This window has too many observations', noFix: 'No position recorded',
+    observed: 'Observed at this time', between: 'Between matching readings',
+    justBefore: 'Less than 1 s earlier', earlier: seconds => `${seconds} s earlier` },
   zh: { historyTime: '记录时间', historyEmpty: 'Recorder 在这段时间没有位置记录',
     historyLoading: '正在读取位置历史', historyFailed: '暂时无法读取位置历史',
-    historyDense: '这段时间的记录过多', noFix: '无定位观测' },
+    historyDense: '这段时间的记录过多', noFix: '无定位观测',
+    observed: '此刻有观测', between: '同点两次上报之间',
+    justBefore: '不到 1 秒前', earlier: seconds => `${seconds} 秒前` },
 };
 
 export function recordedTimeText(locale) {
@@ -85,18 +89,31 @@ export function renderRecordedRail(stage, timeline, map, locale, zone, colors, f
   slider.max = String(Math.ceil(end - start));
   slider.value = String(Math.round(timeline.time - start));
   timelineTitle.textContent = copy.historyTime;
-  const locations = timeline.tracks.map(track => ({ slot: track.slot, name: track.title,
-    point: positionAt(track, timeline.time) }));
-  const missing = locations.filter(item => !item.point);
-  let availability = '';
-  if (missing.length === locations.length) availability = copy.noFix;
-  else if (missing.length) {
-    const numbers = missing.map(item => '①②③④⑤'[item.slot]).join(' ');
-    availability = `${numbers} ${copy.noFix}`;
-  } else if (locations.length > 1) availability = `${locations.length}/${locations.length}`;
-  position.textContent = availability ? `${clock} · ${availability}` : clock;
+  const locations = timeline.tracks.map(track => {
+    const span = spanAt(track, timeline.time);
+    let status = copy.noFix;
+    if (span?.point) {
+      const elapsed = timeline.time - span.until;
+      if (elapsed > 0) status = elapsed < 1 ? copy.justBefore : copy.earlier(Math.floor(elapsed));
+      else status = timeline.time === span.at || elapsed === 0 ? copy.observed : copy.between;
+    }
+    return { slot: track.slot, name: track.title, point: span?.point ?? null, status };
+  });
+  const groups = new Map();
+  for (const item of locations) {
+    if (!groups.has(item.status)) groups.set(item.status, []);
+    groups.get(item.status).push('①②③④⑤'[item.slot]);
+  }
+  const indicators = [];
+  for (const [status, slots] of groups) {
+    if (status !== copy.observed) {
+      indicators.push(groups.size === 1 ? status : `${slots.join('')} ${status}`);
+    }
+  }
+  if (!indicators.length && locations.length > 1) indicators.push(`${locations.length}/${locations.length}`);
+  position.textContent = [clock, ...indicators].join(' · ');
   slider.setAttribute('aria-valuetext', [clock, ...locations.map(item =>
-    item.point ? item.name : item.name + ' · ' + copy.noFix)].join(' · '));
+    `${item.slot + 1}. ${item.name} · ${item.status}`)].join(' · '));
   const [first, ...others] = locations;
   map.highlight(first.point, colors[first.slot], follow, others.filter(item => item.point));
 }
@@ -141,7 +158,7 @@ export function observedTracks(window, reply) {
   });
 }
 
-export function positionAt(track, time) {
+function spanAt(track, time) {
   let low = 0, high = track.spans.length;
   while (low < high) {
     const middle = (low + high) >>> 1;
@@ -149,7 +166,11 @@ export function positionAt(track, time) {
     else high = middle;
   }
   const span = track.spans[low - 1];
-  return span && time - span.until <= track.gap ? span.point : null;
+  return span && time - span.until <= track.gap ? span : null;
+}
+
+export function positionAt(track, time) {
+  return spanAt(track, time)?.point ?? null;
 }
 
 export class RecorderTimeline {
