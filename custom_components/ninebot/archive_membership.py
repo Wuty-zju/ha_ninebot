@@ -10,7 +10,9 @@ import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from . import month_payloads
 from .archive_codec import stamp
+from .archive_evidence import MONTH_SCOPE, month_scope_column, put_month
 from .const import MAX_RESPONSE_BYTES
 from .detail_codec import CorruptPayload, unpacked
 from .history_plan import MAX_PAGES
@@ -125,7 +127,8 @@ def visible_sql(alias: str) -> str:
             EXISTS (SELECT 1 FROM month_sources s WHERE s.vehicle=c.vehicle AND s.month=c.month
                     AND s.digest=c.source AND s.observed=c.observed)
             OR EXISTS (SELECT 1 FROM archive_evidence e WHERE e.vehicle=c.vehicle AND e.kind='month'
-                       AND e.scope IN (c.month,'membership:'||c.month||':'||c.observed)
+                       AND e.month=c.month
+                       AND {MONTH_SCOPE} IN (c.month,'membership:'||c.month||':'||c.observed)
                        AND e.digest=c.source AND e.observed=c.observed)
         WHEN 'verified_pages' THEN NOT EXISTS (
             WITH RECURSIVE page(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM page WHERE n<c.pages)
@@ -240,13 +243,30 @@ def monthly(
 def preserve_source(db: sqlite3.Connection, vehicle: str, month: str, exact: ExactList) -> None:
     """Retain the exact original only when a partial page displaces its source slot."""
     if exact.basis == "monthly_response":
-        db.execute(
-            "INSERT OR IGNORE INTO archive_evidence SELECT vehicle,'month',"
-            "'membership:'||month||':'||observed,digest,body,observed,month,backend,endpoint"
-            " FROM month_sources"
-            " WHERE vehicle=? AND month=? AND digest=?",
-            (vehicle, month, exact.source),
-        )
+        row = db.execute(
+            "SELECT CASE WHEN length(body)<=? THEN body END,observed,backend,endpoint,payload_key"
+            " FROM month_sources WHERE vehicle=? AND month=? AND digest=? AND observed=?",
+            (month_payloads.MAX_COMPRESSED, vehicle, month, exact.source, exact.observed),
+        ).fetchone()
+        if row is not None:
+            inline, observed, backend, endpoint, key = row
+            body = month_payloads.resolve(db, inline, key)
+            if not isinstance(body, bytes):
+                raise CorruptPayload("Missing authoritative month original")
+            put_month(
+                db,
+                (
+                    vehicle,
+                    "month",
+                    f"membership:{month}:{observed}",
+                    exact.source,
+                    body,
+                    observed,
+                    month,
+                    backend,
+                    endpoint,
+                ),
+            )
 
 
 def _preserved_page(
@@ -257,33 +277,49 @@ def _preserved_page(
         if raw is not None:
             return raw
         rows = db.execute(
-            "SELECT digest,body,observed,backend,endpoint FROM archive_evidence"
+            "SELECT digest,body,observed,backend,endpoint,NULL FROM archive_evidence"
             " WHERE vehicle=? AND kind='page' AND scope=? AND month=? LIMIT 2",
             (vehicle, f"{exact.source}:{month}:{number}", month),
         ).fetchall()
     else:
+        link = month_payloads.column(db)
+        scope = month_scope_column(db)
+        providers = tuple(sorted(PAGE_CONTRACTS))
+        known = ",".join("?" for _ in providers)
+        acceptable = f"backend='0.1.7' AND (endpoint IS NULL OR endpoint IN ({known}))"
         rows = db.execute(
-            "SELECT digest,body,observed,backend,endpoint FROM month_sources"
-            " WHERE vehicle=? AND month=? AND digest=? AND observed=? UNION ALL"
-            " SELECT digest,body,observed,backend,endpoint FROM archive_evidence"
-            " WHERE vehicle=? AND kind='month' AND scope IN (?,?)"
-            " AND digest=? AND observed=? LIMIT 1",
+            f"SELECT digest,body,observed,backend,endpoint,{link} FROM month_sources"
+            f" WHERE vehicle=? AND month=? AND digest=? AND observed=? AND {acceptable} UNION ALL"
+            f" SELECT digest,body,observed,backend,endpoint,{link} FROM archive_evidence"
+            f" WHERE vehicle=? AND kind='month' AND month=? AND {scope} IN (?,?)"
+            f" AND digest=? AND observed=? AND {acceptable} LIMIT 1",
             (
                 vehicle,
                 month,
                 exact.source,
                 exact.observed,
+                *providers,
                 vehicle,
+                month,
                 month,
                 f"membership:{month}:{exact.observed}",
                 exact.source,
                 exact.observed,
+                *providers,
             ),
         ).fetchall()
     if len(rows) != 1:
         return None
-    digest, body, observed, backend, endpoint = rows[0]
-    return unpacked(body, digest, stamp(observed), month, backend, endpoint, source=Endpoint.TRAVEL)
+    digest, inline, observed, backend, endpoint, key = rows[0]
+    return unpacked(
+        month_payloads.resolve(db, inline, key),
+        digest,
+        stamp(observed),
+        month,
+        backend,
+        endpoint,
+        source=Endpoint.TRAVEL,
+    )
 
 
 def matches_source(db: sqlite3.Connection, vehicle: str, month: str, exact: ExactList) -> bool:

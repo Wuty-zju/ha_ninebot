@@ -158,9 +158,9 @@ async def test_latest_complete_membership_partial_retention_and_cross_month_dedu
     assert len((await archive.async_page(SN)).rides) == 3  # Evidence was not deleted.
 
 
-@pytest.mark.parametrize("legacy_backup", [False, True])
+@pytest.mark.parametrize("legacy_version", [None, 7, 8])
 async def test_complete_list_withdrawal_survives_partial_pages_and_backup_merge(
-    archive, tmp_path, legacy_backup
+    archive, tmp_path, legacy_version
 ):
     month = "202610"
 
@@ -195,9 +195,9 @@ async def test_complete_list_withdrawal_survives_partial_pages_and_backup_merge(
     await write(archive, ("a", "b"), 2, 0)
     await write(archive, ("a",), 1, 1)
     await archive.async_backup(tmp_path / "exact.sqlite3")
-    if legacy_backup:
+    if legacy_version is not None:
         with sqlite3.connect(tmp_path / "exact.sqlite3") as db:
-            set_legacy_version(db, 7)
+            set_legacy_version(db, legacy_version)
     await write(archive, ("a", "c"), 3, 2)
     assert await current(archive) == {"a", "c"}
     assert await archive.async_detail_summary(SN, "b", month, guard=lambda: True) is None

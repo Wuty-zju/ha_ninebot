@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 from zoneinfo import ZoneInfo
 
-from . import archive_membership
+from . import archive_membership, month_payloads
 from .archive_audit import AuditPlan
 from .archive_browse import (
     RecordedCursor,
@@ -98,7 +98,7 @@ if TYPE_CHECKING:
     from .month_tasks import MonthTask
     from .preservation import DetailBudget, DetailScope, DetailScopeState, PreservationTask
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = month_payloads.VERSION
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MIN_FREE_BYTES = 32 * 1024 * 1024
@@ -367,7 +367,7 @@ class RideArchive:
         """Consistent private snapshot on the account's existing SQL actor."""
         from .archive_transfer import snapshot
 
-        await self._run(lambda: snapshot(self._db(), target, vehicles))
+        await self._run(lambda: snapshot(self._db(), target, vehicles, compact_months=True))
 
     async def async_merge_archive(
         self,
@@ -461,6 +461,10 @@ class RideArchive:
             | (EVIDENCE_COLUMNS if version >= 7 else {})
             | (archive_membership.COLUMNS if version >= 8 else {})
         )
+        if version >= month_payloads.VERSION:
+            columns_by_table |= month_payloads.COLUMNS
+            columns_by_table["month_sources"] += ("payload_key",)
+            columns_by_table["archive_evidence"] += ("payload_key", "receipt_scope")
         if tables != columns_by_table.keys():
             raise ArchiveError(ArchiveFailure.SCHEMA)
         for table, columns in columns_by_table.items():
@@ -682,6 +686,8 @@ class RideArchive:
             from .month_source import check as check_month_sources
 
             check_month_sources(db)
+        if version >= month_payloads.VERSION:
+            month_payloads.check(db)
 
         if version >= 5:
             from .object_checks import check as check_objects
@@ -745,7 +751,7 @@ class RideArchive:
             probe = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
             try:
                 version = probe.execute("PRAGMA user_version").fetchone()[0]
-                if version not in (1, 2, 3, 4, 5, 6, 7, SCHEMA_VERSION):
+                if not 1 <= version <= SCHEMA_VERSION:
                     raise ArchiveError(ArchiveFailure.SCHEMA)
                 missing_details = False
                 try:
@@ -792,6 +798,7 @@ class RideArchive:
                         *SOURCE_SCHEMA,
                         *EVIDENCE_SCHEMA,
                         *archive_membership.SCHEMA,
+                        *month_payloads.SCHEMA,
                     ):
                         db.execute(sql)
                     db.executemany(
@@ -871,23 +878,25 @@ class RideArchive:
                     *(CHECK_SCHEMA if version < 5 else ()),
                     *(SOURCE_SCHEMA if version < 6 else ()),
                     *(EVIDENCE_SCHEMA if version < 7 else ()),
-                    *archive_membership.SCHEMA,
+                    *(archive_membership.SCHEMA if version < 8 else ()),
+                    *month_payloads.SCHEMA,
                 ):
                     db.execute(sql)
-                archive_membership.seed_legacy(db)
-                # Preserve cursors/counts, but don't promote a pre-schema5 scan
-                # into a certificate for the new stable-identity receipt store.
-                from .archive_audit import put as put_audit
-                from .archive_audit import restored as restored_audit
+                if version < 8:
+                    archive_membership.seed_legacy(db)
+                    # Keep the legacy invalidation policy. The v8 upgrade adds
+                    # storage only, so its existing audit receipts stay valid.
+                    from .archive_audit import put as put_audit
+                    from .archive_audit import restored as restored_audit
 
-                for key, value in db.execute(
-                    "SELECT key,value FROM meta WHERE key LIKE 'history_audit:%'"
-                ).fetchall():
-                    put_audit(
-                        db,
-                        key.removeprefix("history_audit:"),
-                        replace(restored_audit(value), changed=True),
-                    )
+                    for key, value in db.execute(
+                        "SELECT key,value FROM meta WHERE key LIKE 'history_audit:%'"
+                    ).fetchall():
+                        put_audit(
+                            db,
+                            key.removeprefix("history_audit:"),
+                            replace(restored_audit(value), changed=True),
+                        )
                 db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._check(db)
                 db.commit()
@@ -1494,7 +1503,7 @@ class RideArchive:
             # Crash between backup publication and recording its hash: reuse
             # only a structurally checked copy carrying this exact job/scope.
             source_version = target.execute("PRAGMA user_version").fetchone()[0]
-            if source_version not in (5, 6, 7, SCHEMA_VERSION):
+            if not 5 <= source_version <= SCHEMA_VERSION:
                 raise RecoveryPointError("Unverified local recovery schema")
             self._check(target, source_version, allow_time_index_drift=True)
             captured = get(target, vehicle)

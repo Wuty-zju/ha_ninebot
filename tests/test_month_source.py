@@ -3,6 +3,7 @@
 import hashlib
 import json
 import sqlite3
+import zlib
 from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -10,6 +11,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from archive_schema_fixture import set_legacy_version
 
+from custom_components.ninebot import (
+    archive_evidence,
+    archive_transfer,
+    month_payloads,
+    month_source,
+)
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.detail_codec import unpacked
 from custom_components.ninebot.raw import Endpoint, build_record
@@ -18,6 +25,8 @@ from custom_components.ninebot.ride_archive import (
     ArchiveError,
     ArchiveFailure,
     RideArchive,
+    utc_string,
+    vehicle_key,
 )
 
 NOW = datetime(2026, 10, 16, tzinfo=UTC)
@@ -57,9 +66,9 @@ def logical_digest(path):
         return hashlib.sha256("\n".join(db.iterdump()).encode()).hexdigest()
 
 
-async def save(store, raw, **kwargs):
+async def save(store, raw, *, sn=SN, **kwargs):
     return await store.async_record_month(
-        SN,
+        sn,
         travel(raw.payload(), "202610"),
         raw.received_at,
         raw.backend_version,
@@ -92,10 +101,10 @@ async def test_source_retains_unknown_redacts_secrets_restarts_and_backs_up(stor
     assert result.raw_payload_integrity_verified and not result.conflicting_fields
     assert result.revision > 0
     with closing(sqlite3.connect(store.path)) as db:
-        row = db.execute(
-            "SELECT digest,body,observed,backend,endpoint FROM month_sources"
-        ).fetchone()
-        restored = unpacked(row[1], row[0], NOW, "202610", row[3], row[4], source=Endpoint.TRAVEL)
+        _, month, digest, body, _, backend, endpoint, _ = month_source.original_row(
+            db, vehicle_key(SN), "202610"
+        )
+        restored = unpacked(body, digest, NOW, month, backend, endpoint, source=Endpoint.TRAVEL)
         assert restored.payload()["unknown"] == {"future": 42}
         assert restored.payload()["password"] == "[redacted]"
         assert db.execute("SELECT count(*) FROM month_sources").fetchone()[0] == 1
@@ -120,13 +129,16 @@ async def test_latest_snapshot_replaces_in_place_and_old_or_missing_raw_never_re
     assert not await save(store, first)  # stale response must not replace current source.
     with closing(sqlite3.connect(store.path)) as db:
         assert db.execute("SELECT count(*) FROM month_sources").fetchone()[0] == 1
-        original = db.execute("SELECT digest,body,observed FROM month_sources").fetchone()
+        original = db.execute("SELECT digest,payload_key,observed FROM month_sources").fetchone()
     await store.async_record_month(
         SN, travel(later.payload(), "202610"), NOW + timedelta(minutes=2), "0.1.7"
     )
     assert (await inspect(store)).status == "stale"
     with closing(sqlite3.connect(store.path)) as db:
-        assert db.execute("SELECT digest,body,observed FROM month_sources").fetchone() == original
+        assert (
+            db.execute("SELECT digest,payload_key,observed FROM month_sources").fetchone()
+            == original
+        )
 
 
 @pytest.mark.parametrize("field", ["summary", "ids", "body", "backend"])
@@ -142,7 +154,7 @@ async def test_source_checks_distinguish_projection_conflict_corruption_and_unkn
         elif field == "ids":
             db.execute('UPDATE months SET ids=\'{"ids":["other"]}\'')
         elif field == "body":
-            db.execute("UPDATE month_sources SET body=?", (b"bad-source-original",))
+            db.execute("UPDATE month_payloads SET body=?", (b"bad-source-original",))
     result = await inspect(store)
     assert not result.projection_verified
     if field in {"summary", "ids"}:
@@ -229,6 +241,150 @@ async def test_source_capacity_failure_preserves_previous_parent_and_body(store)
     assert (await store.async_month(SN, "202610")).travel.summary.energy_wh == 2
 
 
+async def test_identical_month_bytes_keep_each_clock_and_filter_unused_payloads(
+    store, tmp_path, monkeypatch
+):
+    other = "synthetic-second-vehicle"
+    vehicle = vehicle_key(SN)
+    times = [NOW + timedelta(minutes=10 * n) for n in range(5)]
+    for n, when in enumerate(times):
+        await save(store, source(received=when, times=1 + n % 2))
+    await save(store, source(), sn=other)
+    await save(store, source(received=times[1], times=2, vehicle_marker="other only"), sn=other)
+
+    with closing(sqlite3.connect(store.path)) as db:
+        key = db.execute(
+            "SELECT payload_key FROM month_sources WHERE vehicle=?", (vehicle,)
+        ).fetchone()[0]
+        assert db.execute("SELECT count(*) FROM month_payloads").fetchone()[0] == 2
+        assert db.execute(
+            "SELECT observed,payload_key,length(body) FROM archive_evidence WHERE vehicle=?"
+            " ORDER BY observed",
+            (vehicle,),
+        ).fetchall() == [(utc_string(times[n]), key, 0) for n in (0, 2)]
+        assert db.execute(
+            "SELECT payload_key FROM archive_evidence WHERE vehicle=?", (vehicle_key(other),)
+        ).fetchone() == (key,)
+
+    selected = tmp_path / "selected.sqlite3"
+    await store.async_export_archive(selected, (vehicle,))
+    with closing(sqlite3.connect(selected)) as db:
+        assert db.execute("SELECT id FROM month_payloads").fetchall() == [(key,)]
+        assert db.execute("SELECT vehicle FROM vehicles").fetchall() == [(vehicle,)]
+        assert db.execute("SELECT vehicle FROM archive_evidence").fetchall() == [(vehicle,)] * 2
+
+    target = RideArchive(tmp_path / "imported.sqlite3", OWNER)
+    try:
+        await target.async_open()
+        before = logical_digest(target.path)
+        validate = archive_transfer.validate
+
+        def interrupted(actor, db):
+            validate(actor, db)
+            if db.in_transaction and db.execute("PRAGMA query_only").fetchone() == (0,):
+                raise sqlite3.OperationalError("synthetic interrupted commit")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(archive_transfer, "validate", interrupted)
+            with pytest.raises(ArchiveError) as error:
+                await target.async_merge_archive(selected)
+        assert error.value.kind is ArchiveFailure.STORAGE
+        assert logical_digest(target.path) == before
+
+        await target.async_merge_archive(selected)
+        assert (await inspect(target)).received_at == utc_string(times[4])
+        assert (await inspect(target, other)).status == "missing"
+        with closing(sqlite3.connect(target.path)) as db:
+            assert db.execute("SELECT id FROM month_payloads").fetchall() == [(key,)]
+            assert db.execute(
+                "SELECT observed FROM archive_evidence ORDER BY observed"
+            ).fetchall() == [(utc_string(times[n]),) for n in (0, 2)]
+        after = logical_digest(target.path)
+        assert await target.async_merge_archive(selected) == {"rides": 0, "details": 0}
+        assert logical_digest(target.path) == after
+
+        with closing(sqlite3.connect(selected)) as db, db:
+            db.execute("UPDATE month_payloads SET body=?", (b"synthetic corrupt bytes",))
+        with pytest.raises(ArchiveError) as error:
+            await target.async_merge_archive(selected)
+        assert error.value.kind is ArchiveFailure.SCHEMA  # The exact list lost its valid source.
+        assert logical_digest(target.path) == after
+    finally:
+        await target.async_close()
+
+
+async def test_schema8_open_keeps_originals_inline_then_export_compacts(
+    store, tmp_path, monkeypatch
+):
+    await save(store, source())
+    await save(store, source(received=NOW + timedelta(minutes=1), times=2))
+    await save(store, source(received=NOW + timedelta(minutes=2)))
+    path = store.path
+    await store.async_close()
+    with closing(sqlite3.connect(path)) as db, db:
+        set_legacy_version(db, 8)
+        prior = db.execute("SELECT * FROM archive_evidence").fetchone()
+        assert prior is not None and prior[4]
+    legacy_digest = logical_digest(path)
+
+    failed = RideArchive(path, OWNER)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(month_payloads, "SCHEMA", (*month_payloads.SCHEMA, "INVALID DDL"))
+            with pytest.raises(ArchiveError):
+                await failed.async_open()
+        assert logical_digest(path) == legacy_digest
+    finally:
+        await failed.async_close()
+
+    migrated = RideArchive(path, OWNER)
+    try:
+        await migrated.async_open()
+        assert (await inspect(migrated)).status == "match"
+        [recovery] = list(path.parent.glob("rides.schema8-*.sqlite3"))
+        assert logical_digest(recovery) == legacy_digest
+        with closing(sqlite3.connect(path)) as db:
+            assert db.execute("SELECT count(*) FROM month_payloads").fetchone()[0] == 0
+            assert db.execute("SELECT * FROM archive_evidence").fetchone() == (*prior, None, None)
+
+        exported = tmp_path / "compacted.sqlite3"
+        await migrated.async_export_archive(exported)
+        with closing(sqlite3.connect(exported)) as db:
+            key, body = db.execute("SELECT id,body FROM month_payloads").fetchone()
+            assert body == prior[4]
+            assert db.execute("SELECT body,payload_key FROM archive_evidence").fetchone() == (
+                b"",
+                key,
+            )
+        with closing(sqlite3.connect(path)) as db:
+            assert db.execute("SELECT * FROM archive_evidence").fetchone() == (*prior, None, None)
+    finally:
+        await migrated.async_close()
+
+
+async def test_month_evidence_preserves_distinct_bytes_for_same_canonical_digest(store):
+    await save(store, source())
+    with closing(sqlite3.connect(store.path)) as db, db:
+        vehicle, month, digest, original, when, backend, endpoint, _ = month_source.original_row(
+            db, vehicle_key(SN), "202610"
+        )
+        alternative = zlib.compress(zlib.decompress(original), level=0)
+        assert original != alternative
+        for body in (original, alternative, original, alternative):
+            archive_evidence.put_month(
+                db, (vehicle, "month", month, digest, body, when, month, backend, endpoint)
+            )
+        archive_evidence.check(db, deep=True)
+        assert db.execute("SELECT count(*) FROM archive_evidence").fetchone()[0] == 2
+        assert db.execute(
+            "SELECT coalesce(receipt_scope,scope) FROM archive_evidence"
+        ).fetchall() == [(month,), (month,)]
+        assert {row[0] for row in db.execute("SELECT body FROM month_payloads")} == {
+            original,
+            alternative,
+        }
+
+
 async def test_schema5_migration_keeps_original_backup_and_missing_source_explicit(store):
     await save(store, source())
     path = store.path
@@ -254,8 +410,6 @@ async def test_schema5_migration_keeps_original_backup_and_missing_source_explic
 
 
 async def test_schema6_failed_ddl_keeps_schema5_and_recovery_copy(store, monkeypatch):
-    from custom_components.ninebot import month_source
-
     await save(store, source())
     path = store.path
     await store.async_close()
