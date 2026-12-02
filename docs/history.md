@@ -410,6 +410,14 @@ Import the weekly summary blueprint, choose one vehicle and set a Monday deliver
 
 The summary lists the last closed Shanghai week, with rides, km, Wh and distance-weighted Wh/km. A partial metric gives the number of known days, such as **pending (6/7)**. The change from the preceding week appears when both averages have complete evidence. To build a custom notification, read the structured `weekly` response in the same action. [Import weekly ride summary](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fautomation%2Fninebot%2Fweekly_rides.yaml)
 
+<a id="ride-yearbook"></a>
+
+### See a riding yearbook on your phone
+
+Import the script blueprint, select one vehicle and choose this year through last month or the previous calendar year in Shanghai time. For phone delivery, add a Companion notification under **Action when the yearbook is ready** and set its message to `{{ yearbook_message }}`. Choose English or Simplified Chinese. For another Home Assistant action, call the script with a response variable. [Import the ride yearbook](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.83%2Fblueprints%2Fscript%2Fninebot%2Fride_yearbook.yaml) · [Blueprint source](../blueprints/script/ninebot/ride_yearbook.yaml)
+
+Up to two local reads use monthly observations received after each month ended. The report gives km, riding time in seconds, Wh and ride count. Each metric has an `observed` value and a `covered_months` count. Coverage below `month_count` gives a subtotal, and a measured zero counts as covered. If all 12 months report distance and at least one has riding distance, `farthest_months` lists every month tied for the most km. In January, the current-year option reports that there are no completed months. The current Home Assistant user needs access to the selected vehicle’s history.
+
 <a id="android-ride-glance"></a>
 
 ### Yesterday’s rides on Android and Wear OS

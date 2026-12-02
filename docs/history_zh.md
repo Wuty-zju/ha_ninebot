@@ -410,6 +410,14 @@ get_statistics 分开云月总数与有条件日值；未来填充不当 0，缺
 
 简报列出上海时区上一个完整自然周的行程次数、里程、耗电和按里程加权的平均能耗。有缺口时逐项标注覆盖天数，例如“待补全 (6/7)”。两周的平均能耗都有完整依据时，才显示与前一周的差值。自定义消息可读取同一动作中的 `weekly` 结构化结果。[导入每周骑行简报](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fautomation%2Fninebot%2Fweekly_rides.yaml)
 
+<a id="ride-yearbook"></a>
+
+### 在手机上看骑行年报
+
+导入脚本蓝图并选择一辆车。按上海时间选择本年截至上月，或上一完整自然年。要在手机上看，可在 **Action when the yearbook is ready** 添加 Companion 通知，将消息设为 `{{ yearbook_message }}`，并选择简体中文或英文。要在其他 Home Assistant 动作中使用结果，调用该脚本时指定响应变量。[导入骑行年报](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.83%2Fblueprints%2Fscript%2Fninebot%2Fride_yearbook.yaml) · [蓝图源码](../blueprints/script/ninebot/ride_yearbook.yaml)
+
+年报最多读两次本地月报，只使用每个月结束后收到的观测。里程用 km，时长用秒，耗电用 Wh，同时报告行程次数。每项的 `observed` 是观测值之和，`covered_months` 少于 `month_count` 时应视为小计，真实的 0 也计入覆盖。只有全年 12 个月都有里程数据且有骑行里程时，`farthest_months` 才列出所有并列里程最高的月份。一月份选本年时会显示尚无已结束月份。当前 Home Assistant 用户需要该车行程的读取权限。
+
 <a id="android-ride-glance"></a>
 
 ### 在 Android 桌面或 Wear OS 表盘旁看昨日骑行
