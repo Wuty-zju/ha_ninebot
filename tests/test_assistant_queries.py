@@ -487,9 +487,27 @@ async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_d
     assert answer is not None and "25 Wh/km" in answer["text"] and "2026-10-06" in answer["text"]
     assert "300 Wh 和 12 km" in answer["text"]
     summary = actual["evidence"]["summary"]
-    assert summary in answer["text"] and "按日汇总里程" in summary
+    assert "300 Wh 和 12 km" in summary and "按日汇总里程" in answer["text"]
+    assert all("partial_metrics" not in vehicle for vehicle in actual["data"]["vehicles"])
     assert "+08:00" in actual["data"]["vehicles"][0]["last_observed_at"]
     assert "generated_at" not in actual["evidence"]
+
+    original_read = co.statistics.async_view
+
+    async def incomplete_read(sn, months):
+        return await original_read(sn, months) if sn == SN else None
+
+    with (
+        patch.object(co.statistics, "async_view", side_effect=incomplete_read),
+        patch(
+            "custom_components.ninebot.household_statistics.dt_util.utcnow",
+            return_value=NOW + timedelta(seconds=2),
+        ),
+    ):
+        partial, error = await async_query(hass, HOUSEHOLD_TOOL, args, context, _period_now=NOW)
+    assert not error and partial["data"]["totals"]["energy_wh"] is None
+    gaps = [v["partial_metrics"]["energy_wh"] for v in partial["data"]["vehicles"]]
+    assert gaps == [{"known_days": 0, "value": None}, {"known_days": 1, "value": 200}]
     assert "SyntheticSN" not in json.dumps(actual)
     for forbidden, kwargs in (
         ({**args, "vehicle_refs": [other.id, other.id]}, {}),

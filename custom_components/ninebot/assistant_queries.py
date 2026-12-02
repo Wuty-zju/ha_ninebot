@@ -843,7 +843,7 @@ async def _response(
         "warnings": view.warnings,
     }
     if scopes and scopes[0].operation == HOUSEHOLD_TOOL:
-        summary = household_summary(response)
+        summary = household_summary(response, brief=True)
         if not summary:
             raise AssistantError("unsupported_capability")
         response["evidence"]["summary"] = summary
@@ -923,6 +923,9 @@ async def _household_query(
         except (OverflowError, ValueError):
             return None
 
+    # Completed household totals need no duplicate table of individual values.
+    # When a total is unknown, retain each vehicle’s contribution and coverage.
+    incomplete = [key for key in METRICS if known.get(key) != len(refs)]
     data = {
         "totals": {key: totals.get(key) for key in (*METRICS, "energy_intensity_wh_per_km")},
         "known_vehicles": {key: known.get(key) for key in METRICS},
@@ -931,17 +934,27 @@ async def _household_query(
             for key in ("vehicles_with_paired_days", "ride_distance_km", "ride_energy_wh")
         },
         "vehicle_count": len(refs),
+        "daily_chart_included": any(
+            mapping(row.get("distance_days_by_basis")).get("server_daily_chart") for row in rows
+        ),
         "units": {**UNITS, "energy_intensity_wh_per_km": "Wh/km"},
         "vehicles": [
             {
                 "vehicle_ref": row["device_id"],
                 "last_observed_at": local_observation(row.get("last_observed_at")),
-                "distance_days_by_basis": {
-                    key: mapping(row.get("distance_days_by_basis")).get(key, 0)
-                    for key in ("server_daily_chart", "returned_unique_rides")
-                },
-                "known_days": {key: mapping(row.get("known_days")).get(key) for key in METRICS},
-                "measurements": {key: mapping(row.get("measurements")).get(key) for key in METRICS},
+                **(
+                    {
+                        "partial_metrics": {
+                            key: {
+                                "known_days": mapping(row.get("known_days")).get(key),
+                                "value": mapping(row.get("measurements")).get(key),
+                            }
+                            for key in incomplete
+                        }
+                    }
+                    if incomplete
+                    else {}
+                ),
             }
             for row in rows
         ],

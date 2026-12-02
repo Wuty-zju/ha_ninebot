@@ -445,7 +445,7 @@ def _status_reading(payload: dict[str, Any]) -> str:
     )
 
 
-def household_summary(payload: dict[str, Any]) -> str:
+def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
     """Render the same checked account-free totals for the model and native answer."""
     query, evidence = _object(payload.get("query")), _object(payload.get("evidence"))
     data, quality = _object(payload.get("data")), _object(payload.get("quality"))
@@ -465,14 +465,18 @@ def household_summary(payload: dict[str, Any]) -> str:
     ):
         return ""
     zh = query.get("language") == "zh-Hans"
-    lines = [
-        f"{first} – {last} · "
-        + (
-            f"上海时间 · 所选 {count} 辆车的本地档案"
-            if zh
-            else f"Asia/Shanghai · local archive for {count} selected vehicles"
-        )
-    ]
+    lines = (
+        []
+        if brief
+        else [
+            f"{first} – {last} · "
+            + (
+                f"上海时间 · 所选 {count} 辆车的本地档案"
+                if zh
+                else f"Asia/Shanghai · local archive for {count} selected vehicles"
+            )
+        ]
+    )
     if quality.get("period_closed") is False:
         lines.append("所选时段仍在进行中。" if zh else "This period is still in progress.")
     paired = _object(data.get("energy_intensity_coverage"))
@@ -498,7 +502,8 @@ def household_summary(payload: dict[str, Any]) -> str:
         rendered = ("未知" if zh else "unknown") if value is None else f"{value:g}"
         unit_label = ("趟" if zh else "rides") if metric == "ride_count" else unit
         observed = f"{n}/{count} 辆有据" if zh else f"{n}/{count} vehicles covered"
-        lines.append(f"{cn if zh else en} · {rendered} {unit_label} ({observed})")
+        if not brief or n < count:
+            lines.append(f"{cn if zh else en} · {rendered} {unit_label} ({observed})")
     paired_km, paired_wh = (
         numeric(paired.get("ride_distance_km")),
         numeric(paired.get("ride_energy_wh")),
@@ -520,15 +525,16 @@ def household_summary(payload: dict[str, Any]) -> str:
                 if zh
                 else "The covered rides have zero distance, so a per-kilometre rate is unavailable."
             )
-    if any(
-        _object(_object(row).get("distance_days_by_basis")).get("server_daily_chart")
-        for row in rows
-    ):
-        lines.append(
-            "按日汇总里程包含九号日里程图。"
-            if zh
-            else "The daily mileage includes the vehicle's daily chart."
-        )
+    if data.get("daily_chart_included") is True:
+        distance = numeric(totals.get("distance_km"))
+        if distance is not None:
+            lines.append(
+                f"按日汇总的 {distance:g} km 包含日里程图。"
+                if zh
+                else f"The daily total of {distance:g} km includes chart mileage."
+            )
+    if brief:
+        return "\n".join(lines) or ("按各指标查看覆盖。" if zh else "See coverage for each metric.")
     dates = [_observation(_object(row).get("last_observed_at")) for row in rows]
     for pos, observed_at in enumerate(dates, 1):
         if observed_at != "unrecorded":

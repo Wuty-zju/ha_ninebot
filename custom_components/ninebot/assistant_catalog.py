@@ -260,7 +260,7 @@ QUERY_SPECS = (
         "Add distance, ride count, duration and total energy for two to five vehicles the user "
         "has selected, for one date or Shanghai week. Supply their distinct vehicle_ref values "
         "in the selected order. Ask which vehicles if the selection or repeated names are unclear. "
-        "Quote the receipt summary. Average Wh/km uses ride_energy_wh and ride_distance_km "
+        "Quote the receipt’s paired Wh and km when reporting Wh/km. The rate uses both readings "
         "from the same rides. Daily mileage can include a separate chart. For observations "
         "use each vehicle’s last_observed_at and its supplied time zone. A missing vehicle "
         "reading leaves that household total unknown.",
