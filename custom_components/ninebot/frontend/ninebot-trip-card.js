@@ -314,6 +314,7 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     scope.stop = watchHistory(this.browser.hass, [device], event => {
       if (this.locations.get(device) !== scope) return;
       if (event.type === 'baseline' || event.type === 'changed') {
+        scope.version = event.vehicles[0].selection_version;
         if (scope.grant) return;
         scope.problem = null;
         scope.grant = {};

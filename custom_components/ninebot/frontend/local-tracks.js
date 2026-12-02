@@ -11,12 +11,12 @@ export function trackKey(device, ride) {
   return JSON.stringify([device, ride.ride_id, ride.query_month]);
 }
 
-function checkedChunk(response, ride, offset) {
+function checkedChunk(response, ride, offset, limit) {
   const value = response?.ride, summary = value?.track_summary, context = response?.detail_context;
   if (response?.source_mode !== 'ride_archive' || context?.source_mode !== 'ride_archive' ||
       response.query_month !== ride.query_month || value?.ride_id !== ride.ride_id ||
-      !Array.isArray(value.track) || value.track.length > CHUNK ||
-      summary?.offset !== offset || summary?.limit !== CHUNK ||
+      !Array.isArray(value.track) || value.track.length > limit ||
+      summary?.offset !== offset || summary?.limit !== limit ||
       !KINDS.has(summary?.geometry_kind) ||
       !Number.isInteger(context?.archive_revision) || context.archive_revision < 1 ||
       !Number.isInteger(context?.scalar_revision) || context.scalar_revision < 1) {
@@ -28,14 +28,14 @@ function checkedChunk(response, ride, offset) {
   }
   const total = summary.total_known, next = summary.next_offset;
   if ((total !== null && (!Number.isInteger(total) || total < 0 || total > 1048576)) ||
-      (next !== null && (next !== offset + CHUNK || total === null || next >= total)) ||
-      (total !== null && ((offset + CHUNK < total) !== (next !== null)))) {
+      (next !== null && (next !== offset + limit || total === null || next >= total)) ||
+      (total !== null && ((offset + limit < total) !== (next !== null)))) {
     throw new Error('invalid_track_response');
   }
   let previous = offset - 1;
   const points = value.track.map(point => {
     if (!Number.isInteger(point.sequence) || point.sequence <= previous ||
-        point.sequence < offset || point.sequence >= offset + CHUNK ||
+        point.sequence < offset || point.sequence >= offset + limit ||
         (total !== null && point.sequence >= total) ||
         !Number.isFinite(point.latitude) || Math.abs(point.latitude) > 90 ||
         !Number.isFinite(point.longitude) || Math.abs(point.longitude) > 180) {
@@ -48,6 +48,8 @@ function checkedChunk(response, ride, offset) {
   });
   const days = summary.server_window_days;
   return { points, next, total, kind: summary.geometry_kind,
+    coverage: { scanned: summary.scan_complete === true, returned: summary.returned,
+      valid: summary.valid_points, invalid: summary.invalid_points },
     windowDays: Number.isInteger(days) && days > 0 && days <= 36500 ? days : null,
     partial: context.local_integrity?.partial === true,
     fingerprint: JSON.stringify([context.geometry_version ?? [context.archive_revision, context.scalar_revision,
@@ -55,6 +57,15 @@ function checkedChunk(response, ride, offset) {
       context.local_integrity?.geometry_evidence_source ?? 'selected_geometry',
       context.local_integrity?.latest_payload_available ?? true,
       context.local_integrity?.selected_geometry_available ?? true]) };
+}
+
+export async function readLocalTrackChunk(invoke, device, ride, offset, limit, current) {
+  if (!current()) throw new Error('denied');
+  const response = await invoke('get_trip_detail', { device_id: device,
+    ride_id: ride.ride_id, query_month: ride.query_month, local_only: true,
+    include_track: true, point_offset: offset, max_points: limit }, current);
+  if (!current()) throw new Error('denied');
+  return { response, chunk: checkedChunk(response, ride, offset, limit) };
 }
 
 export function hasEndpoints(track) {
@@ -155,11 +166,9 @@ export class LocalTracks {
       // One explicit interaction, at most four sequential service calls.
       // Invalid-only chunks advance by source offset rather than valid count.
       for (let count = 0; count < 4; count++) {
-        const response = await this.invoke('get_trip_detail', { device_id: device,
-          ride_id: ride.ride_id, query_month: ride.query_month, local_only: true,
-          include_track: true, point_offset: item.next, max_points: CHUNK }, current);
+        const { response, chunk } = await readLocalTrackChunk(this.invoke, device, ride, item.next, CHUNK,
+          () => this.epoch === epoch && current());
         if (this.epoch !== epoch || !current()) return;
-        const chunk = checkedChunk(response, ride, item.next);
         if (item.fingerprint !== null && item.fingerprint !== chunk.fingerprint) {
           throw new Error('track_revision_changed');
         }

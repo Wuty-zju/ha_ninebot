@@ -9,6 +9,7 @@ import { RideSelectionQuestions } from './ride-selection-questions.js';
 import { observedWindow, recordedButton, recordedRoutes, recordedTimeText, renderRecordedRail } from './recorder-timeline.js';
 import { readRideLedger, ledgerRange } from './ride-ledger.js';
 import { downloadFile } from './download-file.js';
+import { TrackCsvDownload } from './track-csv.js';
 
 function element(tag, className = '', text = '') {
   const node = document.createElement(tag);
@@ -131,7 +132,10 @@ export class TripCardView {
     const interval = element('p', 'note interval'), metrics = metricsTable();
     const quality = element('p', 'note route-note'), more = element('div');
     this.questions = new RideSelectionQuestions();
-    p.details.append(interval, selection, compare, metrics.node, quality, more, this.questions.element);
+    this.trackExport = new TrackCsvDownload(card.tracks.invoke, ride => this.trackExportScope(ride),
+      () => card.labels());
+    p.details.append(interval, selection, compare, metrics.node, quality, more,
+      this.trackExport.element, this.questions.element);
 
     this.ui = { title, messages: p.status, activeRoute, picker, pickerTitle, choices, cancel, placeholder: p.placeholder,
       mapTools: p.tools, fit, follow, interval, compare, compareToggle, metrics, selection, selectionLabel, keep,
@@ -315,6 +319,17 @@ export class TripCardView {
       state.pending = false;
       if (this.ledger === state && current()) this.card.render();
     }
+  }
+
+  trackExportScope(ride) {
+    const { card } = this, { browser, locations } = card;
+    const { epoch, hass } = browser;
+    const device = ride.device_id, key = trackKey(device, ride);
+    const scope = locations.get(device), grant = scope?.grant, version = scope?.version;
+    return () => !!grant && !!version && !!hass?.user?.id && browser.current(epoch) &&
+      !document.hidden && !card.pageHidden && !card.suspended && card.selection.primary === key &&
+      browser.hass?.user?.id === hass.user.id && browser.hass?.connection === hass.connection &&
+      locations.get(device) === scope && scope.grant === grant && scope.version === version;
   }
 
   renderMessages(labels) {
@@ -550,6 +565,7 @@ export class TripCardView {
     }
     if (visible) notes.push(labels.coordinate_note);
     ui.quality.textContent = notes.join(' · ');
+    this.trackExport.update(card.locations.get(ride?.device_id)?.grant ? ride : null, card.busy);
     if (ride && ride.detail_saved !== false && (!track?.complete || track.stale || card.mapError)) {
       const more = button(track && !track.complete && !track.stale ? labels.more_track : labels.show_track,
         () => void card.readRoute(ride), 'route');

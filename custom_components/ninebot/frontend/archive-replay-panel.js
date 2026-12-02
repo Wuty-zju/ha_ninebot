@@ -166,7 +166,7 @@ export class NinebotArchivePanel extends HTMLElement {
     this._locale = locale;
     this._text = TEXT[locale];
     this._view = mountReplay(this.shadowRoot, locale, {
-      detail: (service, data) => this._readDetail(service, data),
+      detail: (service, data, current) => this._readDetail(service, data, current),
       readPositions: (data, selected) => {
         const scope = this._scope;
         const allowed = () => selected() && !this._linked && data.device_ids.every(id => this._accountCanRead(scope, id));
@@ -553,15 +553,16 @@ export class NinebotArchivePanel extends HTMLElement {
     return result.ride;
   }
 
-  _readDetail(service, data) {
-    if (this._linked) return this._linked.detail(service, data);
+  _readDetail(service, data, current = () => true) {
+    if (this._linked) return this._linked.detail(service, data, current);
     const scope = this._scope;
-    if (!this._accountCanRead(scope, data.device_id) ||
+    const allowed = () => current() && this._accountCanRead(scope, data.device_id);
+    if (!allowed() ||
         service !== 'get_trip_detail' || data.local_only !== true || data.include_track !== true) {
       throw new Error('unauthorized');
     }
     // Saved favorites may include other authorized vehicles in the same account.
-    return invokeHistory(this._hass, service, data, () => this._accountCanRead(scope, data.device_id));
+    return invokeHistory(this._hass, service, data, allowed);
   }
 }
 
