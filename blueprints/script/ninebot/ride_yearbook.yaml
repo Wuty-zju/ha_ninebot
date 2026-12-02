@@ -1,0 +1,132 @@
+blueprint:
+  name: Ninebot ride yearbook
+  description: >-
+    See the distance, riding time, energy and ride count saved for one vehicle.
+    Choose the completed months of this Shanghai year or the previous year.
+  domain: script
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle:
+      name: Vehicle
+      selector:
+        device:
+          integration: ninebot
+    period:
+      name: Shanghai year
+      default: this_year
+      selector:
+        select:
+          options:
+            - {value: this_year, label: This year through last month}
+            - {value: last_year, label: Previous calendar year}
+    language:
+      name: Message language
+      default: en
+      selector:
+        select:
+          options:
+            - {value: en, label: English}
+            - {value: zh-Hans, label: 简体中文}
+    on_report:
+      name: Action when the yearbook is ready
+      description: Optional. Use {{ yearbook_message }} in a Companion notification or another Home Assistant action.
+      default: []
+      selector:
+        action:
+
+mode: single
+sequence:
+  - variables:
+      vehicle_id: !input vehicle
+      selected_period: !input period
+      message_language: !input language
+      calendar: >-
+        {% set today = (utcnow() + timedelta(hours=8)).date() %}
+        {% set previous = selected_period == 'last_year' %}
+        {{ dict(year=today.year - (1 if previous else 0), month_count=12 if previous else today.month - 1) }}
+      rows: []
+      batches: >-
+        {% set ranges = namespace(items=[]) %}
+        {% for first in range(1, calendar.month_count + 1, 6) %}
+          {% set last = [first + 5, calendar.month_count] | min %}
+          {% set ranges.items = ranges.items + [dict(first='%04d%02d' | format(calendar.year, first),
+                                                    last='%04d%02d' | format(calendar.year, last))] %}
+        {% endfor %}
+        {{ ranges.items }}
+  - repeat:
+      for_each: "{{ batches }}"
+      sequence:
+        - action: ninebot.get_statistics
+          # Keep YYYYMM strings inside a mapping so HA doesn't coerce them to integers.
+          data: >-
+            {{ dict(device_id=vehicle_id, start_month=repeat.item.first, end_month=repeat.item.last,
+                    include_daily=false, refresh=false) }}
+          response_variable: statistics
+        - variables:
+            rows: "{{ rows + statistics.months }}"
+  - variables:
+      yearbook: >-
+        {% set closed = rows | selectattr('period_closed') | selectattr('observed_after_period_end') | list %}
+        {% set result = namespace(metrics={}, complete=true, farthest=[]) %}
+        {% for field in ['distance_km', 'duration_s', 'energy_wh', 'ride_count'] %}
+          {% set known = closed | selectattr('availability.' ~ field, 'eq', 'available') | list %}
+          {% set values = known | map(attribute=field) | list %}
+          {% set covered = values | count %}
+          {% set total = values | sum if covered else none %}
+          {% set observed = (total | int if field == 'ride_count' else total | round(9)) if is_number(total) else none %}
+          {% set result.metrics = result.metrics | combine({field: dict(observed=observed, covered_months=covered)}) %}
+          {% set result.complete = result.complete and covered == calendar.month_count and observed is not none %}
+          {% if field == 'distance_km' and calendar.month_count == 12 and covered == 12 %}
+            {% set maximum = values | max %}
+            {% if maximum > 0 %}
+              {% set result.farthest = known | selectattr(field, 'eq', maximum) | map(attribute='month') | list %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        {% set status = 'no_complete_months' if calendar.month_count == 0 else 'complete' if result.complete else 'partial' %}
+        {{ dict(year=calendar.year, business_timezone='Asia/Shanghai', month_count=calendar.month_count,
+                status=status, metrics=result.metrics, farthest_months=result.farthest) }}
+      yearbook_message: |-
+        {%- set zh = message_language == 'zh-Hans' -%}
+        {%- macro short_duration(seconds) -%}
+          {%- set second_unit = '秒' if zh else ' sec' -%}
+          {%- if seconds < 60 -%}
+            {{ (seconds | string).removesuffix('.0') }}{{ second_unit }}
+          {%- else -%}
+            {%- set total = (seconds + 0.5) | int -%}
+            {%- set parts = [(total // 3600, '小时' if zh else ' hr'),
+                             (total % 3600 // 60, '分钟' if zh else ' min'),
+                             (total % 60, second_unit)] -%}
+            {%- for value, label in parts if value > 0 -%}
+              {{ value }}{{ label }}{{ ' ' if not loop.last else '' }}
+            {%- endfor -%}
+          {%- endif -%}
+        {%- endmacro -%}
+        {%- macro reading(metric, unit='') -%}
+          {%- if metric.observed is none -%}
+            {{ '待补齐' if zh else 'Pending' }} ({{ metric.covered_months }}/{{ yearbook.month_count }})
+          {%- else -%}
+            {{ short_duration(metric.observed) if unit == 's'
+               else (metric.observed | string).removesuffix('.0') ~ (' ' ~ unit if unit else '') }}
+            {%- if metric.covered_months < yearbook.month_count -%}
+              {{ ' · 观察小计' if zh else ' · observed subtotal' }} ({{ metric.covered_months }}/{{ yearbook.month_count }})
+            {%- endif -%}
+          {%- endif -%}
+        {%- endmacro -%}
+        {{ yearbook.year }} {{ '骑行年报' if zh else 'ride yearbook' }}
+        {%- if yearbook.status == 'no_complete_months' %}
+        {{ '本年尚无已结束月份' if zh else 'This year has no completed months yet' }}
+        {%- else %}
+        {{ (yearbook.month_count ~ ' 个已结束月份') if zh else (yearbook.month_count ~ (' completed month' if yearbook.month_count == 1 else ' completed months')) }}
+        {{ '里程' if zh else 'Distance' }} · {{ reading(yearbook.metrics.distance_km, 'km') }}
+        {{ '时长' if zh else 'Riding time' }} · {{ reading(yearbook.metrics.duration_s, 's') }}
+        {{ '耗电' if zh else 'Energy' }} · {{ reading(yearbook.metrics.energy_wh, 'Wh') }}
+        {{ '次数' if zh else 'Rides' }} · {{ reading(yearbook.metrics.ride_count) }}
+        {%- if yearbook.farthest_months %}
+        {{ '里程最高月份' if zh else 'Farthest months' }} · {% for month in yearbook.farthest_months %}{{ month[:4] }}-{{ month[4:] }}{{ ', ' if not loop.last }}{% endfor %}
+        {%- endif %}
+        {%- endif %}
+  - sequence: !input on_report
+  - stop: Ride yearbook ready
+    response_variable: yearbook
