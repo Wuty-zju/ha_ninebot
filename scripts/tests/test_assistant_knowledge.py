@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 45)
-        self.assertEqual(catalog["corpus_version"], "1.2.66")
-        self.assertEqual(catalog["source_version"], "2.2.66")
+        self.assertEqual(len(catalog["entries"]), 47)
+        self.assertEqual(catalog["corpus_version"], "1.2.75")
+        self.assertEqual(catalog["source_version"], "2.2.75")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -800,7 +800,7 @@ class KnowledgeTests(unittest.TestCase):
         self.assertIn("Battery score", units["translations"]["en"]["text"])
         self.assertIn("最高速度", units["translations"]["zh-Hans"]["text"])
 
-    def test_calendar_export_and_plug_cost_have_their_own_versioned_answers(self):
+    def test_versioned_household_guide_topics(self):
         for language, query, release, previous, topic, required in (
             (
                 "en",
@@ -827,6 +827,31 @@ class KnowledgeTests(unittest.TestCase):
                 "Recorder",
             ),
             ("zh-Hans", "上个月充电花了多少钱", "2.2.66", "2.2.65", "home_charging_cost", "插座"),
+            (
+                "en",
+                "weighted household Wh/km",
+                "2.2.75",
+                "2.2.74",
+                "household_energy_basis",
+                "25 Wh/km",
+            ),
+            (
+                "zh-Hans",
+                "为什么家庭平均能耗和日图里程算出来不一样",
+                "2.2.75",
+                "2.2.74",
+                "household_energy_basis",
+                "25 Wh/km",
+            ),
+            ("en", "shared sampled areas", "2.2.74", "2.2.73", "shared_sampled_areas", "Recorder"),
+            (
+                "zh-Hans",
+                "哪些行程经过了同一区域",
+                "2.2.74",
+                "2.2.73",
+                "shared_sampled_areas",
+                "同一格",
+            ),
         ):
             with self.subTest(query=query):
                 match = k.search_help(query, language, release)["matches"][0]

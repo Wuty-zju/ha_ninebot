@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 CATALOG = Path(__file__).with_name("assistant_knowledge") / "catalog.json"
-MAX_CATALOG_BYTES = 128 * 1024
+MAX_CATALOG_BYTES = 192 * 1024
 MAX_HELP_BYTES = 4 * 1024
 SOURCE_PREFIX = "https://github.com/Wuty-zju/ha_ninebot/blob/"
 STOP_WORDS = {"a", "an", "the", "is", "are", "why", "how", "my", "of", "to", "for", "and"}

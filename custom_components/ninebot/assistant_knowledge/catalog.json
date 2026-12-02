@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.66",
-  "source_version": "2.2.66",
+  "corpus_version": "1.2.75",
+  "source_version": "2.2.75",
   "entries": [
     {
       "id": "statistics_missing",
@@ -2011,6 +2011,89 @@
         }
       },
       "content_sha256": "6870c4da6b06b99a346f323dbd81e58a4e7afe4db21cabbba2cfccd7ab8441e2"
+    },
+    {
+      "id": "household_energy_basis",
+      "applicable_versions": {
+        "min_inclusive": "2.2.75",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "04abf0660fdf7f2bed0230e9f5beae783eee2362",
+        "sha256": "a146de6ac5df24dc38eb24c1c0212dfb0920c2b93ea0799bedb4ad9a6d024051",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/04abf0660fdf7f2bed0230e9f5beae783eee2362/docs/guide.md#household-ride-totals"
+      },
+      "translations": {
+        "en": {
+          "title": "How is energy per kilometre combined across vehicles?",
+          "text": "For the same Shanghai day or week, the household action adds the Wh and the distance of rides with both readings. With 200 Wh over 10 km and 100 Wh over 2 km, the result is 25 Wh/km. Reported daily mileage may differ from the distance paired with energy. A missing reading keeps the combined metric unknown. The caller chooses the vehicles and needs access to each archive.",
+          "keywords": [
+            "household average energy",
+            "weighted household Wh/km",
+            "how is energy combined across vehicles",
+            "two vehicles average",
+            "daily mileage denominator"
+          ]
+        },
+        "zh-Hans": {
+          "title": "为什么家庭平均能耗和日图里程算出来不一样？",
+          "text": "家庭统计按同一上海日期或自然周计算，把同时有耗电和里程的行程相加。两辆车分别用 200 Wh 骑 10 km、用 100 Wh 骑 2 km，合计平均能耗为 25 Wh/km。云端日图按日期汇总的里程可能与这些行程不同。缺少读数时，对应合计显示未知。调用者选择车辆，并需拥有每辆车的档案权限。",
+          "keywords": [
+            "家庭平均能耗",
+            "两辆车平均能耗",
+            "日图里程",
+            "加权平均能耗",
+            "为什么家庭平均能耗和日图里程算出来不一样"
+          ]
+        }
+      },
+      "content_sha256": "5007b2ce8561f9813cc7cf2975cee24b40791b4081e367fb55344740d0204674"
+    },
+    {
+      "id": "shared_sampled_areas",
+      "applicable_versions": {
+        "min_inclusive": "2.2.74",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "0fbeb38a7fbcbb02a6175b8759ff22a9bcbe2ac9",
+        "sha256": "1bb00953a2055d08a8b7b844206a680226f9b8e2a605dcb9ab2ae4854f96feae",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/0fbeb38a7fbcbb02a6175b8759ff22a9bcbe2ac9/docs/history.md#where-did-these-rides-pass-through-the-same-area"
+      },
+      "translations": {
+        "en": {
+          "title": "Which rides sampled the same area?",
+          "text": "Select at least two saved rides on the map and open Shared sampled areas. Choose a numbered square or its matching button to select a ride by vehicle and departure time. The browser counts each eligible ride once per map cell. Different rides can visit the cell at different times. To compare positions at a known time, use the vehicle observations in Home Assistant Recorder.",
+          "keywords": [
+            "shared sampled areas",
+            "same area different times",
+            "overlapping numbered squares",
+            "which rides sampled the same area"
+          ]
+        },
+        "zh-Hans": {
+          "title": "哪些行程经过了同一区域？",
+          "text": "在地图上选择至少两趟已保存的行程，打开“共同采样区域”。点编号方块或对应按钮，再按车辆与出发时间选择车次。每趟在同一格只计一次，不同车次可能在不同时间经过。要比较同一时刻的位置，查看 HA Recorder 的车辆观测。",
+          "keywords": [
+            "共同采样区域",
+            "同一区域",
+            "两车是否同时经过",
+            "同一格选行程",
+            "哪些行程经过了同一区域"
+          ]
+        }
+      },
+      "content_sha256": "d4e20fbbfc0d27d0b633ae869e96417ec2c27b1436edd013a1486c2648e0943c"
     }
   ],
   "procedures": [
