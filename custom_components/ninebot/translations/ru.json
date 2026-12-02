@@ -1449,7 +1449,8 @@
         "rides": "Список поездок",
         "departure_hours": "Начало поездок по часам",
         "departure_profile": "Отчёт о начале поездок по часам",
-        "calendar_events": "События календаря"
+        "calendar_events": "События календаря",
+        "track_availability": "Качество сохранённых треков"
       }
     },
     "recorded_date_basis": {

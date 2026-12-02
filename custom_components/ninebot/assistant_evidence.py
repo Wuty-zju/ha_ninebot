@@ -3,6 +3,7 @@
 import json
 import math
 import re
+from collections import Counter
 from datetime import date, datetime, timedelta
 from html import escape
 from typing import Any
@@ -16,6 +17,7 @@ from .assistant_views import (
     PACK_WINDOW,
     RIDE_UNITS,
     STATUS_READINGS,
+    TRACK_REVIEW_STATES,
     archive_counts_view,
     departure_profile_view,
     monthly_records_view,
@@ -719,7 +721,9 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
     query, data = _object(payload.get("query")), _object(payload.get("data"))
     quality, evidence = _object(payload.get("quality")), _object(payload.get("evidence"))
     start, end = _date(query.get("start_date")), _date(query.get("end_date"))
-    rides, returned, limit = data.get("rides"), data.get("returned"), query.get("limit")
+    review = query.get("projection") == "track_availability"
+    rides = data.get("track_availability" if review else "rides")
+    returned, limit = data.get("returned"), query.get("limit")
     cursor, has_more = data.get("next_cursor"), data.get("has_more")
     sort = query.get("sort")
     try:
@@ -745,7 +749,7 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
         or returned > limit
         or (cursor is not None and not _matches(REQUEST_ID, cursor))
         or has_more is not (cursor is not None)
-        or data.get("units") != RIDE_UNITS
+        or (not review and data.get("units") != RIDE_UNITS)
         or quality.get("upstream_history_complete") != "unverified"
     ):
         return ""
@@ -754,6 +758,58 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
     missing = quality.get("missing_month_count")
     if missing is not None and (type(missing) is not int or not 0 <= missing <= 3):
         return ""
+    if review:
+        if basis != "end":
+            return ""
+        zh = query.get("language") == "zh-Hans"
+        cutoff = _observation(quality.get("page_as_of"))
+        lines = [
+            f"{start} – {end} · {BUSINESS_TIMEZONE}",
+            (
+                f"本机轨迹档案，本页 {returned} 趟，按行程结束日查询。截止 {cutoff}。"
+                if zh
+                else f"Local archive, {returned} rides on this page by end date. As of {cutoff}."
+            ),
+        ]
+        counts: Counter[str] = Counter()
+        for pos, row in enumerate(rides, 1):
+            ride = _object(row)
+            status = ride.get("status")
+            identifier, month = ride.get("ride_id"), ride.get("query_month")
+            if (
+                not isinstance(status, str)
+                or status not in TRACK_REVIEW_STATES
+                or not isinstance(identifier, str)
+                or opaque_id(identifier) != identifier
+                or not _matches(QUERY_MONTH, month)
+            ):
+                return ""
+            counts[status] += 1
+            label = TRACK_REVIEW_STATES[status][int(zh)]
+            line = f"{pos}. {_observation(ride.get('ended_at'))} · {label}"
+            if ride.get("latest_simplified") is True and status == "sampled_unverified":
+                line += "（后续云端返回简化轨迹）" if zh else " (later cloud response simplified)"
+            lines.append(line)
+        if dict(counts) != data.get("counts_on_page"):
+            return ""
+        if has_more:
+            lines.append("另有本地记录可翻页。" if zh else "Another local page is available.")
+        if quality.get("has_unplaced_endings") is True or quality.get(
+            "skipped_conflicting_times_this_page"
+        ):
+            lines.append(
+                "部分记录的结束时刻缺失或冲突，无法确认是否属于所选日期。"
+                if zh
+                else "Missing or conflicting times can leave some rides outside the date result."
+            )
+        if quality.get("all_observed_lists_complete") is not True or missing != 0:
+            lines.append("月份覆盖尚不完整。" if zh else "Month coverage is incomplete or unknown.")
+        lines.append(
+            "本页只说明已保存的内容，云端目前能否补取需另行核实。"
+            if zh
+            else "This page describes saved data. Cloud availability is unverified."
+        )
+        return "\n".join(lines)
     page = "Continuation page" if "cursor" in query else "First page"
     remaining = (
         "Another local page is available." if has_more else "No further local page is indicated."

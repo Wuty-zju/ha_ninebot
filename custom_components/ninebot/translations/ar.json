@@ -1449,7 +1449,8 @@
         "rides": "قائمة الرحلات",
         "departure_hours": "عدد الرحلات حسب ساعة الانطلاق",
         "departure_profile": "تقرير ساعات الانطلاق",
-        "calendar_events": "أحداث التقويم"
+        "calendar_events": "أحداث التقويم",
+        "track_availability": "جودة المسارات المحفوظة"
       }
     },
     "recorded_date_basis": {

@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.79
+
+- Review saved track quality by ride and date with `ninebot.get_recorded_trips`. The local result separates a missing detail, an explicitly simplified response, two unlabelled samples, and a longer track already preserved. Other vehicles can keep syncing while you page through this vehicle’s saved tracks.
+- Import the 180-day review script to see which rides reach that age this week. Choose a vehicle and a date window, then use the result in an automation or notification. It reads indexed metadata and returns no coordinates.
+- Ask Assist which rides reach 180 days this week. The existing local trip tool uses the selected vehicle’s trip-records permission, keeps the dates fixed when paging, and rechecks access before returning the result.
+
 ## 2.2.78
 
 - In Assist or MCP, choose two to five vehicles and ask how much energy they used together yesterday or last week. The local receipt separates the daily mileage chart from the rides used for weighted Wh/km and includes coverage and the observation time for each vehicle.

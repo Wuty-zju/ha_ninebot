@@ -526,18 +526,29 @@ async def _vehicle_query(
             "local_action_attempts": attempts,
         }
     if key == "get_recorded_trips":
-        if (
-            not 1
-            <= (date.fromisoformat(args["end_date"]) - date.fromisoformat(args["start_date"])).days
-            + 1
-            <= 31
-        ):
+        review = args.get("projection") == "track_availability" or "preservation_days" in args
+        if review and (args.get("date_basis", "end") != "end" or args.get("departures_only")):
+            raise AssistantError("invalid_arguments")
+        if "preservation_days" in args:
+            if (
+                "start_date" in args
+                or "end_date" in args
+                or "cursor" in args
+                or args.get("projection") == "rides"
+            ):
+                raise AssistantError("invalid_arguments")
+            today = (period_now or now).astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+            first = today - timedelta(days=180)
+            last = first + timedelta(days=args["preservation_days"] - 1)
+        elif "start_date" in args and "end_date" in args:
+            first, last = (date.fromisoformat(args[key]) for key in ("start_date", "end_date"))
+        else:
+            raise AssistantError("invalid_arguments")
+        if not 0 <= (last - first).days < 31:
             raise AssistantError("invalid_arguments")
         data: dict[str, Any] = {
             name: args[name]
             for name in (
-                "start_date",
-                "end_date",
                 "limit",
                 "cursor",
                 "sort",
@@ -546,14 +557,18 @@ async def _vehicle_query(
             )
             if name in args
         }
+        data.update(start_date=first.isoformat(), end_date=last.isoformat())
+        if review:
+            data.update(projection="track_availability", date_basis="end")
         try:
-            basis = recorded_date_basis(args.get("date_basis"), args.get("departures_only", False))
+            basis = recorded_date_basis(data.get("date_basis"), args.get("departures_only", False))
         except ValueError as err:
             raise AssistantError("invalid_arguments") from err
         response, attempts = await _action(
             hass, scope, "get_recorded_trips", data, retry_busy=False
         )
-        rides = response.get("rides")
+        row_key = "track_availability" if review else "rides"
+        rides = response.get(row_key)
         if not isinstance(rides, list) or any(not isinstance(row, dict) for row in rides):
             raise AssistantError("unsupported_capability")
         if len(rides) > args["limit"]:
@@ -562,11 +577,23 @@ async def _vehicle_query(
             raise AssistantError("unsupported_capability")
         if response.get("next_cursor") is not None:
             cursor_value(response["next_cursor"])
-        view = trips_view(response, rides)
-        for ride in view.data["rides"]:
+        if review:
+            native_range = mapping(response.get("range"))
+            if (
+                response.get("source_mode") != "ride_archive"
+                or native_range.get("time_zone") != BUSINESS_TIMEZONE
+                or any(native_range.get(key) != data[key] for key in ("start_date", "end_date"))
+            ):
+                raise AssistantError("local_data_missing")
+        view = trips_view(response, rides, track_review=review)
+        for ride in view.data[row_key]:
             if len(json.dumps(ride, ensure_ascii=False).encode()) > MAX_RIDE_BYTES:
                 raise AssistantError("response_too_large")
-        return view, {**data, "local_action_attempts": attempts}
+        return view, {
+            **data,
+            **({"language": args.get("language", "en")} if review else {}),
+            "local_action_attempts": attempts,
+        }
     if key == "get_trip_detail":
         response, attempts = await _action(
             hass,

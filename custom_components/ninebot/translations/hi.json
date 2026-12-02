@@ -1449,7 +1449,8 @@
         "rides": "यात्राओं की सूची",
         "departure_hours": "घंटे के अनुसार प्रस्थान",
         "departure_profile": "प्रस्थान समय की रिपोर्ट",
-        "calendar_events": "कैलेंडर इवेंट"
+        "calendar_events": "कैलेंडर इवेंट",
+        "track_availability": "सहेजे गए मार्गों की गुणवत्ता"
       }
     },
     "recorded_date_basis": {

@@ -2,6 +2,7 @@
 
 import math
 import re
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -9,6 +10,7 @@ from typing import Any
 
 from .archive_browse import DATE_BASES
 from .archive_timeline import SELECTION_BASIS
+from .assistant_errors import AssistantError
 from .battery import charge_gap_points, trip_range_margin
 from .const import BUSINESS_TIMEZONE, CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
 from .exceptions import Endpoint as FailureEndpoint
@@ -56,6 +58,18 @@ RIDE_UNITS = {
     "max_speed_m_s": "m/s",
     "average_speed_m_s": "m/s",
     "energy_intensity_wh_per_km": "Wh/km",
+}
+TRACK_REVIEW_STATES = {
+    "missing_detail": ("detail not saved", "未保存详情"),
+    "server_simplified": ("explicitly simplified by the server", "服务端明确简化"),
+    "two_samples": ("two samples, simplification unconfirmed", "仅有两个采样点，简化原因未确认"),
+    "sampled_unverified": ("sampled route saved", "已保存多点轨迹"),
+    "partial_scan": ("track scan incomplete", "轨迹扫描未完成"),
+    "single_point": ("one saved point", "已保存单个点"),
+    "empty": ("empty track", "轨迹为空"),
+    "invalid": ("invalid track", "轨迹格式无效"),
+    "unknown": ("unknown track shape", "轨迹结构未知"),
+    "unclassified": ("detail awaiting classification", "已保存详情，轨迹待分类"),
 }
 REASONS = {
     "adjacent_month_not_observed",
@@ -847,7 +861,34 @@ def ride_view(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def trips_view(response: dict[str, Any], rides: list[dict[str, Any]]) -> AssistantView:
+def _saved_track_row(row: dict[str, Any]) -> dict[str, Any]:
+    ride_id, month = opaque_id(row.get("ride_id")), row.get("query_month")
+    status, points = row.get("status"), row.get("valid_points")
+    latest = row.get("latest_simplified")
+    if (
+        not ride_id
+        or not isinstance(month, str)
+        or not re.fullmatch(r"20[0-9]{2}(0[1-9]|1[0-2])", month)
+        or not isinstance(status, str)
+        or status not in TRACK_REVIEW_STATES
+        or row.get("detail_saved") is not (status != "missing_detail")
+        or (points is not None and (type(points) is not int or points < 0))
+        or (latest is not None and type(latest) is not bool)
+    ):
+        raise AssistantError("local_data_missing")
+    return {
+        "ride_id": ride_id,
+        "query_month": month,
+        "ended_at": timestamp(row.get("ended_at")),
+        "status": status,
+        "saved_valid_points": points,
+        "latest_simplified": latest,
+    }
+
+
+def trips_view(
+    response: dict[str, Any], rides: list[dict[str, Any]], *, track_review: bool = False
+) -> AssistantView:
     coverage = mapping(response.get("coverage"))
     cursor = response.get("next_cursor")
     skipped = coverage.get("skipped_conflicting_times_this_page")
@@ -863,13 +904,23 @@ def trips_view(response: dict[str, Any], rides: list[dict[str, Any]]) -> Assista
         and isinstance(row.get("month"), str)
         and re.fullmatch(r"20[0-9]{2}(0[1-9]|1[0-2])", row["month"])
     ]
-    return AssistantView(
-        data={
+    if track_review:
+        saved = [_saved_track_row(row) for row in rides]
+        counts = dict(Counter(row["status"] for row in saved))
+        if response.get("counts_on_page") != counts:
+            raise AssistantError("local_data_missing")
+        content: dict[str, Any] = {"track_availability": saved, "counts_on_page": counts}
+    else:
+        content = {
             "rides": [
                 {**ride_view(row), "received_at": timestamp(row.get("received_at"))}
                 for row in rides
             ],
             "units": RIDE_UNITS,
+        }
+    return AssistantView(
+        data={
+            **content,
             "returned": len(rides),
             "has_more": cursor is not None,
             "next_cursor": cursor,
@@ -879,6 +930,11 @@ def trips_view(response: dict[str, Any], rides: list[dict[str, Any]]) -> Assista
             "months": months,
             "all_observed_lists_complete": flag(coverage.get("all_observed_lists_complete")),
             "has_unplaced_departures": flag(coverage.get("has_unplaced_departures")),
+            **(
+                {"has_unplaced_endings": flag(coverage.get("has_unplaced_endings"))}
+                if track_review
+                else {}
+            ),
             "skipped_conflicting_times_this_page": (
                 skipped if type(skipped) is int and skipped >= 0 else None
             ),

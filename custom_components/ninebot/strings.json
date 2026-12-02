@@ -1449,7 +1449,8 @@
         "rides": "Ride list",
         "departure_hours": "Departures by hour",
         "departure_profile": "Departure hours report",
-        "calendar_events": "Calendar events"
+        "calendar_events": "Calendar events",
+        "track_availability": "Saved track quality"
       }
     },
     "recorded_date_basis": {

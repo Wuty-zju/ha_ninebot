@@ -2807,6 +2807,7 @@ class RideArchive:
         check_departure_coverage: bool = False,
         check_end_coverage: bool = False,
         departure_profile: bool = False,
+        include_track_status: bool = False,
     ) -> RecordedPage:
         """Read a date page or the larger, unpaged departure report in one archive turn."""
         vehicle, start_key, end_key = vehicle_key(sn), utc_string(start), utc_string(end)
@@ -2820,7 +2821,10 @@ class RideArchive:
             > MAX_TIMELINE_DAYS * 86400
             or type(limit) is not int
             or not 1 <= limit <= max_limit
-            or (departure_profile and (basis != "departure" or cursor is not None))
+            or (
+                departure_profile
+                and (basis != "departure" or cursor is not None or include_track_status)
+            )
         ):
             raise ValueError("Invalid recorded range")
         zone = ZoneInfo(BUSINESS_TIMEZONE)
@@ -2828,9 +2832,12 @@ class RideArchive:
         last_month = (end - timedelta(microseconds=1)).astimezone(zone).strftime("%Y%m")
 
         def query() -> RecordedPage:
+            db = self._db()
+            if include_track_status:
+                db.execute("BEGIN")
             try:
                 return recorded_page(
-                    self._db(),
+                    db,
                     self.owner,
                     vehicle,
                     start_key,
@@ -2845,11 +2852,15 @@ class RideArchive:
                     check_departure_coverage or departure_profile,
                     check_end_coverage,
                     include_saved_details=not departure_profile,
+                    include_track_status=include_track_status,
                 )
             except TimelineLimitError:
                 raise ArchiveError(ArchiveFailure.BUDGET) from None
             except RecordedCursorMismatch:
                 raise ArchiveError(ArchiveFailure.CURSOR) from None
+            finally:
+                if include_track_status:
+                    db.rollback()
 
         return await self._run(query)
 

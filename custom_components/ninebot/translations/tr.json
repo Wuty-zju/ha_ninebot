@@ -1449,7 +1449,8 @@
         "rides": "Yolculuk listesi",
         "departure_hours": "Saate göre kalkış sayısı",
         "departure_profile": "Saatlik kalkış raporu",
-        "calendar_events": "Takvim etkinlikleri"
+        "calendar_events": "Takvim etkinlikleri",
+        "track_availability": "Kaydedilen rotaların kalitesi"
       }
     },
     "recorded_date_basis": {

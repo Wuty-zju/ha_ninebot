@@ -1449,7 +1449,8 @@
         "rides": "Rittenlijst",
         "departure_hours": "Vertrekken per uur",
         "departure_profile": "Rapport met vertrektijden per uur",
-        "calendar_events": "Agenda-afspraken"
+        "calendar_events": "Agenda-afspraken",
+        "track_availability": "Kwaliteit van opgeslagen routes"
       }
     },
     "recorded_date_basis": {

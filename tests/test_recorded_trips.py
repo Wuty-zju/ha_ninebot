@@ -715,6 +715,102 @@ async def test_calendar_events_follow_archive_identity_and_calendar_read_permiss
     app_client.async_get_trip_detail.assert_not_awaited()
 
 
+async def test_native_track_review_separates_saved_route_latest_simplification_and_missing(
+    hass, entry, device, app_client
+):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    first, second, _ = sample().rides
+    sampled = "10,20,1,4;10.001,20,2,5;10.002,20,3,6"
+    pair = "10,20,1,4;10.002,20,3,6"
+    for offset, ride, body in (
+        (2, first, {"trail": sampled}),
+        (3, first, {"trail": pair, "is_show_simple_point": True}),
+        (4, second, {"trail": pair}),
+    ):
+        at = NOW + timedelta(seconds=offset)
+        raw = build_record(Endpoint.TRIP_DETAIL, {"travel_id": ride.ride_id, **body}, at, "202610")
+        assert await archive.async_record_detail(SN, ride, at, raw=raw)
+
+    before = archive.path.read_bytes()
+    result = await call(hass, device, projection="track_availability", limit=2)
+    assert result["date_basis"] == "end" and "rides" not in result
+    assert result["counts_on_page"] == {"sampled_unverified": 1, "two_samples": 1}
+    preserved, two_points = result["track_availability"]
+    assert (preserved["ride_id"], preserved["valid_points"]) == ("first", 3)
+    assert preserved["latest_kind"] == "server_simplified" and preserved["latest_simplified"]
+    assert two_points["latest_simplified"] is None and two_points["detail_saved"]
+    assert not {"trail", "track", "coordinates", "vehicle", "geometry_hash"} & preserved.keys()
+    later = await call(hass, device, projection="track_availability", cursor=result["next_cursor"])
+    assert later["counts_on_page"] == {"missing_detail": 1}
+    assert later["track_availability"][0]["geometry_kind"] is None
+    assert not later["pagination"]["has_more"]
+    assert archive.path.read_bytes() == before
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+    calendar = next(
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), device)
+        if row.domain == "calendar"
+    )
+    permitted = SimpleNamespace(is_active=True, permissions=Mock())
+    permitted.permissions.access_all_entities.return_value = False
+    permitted.permissions.check_entity.side_effect = lambda entity, perm: entity == calendar
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(side_effect=[permitted, None])),
+        pytest.raises(Unauthorized),
+    ):
+        await call(
+            hass, device, context=Context(user_id="archive-reader"), projection="track_availability"
+        )
+
+
+async def test_preservation_window_script_uses_shanghai_dates_and_one_local_page(
+    hass, device, app_client, freezer, tmp_path
+):
+    from pathlib import Path
+    from shutil import copyfile
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.setup import async_setup_component
+
+    zone = ZoneInfo("Asia/Shanghai")
+    day = START.astimezone(zone).date()
+    look_ahead = day + timedelta(days=180)
+    # At five minutes past midnight the UTC calendar is still on the previous date.
+    freezer.move_to(datetime(look_ahead.year, look_ahead.month, look_ahead.day, 0, 5, tzinfo=zone))
+    path = Path("ninebot/track_preservation_window.yaml")
+
+    def install():
+        destination = tmp_path / "blueprints" / "script" / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(Path("blueprints") / "script" / path, destination)
+
+    await hass.async_add_executor_job(install)
+    assert await async_setup_component(
+        hass,
+        "script",
+        {
+            "script": {
+                "track_review": {
+                    "use_blueprint": {"path": path.as_posix(), "input": {"vehicle": device}}
+                }
+            }
+        },
+    )
+    report = await hass.services.async_call(
+        "script", "track_review", {}, blocking=True, return_response=True
+    )
+    assert (report["range"]["start_date"], report["range"]["end_date"]) == (
+        day.isoformat(),
+        (day + timedelta(days=6)).isoformat(),
+    )
+    assert report["counts_on_page"] == {"missing_detail": 3}
+    assert report["pagination"] == {"has_more": False, "returned": 3}
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+
 async def test_hourly_coverage_counts_possible_untimed_departures_only_in_scope(archive):
     midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
     tomorrow = midnight + timedelta(days=1)
