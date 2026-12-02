@@ -194,6 +194,23 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 自动化也可直接调用 `ninebot.check_charge_target`，传入车辆设备 ID 和 `target_percent`。它读取 HA 最近收到的状态，分别返回低于目标、已达目标、未上报主电池电量或读数不可用。`received_at` 是 HA 收到状态的时间。读数过期或缺失时，蓝图保持安静。
 
+<a id="trip-range-check"></a>
+
+### 出发前核对路程与精准续航
+
+例如准备骑 24 公里，希望到达时还留 8 公里。在 **开发者工具 → 动作** 中选择 Ninebot 的**核对行程续航**，选车并填写这两个距离。如果车辆最近上报的精准续航为 40 公里，结果为 `within_reported_range`，扣除路程和预留后还余 8 公里。余量为负时返回 `exceeds_reported_range`。回执附带车辆状态的接收时刻，实际能骑多远还取决于骑行条件。
+
+```yaml
+action: ninebot.check_trip_range
+data:
+  device_id: YOUR_NINEBOT_DEVICE_ID
+  distance_km: 24
+  reserve_km: 8
+response_variable: trip_range
+```
+
+在自动化中先读 `state`。精准续航缺报（`not_reported`）、状态过期（`stale`）或读数不可用（`unavailable`）时，余量 `margin_km` 留空。动作读取 HA 已有的状态，调用者需要这辆车精准续航实体的读取权限。
+
 <a id="charging-history"></a>
 
 ### 在家回看一次充电
