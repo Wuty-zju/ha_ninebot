@@ -56,7 +56,11 @@ def _windows(events: list[Any], start: datetime, end: datetime) -> CalendarWindo
             invalid += 1
             continue
         begins, ends = event.get("start"), event.get("end")
-        if not all(isinstance(value, str) and len(value) <= 64 for value in (begins, ends)):
+        if (
+            not isinstance(begins, str)
+            or not isinstance(ends, str)
+            or max(len(begins), len(ends)) > 64
+        ):
             invalid += 1
             continue
         try:
