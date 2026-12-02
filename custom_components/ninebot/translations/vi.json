@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Chọn ngày hoặc tuần hiện tại hay trước đó. Để trống cả hai tháng và tắt làm mới từ đám mây."
+    },
+    "calendar_summary_dates": {
+      "message": "Nhập cả hai ngày để chọn từ 1 đến 7 ngày đã kết thúc theo giờ Thượng Hải hoặc để trống cả hai để xem tuần trước."
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Tổng hợp chuyến đi trong các khung giờ trên lịch",
+      "description": "Đếm các chuyến đã lưu có giờ bắt đầu và kết thúc nằm trọn trong một sự kiện có giờ cụ thể. Mặc định dùng tuần trước, từ thứ Hai đến Chủ nhật theo giờ Thượng Hải.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Lịch có khung giờ đi xe"
+        },
+        "start_date": {
+          "name": "Ngày bắt đầu",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Ngày kết thúc",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

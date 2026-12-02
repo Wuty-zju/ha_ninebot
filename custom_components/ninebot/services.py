@@ -888,6 +888,7 @@ async def async_check_trip_range(hass: HomeAssistant, call: ServiceCall) -> dict
 @callback
 def async_register_actions(hass: HomeAssistant) -> None:
     """Actions remain available in editors when no account is loaded."""
+    from .commute_calendar import CALENDAR_SCHEMA, async_calendar_summary
     from .history_actions import HISTORY_SCHEMA, async_history_query
     from .recorded_actions import RECORDED_SCHEMA, async_first_ride_date, async_recorded_query
     from .statistics_actions import STATISTICS_SCHEMA, async_statistics_query
@@ -916,6 +917,13 @@ def async_register_actions(hass: HomeAssistant) -> None:
         "get_first_ride_date",
         partial(async_scoped_action, hass, async_first_ride_date),
         schema=vol.Schema({vol.Required("device_id"): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "get_calendar_ride_summary",
+        partial(async_calendar_summary, hass),
+        schema=CALENDAR_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(

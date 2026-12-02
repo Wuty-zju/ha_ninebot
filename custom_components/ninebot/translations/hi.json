@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "आज या पहले का दिन या सप्ताह चुनें। दोनों महीनों को खाली रखें और क्लाउड रिफ़्रेश बंद करें।"
+    },
+    "calendar_summary_dates": {
+      "message": "शंघाई के समय के अनुसार पूरे हो चुके 1–7 दिनों के लिए दोनों तारीखें दें या पिछले सप्ताह के लिए दोनों खाली छोड़ें।"
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "कैलेंडर के समय में हुई यात्राओं का सारांश",
+      "description": "उन सहेजी गई यात्राओं को गिनता है जो पूरी तरह किसी एक तय समय वाले कार्यक्रम में हुईं। डिफ़ॉल्ट अवधि शंघाई के समय के अनुसार पिछले सोमवार से रविवार तक है।",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "यात्रा के समय वाला कैलेंडर"
+        },
+        "start_date": {
+          "name": "आरंभ तिथि",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "अंतिम तिथि",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

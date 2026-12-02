@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Choisissez un jour ou une semaine en cours ou passée. Laissez les deux mois vides et désactivez l’actualisation depuis le cloud."
+    },
+    "calendar_summary_dates": {
+      "message": "Saisissez les deux dates pour 1 à 7 jours écoulés à Shanghai ou laissez-les vides pour la semaine précédente."
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Récapituler les trajets dans les créneaux du calendrier",
+      "description": "Compte les trajets enregistrés entièrement compris dans un événement avec horaires. Par défaut, la période va du lundi au dimanche de la semaine précédente à Shanghai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Calendrier des créneaux de trajet"
+        },
+        "start_date": {
+          "name": "Date de début",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Date de fin",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

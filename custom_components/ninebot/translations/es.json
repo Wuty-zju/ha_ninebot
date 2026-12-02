@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Elige un día o una semana actual o anterior. Deja vacíos ambos meses y desactiva la actualización desde la nube."
+    },
+    "calendar_summary_dates": {
+      "message": "Indica ambas fechas para entre 1 y 7 días completos de Shanghái o déjalas vacías para la semana pasada."
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Resumir los viajes en franjas del calendario",
+      "description": "Cuenta los viajes guardados que transcurren por completo dentro de un evento con horario. Por defecto se usa la semana pasada, de lunes a domingo en Shanghái.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Calendario con horarios de viaje"
+        },
+        "start_date": {
+          "name": "Fecha inicial",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Fecha final",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

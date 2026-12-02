@@ -46,6 +46,26 @@ For a custom script or a phone shortcut, call `ninebot.get_recorded_trips` with 
 
 Callers using the paged `projection: departure_hours` format can still add the 24 counts across pages until `next_cursor` is empty. Check each month’s receipt time and the first page’s `coverage.has_unplaced_departures` before interpreting a zero.
 
+<a id="calendar-ride-summary"></a>
+
+### Match rides to calendar times
+
+Choose a calendar where you mark the actual time slots for commuting or another ride activity. In **Developer tools → Actions**, select **Ninebot: Summarize rides in calendar time slots**, then choose one vehicle and that calendar. With both dates blank, the report uses the previous Monday through Sunday in Shanghai. You can also select 1–7 completed dates.
+
+A ride counts when it departs on a selected date and fits fully inside one timed event. Two overlapping events count the same ride once. If the ride crosses the edge of every matching event, it appears in `overlap_only_rides`. All-day events have their own count and do not define ride times. For a ride that runs across Sunday midnight, its departure determines which week to query.
+
+The action returns the matched ride count, km, seconds, Wh and distance-weighted Wh/km. A zero energy reading counts as measured. If one ride lacks energy, the total and its Wh/km stay empty, with the number of measured rides shown alongside. Read `status` before reporting a weekly total. `partial` describes the observed matches, `insufficient_evidence` means the archive cannot establish a count, and `no_timed_windows` means the calendar supplied no usable times. For more than 128 calendar entries or 500 saved departures, request fewer days.
+
+The original HA user needs access to this vehicle’s ride history and permission to read and use the selected calendar. Calendar event titles, places and notes stay out of the response and script variables. The action reads saved Ninebot records; the selected calendar uses its own HA provider. [Home Assistant calendar actions](https://www.home-assistant.io/actions/calendar.get_events/)
+
+```yaml
+action: ninebot.get_calendar_ride_summary
+data:
+  device_id: YOUR_NINEBOT_DEVICE_ID
+  calendar_entity_id: calendar.commute
+response_variable: commutes
+```
+
 <a id="export-ride-calendar"></a>
 
 ## Export rides to a personal calendar

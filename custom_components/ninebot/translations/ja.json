@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "現在または過去の日・週を選んでください。開始月と終了月は空欄にし、クラウド更新はオフにしてください。"
+    },
+    "calendar_summary_dates": {
+      "message": "上海時間で終了した 1～7 日間の開始日と終了日を入力してください。両方を空欄にすると先週を集計します。"
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "予定の時間帯に含まれる走行を集計",
+      "description": "出発と到着が同じ予定の時間内に収まる保存済みの走行を集計します。既定では上海時間の先週月曜から日曜までを対象とします。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "走行予定のカレンダー"
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

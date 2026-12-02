@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Kies de huidige of een eerdere dag of week. Laat beide maandvelden leeg en schakel vernieuwen vanuit de cloud uit."
+    },
+    "calendar_summary_dates": {
+      "message": "Vul beide datums in voor 1–7 afgelopen dagen in Shanghai of laat ze leeg voor vorige week."
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Ritten binnen agenda-afspraken samenvatten",
+      "description": "Telt opgeslagen ritten die volledig binnen één afspraak met een begin- en eindtijd vallen. Standaard wordt de vorige week van maandag tot en met zondag in Shanghai gebruikt.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Agenda met rijtijden"
+        },
+        "start_date": {
+          "name": "Begindatum",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Einddatum",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

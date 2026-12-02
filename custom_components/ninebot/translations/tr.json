@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Bugünü, bu haftayı veya geçmiş bir günü ya da haftayı seçin. İki ay alanını da boş bırakın ve buluttan yenilemeyi kapatın."
+    },
+    "calendar_summary_dates": {
+      "message": "Şanghay saatine göre tamamlanmış 1–7 gün için iki tarihi de girin veya geçen hafta için ikisini de boş bırakın."
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Takvim zaman aralıklarındaki sürüşleri özetle",
+      "description": "Başlangıcı ve bitişi saatli bir etkinliğin içinde kalan kayıtlı sürüşleri sayar. Varsayılan dönem Şanghay saatine göre geçen pazartesiden pazara kadardır.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Sürüş saatlerinin bulunduğu takvim"
+        },
+        "start_date": {
+          "name": "Başlangıç tarihi",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Bitiş tarihi",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

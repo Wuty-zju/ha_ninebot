@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Choose a current or past day or week. Leave the month fields empty and turn off cloud refresh."
+    },
+    "calendar_summary_dates": {
+      "message": "Enter both dates for 1–7 completed Shanghai days, or leave both empty for last week."
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Summarize rides in calendar time slots",
+      "description": "Count saved rides fully inside one timed event. The default is the previous Monday through Sunday in Shanghai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Calendar with ride times"
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

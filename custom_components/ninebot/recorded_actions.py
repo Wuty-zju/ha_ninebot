@@ -111,6 +111,28 @@ def _hour_counts(page: RecordedPage, zone: ZoneInfo) -> list[int]:
     return counts
 
 
+def complete_departure_evidence(
+    page: RecordedPage, end_date: date, expected_months: list[str], now: datetime, zone: ZoneInfo
+) -> bool:
+    """Every requested month has a closed receipt and every departure can be placed."""
+    # For each month, a full list needs to be observed after its last selected
+    # Shanghai date. A later month already proves that date has closed.
+    return (
+        set(expected_months) == {row.month for row in page.months}
+        and page.has_unplaced_departures is False
+        and page.skipped_conflicting_times == 0
+        and all(
+            row.list_complete is True
+            and row.received_at <= now
+            and (
+                (receipt := row.received_at.astimezone(zone).date()) > end_date
+                or receipt.strftime("%Y%m") > row.month
+            )
+            for row in page.months
+        )
+    )
+
+
 def _departure_profile(
     page: RecordedPage,
     start_date: date,
@@ -127,22 +149,7 @@ def _departure_profile(
     if page.next_cursor:
         return {**report, "status": "range_too_large"}
 
-    # For each month, a full list needs to be observed after its last selected
-    # Shanghai date. A later month already proves that date has closed.
-    covered = (
-        len(expected_months) == len(page.months)
-        and page.has_unplaced_departures is False
-        and page.skipped_conflicting_times == 0
-        and all(
-            row.list_complete is True
-            and row.received_at <= now
-            and (
-                (receipt := row.received_at.astimezone(zone).date()) > end_date
-                or receipt.strftime("%Y%m") > row.month
-            )
-            for row in page.months
-        )
-    )
+    covered = complete_departure_evidence(page, end_date, expected_months, now, zone)
     if not covered and not page.records:
         return {**report, "status": "insufficient_evidence"}
 

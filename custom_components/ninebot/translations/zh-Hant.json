@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "請選擇目前或過去的日期或週，留空起訖月份並關閉雲端重新整理。"
+    },
+    "calendar_summary_dates": {
+      "message": "請填寫起訖日期，選擇 1–7 個已結束的上海日期。兩項留空可查上週。"
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "上一次選取的行程",
           "description": "傳入上一次行程比較傳回的 selection_ref，即可追問這組行程。"
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "統計日曆時段內的行程",
+      "description": "統計起訖都在同一日曆時段內的已存行程，預設查詢上海時間上個星期一至星期日。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "標有騎乘時段的日曆"
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

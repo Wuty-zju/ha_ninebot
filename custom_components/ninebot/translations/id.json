@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Pilih hari atau minggu saat ini atau sebelumnya. Kosongkan kedua bulan dan matikan penyegaran cloud."
+    },
+    "calendar_summary_dates": {
+      "message": "Isi kedua tanggal untuk 1–7 hari yang telah berakhir di Shanghai atau kosongkan keduanya untuk pekan lalu."
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Ringkas perjalanan dalam jadwal kalender",
+      "description": "Menghitung perjalanan tersimpan yang seluruhnya berada dalam satu acara dengan jam mulai dan selesai. Rentang bawaan adalah Senin hingga Minggu pekan lalu menurut waktu Shanghai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Kalender dengan jadwal perjalanan"
+        },
+        "start_date": {
+          "name": "Tanggal mulai",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Tanggal akhir",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

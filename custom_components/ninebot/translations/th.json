@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "เลือกวันหรือสัปดาห์ปัจจุบันหรือในอดีต เว้นช่องเดือนทั้งสองช่องว่างไว้และปิดการรีเฟรชจากคลาวด์"
+    },
+    "calendar_summary_dates": {
+      "message": "กรอกทั้งสองวันที่เพื่อเลือกช่วง 1–7 วันที่สิ้นสุดแล้วตามเวลาเซี่ยงไฮ้ หรือเว้นว่างทั้งคู่เพื่อดูสัปดาห์ก่อน"
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "สรุปการเดินทางในช่วงเวลาของปฏิทิน",
+      "description": "นับการเดินทางที่บันทึกไว้ซึ่งเริ่มต้นและสิ้นสุดภายในกิจกรรมเดียวที่ระบุเวลา โดยปกติจะใช้วันจันทร์ถึงวันอาทิตย์ของสัปดาห์ก่อนตามเวลาเซี่ยงไฮ้",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "ปฏิทินที่ระบุช่วงเวลาเดินทาง"
+        },
+        "start_date": {
+          "name": "วันที่เริ่มต้น",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "วันที่สิ้นสุด",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }

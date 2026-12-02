@@ -995,6 +995,9 @@
     },
     "statistics_period": {
       "message": "Wähle einen aktuellen oder vergangenen Tag oder eine Woche. Lass beide Monatsfelder leer und deaktiviere die Cloud-Aktualisierung."
+    },
+    "calendar_summary_dates": {
+      "message": "Beide Daten für 1–7 abgeschlossene Tage in Shanghai eingeben oder für die letzte Woche leer lassen."
     }
   },
   "issues": {
@@ -1364,6 +1367,26 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Fahrten in Kalenderzeitfenstern auswerten",
+      "description": "Zählt gespeicherte Fahrten, die vollständig in einen Termin mit Uhrzeit fallen. Standard ist die letzte Woche von Montag bis Sonntag in Shanghai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Kalender mit Fahrzeiten"
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
         }
       }
     }
