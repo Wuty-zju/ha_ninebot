@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.75
+
+- Add up distance, time, rides and energy for up to five selected vehicles in a single local Home Assistant action. Each metric reports how many vehicles have full coverage. Average energy consumption uses the distance and energy of the same rides.
+- Set your own monthly distance goal with an optional script blueprint. It returns the recorded kilometres, observation time and kilometres remaining, and works with a dashboard gauge, an automation or an iOS shortcut.
+
 ## 2.2.74
 
 - Select two or more saved routes on the same Home Assistant map to see where their recorded positions fall in the same area. Open a highlighted area to choose a trip, even when routes overlap.
