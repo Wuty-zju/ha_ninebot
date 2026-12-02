@@ -121,7 +121,9 @@ const markup = `
     <div class="stage-rail" data-part="transport" hidden>
       <label class="stage-sr" data-part="sliderLabel"><span data-part="timelineTitle"></span><input data-part="slider" type="range" min="0" max="0" step="1" value="0"></label>
       <span data-part="position" class="stage-position"></span>
-      <div data-part="railEnd"></div>
+      <div class="stage-rail-actions" data-part="railEnd" hidden>
+        <button type="button" class="stage-source" data-part="nextPositions" data-control="next-positions"></button>
+      </div>
     </div>
   </section>
   <dialog class="stage-sheet" data-part="sheet" aria-label="">

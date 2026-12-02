@@ -41,12 +41,16 @@ const CLOCK_TEXT = {
     historyLoading: 'Reading position history', historyFailed: 'Position history is unavailable',
     historyDense: 'This window has too many observations', noFix: 'No position recorded',
     observed: 'Observed at this time', between: 'Between matching readings',
-    justBefore: 'Less than 1 s earlier', earlier: seconds => `${seconds} s earlier` },
+    justBefore: 'Less than 1 s earlier', earlier: seconds => `${seconds} s earlier`,
+    nextPositions: 'Next time with all positions',
+    nextPositionsHelp: 'Shows each vehicle’s own Recorder position and observation status.' },
   zh: { historyTime: '记录时间', historyEmpty: 'Recorder 在这段时间没有位置记录',
     historyLoading: '正在读取位置历史', historyFailed: '暂时无法读取位置历史',
     historyDense: '这段时间的记录过多', noFix: '无定位观测',
     observed: '此刻有观测', between: '同点两次上报之间',
-    justBefore: '不到 1 秒前', earlier: seconds => `${seconds} 秒前` },
+    justBefore: '不到 1 秒前', earlier: seconds => `${seconds} 秒前`,
+    nextPositions: '下一段各车均有定位',
+    nextPositionsHelp: '显示每辆车各自的 Recorder 位置与观测状态。' },
 };
 
 export function recordedTimeText(locale) {
@@ -73,9 +77,11 @@ export function recordedButton(button, timeline, copy) {
 }
 
 export function renderRecordedRail(stage, timeline, map, locale, zone, colors, follow = false) {
-  const { slider, transport, position, timelineTitle } = stage.parts;
+  const { slider, transport, position, timelineTitle, railEnd, nextPositions } = stage.parts;
   const ready = timeline.active && timeline.state === 'ready';
   transport.hidden = !ready;
+  railEnd.hidden = !ready || timeline.nextCommonTime === null;
+  nextPositions.onclick = null;
   if (!ready) {
     slider.value = '0';
     position.textContent = '';
@@ -84,6 +90,15 @@ export function renderRecordedRail(stage, timeline, map, locale, zone, colors, f
     return;
   }
   const copy = recordedTimeText(locale);
+  if (!railEnd.hidden) {
+    nextPositions.textContent = copy.nextPositions;
+    nextPositions.title = copy.nextPositionsHelp;
+    nextPositions.onclick = () => {
+      if (!timeline.jumpToNextCommonWindow()) return;
+      renderRecordedRail(stage, timeline, map, locale, zone, colors, follow);
+      slider.focus({ preventScroll: true });
+    };
+  }
   const { start, end } = timeline.window;
   const clock = timeline.clock(locale, zone);
   slider.max = String(Math.ceil(end - start));
@@ -158,19 +173,73 @@ export function observedTracks(window, reply) {
   });
 }
 
-function spanAt(track, time) {
-  let low = 0, high = track.spans.length;
+/** The last row wins when Recorder returns multiple states at the same time. */
+function firstAfter(entries, time) {
+  let low = 0, high = entries.length;
   while (low < high) {
     const middle = (low + high) >>> 1;
-    if (track.spans[middle].at <= time) low = middle + 1;
+    if (entries[middle].at <= time) low = middle + 1;
     else high = middle;
   }
-  const span = track.spans[low - 1];
+  return low;
+}
+
+function spanAt(track, time) {
+  const span = track.spans[firstAfter(track.spans, time) - 1];
   return span && time - span.until <= track.gap ? span : null;
 }
 
 export function positionAt(track, time) {
   return spanAt(track, time)?.point ?? null;
+}
+
+function positionWindows(track, end) {
+  const windows = [];
+  const gap = Number(track.gap);
+  for (let i = 0; i < track.spans.length; i++) {
+    const { at, until, point } = track.spans[i];
+    if (!point) continue;
+    const next = track.spans[i + 1]?.at ?? Infinity;
+    // A later row takes effect at its timestamp. Freshness includes the exact gap limit.
+    const boundary = Math.min(next, until + gap, end);
+    const inclusive = boundary < next;
+    if (at === boundary && !inclusive) continue;
+    const last = windows.at(-1);
+    if (last && at <= last.until) {
+      last.until = boundary;
+      last.inclusive = inclusive;
+    } else windows.push({ at, until: boundary, inclusive });
+  }
+  return windows;
+}
+
+function intersectPositionWindows(left, right) {
+  const windows = [];
+  let i = 0, j = 0;
+  while (i < left.length && j < right.length) {
+    const a = left[i], b = right[j];
+    const at = Math.max(a.at, b.at), until = Math.min(a.until, b.until);
+    const inclusive = (a.until !== until || a.inclusive) && (b.until !== until || b.inclusive);
+    if (at < until || (at === until && inclusive)) windows.push({ at, until, inclusive });
+    if (a.until <= b.until) i++;
+    if (b.until <= a.until) j++;
+  }
+  return windows;
+}
+
+function commonPositionWindows(tracks, end) {
+  if (tracks.length < 2 || tracks.some(track => !track.points.length)) return [];
+  // Intersect in pairs so each level only walks the remaining ranges once.
+  let groups = tracks.map(track => positionWindows(track, end));
+  while (groups.length > 1) {
+    const next = [];
+    for (let i = 0; i + 1 < groups.length; i += 2) {
+      next.push(intersectPositionWindows(groups[i], groups[i + 1]));
+    }
+    if (groups.length % 2) next.push(groups.at(-1));
+    groups = next;
+  }
+  return groups[0];
 }
 
 export class RecorderTimeline {
@@ -187,6 +256,7 @@ export class RecorderTimeline {
     this.active = false;
     this.byDevice = new Map();
     this.tracks = [];
+    this.commonWindows = [];
     this.state = 'idle';
     this.time = 0;
   }
@@ -202,6 +272,16 @@ export class RecorderTimeline {
     if (this.active && this.state === 'ready' && Number.isFinite(offset)) {
       this.time = Math.min(this.window.end, Math.max(this.window.start, this.window.start + offset));
     }
+  }
+  get nextCommonTime() {
+    if (!this.active || this.state !== 'ready') return null;
+    return this.commonWindows[firstAfter(this.commonWindows, this.time)]?.at ?? null;
+  }
+  jumpToNextCommonWindow() {
+    const next = this.nextCommonTime;
+    if (next === null) return false;
+    this.time = next;
+    return true;
   }
   select(window) {
     const key = window && JSON.stringify([window.start, window.end,
@@ -243,6 +323,7 @@ export class RecorderTimeline {
       const tracks = observedTracks(window, reply);
       this.byDevice = new Map([...window.vehicles.keys()].map((device, index) => [device, tracks[index]]));
       this.present();
+      this.commonWindows = commonPositionWindows(tracks, window.end);
       this.state = this.tracks.some(track => track.points.length) ? 'ready' : 'empty';
       // The first available observation can follow the trip's recorded start.
       if (this.state === 'ready') this.time = Math.min(...this.tracks.filter(t => t.points.length).map(t => t.points[0].at));
@@ -250,6 +331,7 @@ export class RecorderTimeline {
     }).catch(error => {
       if (request !== this.request) return;
       this.tracks = [];
+      this.commonWindows = [];
       this.state = error?.code === 'window_full' ? 'dense' : 'unavailable';
       if (['unauthorized', 'query_coordinates', 'query_device'].includes(error?.code ?? error?.message)) this.denied();
       else this.changed();
