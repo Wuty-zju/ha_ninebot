@@ -92,6 +92,7 @@ get_recorded_trips:
           options:
             - rides
             - departure_hours
+            - calendar_events
     departures_only:
       advanced: true
       default: false
