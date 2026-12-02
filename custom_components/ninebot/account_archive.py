@@ -72,11 +72,9 @@ def _sources(hass: HomeAssistant, uid: str) -> list[Path]:
                         "SELECT value FROM meta WHERE key LIKE 'payload_search:%'"
                     )
                 )
-                if (
-                    db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
-                    and db.execute("SELECT value FROM meta WHERE key='owner'").fetchone()
-                    == (owner_key(uid),)
-                ):
+                if db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION and db.execute(
+                    "SELECT value FROM meta WHERE key='owner'"
+                ).fetchone() == (owner_key(uid),):
                     receipt = db.execute(
                         "SELECT value FROM meta WHERE key=?", (V8_ROLLBACK_RECEIPT,)
                     ).fetchone()
@@ -257,7 +255,7 @@ async def async_prepare_account(hass: HomeAssistant, uid: str, max_bytes: int) -
                         await actor.async_merge_archive(copy)
 
                         def discard(
-                        source: Path = source, identity: ArchiveFileIdentity = identity
+                            source: Path = source, identity: ArchiveFileIdentity = identity
                         ) -> None:
                             actor._db(write=True)  # Share the official backup barrier.
                             _discard(source, identity, target.parent.parent.parent)
