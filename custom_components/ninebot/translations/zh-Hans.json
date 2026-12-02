@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "按小时统计出发次数时，请按出发日筛选。"
     },
+    "departure_profile_range": {
+      "message": "按先后顺序选择 1–31 个已经结束的上海日期。超出档案读取上限时，请缩短日期范围。"
+    },
     "recorded_range": {
       "message": "按先后顺序选择最多五年的日期；超出读取预算时请缩小范围。"
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "行程列表",
         "departure_hours": "按小时统计出发次数",
+        "departure_profile": "出发时段报表",
         "calendar_events": "日历事件"
       }
     },

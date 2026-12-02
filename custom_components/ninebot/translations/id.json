@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Untuk menghitung keberangkatan per jam, pilih tanggal keberangkatan."
     },
+    "departure_profile_range": {
+      "message": "Pilih 1–31 hari yang telah berlalu menurut waktu Shanghai dengan urutan tanggal yang benar. Perpendek rentang jika batas pembacaan arsip terlampaui."
+    },
     "recorded_range": {
       "message": "Pilih hingga lima tahun sesuai urutan tanggal. Persempit rentang jika batas pembacaan terlampaui."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Daftar perjalanan",
         "departure_hours": "Keberangkatan per jam",
+        "departure_profile": "Laporan keberangkatan per jam",
         "calendar_events": "Acara kalender"
       }
     },

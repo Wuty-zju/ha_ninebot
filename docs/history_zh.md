@@ -34,13 +34,17 @@
 
 ## 查看常用出发时段
 
-导入脚本蓝图，为一辆九号车创建脚本，选择截至昨天的 1–31 个完整上海日期，默认 7 天。脚本读取本地档案，默认只向调用方返回次数。[导入蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [蓝图源码](../blueprints/script/ninebot/departure_hours.yaml)
+导入脚本蓝图，为一辆九号车创建脚本，选择截至昨天的 1–31 个完整上海日期，默认 7 天。脚本读取本地档案，默认只向调用方返回报表。[导入蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.68%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [蓝图源码](../blueprints/script/ninebot/departure_hours.yaml)
 
-为已保存的脚本指定响应变量，即可在其他动作中复用统计。状态为 `observed` 或 `partial` 时，返回总趟数 `observed_rides`、24 个小时的次数 `departure_hours` 和所有并列最常出发的小时 `peak_hours`（0–23）。档案覆盖有依据且无行程时，总趟数为零，`peak_hours` 为空数组。状态为 `insufficient_evidence` 或 `range_too_large` 时，返回日期范围和状态。已存行程可能落在所选日期但缺少有效起止时刻时，报告标为部分覆盖。如果没有可归入小时的出发记录，则显示依据不足。按小时查询的第一页会在 `coverage.has_unplaced_departures` 返回整段的核对结果。
+为已保存的脚本指定响应变量，即可在其他动作中复用报表。报表包含起止日期 `start_date`、`end_date`、时区 `time_zone` 和状态 `status`。状态为 `observed` 或 `partial` 时，还会返回总趟数 `observed_rides`、从 00:00 到 23:00 的 24 个出发次数 `departure_hours`，以及所有并列高峰小时 `peak_hours`。档案覆盖成立且没有行程时，总趟数为零，`peak_hours` 为空数组。
+
+档案覆盖要求每个所选月份的完整清单在该月最后一个所选上海日期结束后收到。若已存车次可能在所选日期出发，但缺少可信的起止时刻，也会视为覆盖不全。覆盖不全时，只要能统计出发记录，状态就是 `partial`；没有任何出发记录可归入小时，则为 `insufficient_evidence`。超过 500 趟时返回 `range_too_large`。后两种状态只返回日期、时区和状态。
 
 如需运行后查看图表，启用 **Also show the chart in Home Assistant Notifications**（同时在此 Home Assistant 的通知中显示图表），并在 **Notification language** 中选择简体中文或英文。同一 Home Assistant 实例中的其他用户可以看到这条通知。通知列出所有并列的高峰时段，并注明覆盖是否不足。超过 500 趟时请缩短日期范围。
 
-自定义脚本可调用 `ninebot.get_recorded_trips` 并设置 `projection: departure_hours`。每页的 `departure_hours` 数组依次对应上海时间 00:00 至 23:00。该格式按出发日筛选已结束且起止时间有效的行程。逐页累加同一小时的次数，直到 `next_cursor` 为空。解释零次前请检查 `coverage` 和月列表的回执时间。默认格式继续返回 `rides`。
+自定义脚本或手机快捷指令可调用 `ninebot.get_recorded_trips`，设置 `projection: departure_profile`、一辆车的 `device_id` 和含首尾两天的 `start_date`、`end_date`。一次本地读取即可返回相同报表，统计在所选上海日期出发且起止时刻有效的已结束行程。响应只包含汇总。
+
+使用分页格式 `projection: departure_hours` 的调用方仍可逐页累加同一小时的次数，直到 `next_cursor` 为空。解读零次前，请核对月列表的回执时间和第一页的 `coverage.has_unplaced_departures`。
 
 <a id="export-ride-calendar"></a>
 
@@ -252,7 +256,7 @@ HA 按定位实体 ID 保存历史。时间轴从当前定位实体最近的注�
 | Action | 范围 | 云与写入行为 |
 |---|---|---|
 | get_first_ride_date | 查询单车本地全档案的首趟出发日及周年数。 | 本机只读，按上海日期归属。 |
-| get_recorded_trips | 按日期分页，每页 1–100 条，默认从早到晚。`sort: desc` 可从近到远；`date_basis` 可选 `overlap`（默认，有重叠）、`departure`（出发日）或 `end`（结束日，与周回顾一致）。已有调用的 `departures_only: true` 继续按出发日筛选。翻页沿用原日期规则和顺序。 | 纯本地标量、收据、精度、来源、覆盖、detail_saved。 |
+| get_recorded_trips | 按日期分页，每页 1–100 条，默认从早到晚。`sort: desc` 可从近到远；`date_basis` 可选 `overlap`（默认，有重叠）、`departure`（出发日）或 `end`（结束日，与周回顾一致）。已有调用的 `departures_only: true` 继续按出发日筛选。翻页沿用原日期规则和顺序。设置 `projection: departure_profile` 可一次取得[出发时段报表](#departure-hours)。 | 纯本地读取。行程页返回标量、回执、精度、来源、覆盖和 `detail_saved`。 |
 | get_trips | 单月 page/limit、可选详情 | 本地优先，缺数据或显式 refresh 可抓云；返回页不证明全量分页。 |
 | get_trip_detail | ID、已验证 query_month、点分块 | 默认本地优先；local_only: true 才保证无云 fallback。 |
 | get_history | 月份范围 continuation | 可以补缺月，不是本地日期浏览。 |

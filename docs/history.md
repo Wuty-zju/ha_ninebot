@@ -34,13 +34,17 @@ The ledger includes exact start and end times, reported ride duration and elapse
 
 ## See when rides depart
 
-Import the script blueprint, create a script for one Ninebot vehicle, and choose 1–31 completed Shanghai dates ending yesterday. The default is seven days. The script reads the local archive and returns the counts to the caller. [Import the blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [Blueprint source](../blueprints/script/ninebot/departure_hours.yaml)
+Import the script blueprint, create a script for one Ninebot vehicle, and choose 1–31 completed Shanghai dates ending yesterday. The default is seven days. The script reads the local archive and returns the report privately to the caller by default. [Import the blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.68%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [Blueprint source](../blueprints/script/ninebot/departure_hours.yaml)
 
-Call the saved script with a response variable to use its results elsewhere. The `observed` and `partial` statuses return `observed_rides` (the total), `departure_hours` (24 counts), and `peak_hours` (all busiest hours between 0 and 23). A covered empty period returns zero rides and an empty `peak_hours` array. A saved ride that could fall in the selected dates but lacks a usable pair of times makes the report partial, or insufficient if no departures could be placed. The hourly Action exposes this range-wide check on its first page in `coverage.has_unplaced_departures`. The `insufficient_evidence` and `range_too_large` statuses return the date range and status.
+Call the saved script with a response variable to use the report in another action. The report includes `start_date`, `end_date`, `time_zone` and `status`. A report marked `observed` or `partial` includes `observed_rides` (the total), `departure_hours` (24 counts from 00:00 through 23:00), and `peak_hours` (all hours tied for the most departures). A covered period with no rides returns zero and an empty `peak_hours` array.
+
+Coverage requires a complete local list for each selected month, received after that month’s last selected Shanghai date. A saved ride that might have departed in the range and lacks a usable pair of times also leaves a gap. With a gap, the report shows `partial` if it could count departures and `insufficient_evidence` if it could place none. `range_too_large` means more than 500 rides matched. Both `insufficient_evidence` and `range_too_large` return just the dates, timezone and status.
 
 To see a chart after running the script, enable **Also show the chart in Home Assistant Notifications** and choose English or Simplified Chinese under **Notification language**. Other users of the same Home Assistant instance can see the notification. It highlights all busiest hours and labels partial coverage. Choose fewer days if more than 500 rides match.
 
-For a custom script, set `projection: departure_hours` on `ninebot.get_recorded_trips`. Each page returns `departure_hours`, an array of 24 counts from 00:00 through 23:00 in Asia/Shanghai. This format selects by departure date and includes completed rides with valid timestamps. Add the buckets across pages until `next_cursor` is empty. Read `coverage` and the month receipt times before interpreting a zero. The default format continues to return `rides`.
+For a custom script or a phone shortcut, call `ninebot.get_recorded_trips` with `projection: departure_profile`, one `device_id`, and inclusive `start_date` and `end_date`. One local read gives the same report for completed rides that started on those Shanghai dates and have valid start and end times.
+
+Callers using the paged `projection: departure_hours` format can still add the 24 counts across pages until `next_cursor` is empty. Check each month’s receipt time and the first page’s `coverage.has_unplaced_departures` before interpreting a zero.
 
 <a id="export-ride-calendar"></a>
 
@@ -254,7 +258,7 @@ Use Developer Tools → Actions or a response-capable automation/script. Identif
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|
 | `ninebot.get_first_ride_date` | Earliest saved departure and its calendar anniversary. | Local read of one vehicle. Returns Shanghai dates. |
-| `ninebot.get_recorded_trips` | Date-scoped pages, `limit` 1–100, earliest departure first. Set `sort: desc` for newest first. Choose `date_basis: overlap` (default), `departure` or `end`. The end rule matches the weekly report. Existing calls using `departures_only: true` select departures. Continue a page using its original rule and order. | No cloud; returns scalars, receipts, precision, provenance, coverage and `detail_saved`. |
+| `ninebot.get_recorded_trips` | Date-scoped pages, `limit` 1–100, earliest departure first. Set `sort: desc` for newest first. Choose `date_basis: overlap` (default), `departure` or `end`. The end rule matches the weekly report. Existing calls using `departures_only: true` select departures. Continue a page using its original rule and order. Set `projection: departure_profile` for a single [departure hours report](#departure-hours). | Local read. Ride pages return scalars, receipts, precision, provenance, coverage and `detail_saved`. |
 | `ninebot.get_trips` | One month's rides; page/limit and optional details | Local-first; explicit refresh or missing data can query cloud. Returned rows do not prove full pagination. |
 | `ninebot.get_trip_detail` | Ride ID plus verified query month; optional point chunks | Local-first by default; `local_only: true` guarantees no cloud fallback. |
 | `ninebot.get_history` | Bounded month-range continuation | Can fill missing months; not the same as a local date page. |

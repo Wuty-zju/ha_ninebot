@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Für stündliche Anzahlen muss das Abfahrtsdatum ausgewählt sein."
     },
+    "departure_profile_range": {
+      "message": "Wähle 1–31 abgeschlossene Kalendertage in der Zeitzone Shanghai in chronologischer Reihenfolge. Verkürze den Zeitraum, wenn das Leselimit des Archivs überschritten wird."
+    },
     "recorded_range": {
       "message": "Bis zu fünf Jahre in Datumsreihenfolge wählen. Bei überschrittenem Leselimit den Bereich verkleinern."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Fahrtenliste",
         "departure_hours": "Abfahrten pro Stunde",
+        "departure_profile": "Bericht zu Abfahrtszeiten",
         "calendar_events": "Kalendertermine"
       }
     },

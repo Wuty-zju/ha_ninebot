@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Để đếm số lượt khởi hành theo giờ, hãy chọn ngày khởi hành."
     },
+    "departure_profile_range": {
+      "message": "Chọn từ 1 đến 31 ngày đã kết thúc theo giờ Thượng Hải theo thứ tự thời gian. Rút ngắn khoảng ngày nếu vượt giới hạn đọc dữ liệu lưu trữ."
+    },
     "recorded_range": {
       "message": "Chọn tối đa năm năm theo thứ tự ngày. Thu hẹp khoảng thời gian nếu vượt giới hạn đọc."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Danh sách chuyến đi",
         "departure_hours": "Số lượt khởi hành theo giờ",
+        "departure_profile": "Báo cáo lượt khởi hành theo giờ",
         "calendar_events": "Sự kiện lịch"
       }
     },

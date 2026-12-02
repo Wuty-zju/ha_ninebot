@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.68
+
+- Get a complete local departure-hours report in one Home Assistant action. Choose a vehicle and 1–31 completed Shanghai dates to see all 24 hourly counts and every hour tied for the most departures.
+- The departures blueprint uses the same action. Its receipt distinguishes a covered zero, partial dates, missing evidence, and more than 500 matching rides.
+
 ## 2.2.67
 
 - Maps, calendars and daily totals remember when a complete month or a verified page sequence withdraws a ride. A later partial page keeps the gap visible. The original ride and its saved track remain in the account archive.

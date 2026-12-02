@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Aby zliczać przejazdy według godziny, wybierz datę rozpoczęcia."
     },
+    "departure_profile_range": {
+      "message": "Wybierz od 1 do 31 zakończonych dni w strefie czasowej Szanghaju w kolejności chronologicznej. Skróć okres w razie przekroczenia limitu odczytu archiwum."
+    },
     "recorded_range": {
       "message": "Wybierz do pięciu lat w kolejności dat. Zmniejsz zakres po przekroczeniu limitu odczytu."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Lista przejazdów",
         "departure_hours": "Liczba rozpoczęć jazdy według godziny",
+        "departure_profile": "Raport godzin rozpoczęcia jazdy",
         "calendar_events": "Wydarzenia w kalendarzu"
       }
     },

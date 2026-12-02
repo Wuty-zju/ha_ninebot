@@ -975,6 +975,9 @@
     "departure_hour_basis": {
       "message": "Para contar las salidas por hora, selecciona la fecha de salida."
     },
+    "departure_profile_range": {
+      "message": "Elige de 1 a 31 días completos de Shanghái en orden cronológico. Acorta el intervalo si se supera el límite de lectura del archivo."
+    },
     "recorded_range": {
       "message": "Elegir hasta cinco años en orden cronológico. Reducir el intervalo si se supera el límite de lectura."
     },
@@ -1391,6 +1394,7 @@
       "options": {
         "rides": "Lista de trayectos",
         "departure_hours": "Salidas por hora",
+        "departure_profile": "Informe de salidas por hora",
         "calendar_events": "Eventos de calendario"
       }
     },

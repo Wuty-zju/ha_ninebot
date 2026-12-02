@@ -1,4 +1,4 @@
-"""Read-only local date pages; opening a browser never schedules cloud queries."""
+"""Read-only local date queries for ride pages and departure reports."""
 
 import hashlib
 import json
@@ -11,13 +11,13 @@ from zoneinfo import ZoneInfo
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.util import dt as dt_util
 
-from .archive_browse import DATE_BASES, first_observation_day, recorded_date_basis
+from .archive_browse import DATE_BASES, RecordedPage, first_observation_day, recorded_date_basis
 from .archive_runtime import ArchiveStatistics
 from .archive_timeline import MAX_TIMELINE_DAYS, SELECTION_BASIS
 from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE
 from .history_actions import cursor_value
-from .ride_archive import ArchiveError, ArchiveFailure
+from .ride_archive import MAX_DEPARTURE_PROFILE_RIDES, ArchiveError, ArchiveFailure
 from .ride_models import Ride
 from .services import (
     assert_query_scope,
@@ -28,6 +28,8 @@ from .services import (
     ride_response,
     validation_error,
 )
+
+MAX_DEPARTURE_PROFILE_DAYS = 31
 
 
 def business_date(value: object) -> str:
@@ -49,7 +51,7 @@ RECORDED_SCHEMA = vol.Schema(
         vol.Optional("cursor"): cursor_value,
         vol.Optional("sort", default="asc"): vol.In(("asc", "desc")),
         vol.Optional("projection", default="rides"): vol.In(
-            ("rides", "departure_hours", "calendar_events")
+            ("rides", "departure_hours", "departure_profile", "calendar_events")
         ),
         vol.Optional("date_basis"): vol.In(DATE_BASES),
         vol.Optional("departures_only", default=False): bool,
@@ -101,11 +103,66 @@ def calendar_event(ride: Ride, archive_owner: str, vehicle: str) -> dict[str, An
     }
 
 
+def _hour_counts(page: RecordedPage, zone: ZoneInfo) -> list[int]:
+    counts = [0] * 24
+    for row in page.records:
+        assert row.ride.started_at is not None  # The archive selects valid timed rides.
+        counts[row.ride.started_at.astimezone(zone).hour] += 1
+    return counts
+
+
+def _departure_profile(
+    page: RecordedPage,
+    start_date: date,
+    end_date: date,
+    expected_months: list[str],
+    now: datetime,
+    zone: ZoneInfo,
+) -> dict[str, Any]:
+    report = {
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
+        "time_zone": BUSINESS_TIMEZONE,
+    }
+    if page.next_cursor:
+        return {**report, "status": "range_too_large"}
+
+    # For each month, a full list needs to be observed after its last selected
+    # Shanghai date. A later month already proves that date has closed.
+    covered = (
+        len(expected_months) == len(page.months)
+        and page.has_unplaced_departures is False
+        and page.skipped_conflicting_times == 0
+        and all(
+            row.list_complete is True
+            and row.received_at <= now
+            and (
+                (receipt := row.received_at.astimezone(zone).date()) > end_date
+                or receipt.strftime("%Y%m") > row.month
+            )
+            for row in page.months
+        )
+    )
+    if not covered and not page.records:
+        return {**report, "status": "insufficient_evidence"}
+
+    counts = _hour_counts(page, zone)
+    peak = max(counts)
+    return {
+        **report,
+        "status": "observed" if covered else "partial",
+        "observed_rides": len(page.records),
+        "departure_hours": counts,
+        "peak_hours": [hour for hour, count in enumerate(counts) if count == peak and count > 0],
+    }
+
+
 async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     # Internal callers may bypass the registered service schema defaults.
     sort = call.data.get("sort", "asc")
     projection = call.data.get("projection", "rides")
-    hourly = projection == "departure_hours"
+    profile = projection == "departure_profile"
+    hourly = projection in ("departure_hours", "departure_profile")
     if hourly and call.data.get("date_basis") not in (None, "departure"):
         raise validation_error("departure_hour_basis")
     try:
@@ -126,15 +183,21 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
         date.fromisoformat(call.data[key]) for key in ("start_date", "end_date")
     )
     days = (end_date - start_date).days + 1
-    if not 1 <= days <= MAX_TIMELINE_DAYS:
-        raise validation_error("recorded_range")
+    max_days = MAX_DEPARTURE_PROFILE_DAYS if profile else MAX_TIMELINE_DAYS
+    range_error = "departure_profile_range" if profile else "recorded_range"
+    if not 1 <= days <= max_days:
+        raise validation_error(range_error)
     zone = ZoneInfo(BUSINESS_TIMEZONE)
     start = datetime.combine(start_date, time(), zone)
     end = datetime.combine(end_date + timedelta(days=1), time(), zone)
     now = dt_util.utcnow()
+    if profile and end > now:
+        raise validation_error(range_error)
     cursor = None
     token = call.data.get("cursor")
     if token:
+        if profile:
+            raise validation_error("history_cursor")
         cursor = co.recorded_cursors.get(token, now)
         if cursor is None:
             raise validation_error("history_cursor")
@@ -144,21 +207,22 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             start,
             end,
             now,
-            limit=call.data["limit"],
+            limit=MAX_DEPARTURE_PROFILE_RIDES if profile else call.data["limit"],
             cursor=cursor,
             sort=sort,
             date_basis=basis,
             check_departure_coverage=basis == "departure",
             check_end_coverage=projection == "calendar_events" and basis == "end",
+            departure_profile=profile,
         )
     except ValueError:
-        raise validation_error("recorded_range") from None
+        raise validation_error(range_error) from None
     except ArchiveError as err:
         if err.kind is ArchiveFailure.CURSOR:
             raise validation_error("history_cursor") from None
         statistics.record_error(err)
         raise validation_error(
-            "recorded_range" if err.kind is ArchiveFailure.BUDGET else "calendar_unavailable"
+            range_error if err.kind is ArchiveFailure.BUDGET else "calendar_unavailable"
         ) from None
     await async_check_history_access(hass, call, entry.entry_id)
     assert_query_scope(hass, call.data["device_id"], entry.entry_id, sn, False, require_live=False)
@@ -169,6 +233,8 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
     while month <= end_date:
         months.append(month.strftime("%Y%m"))
         month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+    if profile:
+        return _departure_profile(page, start_date, end_date, months, now, zone)
     stored = {row.month for row in page.months}
     missing = [month for month in months if month not in stored]
     partial_months = [row.month for row in page.months if row.list_complete is False]
@@ -180,11 +246,7 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
     next_cursor = co.recorded_cursors.put(page.next_cursor, now) if page.next_cursor else None
     readings: dict[str, Any]
     if hourly:
-        counts = [0] * 24
-        for row in page.records:
-            assert row.ride.started_at is not None  # The archive selects valid timed rides.
-            counts[row.ride.started_at.astimezone(zone).hour] += 1
-        readings = {"departure_hours": counts}
+        readings = {"departure_hours": _hour_counts(page, zone)}
     elif projection == "calendar_events":
         readings = {
             "events": [
