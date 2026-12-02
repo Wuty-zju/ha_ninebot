@@ -469,6 +469,33 @@ try {
   await page.setViewportSize({ width: 320, height: 720 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   if (output) await page.screenshot({ path: join(output, 'replay-mobile-partial.png'), fullPage: true });
+
+  // A saved route can be selected even when HA only has Recorder observations for the other vehicle.
+  await page.goto(origin + '/?native&partial-recorder');
+  await page.waitForFunction(() => !fixtureCard.busy && fixtureCard.routeMap.renderer);
+  await addCardRide(page, page.getByRole('button', { name: /加入比较 · Synthetic B/ }));
+  await page.waitForFunction(() => !fixtureCard.busy && fixtureCard.tracks.tracks.size === 2);
+  await clock.click();
+  await slider.waitFor();
+  assert.match(await slider.getAttribute('aria-valuetext'), /Synthetic B · 无定位观测.*Synthetic A/);
+  assert.match(await page.locator('[data-part="position"]').textContent(), /② 无定位观测/);
+  assert.ok((await slider.boundingBox()).width >= 44);
+  assert.deepEqual(await page.evaluate(() => fixtureCard.routeMap.tracks.map(track => track.kind)),
+    ['recorder_observations', 'server_simplified']);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.point), null);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.peers[0].point.latitude), 30);
+  const seek = seconds => slider.evaluate((control, value) => {
+    control.value = String(value);
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+  }, seconds);
+  await seek(301);
+  assert.deepEqual(await page.evaluate(() => fixtureCard.routeMap.peers), []);
+  await seek(500);
+  assert.equal(await page.evaluate(() => fixtureCard.routeMap.peers[0].point.latitude), 30.02);
+  await page.evaluate(() => fixtureTrackFeeds.get('synthetic-b')({ type: 'closed', reason: 'denied' }));
+  await page.waitForFunction(() => !fixtureCard.observed.active);
+  assert.deepEqual(await page.evaluate(() => [...fixtureCard.tracks.tracks.values()].map(track => track.label)),
+    ['Synthetic A']);
   assert.equal(external.length, 0);
   assert.deepEqual(errors, []);
   console.log('Synthetic replay passed: one map, local reads, sample gaps, stable viewport, endpoint-only tracks and scope cleanup.');

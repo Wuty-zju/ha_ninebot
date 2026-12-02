@@ -669,8 +669,10 @@ async def async_history_positions(
         return
     context = connection.context(message)
 
-    async def scopes() -> dict[str, tuple[Scope, TrackerBinding]]:
+    async def scopes() -> dict[str, Scope]:
         user = await hass.auth.async_get_user(connection.user.id)
+        if user is None:
+            raise Unauthorized(context=context)
         result = {}
         for device in devices:
             entry, sn = resolve_vehicle(hass, device, require_live=False)
@@ -679,16 +681,14 @@ async def async_history_positions(
             )
             assert_query_scope(hass, device, entry.entry_id, sn, True, require_live=False)
             tracker = tracker_binding(hass, device, entry.entry_id, sn)
-            if (
-                tracker is None
-                or user is None
-                or not user.permissions.check_entity(tracker.entity_id, POLICY_READ)
+            # A full reader can have archive access even without an enabled tracker.
+            if tracker is not None and not user.permissions.check_entity(
+                tracker.entity_id, POLICY_READ
             ):
                 raise Unauthorized(context=context)
             co = entry.runtime_data.coordinator
-            result[device] = (
-                Scope(device, entry.entry_id, sn, co, co._generation, co._ownership.get(sn, 0)),
-                tracker,
+            result[device] = Scope(
+                device, entry.entry_id, sn, co, co._generation, co._ownership.get(sn, 0), tracker
             )
         return result
 
@@ -699,13 +699,16 @@ async def async_history_positions(
     active.add(connection)
     try:
         before = await scopes()
-        records = await get_instance(hass).async_add_executor_job(
-            read_positions,
-            hass,
-            start,
-            end,
-            {tracker.entity_id: tracker.since for _, tracker in before.values()},
-        )
+        trackers = {
+            tracker.entity_id: tracker.since
+            for scope in before.values()
+            if (tracker := scope.tracker) is not None
+        }
+        records = {}
+        if trackers:
+            records = await get_instance(hass).async_add_executor_job(
+                read_positions, hass, start, end, trackers
+            )
         if before != await scopes():
             raise Unauthorized(context=context)
         connection.send_result(
@@ -714,7 +717,8 @@ async def async_history_positions(
                 "source": "recorder",
                 "gap_seconds": GAP_SECONDS,
                 "vehicles": {
-                    device: records[tracker.entity_id] for device, (_, tracker) in before.items()
+                    device: records[scope.tracker.entity_id] if scope.tracker is not None else []
+                    for device, scope in before.items()
                 },
             },
         )
