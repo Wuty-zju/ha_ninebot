@@ -237,6 +237,24 @@ response_variable: trip_range
 {% endif %}
 ```
 
+<a id="household-ride-totals"></a>
+
+## 家里的几辆车一共骑了多少？
+
+在**开发者工具 → 动作**选择 **Ninebot：家庭行程汇总**，选一至五辆车，再选日期或周。默认统计上海时间上周一至周日。每辆不同的车只读一次本地档案，也可以选分属不同九号账号且当前有权限读取的车辆。
+
+```yaml
+action: ninebot.get_household_statistics
+data:
+  device_id:
+    - <第一辆车的 HA 设备 ID>
+    - <第二辆车的 HA 设备 ID>
+  period: yesterday
+response_variable: riding
+```
+
+通知或快捷指令可读取 `riding.totals`。如果一辆车缺耗电数据，仍可汇总已完整上报的里程；总耗电保持未知，`known_vehicles.energy_wh` 给出整个时段耗电数据齐全的车辆数。每辆车另有最近观测时间和逐项有读数的天数。平均能耗按同一批行程的总 Wh 除以总公里数。两辆车分别骑 10 km 用 200 Wh、骑 2 km 用 100 Wh，合计为 **25 Wh/km**。跨午夜时，仪表盘的日里程图和按结束日归集的行程里程可能不同。
+
 ## 到达区域后执行动作
 
 例如骑车到家后打开玄关灯，先启用车辆位置显示，再选择这辆车的**定位实体**、**家**区域和开灯动作。也可以选择其他 Home Assistant 区域，调整停留时间，或改用自己的 Companion 通知。默认停留 30 秒。[导入区域到达蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)

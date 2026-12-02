@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "Şanghay saatine göre tamamlanmış 1–7 gün için iki tarihi de girin veya geçen hafta için ikisini de boş bırakın."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Her araç için yalnızca bir Home Assistant cihazı seçin."
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "Bitiş tarihi",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Aile araçlarının sürüş toplamları",
+      "description": "En fazla beş aracın yerel sürüş kayıtlarını bir gün veya hafta için özetler.",
+      "fields": {
+        "device_id": {
+          "name": "Araçlar"
+        },
+        "period": {
+          "name": "Gün veya hafta",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "Informe as duas datas para 1 a 7 dias completos em Xangai ou deixe-as em branco para consultar a semana passada."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Selecione apenas um dispositivo do Home Assistant por veículo."
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "Data final",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Resumo das viagens da família",
+      "description": "Resume as viagens salvas localmente de até cinco veículos em um dia ou uma semana.",
+      "fields": {
+        "device_id": {
+          "name": "Veículos"
+        },
+        "period": {
+          "name": "Dia ou semana",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

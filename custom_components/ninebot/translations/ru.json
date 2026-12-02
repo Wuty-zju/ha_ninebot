@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "Введите обе даты для 1–7 завершённых дней по времени Шанхая или оставьте их пустыми для прошлой недели."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Для каждого транспортного средства выберите только одно устройство Home Assistant."
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "Конечная дата",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Сводка семейных поездок",
+      "description": "Сводка сохранённых на этом устройстве поездок за день или неделю для пяти транспортных средств или меньше.",
+      "fields": {
+        "device_id": {
+          "name": "Транспортные средства"
+        },
+        "period": {
+          "name": "День или неделя",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

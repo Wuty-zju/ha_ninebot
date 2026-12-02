@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "शंघाई के समय के अनुसार पूरे हो चुके 1–7 दिनों के लिए दोनों तारीखें दें या पिछले सप्ताह के लिए दोनों खाली छोड़ें।"
+    },
+    "household_duplicate_vehicle": {
+      "message": "हर वाहन के लिए केवल एक Home Assistant डिवाइस चुनें।"
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "अंतिम तिथि",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "घर के वाहनों की यात्रा का सारांश",
+      "description": "अधिकतम पाँच वाहनों की स्थानीय यात्राओं का दैनिक या साप्ताहिक सारांश देखें।",
+      "fields": {
+        "device_id": {
+          "name": "वाहन"
+        },
+        "period": {
+          "name": "दिन या सप्ताह",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

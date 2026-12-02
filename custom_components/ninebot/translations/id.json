@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "Isi kedua tanggal untuk 1–7 hari yang telah berakhir di Shanghai atau kosongkan keduanya untuk pekan lalu."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Pilih satu perangkat Home Assistant untuk setiap kendaraan."
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "Tanggal akhir",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Ringkasan perjalanan keluarga",
+      "description": "Rangkum perjalanan lokal hingga lima kendaraan untuk satu hari atau satu minggu.",
+      "fields": {
+        "device_id": {
+          "name": "Kendaraan"
+        },
+        "period": {
+          "name": "Hari atau minggu",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

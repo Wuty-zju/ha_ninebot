@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "Nhập cả hai ngày để chọn từ 1 đến 7 ngày đã kết thúc theo giờ Thượng Hải hoặc để trống cả hai để xem tuần trước."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Chọn một thiết bị Home Assistant cho mỗi xe."
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "Ngày kết thúc",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Tổng hợp chuyến đi của gia đình",
+      "description": "Tổng hợp các chuyến đi đã lưu cục bộ của tối đa năm xe trong một ngày hoặc một tuần.",
+      "fields": {
+        "device_id": {
+          "name": "Xe"
+        },
+        "period": {
+          "name": "Ngày hoặc tuần",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

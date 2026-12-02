@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "กรอกทั้งสองวันที่เพื่อเลือกช่วง 1–7 วันที่สิ้นสุดแล้วตามเวลาเซี่ยงไฮ้ หรือเว้นว่างทั้งคู่เพื่อดูสัปดาห์ก่อน"
+    },
+    "household_duplicate_vehicle": {
+      "message": "เลือกรถแต่ละคันเป็นอุปกรณ์ Home Assistant เพียงหนึ่งรายการ"
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "วันที่สิ้นสุด",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "สรุปการเดินทางของครอบครัว",
+      "description": "สรุปการเดินทางที่บันทึกไว้ในเครื่องของรถสูงสุดห้าคันต่อวันหรือต่อสัปดาห์",
+      "fields": {
+        "device_id": {
+          "name": "รถ"
+        },
+        "period": {
+          "name": "วันหรือสัปดาห์",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

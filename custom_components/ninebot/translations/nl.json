@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "Vul beide datums in voor 1–7 afgelopen dagen in Shanghai of laat ze leeg voor vorige week."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Selecteer één Home Assistant-apparaat per voertuig."
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "Einddatum",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Ritoverzicht van het huishouden",
+      "description": "Vat de lokaal opgeslagen ritten van maximaal vijf voertuigen samen voor een dag of een week.",
+      "fields": {
+        "device_id": {
+          "name": "Voertuigen"
+        },
+        "period": {
+          "name": "Dag of week",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

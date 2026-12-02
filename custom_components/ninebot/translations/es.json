@@ -998,6 +998,9 @@
     },
     "calendar_summary_dates": {
       "message": "Indica ambas fechas para entre 1 y 7 días completos de Shanghái o déjalas vacías para la semana pasada."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Selecciona un solo dispositivo de Home Assistant por vehículo."
     }
   },
   "issues": {
@@ -1387,6 +1390,19 @@
         "end_date": {
           "name": "Fecha final",
           "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Totales de recorridos del hogar",
+      "description": "Resume los recorridos locales de hasta cinco vehículos en un día o una semana.",
+      "fields": {
+        "device_id": {
+          "name": "Vehículos"
+        },
+        "period": {
+          "name": "Día o semana",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
