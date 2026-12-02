@@ -1,5 +1,6 @@
 import { mountReplay, replayLocale, REPLAY_COPY } from '/ninebot-static/archive-replay-view.js';
 import { trackKey } from '/ninebot-static/local-tracks.js';
+import { formatRideDuration } from '/ninebot-static/trip-format.js';
 import { readGpx } from './gpx.mjs';
 import { syntheticDetail, syntheticRide, syntheticVehicles } from './synthetic-archive.mjs';
 
@@ -70,8 +71,10 @@ for (const id of Object.keys(accountRides)) {
 }
 
 let gpxEpoch = 0;
+let overlaySummary = '';
 function clearGpx() {
   gpxEpoch++;
+  overlaySummary = '';
   gpx.value = '';
   gpxClear.disabled = true;
   view.el('gpx-status').replaceChildren();
@@ -88,13 +91,22 @@ gpx.addEventListener('change', async () => {
     if (active !== gpxEpoch) return;
     view.setOverlay(overlay, imported);
     gpxClear.disabled = false;
-    view.el('gpx-status').textContent = zh ? `已叠加 ${overlay.points.length} 个本机 GPX 点。` :
-      `${overlay.points.length} local GPX points overlaid.`;
+    const { distance_m, duration_s } = overlay.reference;
+    const fields = [zh ? `本机 GPX · ${overlay.points.length} 个点` : `Local GPX · ${overlay.points.length} points`];
+    if (distance_m !== null) {
+      const kilometres = distance_m >= 1000;
+      fields.push(new Intl.NumberFormat(locale, { style: 'unit', unit: kilometres ? 'kilometer' : 'meter',
+        maximumFractionDigits: kilometres ? 2 : 0 }).format(kilometres ? distance_m / 1000 : distance_m));
+      fields.push(duration_s === null ? (zh ? '计时不全' : 'timing unavailable') : formatRideDuration(duration_s, null, locale));
+    }
+    overlaySummary = fields.join(' · ');
+    view.el('gpx-status').textContent = overlaySummary;
   } catch (error) {
     if (active !== gpxEpoch) return;
-    view.el('gpx-status').textContent = error.message === 'limit' ?
+    const message = error.message === 'limit' ?
       zh ? '请选择不超过 1 MiB 且最多含 5,000 个轨迹点的 GPX。' : 'Choose a GPX file up to 1 MiB and 5,000 track points.' :
       zh ? '无法读取 GPX 轨迹。' : 'Could not read a GPX track.';
+    view.el('gpx-status').textContent = [message, overlaySummary].filter(Boolean).join(' ');
   }
 });
 gpxClear.addEventListener('click', clearGpx);

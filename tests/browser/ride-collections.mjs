@@ -10,8 +10,10 @@ import { serveReplay } from './replay-server.mjs';
 
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 const gpxValid = `<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk>
-  <trkseg><trkpt lat="30.002" lon="120.001"/><trkpt lat="30.003" lon="120.002"/></trkseg>
-  <trkseg><trkpt lat="30.004" lon="120.005"/><trkpt lat="30.005" lon="120.006"/></trkseg>
+  <trkseg><trkpt lat="30.002" lon="120.001"><time>2026-08-01T08:00:00+08:00</time></trkpt>
+    <trkpt lat="30.003" lon="120.002"><time>2026-08-01T00:01:00Z</time></trkpt></trkseg>
+  <trkseg><trkpt lat="30.004" lon="120.005"><time>2026-08-01T00:20:00Z</time></trkpt>
+    <trkpt lat="30.005" lon="120.006"><time>2026-08-01T00:21:00Z</time></trkpt></trkseg>
   </trk></gpx>`;
 
 async function pngDownload(page, height, mobile) {
@@ -179,7 +181,7 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
     assert.equal(await quiz.locator('#quiz-sketch').isVisible(), false);
     assert.match(await quiz.locator('#quiz-clue').textContent(), /120 Wh/);
     await quiz.getByRole('button', { name: /^1 ·/ }).click();
-    await quiz.getByRole('button', { name: 'Replay this ride' }).waitFor();
+    await quiz.getByRole('button', { name: 'Show on map' }).waitFor();
     assert.match(await quiz.locator('#quiz-result').textContent(), /You picked the ride.*Synthetic B/);
     await quiz.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Guess by route shape' }).click();
@@ -262,11 +264,23 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
     const stats = await current();
     await openArchiveFilters(page);
     await page.locator('#gpx-file').setInputFiles({ name: 'demo.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpxValid) });
-    await page.waitForFunction(() => document.getElementById('gpx-status').textContent === '4 local GPX points overlaid.');
+    const summary = 'Local GPX · 4 points · 294 m · 2 min';
+    await page.waitForFunction(text => document.getElementById('gpx-status').textContent === text, summary);
     assert.deepEqual(await current(), stats);
+    const incomplete = await page.evaluate(async xml => {
+      const { readGpx } = await import('/replay/gpx.mjs');
+      const variants = [xml.replace('T00:01:00Z', 'T00:01:00'),
+        xml.replace('T00:20:00Z', 'T00:00:30Z'), xml.replace('T00:21:00Z', 'T00:19:00Z')];
+      return Promise.all(variants.map(async text => (await readGpx(new File([text], 'demo.gpx'))).reference));
+    }, gpxValid);
+    for (const result of incomplete) {
+      assert.equal(result.duration_s, null);
+      assert.equal(Math.round(result.distance_m), 294);
+    }
     await page.locator('#gpx-file').setInputFiles({ name: 'invalid.gpx', mimeType: 'application/gpx+xml',
       buffer: Buffer.from('<!DOCTYPE gpx SYSTEM "https://example.invalid/secret"><gpx/>') });
-    await page.waitForFunction(() => document.getElementById('gpx-status').textContent === 'Could not read a GPX track.');
+    await page.waitForFunction(text => document.getElementById('gpx-status').textContent === text,
+      'Could not read a GPX track. ' + summary);
     await page.getByRole('button', { name: 'Remove GPX' }).click();
     assert.equal(await page.locator('#gpx-status').textContent(), '');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
