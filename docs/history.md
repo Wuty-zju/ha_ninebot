@@ -207,6 +207,12 @@ Home Assistant records tracker history under the entity ID. The time slider show
 
 Home Assistant Recorder supplies these positions with their actual HA update times. Each selection reads local history once. An unavailable tracker or five minutes without an observation breaks the line. A vehicle has no cursor during a gap. Recorder retention, tracker permissions and the account’s location setting determine what appears. The trip archive retains its own route when Recorder has aged out. [Home Assistant History](https://www.home-assistant.io/integrations/history/)
 
+### Export one ride’s track samples
+
+In the dashboard card or the **Ninebot Ride Archive** sidebar, select a saved ride, open **Details** and choose **Download archived track samples (CSV)**. The file stays on your device and contains precise coordinates. Each row preserves the source sequence, coordinates, speed and auxiliary reading. A sequence gap identifies a missing source sample. The two ends of a simplified ride are labeled separately.
+
+Cloud samples carry no verified point time, coordinate system or speed unit. Their time column is empty. For positions with observed times, use **Recorded time** on the map. A download reads up to 5,000 source samples from the local archive and rechecks location access before saving the file.
+
 ### Map privacy and units
 
 When Home Assistant supplies its Map Tiles integration and compatible map frontend, the card uses the default HA basemap and its light/dark styling. Tile requests follow Home Assistant's normal map service. On older frontends, a bundled [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) view shows and replays the routes without a basemap. [Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)

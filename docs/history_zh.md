@@ -207,6 +207,12 @@ HA 按定位实体 ID 保存历史。时间轴从当前定位实体最近的注�
 
 位置和时刻来自 HA Recorder。每次选定范围读取一次，拖动在浏览器内完成。定位实体不可用或超过五分钟没有观测时，路线断开，该车的游标消失。可查看的范围取决于 Recorder 保留期、实体读取权限和账号的定位开关。Recorder 的旧明细到期后，仍可查看已存的九号档案路线。[HA 历史记录](https://www.home-assistant.io/integrations/history/)
 
+### 导出一趟行程的轨迹采样
+
+在仪表盘卡片或侧栏 **Ninebot Ride Archive** 中选择一趟已保存的行程，打开**详情 → 下载归档轨迹采样（CSV）**。文件下载到当前设备，包含精确坐标。每行保留原始序号、经纬度、速度采样和辅助读数。序号缺段可见，只剩起终点的旧行程会分别标明两个端点。
+
+云端采样的逐点时间、坐标系和速度单位仍待确认，CSV 的采样时间列留空。要查看带实测时刻的位置，可在地图中切到**记录时间**。每次下载最多读取 5,000 个本地档案源采样，保存前会再次核对位置访问权限。
+
 ### 地图隐私与单位
 
 当 Home Assistant 提供 Map Tiles 和匹配的地图前端时，卡片使用系统底图和深浅色主题。瓦片请求由 Home Assistant 的地图服务处理。旧版使用随包分发的 [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) 展示和重放轨迹，无底图。[Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
