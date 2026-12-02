@@ -3,6 +3,7 @@
 import asyncio
 import json
 import re
+from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -401,6 +402,168 @@ async def test_followup_receipts_on_supported_core_versions(hass, assistant):
             await check_period_metrics(hass, entry, primary, other, ask)
         finally:
             remove()
+
+
+async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_delivery(
+    hass, assistant
+):
+    from custom_components.ninebot.assistant_access import (
+        AssistantAccess,
+        VehicleAccess,
+        with_assistant_access,
+    )
+    from custom_components.ninebot.assistant_ask import failed
+    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, HOUSEHOLD_VEHICLES
+    from custom_components.ninebot.assistant_queries import async_visible_keys
+    from custom_components.ninebot.identity import account_scope
+
+    entry, context, co = assistant.entry, assistant.context, assistant.co
+    other_sn = "SecondHouseholdFixture"
+    other = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={("ninebot", f"account:{account_scope(entry)}:{other_sn}")},
+    )
+    base = co.data[SN]
+    co.data[other_sn] = replace(base, profile=replace(base.profile, sn=other_sn))
+    original_options = dict(entry.options)
+
+    def allow_second(allowed):
+        hass.config_entries.async_update_entry(
+            entry,
+            options=with_assistant_access(
+                original_options,
+                AssistantAccess(
+                    True,
+                    {
+                        SN: VehicleAccess(frozenset({"statistics"})),
+                        other_sn: VehicleAccess(frozenset({"statistics" if allowed else "status"})),
+                    },
+                ),
+            ),
+        )
+
+    allow_second(True)
+    await hass.async_block_till_done()
+    refs = [other.id, assistant.device]
+    assert HOUSEHOLD_TOOL in await async_visible_keys(hass, context, queries_only=True)
+    assert HOUSEHOLD_TOOL not in await async_visible_keys(hass, context, vehicle_ref=other.id)
+    checked = parameter_schema(HOUSEHOLD_VEHICLES)
+    assert checked["uniqueItems"] and checked["minItems"] == 2 and checked["maxItems"] == 5
+    epoch = int((NOW - timedelta(days=1)).timestamp())
+    for sn, km, energy in ((SN, 10, 200), (other_sn, 2, 100)):
+        evidence = travel(
+            {
+                "times": 1,
+                "total_mileages": km,
+                "ec": energy,
+                "list": [
+                    {
+                        "travel_id": "group-" + sn,
+                        "mileages": km,
+                        "ec": energy,
+                        "duration": 600,
+                        "start_time": epoch,
+                        "end_time": epoch + 600,
+                    }
+                ],
+            },
+            "202610",
+        )
+        await co.statistics.archive.async_record_month(sn, evidence, NOW + timedelta(seconds=1))
+    # Start after the saved observation. Freeze the requested day although the next
+    # native call could begin later than the provider's business clock.
+    args = {"vehicle_refs": refs, "period": "yesterday", "language": "zh-Hans"}
+    with patch(
+        "custom_components.ninebot.household_statistics.dt_util.utcnow",
+        return_value=NOW + timedelta(seconds=2),
+    ):
+        actual, error = await async_query(hass, HOUSEHOLD_TOOL, args, context, _period_now=NOW)
+    assert not error and [v["vehicle_ref"] for v in actual["data"]["vehicles"]] == refs
+    assert actual["data"]["totals"]["energy_intensity_wh_per_km"] == 25
+    assert actual["data"]["known_vehicles"]["energy_wh"] == 2
+    llm_name = "ninebot__" + HOUSEHOLD_TOOL
+    answer = render_evidence_answer(
+        [{"tool": llm_name, "arguments": args, "result": actual, "error": False}]
+    )
+    assert answer is not None and "25 Wh/km" in answer["text"] and "2026-10-06" in answer["text"]
+    assert "300 Wh 和 12 km" in answer["text"]
+    summary = actual["evidence"]["summary"]
+    assert "300 Wh 和 12 km" in summary and "按日汇总里程" in answer["text"]
+    assert all("partial_metrics" not in vehicle for vehicle in actual["data"]["vehicles"])
+    assert "+08:00" in actual["data"]["vehicles"][0]["last_observed_at"]
+    assert "generated_at" not in actual["evidence"]
+
+    original_read = co.statistics.async_view
+
+    async def incomplete_read(sn, months):
+        return await original_read(sn, months) if sn == SN else None
+
+    with (
+        patch.object(co.statistics, "async_view", side_effect=incomplete_read),
+        patch(
+            "custom_components.ninebot.household_statistics.dt_util.utcnow",
+            return_value=NOW + timedelta(seconds=2),
+        ),
+    ):
+        partial, error = await async_query(hass, HOUSEHOLD_TOOL, args, context, _period_now=NOW)
+        native_partial = await hass.services.async_call(
+            "ninebot",
+            HOUSEHOLD_TOOL,
+            {"device_id": refs, "period": "2026-10-06/2026-10-06"},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+    assert not error and partial["data"]["totals"]["energy_wh"] is None
+    gaps = [v["partial_metrics"]["energy_wh"] for v in partial["data"]["vehicles"]]
+    assert gaps == [{"known_days": 0, "value": None}, {"known_days": 1, "value": 200}]
+    assert native_partial is not None
+    malformed = deepcopy(native_partial)
+    malformed["vehicles"][0]["measurements"]["energy_wh"] = {"unexpected": "synthetic"}
+    for receipt in (
+        malformed,
+        {**native_partial, "ride_date_basis": "unrecognised"},
+        {k: v for k, v in native_partial.items() if k != "period_closed"},
+        {**native_partial, "known_vehicles": {"energy_wh": True}},
+    ):
+        with patch.object(type(hass.services), "async_call", return_value=receipt):
+            refused, error = await async_query(hass, HOUSEHOLD_TOOL, args, context, _period_now=NOW)
+        assert error and refused["error"]["code"] == "local_data_missing"
+        assert "synthetic" not in json.dumps(refused)
+    assert "SyntheticSN" not in json.dumps(actual)
+    for forbidden, kwargs in (
+        ({**args, "vehicle_refs": [other.id, other.id]}, {}),
+        (args, {"_selected_vehicle": assistant.device}),
+    ):
+        _, blocked = await async_query(hass, HOUSEHOLD_TOOL, forbidden, context, **kwargs)
+        assert blocked
+
+    turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=context))
+    await turn.async_prepare()
+
+    async def invoke(hass_in, tool_input, host):
+        assert hass_in is hass and host.context is context
+        return SimpleNamespace(data=actual, error=False)
+
+    with patch(
+        "custom_components.ninebot.assistant_api.native_result", side_effect=lambda data, **kw: data
+    ):
+        await turn.async_call(
+            SimpleNamespace(async_call=invoke),
+            llm.ToolInput(tool_name=llm_name, tool_args=args),
+            SimpleNamespace(context=context),
+        )
+    assert set(turn.archive_scopes) == {(HOUSEHOLD_TOOL, ref) for ref in refs}
+    allow_second(False)
+    await hass.async_block_till_done()
+    assert HOUSEHOLD_TOOL not in await async_visible_keys(hass, context, queries_only=True)
+    with patch.object(co.statistics, "async_view") as read:
+        denied, error = await async_query(hass, HOUSEHOLD_TOOL, args, context)
+        assert error and denied["error"]["code"] == "not_authorized"
+        read.assert_not_awaited()
+    with pytest.raises(AssistantError, match="not_authorized"):
+        await turn.async_validate()
+    assert turn.response() == failed("not_authorized")
 
 
 async def test_composite_tool_cannot_join_permissions_across_cars(hass, assistant):
@@ -1809,7 +1972,7 @@ async def test_model_comparison_is_bound_to_the_selected_vehicle_and_original_gr
         assert (
             result["error"]["code"] == "local_data_missing"
         )  # Ride-B belongs to the other vehicle.
-        assert set(turn.trip_scopes) == {assistant.device}
+        assert set(turn.archive_scopes) == {("compare_recorded_trips", assistant.device)}
         turn.selected = None
         with pytest.raises(AssistantError, match="not_authorized"):
             await turn.async_call(

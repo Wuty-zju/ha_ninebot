@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, patch
 
 def check_task_evaluation_catalog(api_id: str, names: set[str]) -> None:
     """Bind unexecuted task specifications to real tools and named native tests."""
-    from custom_components.ninebot.assistant_catalog import QUERY_SPECS, SPECS
+    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, QUERY_SPECS, SPECS
 
     root = Path(__file__).resolve().parents[1]
     catalog = json.loads((root / "tests/fixtures/assistant/evaluation-tasks.json").read_text())
@@ -26,7 +26,7 @@ def check_task_evaluation_catalog(api_id: str, names: set[str]) -> None:
         "queries": len(QUERY_SPECS),
         "preview": len(SPECS) - 1,
         "apply": len(SPECS),
-        "ask_maximum": len(QUERY_SPECS),
+        "ask_maximum": sum(spec.key != HOUSEHOLD_TOOL for spec in QUERY_SPECS),
     }
     assert contract["model_cloud_call_limit"] == 0
     assert contract["approval_channel"] == contract["cancellation_channel"] == "native_human_review"
@@ -62,7 +62,7 @@ async def check(config_dir: str) -> None:
     from homeassistant.helpers import llm
 
     from custom_components.ninebot.assistant_api import async_register, native_result
-    from custom_components.ninebot.assistant_catalog import QUERY_SPECS
+    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, QUERY_SPECS
     from custom_components.ninebot.compat import validation
 
     context = llm.LLMContext(
@@ -92,6 +92,12 @@ async def check(config_dir: str) -> None:
         assert set(formatted.input_schema["properties"]) == {
             marker.schema for marker in tool.parameters.schema
         }
+        if tool.name == f"ninebot__{HOUSEHOLD_TOOL}":
+            array = formatted.input_schema["properties"]["vehicle_refs"]
+            assert array["minItems"] == 2 and array["maxItems"] == 5
+            assert array["uniqueItems"] is True
+            assert array["items"]["type"] == "string"
+            assert set(formatted.input_schema["required"]) == {"vehicle_refs", "period"}
         if tool.name == "ninebot__compare_recorded_trips":
             array = formatted.input_schema["properties"]["rides"]
             assert array["minItems"] == 2 and array["maxItems"] == 5

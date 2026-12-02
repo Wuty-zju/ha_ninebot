@@ -92,7 +92,7 @@ The model can run locally or with a provider. A host that offers MCP prompts can
 
 The main URL `/api/mcp` follows the native MCP Server options. Turn off **Expose all AI tools** to restrict it to the selected collections. **Read-only** on that URL filters out the application-writing tool. With **Expose all AI tools** enabled, newly registered collections also become available.
 
-The dedicated `/api/mcp/ninebot` URL selects the Ninebot API directly. It uses the per-vehicle permissions even when the main endpoint’s selection or read-only filter differs. Set a vehicle’s task level to **Off** or **Preview only** to prevent applications across all hosts. Up to nine query tools, four task preview/status tools and one application tool can be advertised. Discovery is the union of permitted operations. Calling a listed tool for another vehicle still requires that vehicle’s grant. [MCP configuration](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
+The dedicated `/api/mcp/ninebot` URL selects the Ninebot API directly. It uses the per-vehicle permissions even when the main endpoint’s selection or read-only filter differs. Set a vehicle’s task level to **Off** or **Preview only** to prevent applications across all hosts. The catalog has ten query tools, four task preview/status tools and one application tool. The household query appears when two distinct vehicles grant statistics access. Discovery is the union of permitted operations. Calling a listed tool for another vehicle still requires that vehicle’s grant. [MCP configuration](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
 
 ## Query through an existing AI task
 
@@ -117,6 +117,10 @@ If multiple vehicles match, `needs_input` can return `next_step.choices`. Pick t
 With **Summary statistics** access, ask “Which days did I ride last week?” The Assistant reads the local archive once and returns one row per Shanghai date, Monday to Sunday. This week ends at today’s observations. Each row distinguishes rides that ended that day, a confirmed zero, mileage reported without a matching count, and a gap in the records. The current day stays open.
 
 The native tool is `explain_statistics` with `metric: weekly_activity` and `period: last_week`, `this_week` or a date in that week. A ride crossing midnight counts on its end date. The daily mileage chart can assign distance differently. Ask about an individual day’s coverage to check the page receipts and mileage sources.
+
+### How much energy did our two vehicles use yesterday?
+
+Select the vehicles, then ask “How much energy did these two use yesterday, in total and per kilometre?” Assist or MCP reads the selected archives for the same Shanghai day or week. Its answer gives each metric’s coverage. If either vehicle is missing energy, the combined Wh stays unknown. If the saved rides account for 300 Wh over 12 km, their average is 25 Wh/km even if the daily mileage chart reports 13 km. A task bound to a single vehicle can use its own statistics.
 
 <a id="weekly-energy-comparison"></a>
 
@@ -209,6 +213,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 |---|---|---|
 | `get_vehicles` | None | Authorized HA references, labels, `allowed_reads` and local readiness flags. |
 | `get_vehicle_status` | `vehicle_ref`, optional `metric`, `pack_index` or `target_percent` | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. |
+| `get_household_statistics` | Two to five distinct `vehicle_refs`, `period`, optional `language` | Combined day or week for selected vehicles. Each vehicle requires Summary statistics access. |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
 | `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `sort`, `date_basis`, `limit`, `cursor` | Lists up to 31 days, default 10 and maximum 20 rides per page. Newest first by default. Use `date_basis: departure` for the first departure in a period (`sort: asc`, `limit: 1`) and `end` for a weekly report day. The default, `overlap`, includes rides underway at midnight. The first departure page flags saved rides with incomplete times that could fall in the range. Each page reports any entries omitted for conflicting timestamps. |

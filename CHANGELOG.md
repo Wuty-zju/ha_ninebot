@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.78
+
+- In Assist or MCP, choose two to five vehicles and ask how much energy they used together yesterday or last week. The local receipt separates the daily mileage chart from the rides used for weighted Wh/km and includes coverage and the observation time for each vehicle.
+- The tool appears when two different vehicles grant statistics access. It checks every selected vehicle again before returning the local result. Public help now explains weighted household energy and shared sampled map areas with release-specific sources.
+
 ## 2.2.77
 
 - Save identical monthly business responses once per account. Each receipt keeps its own observation time, vehicle, source month and page. Vehicle exports include only the originals their records use.

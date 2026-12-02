@@ -41,7 +41,7 @@ async def check(directory: str) -> None:
     )
     from custom_components.ninebot.assistant_api import NinebotTool, async_register
     from custom_components.ninebot.assistant_ask import EvidenceTurn, failed, turn_api
-    from custom_components.ninebot.assistant_catalog import QUERY_SPECS
+    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, QUERY_SPECS
     from custom_components.ninebot.models import (
         Freshness,
         VehicleProfile,
@@ -123,7 +123,9 @@ async def check(directory: str) -> None:
     current = {}
     provider_calls = []
     all_reads = frozenset({READ_STATUS, READ_STATISTICS, READ_TRIPS, READ_SYNC})
-    all_queries = {f"ninebot__{spec.key}" for spec in QUERY_SPECS}
+    single_vehicle_queries = {
+        f"ninebot__{spec.key}" for spec in QUERY_SPECS if spec.key != HOUSEHOLD_TOOL
+    }
 
     def configure(reads):
         hass.config_entries.async_update_entry(
@@ -240,7 +242,7 @@ async def check(directory: str) -> None:
                     "ninebot__get_vehicle_status",
                 }
                 if narrowed
-                else all_queries,
+                else single_vehicle_queries,
             )
 
             def observed_failure(code):

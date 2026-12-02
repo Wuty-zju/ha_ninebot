@@ -25,7 +25,7 @@ The [stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) is 
 | **Device overview** | Battery charge, range, temperature, location and confirmed lock state, according to what the vehicle reports. Use the same entities in dashboards and automations. |
 | **Ride history** | Daily and monthly statistics, an optional ride calendar and a local archive that can outlive the cloud’s detailed track. |
 | **History map** · preview | Pick up to five saved rides across vehicles and dates. Drag one clock to see the positions Home Assistant recorded for each vehicle. Compare whole-ride distance, duration and energy alongside the map. |
-| **Assistant** · opt-in | Ask a tool-capable host about one vehicle. Answers can draw on a timestamped observation, a saved trip, period statistics or a cited passage from the guide. |
+| **Assistant** · opt-in | Ask about a vehicle’s last reading, a saved ride or the user guide. In the preview, choose two to five vehicles for [combined energy and distance](docs/guide.md#household-ride-totals). Each vehicle has its own permission. |
 
 <a id="installation-and-account"></a>
 <a id="upgrade-and-development"></a>
