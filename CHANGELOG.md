@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.69
+
+- Ask when a vehicle usually sets off. Ninebot can summarize the preceding 28 completed Shanghai dates or a chosen range and show each busiest hour, the ride count and archive coverage.
+- Asking about another vehicle retains the dates on the preceding receipt, including across midnight. Each answer checks the selected vehicle’s current statistics permission.
+
 ## 2.2.68
 
 - Get a complete local departure-hours report in one Home Assistant action. Choose a vehicle and 1–31 completed Shanghai dates to see all 24 hourly counts and every hour tied for the most departures.
