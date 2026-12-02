@@ -2,6 +2,13 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.71
+
+- Use **Check trip range** in an automation to compare a planned distance and reserve with the vehicle’s latest precise range. The response includes the margin in kilometres, the source field and when Home Assistant received the status.
+- A stale or missing reading leaves the margin empty. Each vehicle keeps its own sensor permission and cached status.
+- Select a vehicle and a Home Assistant calendar to summarize rides inside the calendar’s timed events. The report covers the last completed Shanghai week by default, with ride count, distance, duration, energy and weighted Wh/km.
+- Overlapping events count a ride once. The receipt identifies partial overlaps, missing archive coverage and unmeasured values. Event titles, locations and notes stay out of the report.
+
 ## 2.2.70
 
 - Keep comparing saved routes when one vehicle has no active location tracker. The map marks that vehicle’s missing Recorder observations and follows the others along the shared timeline.
