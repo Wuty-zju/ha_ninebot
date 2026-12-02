@@ -103,9 +103,16 @@ async def check(config_dir: str) -> None:
         if tool.name == "ninebot__get_statistics":
             periods = formatted.input_schema["properties"]["period"]["anyOf"]
             assert periods == [
-                {"type": "string", "enum": ["today", "yesterday", "this_month", "last_month"]},
+                {
+                    "type": "string",
+                    "enum": ["today", "yesterday", "this_month", "last_month", "last_28_days"],
+                },
                 {"type": "string", "format": "date"},
                 {"type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"},
+                {
+                    "type": "string",
+                    "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}/20[0-9]{2}-[0-9]{2}-[0-9]{2}$",
+                },
             ]
     invalid = await api.async_call_tool(
         llm.ToolInput(

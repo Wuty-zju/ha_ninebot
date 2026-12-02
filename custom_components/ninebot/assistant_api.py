@@ -32,6 +32,8 @@ PROMPT = (
     "Ask for an authorized selection instead of reading another vehicle. "
     "For a specified past period, query statistics directly; current status cannot establish "
     "past trips. "
+    "For usual departure times use get_statistics with metric departure_hours. For the last four "
+    "weeks use last_28_days. Repeat the receipt's exact start_date/end_date when changing cars. "
     "For a day's ride coverage, call explain_statistics with metric=ride_coverage, "
     "that day and the user's language. A monthly page gap alone cannot locate a missing ride. "
     "To map one day from a weekly report, list that date's saved rides with date_basis=end and "

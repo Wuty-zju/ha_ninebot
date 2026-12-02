@@ -19,10 +19,13 @@ from homeassistant.util import dt as dt_util
 from .assistant import current_access
 from .assistant_catalog import (
     BOUND_RIDES,
+    DEPARTURE_METRIC,
     QUERY_SPECS,
     ToolSpec,
     business_month,
     changed_statistic,
+    date_span,
+    receipt_arguments,
     ride_selections,
     statistic_change,
     vehicle_reference,
@@ -96,6 +99,11 @@ def monthly_context(value: dict[str, Any]) -> dict[str, Any]:
     return value
 
 
+def departure_context(value: dict[str, Any]) -> dict[str, Any]:
+    date_span(f"{value['start_date']}/{value['end_date']}")
+    return value
+
+
 QUERY_SELECTION = {
     vol.Required("device_id"): vehicle_reference,
     vol.Required("metric"): vol.In(tuple(METRIC_UNITS)),
@@ -106,6 +114,17 @@ QUERY_SELECTION = {
 }
 QUERY_CONTEXT = vol.Any(
     vol.Schema({**QUERY_SELECTION, vol.Required("date"): business_date}),
+    vol.All(
+        vol.Schema(
+            {
+                **QUERY_SELECTION,
+                vol.Required("metric"): vol.In((DEPARTURE_METRIC,)),
+                vol.Required("start_date"): business_date,
+                vol.Required("end_date"): business_date,
+            }
+        ),
+        departure_context,
+    ),
     vol.All(
         vol.Schema(
             {
@@ -221,9 +240,7 @@ class EvidenceTurn:
         arguments = {
             "vehicle_ref": pending["device_id"],
             "selected_other_vehicle": chosen,
-            "period": pending.get("date") or pending["month"],
-            "metric": pending["metric"],
-            **({"through_date": pending["through_date"]} if "month" in pending else {}),
+            **receipt_arguments(pending),
         }
         payload, error = await async_query(
             self.hass, "get_statistics", arguments, self.call.context, _period_now=self.started_at
@@ -340,11 +357,7 @@ class EvidenceTurn:
         if tool_input.tool_name != "ninebot__get_statistics" or supplied.keys() - {"change"}:
             self.deny()
         previous = self.previous
-        args = {
-            "period": previous.get("date") or previous["month"],
-            "metric": previous["metric"],
-            **({"through_date": previous["through_date"]} if "month" in previous else {}),
-        }
+        args = receipt_arguments(previous)
         if "change" in supplied:
             try:
                 args = changed_statistic({**args, "change": supplied["change"]})
@@ -646,6 +659,9 @@ def async_register(hass: HomeAssistant) -> Callable[[], None]:
                     )
                     if "date" in turn.previous:
                         selection["previous_date"] = turn.previous["date"]
+                    elif "start_date" in turn.previous:
+                        selection["previous_start_date"] = turn.previous["start_date"]
+                        selection["previous_end_date"] = turn.previous["end_date"]
                     else:
                         selection["previous_month"] = turn.previous["month"]
                         selection["previous_through_date"] = turn.previous["through_date"]
