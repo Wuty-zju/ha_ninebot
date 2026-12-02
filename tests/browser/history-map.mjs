@@ -297,7 +297,14 @@ try {
   assert.equal(await native.count(), 1);
   assert.equal(await page.locator('.leaflet-container').count(), 0);
   const speed = page.locator('[data-part="speed"]');
-  assert.ok(await native.evaluate(map => map.paths.length > 2));
+  const archivedPaths = await native.evaluate(map => ({
+    count: map.paths.length,
+    names: [...new Set(map.paths.map(path => path.name))],
+    times: [...new Set(map.paths.flatMap(path => path.points.map(point => point.timestamp.toISOString())))],
+  }));
+  assert.ok(archivedPaths.count > 2);
+  assert.deepEqual(archivedPaths.names, ['整趟出发时间 · 采样时刻未知']);
+  assert.deepEqual(archivedPaths.times, ['2026-09-03T08:00:00.000Z']);
   await speed.click();
   const paths = await native.evaluate(map => map.paths.map(path => path.points.map(point => point.point[0])));
   assert.equal(paths.length, 2);
@@ -305,6 +312,11 @@ try {
   assert.equal(paths[1].length, 43);
   await clock.click();
   await page.waitForFunction(() => fixtureCard.observed.state === 'ready');
+  assert.deepEqual(await native.evaluate(map => map.paths.flatMap(path => path.points.map(point =>
+    point.timestamp.toISOString()))), [
+    '2026-09-03T08:00:00.000Z', '2026-09-03T08:00:02.000Z', '2026-09-03T08:00:40.000Z',
+  ]);
+  assert.equal(await native.evaluate(map => map.paths.every(path => path.name.includes('Synthetic A'))), true);
   await page.evaluate(() => {
     const map = fixtureCard.routeMap.renderer.map;
     window.savedNativeMap = map;
@@ -378,6 +390,12 @@ try {
     assert.equal(await page.evaluate(() => fixtureRequests.filter(call =>
       call.service === 'get_trip_detail' && call.service_data.local_only).length), 1);
   }
+  await page.goto(origin + '/?native&english&endpoints&coincident-endpoints');
+  await page.waitForFunction(() => !fixtureCard.busy && fixtureCard.routeMap.renderer?.map.paths.length);
+  assert.deepEqual(await native.evaluate(map => map.paths.map(path => ({
+    name: path.name, points: path.points.length, time: path.points[0].timestamp.toISOString(),
+  }))), [{ name: 'Start / End · Ride start time', points: 1, time: '2026-09-03T08:00:00.000Z' }]);
+  assert.equal(await page.getByRole('slider').count(), 0);
   // Real markers and the HA component contract must agree when two vehicles share a route.
   for (const nativeMode of [false, true]) {
     await page.goto(origin + '/?overlap&english' + (nativeMode ? '&native' : ''));
@@ -392,6 +410,8 @@ try {
       } else await page.locator('.ninebot-route-pin').last().click();
     };
     if (nativeMode) {
+      assert.deepEqual(await native.evaluate(map => [...new Set(map.paths.map(path => path.name))]),
+        ['Ride start time · Sample time unknown']);
       await showPicker();
     } else {
       // Replay the iPhone sequence where both touch events arrive and no click follows.

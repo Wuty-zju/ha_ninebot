@@ -92,9 +92,14 @@ window.fixtureHass = { user: { id: 'synthetic-reader' }, connection, connected: 
     if (request.service === 'get_recorded_trips') return { response: { source_mode: 'ride_archive', sort: 'desc', selection_version: 'a'.repeat(32) + ':1',
       rides: [{ ...ride, detail_saved: fixtureSaved }], next_cursor: null, coverage: { missing_months: [], partial_months: ['202609'], unknown_months: [], enumerated_months: ['202609'] } } };
     if (request.service !== 'get_trip_detail') throw new Error('Only history reads are allowed');
-    return { response: syntheticDetail(ride, data, {
+    const response = syntheticDetail(ride, data, {
       endpointsOnly: endpointsOnly || (second && params.has('partial-recorder')), overlap,
-    }) };
+    });
+    if (params.has('coincident-endpoints') && response.ride.track.length === 2) {
+      const [start, end] = response.ride.track;
+      Object.assign(end, { latitude: start.latitude, longitude: start.longitude });
+    }
+    return { response };
   } };
 if (params.has('english')) fixtureHass.language = document.documentElement.lang = 'en';
 window.fixtureCard = document.createElement('ninebot-trip-card');
