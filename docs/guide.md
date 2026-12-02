@@ -237,6 +237,14 @@ For a monthly message, run your saved script from an automation after the first 
 {% endif %}
 ```
 
+<a id="monthly-distance-goal"></a>
+
+## Check a monthly distance goal
+
+Set a kilometre goal for one vehicle. The script compares it with the latest monthly distance in the local archive and returns the kilometres remaining at the time of that reading. Choose this or last month in Shanghai time. An old reading retains its date, and a closed month with no later observation is marked as awaiting confirmation. [Import the monthly distance goal blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.75%2Fblueprints%2Fscript%2Fninebot%2Fmonthly_distance_goal.yaml)
+
+You can run the saved script from an automation or from **Perform action** in iOS Shortcuts. To display the current month on a dashboard, add a native Gauge card, choose the vehicle’s **Current month distance** sensor in kilometres and set the gauge maximum to your goal. [Gauge card](https://www.home-assistant.io/dashboards/gauge/) · [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/#perform-action)
+
 <a id="household-ride-totals"></a>
 
 ## Add up a household’s rides

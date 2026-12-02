@@ -237,6 +237,14 @@ response_variable: trip_range
 {% endif %}
 ```
 
+<a id="monthly-distance-goal"></a>
+
+## 查看月里程目标
+
+为一辆车设定公里数，选择上海时间的本月或上月。脚本读取本地档案，返回已上报里程、观测时刻，以及当时距离目标还差多少公里。过期读数带有原日期，上月尚无闭月后的观测时会标明待确认。[导入月里程目标蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.75%2Fblueprints%2Fscript%2Fninebot%2Fmonthly_distance_goal.yaml)
+
+保存的脚本可供自动化及 iOS 快捷指令的 **Perform action** 调用。想在仪表板常看进度，可添加原生仪表卡，选择单位为公里的「本月里程」实体，将最大值填为目标公里数。[仪表卡](https://www.home-assistant.io/dashboards/gauge/) · [Companion 快捷指令](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/#perform-action)
+
 <a id="household-ride-totals"></a>
 
 ## 家里的几辆车一共骑了多少？
