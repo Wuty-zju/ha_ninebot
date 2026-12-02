@@ -765,6 +765,52 @@ async def test_native_track_review_separates_saved_route_latest_simplification_a
         )
 
 
+async def test_preservation_window_script_uses_shanghai_dates_and_one_local_page(
+    hass, device, app_client, freezer, tmp_path
+):
+    from pathlib import Path
+    from shutil import copyfile
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.setup import async_setup_component
+
+    zone = ZoneInfo("Asia/Shanghai")
+    day = START.astimezone(zone).date()
+    look_ahead = day + timedelta(days=180)
+    # At five minutes past midnight the UTC calendar is still on the previous date.
+    freezer.move_to(datetime(look_ahead.year, look_ahead.month, look_ahead.day, 0, 5, tzinfo=zone))
+    path = Path("ninebot/track_preservation_window.yaml")
+
+    def install():
+        destination = tmp_path / "blueprints" / "script" / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(Path("blueprints") / "script" / path, destination)
+
+    await hass.async_add_executor_job(install)
+    assert await async_setup_component(
+        hass,
+        "script",
+        {
+            "script": {
+                "track_review": {
+                    "use_blueprint": {"path": path.as_posix(), "input": {"vehicle": device}}
+                }
+            }
+        },
+    )
+    report = await hass.services.async_call(
+        "script", "track_review", {}, blocking=True, return_response=True
+    )
+    assert (report["range"]["start_date"], report["range"]["end_date"]) == (
+        day.isoformat(),
+        (day + timedelta(days=6)).isoformat(),
+    )
+    assert report["counts_on_page"] == {"missing_detail": 3}
+    assert report["pagination"] == {"has_more": False, "returned": 3}
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+
 async def test_hourly_coverage_counts_possible_untimed_departures_only_in_scope(archive):
     midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
     tomorrow = midnight + timedelta(days=1)
