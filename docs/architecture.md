@@ -110,7 +110,7 @@ Timeline, calendar, recorded pages and the latest local ride share a membership 
 | Client state | The card owns selection, focus and the sample index. Numbered markers and list controls share that state. In-flight detail reads can share one promise. Session or permission loss clears GPS and invalidates late results. |
 | Renderer | On newer HA frontends, one native map stays mounted while `ha-map.paths` changes and the location interface moves the replay cursor. Older frontends use the bundled Leaflet display without tiles. Check the Canvas redraw hook in `route-renderer.js` when upgrading Leaflet. |
 
-The bundled replay card shares HA's map component. The stock HA **Map** card displays tracker observations from Recorder. The replay card reads archive geometry through local-only detail chunks and moves along saved sample order.
+The card and sidebar share HA’s map component. Saved route chunks provide geometry and relative sample colors. The map’s clock reads actual tracker updates from Recorder for each authorized vehicle. It distinguishes an observed moment, a cursor between repeated reports of the same location, a recent earlier observation and a gap. Dragging the clock uses the already loaded window.
 
 In **v2.2.12**, both the focused ride and the selected total use the selected summaries. Keep distance, recorded duration and Wh separate, compute weighted ratios from matching sums and preserve valid zero inputs. Incomplete inputs carry per-metric coverage and no aggregate value. **Keep current ride** drops other selections while keeping the current sample position, playback and map view. [Replay and comparison behavior](history.md#replay-saved-routes)
 
