@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.76
+
+- Monthly totals and distance goals can read a saved month without decoding each individual ride. The answer keeps the original coverage, observation time and reported zero values.
+- For a selected calendar window that includes midnight at the beginning of the report, the action separately reports a ride already under way when there is local evidence. Its distance, time and energy still count once, on the departure date.
+
 ## 2.2.75
 
 - Add up distance, time, rides and energy for up to five selected vehicles in a single local Home Assistant action. Each metric reports how many vehicles have full coverage. Average energy consumption uses the distance and energy of the same rides.
