@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.67
+
+- Maps, calendars and daily totals remember when a complete month or a verified page sequence withdraws a ride. A later partial page keeps the gap visible. The original ride and its saved track remain in the account archive.
+- Account archives now carry the exact list and its source across upgrades, selected-vehicle exports and merges. A later listing can restore a ride. Dates and IDs from older backups are used only where the saved source supports them.
+
 ## 2.2.66
 
 - Estimate last month’s home charging cost from the charger’s dedicated energy meter, a fixed price per kWh and a currency of your choice. The optional script blueprint returns the result locally and can pass it to a Home Assistant action such as a phone notification.
