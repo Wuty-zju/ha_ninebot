@@ -6,6 +6,7 @@ import random
 import shutil
 import sqlite3
 import zipfile
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -23,10 +24,16 @@ from custom_components.ninebot.account_archive import (
     owner_key,
 )
 from custom_components.ninebot.adapters import travel
-from custom_components.ninebot.archive_transfer import pack, readonly, unpack, validate
+from custom_components.ninebot.archive_transfer import pack, readonly, snapshot, unpack, validate
 from custom_components.ninebot.models import VehicleProfile
 from custom_components.ninebot.raw import Endpoint, build_record
-from custom_components.ninebot.ride_archive import ArchiveError, RideArchive, vehicle_key
+from custom_components.ninebot.ride_archive import (
+    MIN_FREE_BYTES,
+    ArchiveError,
+    ArchiveFailure,
+    RideArchive,
+    vehicle_key,
+)
 from custom_components.ninebot.travel import merge_detail, parse_ride
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
@@ -319,6 +326,128 @@ async def test_failed_schema8_migration_does_not_seal_a_replacement_on_retry(has
         ]
 
 
+@pytest.mark.parametrize(
+    ("fault", "failure"),
+    [
+        ("only-backup-space", ArchiveFailure.CAPACITY),
+        ("symlink", ArchiveFailure.STORAGE),
+        ("replaced-during-seal", ArchiveFailure.BUSY),
+    ],
+)
+async def test_unsafe_schema8_migration_preserves_the_active_archive(
+    hass, monkeypatch, fault, failure
+):
+    path = account_path(hass, UID)
+    archive = await populated(path)
+    await archive.async_close()
+    with sqlite3.connect(path) as db:
+        set_legacy_version(db, 8)
+    before = path.read_bytes()
+    digest = hashlib.sha256(before).hexdigest()
+    rollback = path.with_name(f"rides.schema8-{digest}.sqlite3")
+    replacement = path.with_name("unrelated.sqlite3")
+    replacement.write_bytes(before)
+
+    if fault == "only-backup-space":
+        enough_for_backup = shutil.disk_usage(path.parent)._replace(
+            free=2 * len(before) + MIN_FREE_BYTES
+        )
+        monkeypatch.setattr(shutil, "disk_usage", lambda _: enough_for_backup)
+    elif fault == "symlink":
+        rollback.symlink_to(replacement)
+    else:
+        digest_file = hashlib.file_digest
+
+        def replace_rollback(stream, algorithm):
+            if Path(stream.name).name.startswith(".ninebot-migration-"):
+                replacement.replace(rollback)
+            return digest_file(stream, algorithm)
+
+        monkeypatch.setattr(hashlib, "file_digest", replace_rollback)
+
+    with pytest.raises(ArchiveError) as caught:
+        await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+    assert caught.value.kind is failure
+    assert path.read_bytes() == before
+    if fault == "only-backup-space":
+        assert not rollback.exists()
+    else:
+        assert rollback.read_bytes() == before
+
+
+@pytest.mark.parametrize("fault", ["bad-receipt", "sidecar", "unreadable-digest"])
+async def test_unproven_schema8_rollback_remains_a_candidate(hass, monkeypatch, fault):
+    path = account_path(hass, UID)
+    archive = await populated(path)
+    await archive.async_close()
+    with sqlite3.connect(path) as db:
+        set_legacy_version(db, 8)
+    await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+    [rollback] = list(path.parent.glob("rides.schema8-*.sqlite3"))
+    if fault == "bad-receipt":
+        with sqlite3.connect(path) as db:
+            db.execute("UPDATE meta SET value='unverified' WHERE key='schema8_rollback'")
+    elif fault == "sidecar":
+        rollback.with_name(rollback.name + "-journal").touch()
+    else:
+        copy = path.with_name("relocated.sqlite3")
+        shutil.copy2(rollback, copy)
+        copy.replace(rollback)
+
+        def unreadable(_):
+            raise OSError("synthetic read error")
+
+        monkeypatch.setattr(account_archive, "digest_file", unreadable)
+
+    assert await hass.async_add_executor_job(account_archive._sources, hass, UID) == [rollback]
+    assert path.is_file() and rollback.is_file()
+
+
+async def test_damaged_primary_and_foreign_sources_stay_out_of_automatic_restore(hass):
+    path = account_path(hass, UID)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"synthetic unreadable archive")
+    damaged = path.with_name("recovery.sqlite3")
+    with sqlite3.connect(damaged) as db:
+        db.execute("CREATE TABLE unrelated (value TEXT)")
+
+    sources = path.parent.parent.parent / "archives"
+    foreign = await populated(sources / ("a" * 64) / "rides.sqlite3", uid="another-account")
+    await foreign.async_close()
+    unowned = sources / ("b" * 64) / "rides.sqlite3"
+    unowned.parent.mkdir()
+    with sqlite3.connect(unowned) as db:
+        db.execute("CREATE TABLE unrelated (value TEXT)")
+    (sources / "unknown").mkdir()
+    (path.parent / "retired" / "unknown").mkdir(parents=True)
+
+    assert await hass.async_add_executor_job(account_archive._sources, hass, UID) == [damaged]
+    with pytest.raises(ArchiveError):
+        await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+    assert path.read_bytes() == b"synthetic unreadable archive"
+    assert damaged.exists() and foreign.path.exists() and unowned.exists()
+
+
+async def test_preparation_respects_running_backup_and_open_writer(hass):
+    path = account_path(hass, UID)
+    writer = await populated(path)
+    try:
+        before = path.read_bytes()
+        with patch.object(account_archive, "backup_active", return_value=True):
+            with pytest.raises(ArchiveError) as backup:
+                await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+        assert backup.value.kind is ArchiveFailure.BUSY
+
+        account_archive.register_archive(hass, writer)
+        with pytest.raises(ArchiveError) as in_use:
+            await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+        assert in_use.value.kind is ArchiveFailure.BUSY
+        assert path.read_bytes() == before
+    finally:
+        account_archive.unregister_archive(hass, writer)
+        await writer.async_close()
+
+
 async def test_unknown_files_refuse_entire_removal(hass):
     actor = await populated(account_path(hass, UID))
     await actor.async_close()
@@ -488,8 +617,47 @@ async def test_backup_fence_blocks_import(tmp_path):
         await actor.async_close()
 
 
-@pytest.mark.parametrize("fault", ["digest", "duplicate", "traversal", "trigger", "blob"])
-async def test_malformed_packages_and_executable_schema_rejected(tmp_path, fault):
+async def test_snapshot_preflight_preserves_the_committed_archive(tmp_path, monkeypatch):
+    actor = await populated(tmp_path / "source" / "rides.sqlite3")
+    await actor.async_close()
+    before = actor.path.read_bytes()
+    with closing(sqlite3.connect(actor.path)) as db:
+        db.execute("BEGIN")
+        busy = tmp_path / "busy.sqlite3"
+        with pytest.raises(ValueError, match="uncommitted writer"):
+            snapshot(db, busy)
+        db.rollback()
+        with pytest.raises(ValueError, match="Unknown vehicle selection"):
+            snapshot(db, tmp_path / "wrong-vehicle.sqlite3", (vehicle_key("absent"),))
+
+        available = shutil.disk_usage(tmp_path)._replace(free=0)
+        monkeypatch.setattr(shutil, "disk_usage", lambda _: available)
+        full = tmp_path / "full.sqlite3"
+        with pytest.raises(ValueError, match="Insufficient snapshot space"):
+            snapshot(db, full)
+    assert not busy.exists() and not full.exists()
+    assert actor.path.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    ("fault", "error"),
+    [
+        ("digest", "Invalid database digest"),
+        ("duplicate", "Invalid package members"),
+        ("traversal", "Unexpected package members"),
+        ("trigger", None),
+        ("blob", None),
+        ("format", "Unsupported package format"),
+        ("account-record", "Invalid account record"),
+        ("duplicate-owner", "Invalid account identity"),
+        ("evidence-budget", "Invalid evidence budget"),
+        ("evidence-record", "Invalid source record"),
+        ("member-digest", "Invalid source digest"),
+        ("member-name", "Invalid account member"),
+        ("member-size", "Invalid database member"),
+    ],
+)
+async def test_malformed_packages_and_executable_schema_rejected(tmp_path, fault, error):
     actor = await populated(tmp_path / "source" / "rides.sqlite3")
     try:
         exported = tmp_path / "export.sqlite3"
@@ -517,8 +685,25 @@ async def test_malformed_packages_and_executable_schema_rejected(tmp_path, fault
         with zipfile.ZipFile(package) as original:
             content = {i.filename: original.read(i) for i in original.infolist()}
         manifest = json.loads(content["manifest.json"])
+        record = manifest["accounts"][0]
         if fault == "digest":
-            manifest["accounts"][0]["sha256"] = "0" * 64
+            record["sha256"] = "0" * 64
+        elif fault == "format":
+            manifest["format"] = -1
+        elif fault == "account-record":
+            manifest["accounts"] = [None]
+        elif fault == "duplicate-owner":
+            manifest["accounts"].append(record)
+        elif fault == "evidence-budget":
+            record["evidence"] = [{} for _ in range(17)]
+        elif fault == "evidence-record":
+            record["evidence"] = [None]
+        elif fault == "member-digest":
+            record["sha256"] = "unverified"
+        elif fault == "member-name":
+            record["file"] = "different.sqlite3"
+        elif fault == "member-size":
+            record["bytes"] += 1
         content["manifest.json"] = json.dumps(manifest).encode()
         broken = tmp_path / "broken.zip"
         with zipfile.ZipFile(broken, "w") as bundle:
@@ -528,7 +713,7 @@ async def test_malformed_packages_and_executable_schema_rejected(tmp_path, fault
                 bundle.writestr("../escape", b"bad")
             if fault == "duplicate":
                 bundle.writestr("manifest.json", b"{}")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=error):
             unpack(broken, tmp_path / "invalid")
         assert not (tmp_path / "escape").exists()
     finally:
