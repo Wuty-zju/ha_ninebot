@@ -1,0 +1,84 @@
+blueprint:
+  name: Ninebot monthly distance goal
+  description: >-
+    Compare one vehicle's latest reported distance with your goal for this month
+    or last month in Shanghai time. The script returns the observation and the
+    kilometres remaining at that observation.
+  domain: script
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle:
+      name: Vehicle
+      selector:
+        device:
+          integration: ninebot
+    goal_km:
+      name: Distance goal
+      selector:
+        number:
+          min: 0
+          step: any
+          unit_of_measurement: km
+          mode: box
+    month:
+      name: Shanghai month
+      default: this_month
+      selector:
+        select:
+          options:
+            - {value: this_month, label: This month}
+            - {value: last_month, label: Last month}
+    on_report:
+      name: Action when the report is ready
+      description: Optional. Use the report variable in your own Home Assistant action.
+      default: []
+      selector:
+        action:
+
+mode: queued
+sequence:
+  - variables:
+      vehicle_id: !input vehicle
+      goal: !input goal_km
+      selected_month: !input month
+  - if:
+      - condition: template
+        value_template: >-
+          {{ goal is boolean or not is_number(goal) or goal | float < 0
+             or selected_month not in ['this_month', 'last_month'] }}
+    then:
+      - stop: Select a supported month and enter a nonnegative distance goal in kilometres
+        error: true
+  - action: ninebot.get_statistics
+    # Keep the YYYYMM value a string inside the rendered mapping.
+    data: >-
+      {% set current = (utcnow() + timedelta(hours=8)).date().replace(day=1) %}
+      {% set selected = (current - timedelta(days=1)) if selected_month == 'last_month' else current %}
+      {% set month = selected.strftime('%Y%m') %}
+      {{ dict(device_id=vehicle_id, start_month=month, end_month=month, include_daily=false, refresh=false) }}
+    response_variable: statistics
+  - variables:
+      report: >-
+        {% set row = statistics.months | first %}
+        {% set availability = row.availability.distance_km %}
+        {% set observed = row.received_at if availability != 'missing_month' else none %}
+        {% set distance = row.distance_km %}
+        {% set target = goal | float %}
+        {% set remaining = ([target - distance, 0] | max | round(9)) if distance is not none else none %}
+        {% if availability != 'available' %}
+          {% set status = availability %}
+        {% elif row.period_closed and not row.observed_after_period_end %}
+          {% set status = 'pending_month_end_observation' %}
+        {% elif not row.period_closed and as_timestamp(utcnow()) - as_timestamp(observed) > 30 * 60 %}
+          {% set status = 'stale' %}
+        {% else %}
+          {% set status = 'observed' %}
+        {% endif %}
+        {{ dict(month=row.month, business_timezone=statistics.business_timezone,
+                distance_km=distance, goal_km=target, remaining_km=remaining,
+                observed_at=observed, status=status, period_closed=row.period_closed,
+                observed_after_period_end=row.observed_after_period_end) }}
+  - sequence: !input on_report
+  - stop: Monthly distance goal reported
+    response_variable: report
