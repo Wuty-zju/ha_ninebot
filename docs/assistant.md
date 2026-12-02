@@ -258,7 +258,7 @@ The map reads precise geometry through the separate authorized dashboard path. U
 
 ## Versioned help
 
-Public instructions, field meanings and support cases are bundled with the integration. The search checks applicability to the installed release and returns up to three matches in 4 KiB. Each result carries the knowledge version, language, permanently pinned source and a ready-to-display `citation`. General questions such as “How does the map compare two rides?” need no private measurements. You can also ask “How do I add my rides to my phone calendar?” or “How do I find last month’s home charging cost?” The first links to the calendar export guide. The second explains the separate plug meter and electricity rate. A question about a particular vehicle needs a corresponding data receipt.
+Public instructions, field meanings and support cases are bundled with the integration. The search checks applicability to the installed release and returns up to three matches in 4 KiB. Each result carries the knowledge version, language, permanently pinned source and a ready-to-display `citation`. General questions such as “How does the map compare two rides?” need no private measurements. You can also ask “How do I add my rides to my phone calendar?” or “How do I find last month’s home charging cost?” The calendar guide covers exporting saved rides. The charging guide explains the dedicated plug meter, recorded credits and fixed-price alternative. Ask “How can I check which rides are approaching 180 days?” for the local review steps. The receipt distinguishes routes with only two saved samples from routes explicitly marked as simplified. A question about a particular vehicle needs a corresponding data receipt.
 
 ## Task checklists
 

@@ -2114,7 +2114,7 @@
       "translations": {
         "en": {
           "title": "Which older rides still have a detailed track?",
-          "text": "Run the ride archive review script for one vehicle. By default it checks rides turning 180 days old today or in the next six Shanghai dates. A listed ride can be missing its detail. Two saved points alone do not prove the cloud simplified the route. A server flag identifies confirmed simplification, and the report distinguishes a better route retained locally. For other dates, use Get recorded trips with track_availability. Check coverage and read every page for totals. This reads the local archive without using cloud quota.",
+          "text": "Run the ride archive review script for one vehicle. Its default window is 7 Shanghai dates, starting today. It lists rides reaching age 180 days within that window. Two saved points give two_samples. Only an explicit server flag confirms server_simplified. The report identifies any better route already preserved locally. The track_availability view reads the local archive with 0 cloud requests. For other dates select Get recorded trips, check coverage and follow all pages.",
           "keywords": [
             "180 days",
             "approaching 180 days",
@@ -2130,7 +2130,7 @@
         },
         "zh-Hans": {
           "title": "哪些旧行程还保留了详细轨迹",
-          "text": "运行行程档案复查脚本并选择一辆车。默认查看今天或随后六个上海日期内满 180 天的行程。已存清单可能缺详情；只有起终两个采样点时，要看服务器是否明确标记为简化。回执也会指出本机保住的较好轨迹。其他日期可用“获取已存行程”的 track_availability 视图。查看覆盖说明并翻到最后一页，再统计整个范围。复查只读本地档案，不消耗云端额度。",
+          "text": "选择一辆车，运行行程档案复查脚本。默认窗口共 7 天（上海时间，含今天），列出在这 7 天内满 180 天的行程。只有起终两个采样点时，分类为 two_samples；只有服务器明确标记简化，才归为 server_simplified。回执另列本机已保住的较好轨迹。track_availability 只读本地档案，云端请求为 0 次。要查其他日期，可用“获取已存行程”选日期、核对覆盖并翻完各页。",
           "keywords": [
             "180天",
             "180 天",
@@ -2145,7 +2145,7 @@
           ]
         }
       },
-      "content_sha256": "b58b5099b2a52f18ff440cbecdc04c929584eb714e24280474ed105b3c5a8c25"
+      "content_sha256": "1a70cd90f686e3b097d386dae6dae3319e6639f5d0d64a80fde443cdeb25422b"
     },
     {
       "id": "recorded_home_charging_cost",
