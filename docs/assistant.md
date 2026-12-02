@@ -220,7 +220,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 | `compare_recorded_trips` | Two to five ordered `rides` with `vehicle_ref`, `query_month`, `ride_id`; for follow-ups, `selection_ref` and an optional one-based `exclude_position` | Per-ride Wh and Wh/km, weighted results, measured positions and their distance. A separate map link requires replay access. |
 | `get_trip_detail` | Vehicle, `ride_id`, `query_month`, optional `open_map` | Read saved measurements for the ID and month from the ride list. Request a [map link](#open-one-ride) to replay its locally saved geometry. |
 | `get_sync_health` | Vehicle | Distinct saved rides, verified/simplified details, plan progress and request pacing. |
-| `search_help` | `query`, optional `language`, `include_procedures` | Versioned public help and, if requested, matching task checklists. |
+| `search_help` | `query`, optional `language`, `include_procedures` | Public help for the installed version. Enter a topic’s English or Chinese title to open it directly. Request its checklist for steps such as comparing commutes or reopening a weekly ride. |
 
 Statistics accept `today`, `yesterday`, `this_month`, `last_month`, `YYYY-MM-DD` or `YYYY-MM` from 2000 through the current business date. Dates use **Asia/Shanghai**. A question submitted through the Action before midnight keeps that business date for the entire turn. In Assist or MCP, reuse the first receipt’s explicit dates for further reads within the same question. Current-month totals run through today.
 
@@ -258,7 +258,7 @@ The map reads precise geometry through the separate authorized dashboard path. U
 
 ## Versioned help
 
-Public instructions, field meanings and support cases are bundled with the integration. The search checks applicability to the installed release and returns up to three matches in 4 KiB. Each result carries the knowledge version, language, permanently pinned source and a ready-to-display `citation`. General questions such as “How does the map compare two rides?” need no private measurements. You can also ask “How do I add my rides to my phone calendar?” or “How do I find last month’s home charging cost?” The first links to the calendar export guide. The second explains the separate plug meter and electricity rate. A question about a particular vehicle needs a corresponding data receipt.
+Public instructions, field meanings and support cases are bundled with the integration. The search checks applicability to the installed release and returns up to three matches in 4 KiB. Each result carries the knowledge version, language, permanently pinned source and a ready-to-display `citation`. General questions such as “How does the map compare two rides?” need no private measurements. You can also ask “How do I add my rides to my phone calendar?” or “How do I find last month’s home charging cost?” The calendar guide covers exporting saved rides. The charging guide explains the dedicated plug meter, recorded credits and fixed-price alternative. Ask “How can I check which rides are approaching 180 days?” for the local review steps. The receipt distinguishes routes with only two saved samples from routes explicitly marked as simplified. A question about a particular vehicle needs a corresponding data receipt.
 
 ## Task checklists
 

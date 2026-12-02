@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.75",
-  "source_version": "2.2.75",
+  "corpus_version": "1.2.80",
+  "source_version": "2.2.80",
   "entries": [
     {
       "id": "statistics_missing",
@@ -2094,6 +2094,112 @@
         }
       },
       "content_sha256": "d4e20fbbfc0d27d0b633ae869e96417ec2c27b1436edd013a1486c2648e0943c"
+    },
+    {
+      "id": "track_preservation_window",
+      "applicable_versions": {
+        "min_inclusive": "2.2.79",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "80fbdc7fc9c58f48f90a3178ed8e0b5b78e495e7",
+        "sha256": "bcc3020db0c1fbf90e95d85c83f4fe00bc41833fd2ff316802ea63497b84d178",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/80fbdc7fc9c58f48f90a3178ed8e0b5b78e495e7/docs/history.md#saved-track-review"
+      },
+      "translations": {
+        "en": {
+          "title": "Which older rides still have a detailed track?",
+          "text": "Run the ride archive review script for one vehicle. Its default window is 7 Shanghai dates, starting today. It lists rides reaching age 180 days within that window. Two saved points give two_samples. Only an explicit server flag confirms server_simplified. The report identifies any better route already preserved locally. The track_availability view reads the local archive with 0 cloud requests. For other dates select Get recorded trips, check coverage and follow all pages.",
+          "keywords": [
+            "180 days",
+            "approaching 180 days",
+            "older rides",
+            "preserved routes",
+            "track preservation",
+            "two endpoints",
+            "two samples",
+            "saved track",
+            "server simplified",
+            "missing detail"
+          ]
+        },
+        "zh-Hans": {
+          "title": "哪些旧行程还保留了详细轨迹",
+          "text": "选择一辆车，运行行程档案复查脚本。默认窗口共 7 天（上海时间，含今天），列出在这 7 天内满 180 天的行程。只有起终两个采样点时，分类为 two_samples；只有服务器明确标记简化，才归为 server_simplified。回执另列本机已保住的较好轨迹。track_availability 只读本地档案，云端请求为 0 次。要查其他日期，可用“获取已存行程”选日期、核对覆盖并翻完各页。",
+          "keywords": [
+            "180天",
+            "180 天",
+            "起终点",
+            "只剩两个点",
+            "轨迹保全",
+            "保住轨迹",
+            "轨迹留存",
+            "哪些旧行程",
+            "服务器简化",
+            "缺详情"
+          ]
+        }
+      },
+      "content_sha256": "1a70cd90f686e3b097d386dae6dae3319e6639f5d0d64a80fde443cdeb25422b"
+    },
+    {
+      "id": "recorded_home_charging_cost",
+      "applicable_versions": {
+        "min_inclusive": "2.2.80",
+        "max_exclusive": "2.3.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-02",
+      "supersedes": [
+        "home_charging_cost"
+      ],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "16eb9dd8cc77ec45879e9941026f5e51eaf935c8",
+        "sha256": "9eff07729c199e2d6ee87a8841b9ce3c97517dd5d16eda61e39c0e7f9e2e3322",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/16eb9dd8cc77ec45879e9941026f5e51eaf935c8/docs/guide.md#home-charging-cost"
+      },
+      "translations": {
+        "en": {
+          "title": "How much did home charging cost last month?",
+          "text": "Select the dedicated charger plug’s cumulative Wh or kWh sensor in the charging cost script. If it also records cumulative cost, select that sensor and its currency to include time-of-use rates and credits. A 0.10 charge and a 0.06 credit give a recorded cost of 0.04. With one fixed price, leave the cost sensor empty and enter the price per kWh. Run as a Home Assistant administrator. Recorder checks hourly coverage for energy and cost independently in the previous full HA-local month. A missing reading and a genuine zero can have different outcomes.",
+          "keywords": [
+            "home charging",
+            "charging cost",
+            "charging bill",
+            "last month’s charging cost",
+            "recorded charging costs",
+            "metered plug",
+            "fixed tariff",
+            "time-of-use",
+            "credits",
+            "socket kWh"
+          ]
+        },
+        "zh-Hans": {
+          "title": "上个月在家充电花了多少钱",
+          "text": "在家充费用脚本里选择充电专用插座的累计 Wh 或 kWh 电表。插座若有累计费用传感器，可选择它和对应币种，包含分时电价和抵扣。例如计费 0.10 元、抵扣 0.06 元，实计 0.04 元。固定电价可留空费用传感器并填写每度电价。由 HA 管理员运行，按 HA 时区读取上个完整月的 Recorder 小时统计。电量和费用分别核对覆盖，费用缺报时仍可保留完整的电量，真实零费用显示零。",
+          "keywords": [
+            "家充电费",
+            "上月家充账单",
+            "上个月充电花了多少钱",
+            "分时电价",
+            "抵扣",
+            "实计费用",
+            "充电账单",
+            "固定电价",
+            "插座电量",
+            "负电费"
+          ]
+        }
+      },
+      "content_sha256": "2de80cabb388a7ce5b2cae6596a6de207a3a5b038cc908c43b852a7b218853a5"
     }
   ],
   "procedures": [

@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 47)
-        self.assertEqual(catalog["corpus_version"], "1.2.75")
-        self.assertEqual(catalog["source_version"], "2.2.75")
+        self.assertEqual(len(catalog["entries"]), 49)
+        self.assertEqual(catalog["corpus_version"], "1.2.80")
+        self.assertEqual(catalog["source_version"], "2.2.80")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -351,6 +351,16 @@ class KnowledgeTests(unittest.TestCase):
             )
             self.assertEqual(result["matches"][0]["source_id"], "statistics_missing")
             self.assertIn("SK05", {row["id"] for row in result["procedures"]})
+
+    def test_saved_detail_title_selects_its_topic_even_when_answering_in_another_language(self):
+        catalog = k.load_catalog()
+        topic = next(entry for entry in catalog["entries"] if entry["procedure_id"] == "SK04")
+        query = "  " + topic["translations"]["en"]["title"].upper() + "  "
+        result = k.search_help(query, "zh-Hans", "2.2.78", include_procedures=True)
+        self.assertEqual([row["source_id"] for row in result["matches"]], [topic["id"]])
+        self.assertEqual(result["matches"][0]["title"], topic["translations"]["zh-Hans"]["title"])
+        self.assertEqual([row["id"] for row in result["procedures"]], ["SK04"])
+        self.assertEqual(k.search_help(query, "en", "2.3.0")["matches"], [])
 
     def test_support_topics_keep_existing_empty_history_and_login_help(self):
         for language in ("en", "zh-Hans"):
@@ -842,6 +852,38 @@ class KnowledgeTests(unittest.TestCase):
                 "2.2.74",
                 "household_energy_basis",
                 "25 Wh/km",
+            ),
+            (
+                "en",
+                "Which rides are approaching 180 days with no saved track?",
+                "2.2.79",
+                "2.2.78",
+                "track_preservation_window",
+                "Two saved points",
+            ),
+            (
+                "zh-Hans",
+                "180天后只剩起终点，如何查看哪些行程已经保住轨迹？",
+                "2.2.79",
+                "2.2.78",
+                "track_preservation_window",
+                "明确标记",
+            ),
+            (
+                "en",
+                "How do I use recorded charging costs and credits for last month?",
+                "2.2.80",
+                "2.2.79",
+                "recorded_home_charging_cost",
+                "0.04",
+            ),
+            (
+                "zh-Hans",
+                "分时电价和抵扣怎么计入上月家充账单？",
+                "2.2.80",
+                "2.2.79",
+                "recorded_home_charging_cost",
+                "0.04",
             ),
             ("en", "shared sampled areas", "2.2.74", "2.2.73", "shared_sampled_areas", "Recorder"),
             (

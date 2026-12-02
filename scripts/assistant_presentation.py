@@ -189,7 +189,7 @@ def help_text(payload, args, zh):
     procedure_ids = set()
     for procedure in procedures:
         require(isinstance(procedure, dict) and procedure.get("advisory_only") is True)
-        matched(procedure.get("id"), r"SK(?:0[1-9]|10)")
+        matched(procedure.get("id"), r"SK(?:0[1-9]|1[0-2])")
         require(
             procedure["id"] not in procedure_ids
             and any(m.get("procedure_id") == procedure["id"] for m in matches)

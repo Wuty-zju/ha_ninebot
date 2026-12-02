@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.84
+
+- In **Recorded time**, choose **Next time with all positions** to jump across gaps and find the next part of the timeline with a usable reading for every selected vehicle. Each marker keeps its own observation time. The dashboard and sidebar reuse the loaded history.
+- Open a Ninebot help topic by its English or Chinese title. The external MCP example reader now displays the commute comparison and weekly ride replay checklists with their sources.
+- Ask which older trips still have detailed tracks or how to read a plug’s recorded charging credits. Answers link to the guide for the installed version.
+
 ## 2.2.83
 
 - Generate a **ride yearbook** with a native Home Assistant script. Select a vehicle and choose last year or the completed months of this Shanghai calendar year. The report includes distance, riding time, energy and trip count.

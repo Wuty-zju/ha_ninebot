@@ -43,8 +43,11 @@ def receipt(name="get_statistics"):
 
 class PresentationTests(unittest.TestCase):
     def test_all_bundled_checklists_fit_the_reader_without_granting_tools(self):
-        seen = set()
-        for entry in knowledge.load_catalog()["entries"]:
+        catalog = knowledge.load_catalog()
+        seen = {language: set() for language in ("en", "zh-Hans")}
+        for entry in catalog["entries"]:
+            if entry["procedure_id"] is None:
+                continue
             for language in ("en", "zh-Hans"):
                 item = receipt("search_help")
                 args = {
@@ -54,12 +57,18 @@ class PresentationTests(unittest.TestCase):
                 }
                 item["arguments"] = args
                 item["result"]["data"] = knowledge.search_help(
-                    args["query"], language, "2.1.6", include_procedures=True
+                    args["query"],
+                    language,
+                    entry["applicable_versions"]["min_inclusive"],
+                    include_procedures=True,
                 )
                 answer = render_answer([item], language)
                 self.assertLessEqual(len(json.dumps(answer, ensure_ascii=False).encode()), 16384)
-                seen.update(row["id"] for row in item["result"]["data"]["procedures"])
-        self.assertEqual(seen, {f"SK{i:02}" for i in range(1, 11)})
+                seen[language].update(row["id"] for row in item["result"]["data"]["procedures"])
+        expected = {row["id"] for row in catalog["procedures"]}
+        for language, rendered in seen.items():
+            with self.subTest(language=language):
+                self.assertEqual(rendered, expected)
 
     def test_statistics_date_value_coverage_observation_source_in_both_languages(self):
         for language in ("zh-Hans", "en"):
