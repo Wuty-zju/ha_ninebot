@@ -723,9 +723,9 @@ async def test_native_track_review_separates_saved_route_latest_simplification_a
     sampled = "10,20,1,4;10.001,20,2,5;10.002,20,3,6"
     pair = "10,20,1,4;10.002,20,3,6"
     for offset, ride, body in (
-        (1, first, {"trail": sampled}),
-        (2, first, {"trail": pair, "is_show_simple_point": True}),
-        (3, second, {"trail": pair}),
+        (2, first, {"trail": sampled}),
+        (3, first, {"trail": pair, "is_show_simple_point": True}),
+        (4, second, {"trail": pair}),
     ):
         at = NOW + timedelta(seconds=offset)
         raw = build_record(Endpoint.TRIP_DETAIL, {"travel_id": ride.ride_id, **body}, at, "202610")
