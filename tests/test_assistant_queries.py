@@ -21,7 +21,7 @@ from custom_components.ninebot import ride_comparison
 from custom_components.ninebot.adapters import batteries, status, travel
 from custom_components.ninebot.assistant_ask import EvidenceTurn
 from custom_components.ninebot.assistant_catalog import QUERY_SPECS as SPECS
-from custom_components.ninebot.assistant_catalog import parameter_schema
+from custom_components.ninebot.assistant_catalog import business_month, date_span, parameter_schema
 from custom_components.ninebot.assistant_errors import error_data
 from custom_components.ninebot.assistant_evidence import render_evidence_answer
 from custom_components.ninebot.assistant_knowledge import READ_TOOLS, KnowledgeUnavailable
@@ -81,9 +81,10 @@ def test_advertised_tool_parameters_preserve_actual_read_and_task_limits():
         with pytest.raises(vol.Invalid):
             field(maximum + 1)
     period = fields("get_statistics")["period"]
-    month = period.validators[-1]
+    assert period("last_28_days") == "last_28_days"
     for validator, valid, invalid in (
-        (month, "2026-10", "2026-13"),
+        (business_month, "2026-10", "2026-13"),
+        (date_span, "2026-10-01/2026-10-28", "2026-10/2026-11"),
         (detail["query_month"], "202001", "202013"),
         (trips["cursor"], "a" * 32, "short"),
         (fields("get_task")["task_id"], "f" * 32, "f" * 33),
@@ -93,6 +94,10 @@ def test_advertised_tool_parameters_preserve_actual_read_and_task_limits():
         assert not re.fullmatch(pattern, invalid)
         with pytest.raises(vol.Invalid):
             validator(invalid)
+    for valid_period in ("2026-10", "2026-10-01/2026-10-28"):
+        assert period(valid_period) == valid_period
+    with pytest.raises(vol.Invalid):
+        period("2026-10-28/2026-10-01")
     assert parameter_schema(fields("search_help")["include_procedures"]) is None
 
 

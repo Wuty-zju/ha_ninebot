@@ -40,7 +40,9 @@ def date_span(value: object) -> str:
     return value
 
 
-STATISTIC_PERIOD = vol.Any(PERIOD, vol.In((COMPLETED_FOUR_WEEKS,)), date_span)
+STATISTIC_PERIOD = vol.Any(
+    vol.In((*RELATIVE_PERIODS, COMPLETED_FOUR_WEEKS)), business_date, business_month, date_span
+)
 
 
 def receipt_arguments(context: dict[str, Any]) -> dict[str, Any]:
