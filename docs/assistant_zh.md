@@ -92,7 +92,7 @@
 
 总入口 `/api/mcp` 遵循原生 MCP Server 的配置。要使用指定工具集，先关闭**公开所有 AI 工具**，再选择所需集合。总入口的**只读**设置会过滤可创建申请的写工具。若开启公开全部工具，后续新增的集合也会被公开。
 
-专用入口 `/api/mcp/ninebot` 直接选择 Ninebot API。总入口的集合选择与只读过滤独立生效。要在所有宿主上阻止某辆车提交申请，可将该车任务级别设为**关闭**或**仅预览**。最多可以发现九个查询工具、四个任务预览或查询工具和一个申请工具。发现列表取各车授权的并集，调用时仍需目标车辆的对应权限。[MCP 配置说明](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
+专用入口 `/api/mcp/ninebot` 直接选择 Ninebot API。总入口的集合选择与只读过滤独立生效。要在所有宿主上阻止某辆车提交申请，可将该车任务级别设为**关闭**或**仅预览**。目录有十个查询工具、四个任务预览或查询工具和一个申请工具。至少两辆不同的车开放汇总统计时，才会出现多车合计工具。发现列表取各车授权的并集，调用时仍需目标车辆的对应权限。[MCP 配置说明](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
 
 ## 通过已有AI任务查询
 
@@ -117,6 +117,10 @@ response_variable: ninebot_answer
 给车辆开放**汇总统计**权限后，可以问「上周哪几天骑过车？」。助手读取一次本地档案，按上海时间从周一到周日列出每天的证据。本周只列到今天。回执分清当天结束的行程、已核实的零趟、仅上报里程和资料不足，当天仍标为进行中。
 
 原生工具为 `explain_statistics`，选择 `metric: weekly_activity`，`period` 可填 `last_week`、`this_week` 或该周的具体日期。跨午夜的车次按结束日归属，日里程图有独立的日期口径。如需核对某天有没有漏记，可以继续查询该日的分页和里程依据。
+
+### 家里两辆车昨天一共用了多少电？
+
+选好车辆后，可以问“这两辆车昨天一共用了多少电，每公里多少？”Assist 或 MCP 按相同的上海日期或自然周读取本机档案，并说明每项指标覆盖几辆车。任一辆车缺耗电读数，合计耗电便显示未知。如果同批行程用了 300 Wh、骑了 12 km，平均能耗就是 25 Wh/km，即使云端日里程图显示 13 km。绑定单车的 AI Task 仍可查该车的统计。
 
 <a id="weekly-energy-comparison"></a>
 
@@ -209,6 +213,7 @@ response_variable: next_answer
 |---|---|---|
 | `get_vehicles` | 无 | 已授权的 HA 车辆引用、名称、`allowed_reads` 和本地数据是否就绪。 |
 | `get_vehicle_status` | 车辆，可选 `metric`、`pack_index` 或 `target_percent` | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。 |
+| `get_household_statistics` | 2–5 辆不同车辆的 `vehicle_refs`、`period`，可选 `language` | 按日或周合计所选车辆，每辆车均需开放汇总统计。 |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
 | `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `sort`、`date_basis`、`limit`、`cursor` | 最多 31 天，默认每页 10 趟、上限 20 趟。默认按出发时间从近到远，包含午夜前已经出发的跨日行程。查询时段内最早出发的一趟，使用 `date_basis: departure`、`sort: asc`、`limit: 1`。周回顾中的某一天使用 `date_basis: end`。出发列表的第一页会说明是否有时刻不全、可能落在所选日期的已存行程。每页另报因时刻冲突而跳过的车次。 |

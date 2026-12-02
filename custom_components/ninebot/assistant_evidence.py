@@ -445,6 +445,91 @@ def _status_reading(payload: dict[str, Any]) -> str:
     )
 
 
+def _household(payload: dict[str, Any]) -> str:
+    query, evidence = _object(payload.get("query")), _object(payload.get("evidence"))
+    data, quality = _object(payload.get("data")), _object(payload.get("quality"))
+    first, last = _date(query.get("start_date")), _date(query.get("end_date"))
+    count, rows = data.get("vehicle_count"), data.get("vehicles")
+    if (
+        evidence.get("source_kind") != "local_household_statistics"
+        or evidence.get("access_mode") != "local_only"
+        or query.get("business_timezone") != BUSINESS_TIMEZONE
+        or first is None
+        or last is None
+        or not 0 <= (last - first).days < 7
+        or type(count) is not int
+        or not 2 <= count <= 5
+        or not isinstance(rows, list)
+        or len(rows) != count
+    ):
+        return ""
+    zh = query.get("language") == "zh-Hans"
+    lines = [
+        f"{first} – {last} · "
+        + (
+            f"上海时间 · 所选 {count} 辆车的本地档案"
+            if zh
+            else f"Asia/Shanghai · local archive for {count} selected vehicles"
+        )
+    ]
+    if quality.get("period_closed") is False:
+        lines.append("所选时段仍在进行中。" if zh else "This period is still in progress.")
+    paired = _object(data.get("energy_intensity_coverage"))
+    totals, known = _object(data.get("totals")), _object(data.get("known_vehicles"))
+    units = _object(data.get("units"))
+    for metric, en, cn, unit in (
+        ("ride_count", "Rides", "行程数", None),
+        ("distance_km", "Distance", "里程", "km"),
+        ("duration_s", "Duration", "时长", "s"),
+        ("energy_wh", "Energy", "耗电", "Wh"),
+        ("energy_intensity_wh_per_km", "Average energy", "平均能耗", "Wh/km"),
+    ):
+        n = (
+            paired.get("vehicles_with_paired_days")
+            if metric == "energy_intensity_wh_per_km"
+            else known.get(metric)
+        )
+        if type(n) is not int or not 0 <= n <= count or units.get(metric) != unit:
+            return ""
+        value = totals.get(metric)
+        if value is not None and (numeric(value) is None or value < 0 or n != count):
+            return ""
+        rendered = ("未知" if zh else "unknown") if value is None else f"{value:g}"
+        unit_label = ("趟" if zh else "rides") if metric == "ride_count" else unit
+        observed = f"{n}/{count} 辆有据" if zh else f"{n}/{count} vehicles covered"
+        lines.append(f"{cn if zh else en} · {rendered} {unit_label} ({observed})")
+    paired_km, paired_wh = (
+        numeric(paired.get("ride_distance_km")),
+        numeric(paired.get("ride_energy_wh")),
+    )
+    if (
+        paired.get("vehicles_with_paired_days") == count
+        and paired_km is not None
+        and paired_wh is not None
+    ):
+        if paired_km > 0 and paired_wh >= 0:
+            lines.append(
+                f"平均能耗按同批行程的 {paired_wh:g} Wh 和 {paired_km:g} km 计算。"
+                if zh
+                else f"Matched rides supplied {paired_wh:g} Wh over {paired_km:g} km."
+            )
+        elif paired_km == 0:
+            lines.append(
+                "覆盖行程的里程为零，无法计算每公里能耗。"
+                if zh
+                else "The covered rides have zero distance, so a per-kilometre rate is unavailable."
+            )
+    dates = [_observation(_object(row).get("last_observed_at")) for row in rows]
+    for pos, observed_at in enumerate(dates, 1):
+        if observed_at != "unrecorded":
+            lines.append(
+                f"第 {pos} 辆最近观测 {observed_at}"
+                if zh
+                else f"Vehicle {pos} last observed {observed_at}"
+            )
+    return "\n".join(lines)
+
+
 def _departure_hours(payload: dict[str, Any]) -> str:
     query, evidence = _object(payload.get("query")), _object(payload.get("evidence"))
     start, end = _date(query.get("start_date")), _date(query.get("end_date"))
@@ -1307,6 +1392,8 @@ def render_evidence_answer(
             text = _help(payload)
         elif tool == "ninebot__get_vehicle_status":
             text = _status_reading(payload)
+        elif tool == "ninebot__get_household_statistics":
+            text = _household(payload)
         elif tool == "ninebot__get_statistics":
             text = (
                 _departure_hours(payload)

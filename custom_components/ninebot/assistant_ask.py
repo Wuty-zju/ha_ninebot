@@ -20,6 +20,8 @@ from .assistant import current_access
 from .assistant_catalog import (
     BOUND_RIDES,
     DEPARTURE_METRIC,
+    HOUSEHOLD_TOOL,
+    HOUSEHOLD_VEHICLES,
     QUERY_SPECS,
     ToolSpec,
     business_month,
@@ -176,7 +178,7 @@ class EvidenceTurn:
         self.started_at = dt_util.utcnow()
         self.business_date = period_dates("today", self.started_at)[0].isoformat()
         self.scopes: dict[str, AssistantScope] = {}
-        self.trip_scopes: dict[str, AssistantScope] = {}
+        self.archive_scopes: dict[tuple[str, str], AssistantScope] = {}
         self.precise_ranges: set[str] = set()
         self.previous: dict[str, Any] | None = call.data.get("query_context")
         self.selected: str | None = call.data.get("device_id") or (
@@ -200,11 +202,11 @@ class EvidenceTurn:
             await async_require_admin(self.hass, self.call.context)
             for scope in tuple(self.scopes.values()):
                 await scope.async_validate(self.hass)
-            if self.trip_scopes or self.precise_ranges:
+            if self.archive_scopes or self.precise_ranges:
                 await async_check_ride_scopes(
                     self.hass,
                     self.call.context,
-                    tuple(self.trip_scopes.values()),
+                    tuple(self.archive_scopes.values()),
                     track=False,
                     precise_ranges=self.precise_ranges,
                 )
@@ -321,6 +323,7 @@ class EvidenceTurn:
                 raise TurnStopped
             if tool_input.tool_args["vehicle_ref"] != expected:
                 self.deny()
+        selection: tuple[str, list[str]] | None = None
         if tool_input.tool_name == COMPARE_TOOL:
             if self.selected is not None:
                 items = BOUND_RIDES(tool_input.tool_args.get("rides"))
@@ -328,14 +331,20 @@ class EvidenceTurn:
                     tool_input,
                     tool_args={"rides": [{**item, "vehicle_ref": self.selected} for item in items]},
                 )
-            selections = ride_selections(tool_input.tool_args.get("rides"))
-            for target in dict.fromkeys(item["vehicle_ref"] for item in selections):
+            rides = ride_selections(tool_input.tool_args.get("rides"))
+            selection = COMPARE_RIDES, list(dict.fromkeys(row["vehicle_ref"] for row in rides))
+        elif tool_input.tool_name == f"ninebot__{HOUSEHOLD_TOOL}":
+            if self.selected is not None:
+                self.deny()
+            selection = HOUSEHOLD_TOOL, HOUSEHOLD_VEHICLES(tool_input.tool_args.get("vehicle_refs"))
+        if selection is not None:
+            operation, targets = selection
+            for target in targets:
                 if target not in self.scopes:
                     self.deny()
-                # Keep the original turn's generation and revision through final answer delivery.
-                scope = replace(self.scopes[target], operation=COMPARE_RIDES)
+                scope = replace(self.scopes[target], operation=operation)
                 scope.assert_current(self.hass)
-                self.trip_scopes[target] = scope
+                self.archive_scopes[(operation, target)] = scope
         result = await tool.async_call(self.hass, tool_input, context)
         if (
             tool_input.tool_name == "ninebot__get_vehicle_status"
@@ -589,7 +598,7 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                 visible = visible.intersection({"get_statistics"})
             elif turn.selected is None:
                 visible = visible.intersection(
-                    {"get_vehicles", "search_help", "compare_recorded_trips"}
+                    {"get_vehicles", "search_help", "compare_recorded_trips", HOUSEHOLD_TOOL}
                 )
             tools: list[llm.Tool] = [
                 EvidenceTool(spec) for spec in QUERY_SPECS if spec.key in visible
@@ -615,8 +624,9 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                 scope_prompt = (
                     PROMPT + " Multiple vehicles are available. For a vehicle question, list the "
                     "choices and ask the user to select the HA device. For a comparison with exact "
-                    "ride and vehicle references, use compare_recorded_trips. For general help, "
-                    "search the guide directly."
+                    "ride and vehicle references, use compare_recorded_trips. For explicitly "
+                    "selected vehicles and a shared day or week, use get_household_statistics. "
+                    "For general help, search the guide directly."
                 )
             if COMPARE_RIDES in visible:
                 scope_prompt += (

@@ -25,6 +25,7 @@ from .assistant_catalog import (
     BY_KEY,
     COMPLETED_FOUR_WEEKS,
     DEPARTURE_METRIC,
+    HOUSEHOLD_TOOL,
     QUERY_SPECS,
     RELATIVE_PERIODS,
     STATISTIC_METRICS,
@@ -79,6 +80,7 @@ from .ride_comparison import (
     async_ride_selection,
     current_ride_selection,
 )
+from .statistics_actions import METRICS, UNITS, receipt_window
 
 MAX_RIDE_BYTES = 2 * 1024
 MAX_VEHICLES = 20
@@ -232,13 +234,22 @@ async def async_visible_keys(
     specs = (*QUERY_SPECS, *TASK_SPECS) if include_tasks else QUERY_SPECS
     witnesses: dict[str, AssistantScope] = {}
     targets = (vehicle_ref,) if vehicle_ref is not None else _vehicle_refs(hass)
+    household: dict[str, AssistantScope] = {}
     for target in targets:
         try:
             scope = await async_authorize(hass, context, target)
         except AssistantError:
             continue
         access = current_access(scope.entry)
+        if (
+            vehicle_ref is None
+            and len(household) < 2
+            and operation_allowed(access, scope.sn, HOUSEHOLD_TOOL)
+        ):
+            household.setdefault(scope.sn, replace(scope, operation=HOUSEHOLD_TOOL))
         for spec in specs:
+            if spec.key == HOUSEHOLD_TOOL and len(household) < 2:
+                continue
             if spec.key not in witnesses and operation_allowed(access, scope.sn, spec.key):
                 witnesses[spec.key] = scope
         if len(witnesses) == len(specs):
@@ -253,6 +264,12 @@ async def async_visible_keys(
             continue
         if not BY_KEY[key].task or task_access:
             visible.add(key)
+    if HOUSEHOLD_TOOL in visible:
+        try:
+            for witness in household.values():
+                witness.assert_current(hass)
+        except AssistantError:
+            visible.discard(HOUSEHOLD_TOOL)
     return frozenset(visible)
 
 
@@ -806,7 +823,7 @@ async def _response(
     request_id: str,
     now: datetime,
 ) -> tuple[dict[str, Any], bool]:
-    if scopes and scopes[0].operation == "compare_recorded_trips":
+    if scopes and scopes[0].operation in ("compare_recorded_trips", HOUSEHOLD_TOOL):
         await async_check_ride_scopes(hass, scopes[0].context, tuple(scopes), track=False)
     else:
         await _validate_scopes(hass, scopes)
@@ -844,8 +861,88 @@ SERVICE_ERRORS = {
     "query_detail_not_recorded": "local_data_missing",
     "query_ride": "local_data_missing",
     "statistics_unavailable": "local_data_missing",
+    "household_duplicate_vehicle": "invalid_arguments",
     "calendar_unavailable": "local_data_missing",
 }
+
+
+async def _household_query(
+    hass: HomeAssistant,
+    context: Context,
+    args: dict[str, Any],
+    now: datetime,
+) -> tuple[list[AssistantScope], AssistantView, dict[str, Any]]:
+    refs = args["vehicle_refs"]
+    scopes = [await async_authorize(hass, context, ref, operation=HOUSEHOLD_TOOL) for ref in refs]
+    await async_check_ride_scopes(hass, context, tuple(scopes), track=False)
+    first, last = receipt_window(args["period"], now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date())
+    # Freeze this turn's dates before the native action takes its own observation time.
+    response = await hass.services.async_call(
+        DOMAIN,
+        HOUSEHOLD_TOOL,
+        {"device_id": refs, "period": f"{first}/{last}"},
+        blocking=True,
+        return_response=True,
+        context=context,
+    )
+    if not isinstance(response, dict) or (
+        response.get("start_date") != first.isoformat()
+        or response.get("end_date") != last.isoformat()
+    ):
+        raise AssistantError("local_data_missing")
+    vehicles = response.get("vehicles")
+    if not isinstance(vehicles, list):
+        raise AssistantError("local_data_missing")
+    rows = [row for row in vehicles if isinstance(row, dict)]
+    if (
+        response.get("source") != "local_vehicle_statistics"
+        or response.get("time_zone") != BUSINESS_TIMEZONE
+        or len(rows) != len(vehicles)
+        or [row.get("device_id") for row in rows] != refs
+    ):
+        raise AssistantError("local_data_missing")
+    totals = mapping(response.get("totals"))
+    known = mapping(response.get("known_vehicles"))
+    paired = mapping(response.get("energy_intensity_coverage"))
+    data = {
+        "totals": {key: totals.get(key) for key in (*METRICS, "energy_intensity_wh_per_km")},
+        "known_vehicles": {key: known.get(key) for key in METRICS},
+        "energy_intensity_coverage": {
+            key: paired.get(key)
+            for key in ("vehicles_with_paired_days", "ride_distance_km", "ride_energy_wh")
+        },
+        "vehicle_count": len(refs),
+        "units": {**UNITS, "energy_intensity_wh_per_km": "Wh/km"},
+        "vehicles": [
+            {
+                "vehicle_ref": row["device_id"],
+                "last_observed_at": row.get("last_observed_at"),
+                "known_days": {key: mapping(row.get("known_days")).get(key) for key in METRICS},
+                "measurements": {key: mapping(row.get("measurements")).get(key) for key in METRICS},
+            }
+            for row in rows
+        ],
+    }
+    return (
+        scopes,
+        AssistantView(
+            data=data,
+            quality={
+                "period_closed": response["period_closed"],
+                "days_per_vehicle": response["days_per_vehicle"],
+            },
+            evidence={
+                "source_kind": "local_household_statistics",
+                "ride_date_basis": response["ride_date_basis"],
+                "generated_at": response["as_of"],
+            },
+        ),
+        {
+            "start_date": first.isoformat(),
+            "end_date": last.isoformat(),
+            "language": args["language"],
+        },
+    )
 
 
 async def _compare_selection(
@@ -1039,6 +1136,13 @@ async def async_query(
                             evidence={"source_kind": "bundled_public_help"},
                             warnings=["documentation_is_not_vehicle_evidence"],
                         )
+                elif key == HOUSEHOLD_TOOL:
+                    if _selected_vehicle is not None:
+                        raise AssistantError("not_authorized")
+                    assert context is not None
+                    scopes, view, query = await _household_query(
+                        hass, context, args, _period_now or now
+                    )
                 elif key == "compare_recorded_trips":
                     assert context is not None
                     return await _compare_selection(

@@ -128,6 +128,11 @@ def vehicle_reference(value: object) -> str:
     return value
 
 
+HOUSEHOLD_TOOL = "get_household_statistics"
+HOUSEHOLD_VEHICLES = vol.All(vol.Length(min=2, max=5), [vehicle_reference], vol.Unique())
+HOUSEHOLD_PERIOD = vol.Any(vol.In(("today", "yesterday", "this_week", "last_week")), business_date)
+
+
 MIN_COMPARED_RIDES = 2
 MAX_COMPARED_RIDES = 5
 
@@ -247,6 +252,24 @@ QUERY_SPECS = (
         "mean unsupported hardware. These flags are not measurements or trip counts.",
         vol.Schema({}),
         operation=Operation.SELECT,
+        read_only=True,
+    ),
+    ToolSpec(
+        HOUSEHOLD_TOOL,
+        "Add up rides for selected vehicles",
+        "Add distance, ride count, duration and total energy for two to five vehicles the user "
+        "has selected, for one date or Shanghai week. Supply their distinct vehicle_ref values "
+        "in the selected order. Ask which vehicles if the selection or repeated names are unclear. "
+        "Use the reported weighted Wh/km and per-metric coverage. A missing vehicle reading "
+        "leaves the corresponding household total unknown. No location or cloud access.",
+        vol.Schema(
+            {
+                vol.Required("vehicle_refs"): HOUSEHOLD_VEHICLES,
+                vol.Required("period"): HOUSEHOLD_PERIOD,
+                vol.Optional("language", default="en"): vol.In(("en", "zh-Hans")),
+            }
+        ),
+        operation=Operation.STATISTICS,
         read_only=True,
     ),
     ToolSpec(
@@ -527,6 +550,14 @@ REQUEST_TOOL = "request_detail_sync_approval"
 
 def parameter_schema(value: object) -> dict[str, Any] | None:
     """Publish constraints for our validators; execution still validates the Schema."""
+    if value is HOUSEHOLD_VEHICLES:
+        return {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 5,
+            "uniqueItems": True,
+            "items": parameter_schema(vehicle_reference),
+        }
     if value is ride_selections or value is BOUND_RIDES:
         fields = {
             "query_month": parameter_schema(query_month),
