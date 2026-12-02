@@ -182,6 +182,81 @@ async def query(hass, assistant, key, **arguments):
     )
 
 
+async def test_saved_track_review_freezes_end_dates_and_rechecks_the_next_page(
+    hass, assistant, freezer
+):
+    summary = next(ride for ride in assistant.co.data[SN].travel.rides if ride.ride_id == "ride-0")
+    received = NOW + timedelta(seconds=2)
+    freezer.move_to(received)
+    raw = build_record(
+        Endpoint.TRIP_DETAIL, {"trail": "10,20,1,0;10.001,20,2,0"}, received, "202610"
+    )
+    assert await assistant.co.statistics.archive.async_record_detail(SN, summary, received, raw=raw)
+
+    base = {"vehicle_ref": assistant.device, "limit": 1, "sort": "asc", "language": "zh-Hans"}
+    receipt, error = await async_query(
+        hass,
+        "get_recorded_trips",
+        {**base, "preservation_days": 7},
+        assistant.context,
+        _period_now=NOW + timedelta(days=179),
+    )
+    assert not error
+    query_data, data = receipt["query"], receipt["data"]
+    assert (query_data["start_date"], query_data["end_date"], query_data["date_basis"]) == (
+        "2026-10-06",
+        "2026-10-12",
+        "end",
+    )
+    assert data["counts_on_page"] == {"two_samples": 1}
+    assert data["track_availability"][0]["saved_valid_points"] == 2 and data["has_more"]
+    assert "trail" not in json.dumps(data) and "10.001" not in json.dumps(data)
+    answer = render_evidence_answer(
+        [
+            {
+                "tool": "ninebot__get_recorded_trips",
+                "arguments": base,
+                "result": receipt,
+                "error": False,
+            }
+        ]
+    )
+    assert (
+        answer is not None
+        and "简化原因未确认" in answer["text"]
+        and "另有本地记录" in answer["text"]
+    )
+    absolute = {
+        **base,
+        "start_date": query_data["start_date"],
+        "end_date": query_data["end_date"],
+        "projection": "track_availability",
+        "cursor": data["next_cursor"],
+    }
+    later, error = await async_query(
+        hass,
+        "get_recorded_trips",
+        absolute,
+        assistant.context,
+        _period_now=NOW + timedelta(days=180),
+    )
+    assert not error and later["data"]["counts_on_page"] == {"missing_detail": 1}
+    assert not later["data"]["has_more"]
+    for invalid in (
+        {"preservation_days": 7, "cursor": data["next_cursor"]},
+        {"preservation_days": 7, "start_date": "2026-10-06"},
+        {"preservation_days": 7, "date_basis": "departure"},
+        {"start_date": "2026-10-06"},
+    ):
+        rejected, error = await async_query(
+            hass, "get_recorded_trips", {**base, **invalid}, assistant.context
+        )
+        assert error and rejected["error"]["code"] == "invalid_arguments"
+    assistant.principal.is_active = False
+    denied, error = await async_query(hass, "get_recorded_trips", absolute, assistant.context)
+    assert error and denied["error"]["code"] == "not_authorized"
+
+
 async def test_four_week_departures_keep_the_receipt_range_after_midnight(hass, assistant, freezer):
     from custom_components.ninebot.assistant_ask import QUERY_CONTEXT
     from custom_components.ninebot.assistant_catalog import receipt_arguments

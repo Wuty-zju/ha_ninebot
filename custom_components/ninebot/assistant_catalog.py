@@ -358,12 +358,18 @@ QUERY_SPECS = (
         "including rides that overlap the period. Keep the date rule and order for the next page. "
         "Use has_unplaced_departures and skipped_conflicting_times_this_page when explaining "
         "an empty page or the first timed departure. A page is not a period total. "
-        "Use returned ride_id and query_month for details.",
+        "Use returned ride_id and query_month for details. For saved route quality set "
+        "projection=track_availability; use end dates or pass preservation_days (1–31) "
+        "alone for rides reaching 180 days in that many Shanghai dates. For the next page "
+        "use the receipt dates. Two samples alone do not establish cloud simplification.",
         vol.Schema(
             {
                 **VEHICLE,
-                vol.Required("start_date"): business_date,
-                vol.Required("end_date"): business_date,
+                vol.Optional("start_date"): business_date,
+                vol.Optional("end_date"): business_date,
+                vol.Optional("projection"): vol.In(("rides", "track_availability")),
+                vol.Optional("preservation_days"): partial(bounded_integer, maximum=31),
+                vol.Optional("language"): vol.In(("en", "zh-Hans")),
                 vol.Optional("limit", default=10): partial(bounded_integer, maximum=20),
                 vol.Optional("sort", default="desc"): vol.In(("asc", "desc")),
                 vol.Optional("date_basis"): vol.In(DATE_BASES),

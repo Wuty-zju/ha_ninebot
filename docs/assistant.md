@@ -224,6 +224,14 @@ The new receipt identifies the source, observation time and coverage. If access 
 
 Statistics accept `today`, `yesterday`, `this_month`, `last_month`, `YYYY-MM-DD` or `YYYY-MM` from 2000 through the current business date. Dates use **Asia/Shanghai**. A question submitted through the Action before midnight keeps that business date for the entire turn. In Assist or MCP, reuse the first receipt’s explicit dates for further reads within the same question. Current-month totals run through today.
 
+<a id="review-track-preservation"></a>
+
+### Which of my tracks are reaching 180 days?
+
+Choose a vehicle and ask, “Which rides reach 180 days in the next week, and which details are still missing?” The trip-records permission for that vehicle is sufficient. `get_recorded_trips` with `preservation_days: 7` resolves the window in Shanghai time and returns one local page ordered by the ride’s end-date selection. For another page, reuse its explicit dates, projection and sort with `next_cursor`. To look up a known interval, give `projection: track_availability` and both dates directly.
+
+The answer distinguishes a missing detail, a saved pair of samples, and a track explicitly simplified by the service. A saved longer route can coexist with a later simplified response. The report reads the local index without coordinates or cloud requests. A ride’s age helps plan a review. Its current availability on the server can be confirmed only by a separate cloud read. [Track preservation and coverage](history.md#saved-track-review)
+
 <a id="statistics-check"></a>
 
 ## Read the evidence

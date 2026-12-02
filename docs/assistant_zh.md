@@ -224,6 +224,14 @@ response_variable: next_answer
 
 统计支持 `today`、`yesterday`、`this_month`、`last_month`、`YYYY-MM-DD` 或 `YYYY-MM`，范围从 2000 年到当前业务日期。日期采用 **Asia/Shanghai**。经 Action 在午夜前发起的问题会保留本轮开始时的业务日。在 Assist 或 MCP 中，同一问题的后续查询应沿用首份回执的明确日期。本月统计截止当前业务日。
 
+<a id="review-track-preservation"></a>
+
+### 哪些行程快满 180 天了？
+
+选定车辆后可以问「接下来一周哪些行程满 180 天？哪几趟还没保存详情？」只需为这辆车开放行程记录权限。`get_recorded_trips` 的 `preservation_days: 7` 按上海日期计算时间窗，按行程结束日筛选。继续翻页时沿用回执中的起止日期、查询类型和排序，并带上 `next_cursor`。要复查指定日期，直接给出两端日期和 `projection: track_availability`。
+
+回执区分缺少详情、只存了两个采样点，以及服务端明确简化的轨迹。本机已保存的较长轨迹也会和后来的简化响应分开显示。查询只读本机索引，返回内容不含坐标。180 天用于安排检查，某趟目前能从云端取回多少点，要以另行查询的结果为准。[轨迹保全与覆盖](history_zh.md#saved-track-review)
+
 <a id="statistics-check"></a>
 
 ## 理解数据依据
