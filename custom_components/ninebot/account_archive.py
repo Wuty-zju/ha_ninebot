@@ -21,7 +21,10 @@ from .ride_archive import (
     V8_ROLLBACK_RECEIPT,
     ArchiveError,
     ArchiveFailure,
+    ArchiveFileIdentity,
     RideArchive,
+    archive_file_identity,
+    rollback_file_identity,
 )
 
 CONF_RETAIN_ARCHIVE = "retain_history_database"
@@ -53,7 +56,7 @@ def _sources(hass: HomeAssistant, uid: str) -> list[Path]:
     canonical = account_path(hass, uid)
     candidates: list[Path] = []
     active_recovery = False
-    rollback: tuple[Path, str] | None = None
+    rollback: tuple[Path, str, str] | None = None
     if canonical.is_file() and not canonical.is_symlink():
         try:
             db = readonly(canonical)
@@ -78,10 +81,13 @@ def _sources(hass: HomeAssistant, uid: str) -> list[Path]:
                         "SELECT value FROM meta WHERE key=?", (V8_ROLLBACK_RECEIPT,)
                     ).fetchone()
                     if receipt and isinstance(receipt[0], str):
-                        source, _, digest = receipt[0].partition(":")
+                        source, _, seal = receipt[0].partition(":")
+                        digest, _, identity = seal.partition(":")
                         if _HEX.fullmatch(source) and _HEX.fullmatch(digest):
                             rollback = (
-                                canonical.with_name(f"rides.schema8-{source}.sqlite3"), digest
+                                canonical.with_name(f"rides.schema8-{source}.sqlite3"),
+                                digest,
+                                identity,
                             )
             finally:
                 db.close()
@@ -106,7 +112,7 @@ def _sources(hass: HomeAssistant, uid: str) -> list[Path]:
                 and not path.is_symlink()
                 and path.is_file()
             ):
-                if rollback and path == rollback[0] and _matches_rollback(path, rollback[1]):
+                if rollback and path == rollback[0] and _matches_rollback(*rollback):
                     continue
                 candidates.append(path)
 
@@ -161,32 +167,34 @@ def _copy_source(path: Path, target: Path) -> None:
         db.close()
 
 
-def _identity(path: Path) -> tuple[int, int, int, int]:
+def _identity(path: Path) -> ArchiveFileIdentity:
     info = path.stat(follow_symlinks=False)
     if not stat.S_ISREG(info.st_mode) or any(
         Path(str(path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")
     ):
         raise ArchiveError(ArchiveFailure.BUSY)
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+    return archive_file_identity(info)
 
 
-def _matches_rollback(path: Path, digest: str) -> bool:
-    """Skip a published rollback copy only while its complete bytes still match."""
+def _matches_rollback(path: Path, digest: str, identity: str) -> bool:
+    """Recognize the sealed file or compare its bytes after a move or replacement."""
     try:
         before = _identity(path)
+        if identity and rollback_file_identity(before) == identity:
+            return True
         return digest_file(path) == digest and _identity(path) == before
     except (ArchiveError, OSError):
         return False
 
 
-def _discard(source: Path, expected: tuple[int, int, int, int], boundary: Path) -> None:
+def _discard(source: Path, expected: ArchiveFileIdentity, boundary: Path) -> None:
     """Only a checked, unchanged, inactive source after the destination committed."""
     if _identity(source) != expected or source.resolve() != source.absolute():
         raise ArchiveError(ArchiveFailure.BUSY)
     descriptor = os.open(source.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         info = os.stat(source.name, dir_fd=descriptor, follow_symlinks=False)
-        if (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns) != expected:
+        if archive_file_identity(info) != expected:
             raise ArchiveError(ArchiveFailure.BUSY)
         os.unlink(source.name, dir_fd=descriptor)
         os.fsync(descriptor)
@@ -249,7 +257,7 @@ async def async_prepare_account(hass: HomeAssistant, uid: str, max_bytes: int) -
                         await actor.async_merge_archive(copy)
 
                         def discard(
-                            source: Path = source, identity: tuple[int, int, int, int] = identity
+                        source: Path = source, identity: ArchiveFileIdentity = identity
                         ) -> None:
                             actor._db(write=True)  # Share the official backup barrier.
                             _discard(source, identity, target.parent.parent.parent)

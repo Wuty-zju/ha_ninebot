@@ -3,6 +3,7 @@
 import hashlib
 import json
 import random
+import shutil
 import sqlite3
 import zipfile
 from datetime import UTC, datetime, timedelta
@@ -13,7 +14,7 @@ import pytest
 from archive_schema_fixture import set_legacy_version
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ninebot import account_archive, async_remove_entry
+from custom_components.ninebot import account_archive, async_remove_entry, month_payloads
 from custom_components.ninebot.account_archive import (
     CONF_RETAIN_ARCHIVE,
     account_path,
@@ -252,13 +253,24 @@ async def test_schema8_full_archive_skips_only_the_published_rollback(hass):
     await async_prepare_account(hass, UID, quota)
     [rollback] = list(canonical.parent.glob("rides.schema8-*.sqlite3"))
     before = canonical.read_bytes()
+    identity = account_archive.rollback_file_identity(account_archive._identity(rollback))
     with (
         patch.object(account_archive, "_copy_source") as copied,
+        patch.object(account_archive, "digest_file", wraps=account_archive.digest_file) as hashed,
         patch.object(account_archive.ir, "async_create_issue") as repair,
     ):
         await async_prepare_account(hass, UID, quota)
     copied.assert_not_called()
     repair.assert_not_called()
+    assert hashed.call_count == (0 if identity else 1)
+    assert rollback.exists() and canonical.read_bytes() == before
+
+    clone = rollback.with_name("cloned.sqlite3")
+    shutil.copy2(rollback, clone)
+    clone.replace(rollback)
+    with patch.object(account_archive, "digest_file", wraps=account_archive.digest_file) as hashed:
+        await async_prepare_account(hass, UID, quota)
+    hashed.assert_called_once_with(rollback)
     assert rollback.exists() and canonical.read_bytes() == before
 
     # A different archive placed at the sealed name can add independent evidence.
@@ -271,6 +283,36 @@ async def test_schema8_full_archive_skips_only_the_published_rollback(hass):
     with sqlite3.connect(canonical) as db:
         assert db.execute("SELECT id FROM rides ORDER BY id").fetchall() == [
             ("replacement-ride",),
+            ("ride",),
+        ]
+
+
+async def test_failed_schema8_migration_does_not_seal_a_replacement_on_retry(hass):
+    canonical = account_path(hass, UID)
+    actor = await populated(canonical)
+    await actor.async_close()
+    with sqlite3.connect(canonical) as db:
+        set_legacy_version(db, 8)
+
+    with patch.object(month_payloads, "SCHEMA", (*month_payloads.SCHEMA, "INVALID DDL")):
+        with pytest.raises(ArchiveError):
+            await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+    [rollback] = list(canonical.parent.glob("rides.schema8-*.sqlite3"))
+    with sqlite3.connect(canonical) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (8,)
+
+    replacement = canonical.with_name("replacement.sqlite3")
+    independent = await populated(replacement, identity="retry-ride")
+    await independent.async_close()
+    with sqlite3.connect(replacement) as db:
+        set_legacy_version(db, 8)
+    replacement.replace(rollback)
+
+    await async_prepare_account(hass, UID, 100 * 1024 * 1024)
+    assert not rollback.exists()
+    with sqlite3.connect(canonical) as db:
+        assert db.execute("SELECT id FROM rides ORDER BY id").fetchall() == [
+            ("retry-ride",),
             ("ride",),
         ]
 

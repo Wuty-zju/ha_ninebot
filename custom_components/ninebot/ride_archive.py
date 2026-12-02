@@ -201,6 +201,21 @@ def utc_string(value: datetime) -> str:
     return result
 
 
+type ArchiveFileIdentity = tuple[int, int, int, int, int]
+
+
+def archive_file_identity(info: os.stat_result) -> ArchiveFileIdentity:
+    changed_ns = getattr(info, "st_ctime_ns", 0) or 0
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, changed_ns
+
+
+def rollback_file_identity(identity: ArchiveFileIdentity) -> str:
+    # Windows ctime is creation time. A whole-second change time can also miss edits.
+    if os.name != "posix" or min(identity) <= 0 or identity[-1] % 1_000_000_000 == 0:
+        return ""
+    return ",".join(map(str, identity))
+
+
 SCHEMA = (
     "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     "CREATE TABLE vehicles (vehicle TEXT PRIMARY KEY, profile TEXT, observed TEXT NOT"
@@ -838,7 +853,7 @@ class RideArchive:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         destination = self.path.with_name(f"rides.schema{version}-{digest}.sqlite3")
         db = sqlite3.connect(self.path)
-        backup_digest = None
+        backup_receipt = None
         try:
             pages = db.execute("PRAGMA page_count").fetchone()[0]
             size = db.execute("PRAGMA page_size").fetchone()[0]
@@ -863,10 +878,17 @@ class RideArchive:
                     finally:
                         target.close()
                     with temporary.open("rb") as stream:
-                        if version == 8:
-                            backup_digest = hashlib.file_digest(stream, "sha256").hexdigest()
                         os.fsync(stream.fileno())
-                    os.link(temporary, destination)
+                        os.link(temporary, destination)
+                        if version == 8:
+                            # Removing the staging link changes ctime. Seal the final inode.
+                            temporary.unlink()
+                            identity = archive_file_identity(os.fstat(stream.fileno()))
+                            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+                            if archive_file_identity(destination.lstat()) != identity:
+                                raise ArchiveError(ArchiveFailure.BUSY)
+                            fingerprint = rollback_file_identity(identity)
+                            backup_receipt = f"{digest}:{checksum}:{fingerprint}"
                 finally:
                     temporary.unlink(missing_ok=True)
             elif destination.is_symlink():
@@ -911,12 +933,12 @@ class RideArchive:
                             key.removeprefix("history_audit:"),
                             replace(restored_audit(value), changed=True),
                         )
-                if backup_digest is not None:
+                if backup_receipt is not None:
                     # Commit the provenance with the migration so reopening can
                     # distinguish this exact rollback copy from independent sources.
                     db.execute(
                         "INSERT OR REPLACE INTO meta VALUES (?,?)",
-                        (V8_ROLLBACK_RECEIPT, f"{digest}:{backup_digest}"),
+                        (V8_ROLLBACK_RECEIPT, backup_receipt),
                     )
                 db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._check(db)
