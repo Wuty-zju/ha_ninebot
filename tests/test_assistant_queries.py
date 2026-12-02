@@ -3,6 +3,7 @@
 import asyncio
 import json
 import re
+from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -505,9 +506,30 @@ async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_d
         ),
     ):
         partial, error = await async_query(hass, HOUSEHOLD_TOOL, args, context, _period_now=NOW)
+        native_partial = await hass.services.async_call(
+            "ninebot",
+            HOUSEHOLD_TOOL,
+            {"device_id": refs, "period": "2026-10-06/2026-10-06"},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
     assert not error and partial["data"]["totals"]["energy_wh"] is None
     gaps = [v["partial_metrics"]["energy_wh"] for v in partial["data"]["vehicles"]]
     assert gaps == [{"known_days": 0, "value": None}, {"known_days": 1, "value": 200}]
+    assert native_partial is not None
+    malformed = deepcopy(native_partial)
+    malformed["vehicles"][0]["measurements"]["energy_wh"] = {"unexpected": "synthetic"}
+    for receipt in (
+        malformed,
+        {**native_partial, "ride_date_basis": "unrecognised"},
+        {k: v for k, v in native_partial.items() if k != "period_closed"},
+        {**native_partial, "known_vehicles": {"energy_wh": True}},
+    ):
+        with patch.object(type(hass.services), "async_call", return_value=receipt):
+            refused, error = await async_query(hass, HOUSEHOLD_TOOL, args, context, _period_now=NOW)
+        assert error and refused["error"]["code"] == "local_data_missing"
+        assert "synthetic" not in json.dumps(refused)
     assert "SyntheticSN" not in json.dumps(actual)
     for forbidden, kwargs in (
         ({**args, "vehicle_refs": [other.id, other.id]}, {}),

@@ -53,6 +53,7 @@ from .assistant_views import (
     detail_view,
     mapping,
     monthly_records_view,
+    numeric,
     riding_days_view,
     safe_label,
     statistics_period_complete,
@@ -900,9 +901,16 @@ async def _household_query(
     if not isinstance(vehicles, list):
         raise AssistantError("local_data_missing")
     rows = [row for row in vehicles if isinstance(row, dict)]
+    days = (last - first).days + 1
+    units = {**UNITS, "energy_intensity_wh_per_km": "Wh/km"}
     if (
         response.get("source") != "local_vehicle_statistics"
         or response.get("time_zone") != BUSINESS_TIMEZONE
+        or response.get("units") != units
+        or response.get("ride_date_basis") != "whole_ride_end_business_date"
+        or type(response.get("period_closed")) is not bool
+        or type(response.get("days_per_vehicle")) is not int
+        or response.get("days_per_vehicle") != days
         or len(rows) != len(vehicles)
         or [row.get("device_id") for row in rows] != refs
     ):
@@ -910,6 +918,19 @@ async def _household_query(
     totals = mapping(response.get("totals"))
     known = mapping(response.get("known_vehicles"))
     paired = mapping(response.get("energy_intensity_coverage"))
+
+    def quantity(value: object) -> int | float | None:
+        if value is None:
+            return None
+        number = numeric(value)
+        if number is None or number < 0:
+            raise AssistantError("local_data_missing")
+        return number
+
+    def count(value: object, maximum: int) -> int:
+        if type(value) is not int or not 0 <= value <= maximum:
+            raise AssistantError("local_data_missing")
+        return value
 
     # Treat query time separately from the last observation of each archive.
     def local_observation(value: object) -> str | None:
@@ -925,19 +946,22 @@ async def _household_query(
 
     # Completed household totals need no duplicate table of individual values.
     # When a total is unknown, retain each vehicle’s contribution and coverage.
-    incomplete = [key for key in METRICS if known.get(key) != len(refs)]
+    known_vehicles = {key: count(known.get(key), len(refs)) for key in METRICS}
+    incomplete = [key for key in METRICS if known_vehicles[key] != len(refs)]
     data = {
-        "totals": {key: totals.get(key) for key in (*METRICS, "energy_intensity_wh_per_km")},
-        "known_vehicles": {key: known.get(key) for key in METRICS},
+        "totals": {key: quantity(totals.get(key)) for key in units},
+        "known_vehicles": known_vehicles,
         "energy_intensity_coverage": {
-            key: paired.get(key)
-            for key in ("vehicles_with_paired_days", "ride_distance_km", "ride_energy_wh")
+            "vehicles_with_paired_days": count(paired.get("vehicles_with_paired_days"), len(refs)),
+            "ride_distance_km": quantity(paired.get("ride_distance_km")),
+            "ride_energy_wh": quantity(paired.get("ride_energy_wh")),
         },
         "vehicle_count": len(refs),
         "daily_chart_included": any(
-            mapping(row.get("distance_days_by_basis")).get("server_daily_chart") for row in rows
+            count(mapping(row.get("distance_days_by_basis")).get("server_daily_chart", 0), days)
+            for row in rows
         ),
-        "units": {**UNITS, "energy_intensity_wh_per_km": "Wh/km"},
+        "units": units,
         "vehicles": [
             {
                 "vehicle_ref": row["device_id"],
@@ -946,8 +970,8 @@ async def _household_query(
                     {
                         "partial_metrics": {
                             key: {
-                                "known_days": mapping(row.get("known_days")).get(key),
-                                "value": mapping(row.get("measurements")).get(key),
+                                "known_days": count(mapping(row.get("known_days")).get(key), days),
+                                "value": quantity(mapping(row.get("measurements")).get(key)),
                             }
                             for key in incomplete
                         }
@@ -965,11 +989,11 @@ async def _household_query(
             data=data,
             quality={
                 "period_closed": response["period_closed"],
-                "days_per_vehicle": response["days_per_vehicle"],
+                "days_per_vehicle": days,
             },
             evidence={
                 "source_kind": "local_household_statistics",
-                "ride_date_basis": response["ride_date_basis"],
+                "ride_date_basis": "whole_ride_end_business_date",
             },
         ),
         {
