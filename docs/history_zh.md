@@ -14,7 +14,7 @@
 - **同图比较。** 打开[助手比较结果](assistant_zh.md#compare-saved-rides)的地图链接。每趟路线有独立编号，遇到重叠标记，按车辆和出发时间选择。选中行程后，距离、时长和耗电随之切换。只保存起终点的旧行程也参与整趟统计。
 - **骑后小票。** [导入 Companion 通知蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.18%2Fblueprints%2Fautomation%2Fninebot%2Fride_receipt.yaml)，选择车辆的「车辆行程事件」实体，填写手机的 `notify.mobile_app_…` 通知动作。新行程完成时发送一次里程、时长和已知耗电量，点通知即可回看。短时间内数据修订沿用同一条通知标签，支持替换的客户端会更新原小票。启动补录及迟到的历史记录不触发新行程提醒。
 - **收藏与月报。** 在 HA 侧栏打开 **Ninebot Ride Archive**，选择账号，点地图上方的日期，展开**行程收藏**后勾选行程，保存到当前浏览器的「周末路线」或「通勤路线」。选择月份即可生成 PNG 明信片。默认只显示里程、时长和耗电量，可单独勾选最多五趟的路线示意图。打开收藏、导出时重新读取获准行程。月报统计所选行程，缺失值附覆盖数。
-- **叠加手机 GPX。** 在[独立网页示例](#standalone-replay)选择本地 GPX 文件，可在同一张图上用虚线对照。文件由浏览器本地读取，叠加层不计入行程统计和导出的明信片。
+- **用手机 GPX 对照骑行。** 在[独立网页示例](#standalone-replay)选择本机文件，同图可看虚线路线、GPS 里程与记录时长。浏览器按段累加相邻点距离，分段之间的间隔单独留出。各点有明确时区且按时间排列、各段时窗互不重叠时，显示各段累计时长。车辆统计和明信片仍取自九号行程档案。
 
 <a id="offline-ride-journal"></a>
 

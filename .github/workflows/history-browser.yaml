@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - 'custom_components/ninebot/frontend/**'
+      - 'examples/ride-replay/**'
       - 'tests/frontend/**'
       - 'tests/browser/**'
 permissions:
@@ -27,9 +28,9 @@ jobs:
         with:
           fetch-depth: 0
       - id: scope
-        if: github.event_name == 'pull_request' && github.base_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'preview/')
+        if: github.event_name == 'pull_request'
         env:
-          CI_PREVIEW_BRANCH: ${{ github.head_ref }}
+          CI_PREVIEW_BRANCH: ${{ github.base_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/ci.py --plan --base "$BASE_SHA" --head "$HEAD_SHA"
@@ -37,7 +38,7 @@ jobs:
         with:
           node-version: '24'
       - run: node --test tests/frontend/*.mjs
-        if: steps.scope.outputs.query_replay_preview != 'true'
+        if: steps.scope.outputs.query_replay_preview != 'true' && steps.scope.outputs.standalone_only != 'true'
       - name: Check archive paging and permission changes
         if: steps.scope.outputs.query_replay_preview == 'true'
         run: node --test tests/frontend/test_fleet_browser.mjs tests/frontend/test_history_network.mjs
@@ -46,6 +47,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/ninebot-browser" --no-save --package-lock=false playwright@1.55.1
           "$RUNNER_TEMP/ninebot-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Render two synthetic archived vehicle routes
+        if: steps.scope.outputs.standalone_only != 'true'
         env:
           BROWSER_TEST_DEPS: ${{ runner.temp }}/ninebot-browser
           BROWSER_TEST_OUTPUT: ${{ runner.temp }}/ninebot-map-smoke
@@ -57,6 +59,12 @@ jobs:
             node tests/browser/history-map.mjs
           fi
           node tests/browser/ride-selection-questions.mjs
+      - name: Exercise standalone collections and local files
+        if: steps.scope.outputs.standalone == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          BROWSER_TEST_DEPS: ${{ runner.temp }}/ninebot-browser
+          BROWSER_TEST_OUTPUT: ${{ runner.temp }}/ninebot-map-smoke
+        run: node tests/browser/ride-collections.mjs
       - name: Keep synthetic render evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -66,13 +74,13 @@ jobs:
           retention-days: 7
 
       - name: Review and cancel synthetic tasks in both languages and themes
-        if: steps.scope.outputs.query_replay_preview != 'true'
+        if: steps.scope.outputs.query_replay_preview != 'true' && steps.scope.outputs.standalone_only != 'true'
         env:
           BROWSER_TEST_DEPS: ${{ runner.temp }}/ninebot-browser
           BROWSER_TEST_OUTPUT: ${{ runner.temp }}/ninebot-assistant-review
         run: node tests/browser/assistant-review.mjs
       - name: Keep synthetic task review evidence
-        if: always() && steps.scope.outputs.query_replay_preview != 'true'
+        if: always() && steps.scope.outputs.query_replay_preview != 'true' && steps.scope.outputs.standalone_only != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: synthetic-assistant-review

@@ -194,6 +194,14 @@ class ScopeTests(unittest.TestCase):
     def test_frontend_and_shared_test_inputs(self):
         self.assertTrue(self.plan("custom_components/ninebot/frontend/route-map.js")["frontend"])
         self.assertEqual(self.plan("custom_components/ninebot/frontend/route-map.js")["tests"], [])
+        standalone = self.plan("examples/ride-replay/gpx.mjs", "docs/history.md")
+        self.assertTrue(standalone["frontend"] and standalone["standalone_only"])
+        self.assertEqual(standalone["tests"], [])
+        for shared in ("custom_components/ninebot/frontend/route-map.js", "scripts/ci.py"):
+            with self.subTest(shared=shared):
+                mixed = self.plan("tests/browser/ride-collections.mjs", shared)
+                self.assertTrue(mixed["standalone"])
+                self.assertFalse(mixed["standalone_only"])
         for path in ("tests/conftest.py", "tests/fixtures/example.json", "pyproject.toml"):
             self.assertEqual(set(self.plan(path)["tests"]), self.available)
 

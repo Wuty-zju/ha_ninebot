@@ -1,0 +1,83 @@
+blueprint:
+  name: Ninebot ride and charging log
+  description: >-
+    Add a Home Assistant Activity entry for a new ride or a charging session
+    observed for one vehicle. Enable the Ninebot vehicle events to use this log.
+  domain: automation
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle:
+      name: Vehicle
+      selector:
+        device:
+          integration: ninebot
+    language:
+      name: Message language
+      default: en
+      selector:
+        select:
+          options:
+            - {value: en, label: English}
+            - {value: zh-Hans, label: 简体中文}
+
+mode: queued
+trace:
+  stored_traces: 0
+variables:
+  selected_vehicle: !input vehicle
+  language: !input language
+triggers:
+  - trigger: event
+    event_type: ninebot_ride_receipt
+    event_data:
+      phase: completed
+    id: ride
+  - trigger: event
+    event_type: ninebot_charge_receipt
+    id: charge
+actions:
+  - condition: template
+    value_template: >-
+      {% set receipt = trigger.event.data if trigger is defined and trigger.event is defined else {} %}
+      {% set entity = receipt.get('entity_id') %}
+      {% set entry = config_entry_id(entity) if entity is string else none %}
+      {% set started = receipt.get('started_at') %}
+      {% set ended = receipt.get('ended_at') %}
+      {{ entity is string and entity.startswith('event.') and entity in device_entities(selected_vehicle)
+         and entry is string and config_entry_attr(entry, 'domain') == 'ninebot'
+         and (trigger.id == 'ride' or (started is string and started | length > 0
+                                     and ended is string and ended | length > 0)) }}
+  - action: logbook.log
+    data:
+      name: "{{ '九号手账' if language == 'zh-Hans' else 'Ninebot ride and charging log' }}"
+      entity_id: "{{ trigger.event.data.entity_id }}"
+      message: >-
+        {% set receipt = trigger.event.data %}
+        {% set zh = language == 'zh-Hans' %}
+        {% set ride = trigger.id == 'ride' %}
+        {% macro amount(value) -%}{{ (value | string).removesuffix('.0') }}{%- endmacro %}
+        {% if ride %}
+          {% set details = ['骑行完成' if zh else 'Ride completed'] %}
+          {% if receipt.get('distance_m') is number %}
+            {% set details = details + [amount((receipt.distance_m / 1000) | round(3)) ~ ' km'] %}
+          {% endif %}
+          {% if receipt.get('energy_wh') is number %}
+            {% set details = details + [amount(receipt.energy_wh) ~ ' Wh'] %}
+          {% endif %}
+        {% else %}
+          {% set details = ['充电结束' if zh else 'Charging ended'] %}
+          {% if receipt.get('start_percent') is number %}
+            {% set details = details + [('起始电量 ' if zh else 'Start ') ~ amount(receipt.start_percent) ~ '%'] %}
+          {% endif %}
+          {% if receipt.get('end_percent') is number %}
+            {% set details = details + [('结束电量 ' if zh else 'End ') ~ amount(receipt.end_percent) ~ '%'] %}
+          {% endif %}
+        {% endif %}
+        {% set duration = receipt.get('duration_s' if ride else 'observed_duration_s') %}
+        {% if duration is number %}
+          {% set length = amount((duration / 60) | round(1)) ~ ('分钟' if zh else ' min') if duration >= 60
+                          else amount(duration) ~ ('秒' if zh else ' sec') %}
+          {% set details = details + [length if ride else ('观测 ' if zh else 'Observed ') ~ length] %}
+        {% endif %}
+        {{ details | join(' · ') }}

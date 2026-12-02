@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-The [stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) is available for everyday use. In the development preview, compare vehicles on one recorded timeline, open a ride ledger in a spreadsheet, or set a battery reminder before leaving home. [Preview changes](CHANGELOG.md) · [Ride history](docs/history.md#replay-saved-routes) · [Departure check](docs/guide.md#battery-check-before-departure)
+The [stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) is available for everyday use. In the development preview you can compare vehicles on one recorded timeline, get a ride receipt on your phone and review which older trips still have detailed tracks. [Preview changes](CHANGELOG.md) · [Ride history](docs/history.md#replay-saved-routes) · [Saved track review](docs/history.md#saved-track-review)
 
 ## What you can do
 
@@ -25,6 +25,7 @@ The [stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) is 
 | **Device overview** | Battery charge, range, temperature, location and confirmed lock state, according to what the vehicle reports. Use the same entities in dashboards and automations. |
 | **Ride history** | Daily and monthly statistics, an optional ride calendar and a local archive that can outlive the cloud’s detailed track. |
 | **History map** · preview | Pick up to five saved rides across vehicles and dates. Drag one clock to see the positions Home Assistant recorded for each vehicle. Compare whole-ride distance, duration and energy alongside the map. |
+| **Home automations** · preview | Keep a [ride and charging log](docs/guide.md#ride-activity-log), make a [ride yearbook](docs/history.md#ride-yearbook), or read [last month’s charging cost](docs/guide.md#home-charging-cost) from a dedicated plug. |
 | **Assistant** · opt-in | Ask about a vehicle’s last reading, a saved ride or the user guide. In the preview, choose two to five vehicles for [combined energy and distance](docs/guide.md#household-ride-totals). Each vehicle has its own permission. |
 
 <a id="installation-and-account"></a>
@@ -112,7 +113,7 @@ Select the data a vehicle may share, then enable **Ninebot** in your Assist host
 | Question or request | Evidence or decision |
 |---|---|
 | “How many rides did I take yesterday?” | The selected vehicle’s business date, count, coverage and observation time. Two vehicles with the same name can be distinguished by their HA device reference. |
-| “Why is that count missing?” | In 2.2.12 the check reads just the requested metric. A verified closed period takes one local read. An unresolved value can use cited help and, when allowed for this vehicle, sync health. |
+| “Why is that count missing?” | The check reads the requested metric. A verified closed period takes one local read. An unresolved value can use cited help and, when allowed for this vehicle, sync health. |
 | “Save the missing details for these dates.” | The host may preview local gaps or file a bounded application. The requester reviews the range and request budget in Home Assistant before the scheduler starts. |
 
 Precise routes stay in the map and archive. Review the selected scalar values, dates and labels before exposing them to an external model. [Set up Assistant and its permissions](docs/assistant.md)
