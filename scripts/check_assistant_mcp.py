@@ -31,6 +31,9 @@ async def main() -> None:
             assert "Ninebot" in await backend.prompt()
             roster = await backend.call("ninebot__get_vehicles", {})
             assert not roster.get("error") and len(roster["data"]["vehicles"]) == 2
+        # Household reads have their own caller, leaving the existing Conversation budget intact.
+        async with native_mcp(fixture.mcp_url, "fixture-household-admin") as backend:
+            await check_household_sdk(fixture, backend)
         print("Official MCP SDK: initialize, tools, prompt, authenticated read and close OK")
         with ExitStack() as cleanup:
             for api_id in COMPANION_IDS:
@@ -64,7 +67,7 @@ async def check(
         NinebotAPI,
         async_register,
     )
-    from custom_components.ninebot.assistant_catalog import QUERY_SPECS
+    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, QUERY_SPECS
     from custom_components.ninebot.models import (
         Freshness,
         VehicleProfile,
@@ -77,6 +80,9 @@ async def check(
         "fixture-admin": SimpleNamespace(id="synthetic-admin", is_admin=True, is_active=True),
         "fixture-task-admin": SimpleNamespace(
             id="synthetic-task-admin", is_admin=True, is_active=True
+        ),
+        "fixture-household-admin": SimpleNamespace(
+            id="synthetic-household-admin", is_admin=True, is_active=True
         ),
         "fixture-member": SimpleNamespace(id="synthetic-member", is_admin=False, is_active=True),
     }
@@ -194,7 +200,11 @@ async def check(
 
     async def verify_context(actual_hass, context, target, **kwargs):
         assert actual_hass is hass and context is contexts[-1]
-        assert context.user_id in {"synthetic-admin", "synthetic-task-admin"}
+        assert context.user_id in {
+            "synthetic-admin",
+            "synthetic-task-admin",
+            "synthetic-household-admin",
+        }
         return await original_authorize(actual_hass, context, target, **kwargs)
 
     remove = async_register(hass)
@@ -254,7 +264,9 @@ async def check(
             assert status == 403
             status, body = await rpc("tools/list")
             assert status == 200 and {tool["name"] for tool in body["result"]["tools"]} == {
-                f"ninebot__{spec.key}" for spec in QUERY_SPECS
+                f"ninebot__{spec.key}"
+                for spec in QUERY_SPECS
+                if spec.key != HOUSEHOLD_TOOL or scenario is not None
             }
             assert all(tool["annotations"]["readOnlyHint"] for tool in body["result"]["tools"])
             for token, expected in (("missing", 401), ("fixture-member", 403)):
@@ -398,6 +410,7 @@ async def check(
                             mcp_options=mcp_entry.data,
                             companion_ids=COMPANION_IDS,
                             request_count=lambda: http_requests,
+                            request_context=lambda: contexts[-1],
                         )
                     )
                 finally:
@@ -422,6 +435,97 @@ async def check(
     print(
         "Native MCP HTTP: read tools and prompts, original Context, "
         "untrusted device metadata, consent revocation/removal OK"
+    )
+
+
+async def check_household_sdk(fixture, backend) -> None:
+    """Read two synthetic archives through the official SDK and remove one grant."""
+    from datetime import time
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.core import SupportsResponse
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.ninebot.adapters import travel
+    from custom_components.ninebot.archive_runtime import ArchiveStatistics
+    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL
+    from custom_components.ninebot.const import BUSINESS_TIMEZONE
+    from custom_components.ninebot.household_statistics import (
+        HOUSEHOLD_SCHEMA,
+        async_household_statistics,
+    )
+
+    hass, entry, co = fixture.hass, fixture.entry, fixture.coordinator
+    saved_options, saved_statistics = entry.options, co.statistics
+    stats = ArchiveStatistics(hass, entry.entry_id, "synthetic-household-archive")
+    tool = f"ninebot__{HOUSEHOLD_TOOL}"
+    refs = [fixture.vehicle_ref, fixture.other_ref]
+    zone = ZoneInfo(BUSINESS_TIMEZONE)
+    now = dt_util.utcnow()
+    day = (now.astimezone(zone).date() - timedelta(days=40)).replace(day=14)
+    start = datetime.combine(day, time(12), zone)
+    month = day.strftime("%Y%m")
+    actions = []
+
+    async def aggregate(call):
+        assert call.context is fixture.request_context()
+        actions.append(dict(call.data))
+        return await async_household_statistics(hass, call)
+
+    try:
+        await stats.archive.async_open()
+        stats.archive_ready = stats.available = True
+        co.statistics = stats
+        for sn, km, wh in ((fixture.vehicle_sn, 10, 200), (fixture.other_sn, 2, 100)):
+            payload = {
+                "times": 1,
+                "list": [
+                    {
+                        "travel_id": "synthetic-household-ride",
+                        "start_time": int(start.timestamp()),
+                        "end_time": int((start + timedelta(minutes=10)).timestamp()),
+                        "duration": 600,
+                        "mileages": km,
+                        "ec": wh,
+                    }
+                ],
+            }
+            assert await stats.archive.async_record_month(sn, travel(payload, month), now)
+        hass.services.async_register(
+            "ninebot",
+            HOUSEHOLD_TOOL,
+            aggregate,
+            schema=HOUSEHOLD_SCHEMA,
+            supports_response=SupportsResponse.ONLY,
+        )
+        args = {"vehicle_refs": refs, "period": day.isoformat()}
+        result = await backend.call(tool, args)
+        data = result["data"]
+        assert data["totals"]["energy_wh"] == 300
+        assert data["totals"]["energy_intensity_wh_per_km"] == 25
+        assert data["energy_intensity_coverage"]["ride_distance_km"] == 12
+        assert [row["vehicle_ref"] for row in data["vehicles"]] == refs
+        assert all(
+            token not in json.dumps(result)
+            for token in (fixture.vehicle_sn, fixture.other_sn, "private-fixture-account")
+        )
+        expected_call = {"device_id": refs, "period": f"{day}/{day}"}
+        assert actions == [expected_call]
+
+        denied = await backend.call(
+            tool, {**args, "vehicle_refs": [fixture.vehicle_ref, "outside-household"]}
+        )
+        assert denied["error"]["code"] == "not_authorized" and "data" not in denied
+        entry.options = {**saved_options, "assistant_vehicles": [fixture.vehicle_sn]}
+        assert tool not in {item["name"] for item in await backend.tools()}
+        after_revoke = await backend.session.call_tool(tool, args)
+        assert after_revoke.is_error and actions == [expected_call]
+    finally:
+        hass.services.async_remove("ninebot", HOUSEHOLD_TOOL)
+        entry.options, co.statistics = saved_options, saved_statistics
+        await stats.async_close()
+    print(
+        "Native MCP SDK household: selected pair, bounded evidence, denied target and revoked grant"
     )
 
 
