@@ -223,17 +223,24 @@ If the charger has a dedicated energy-monitoring plug, add its cumulative kWh re
 
 ### Last month’s charging cost
 
-Import **Ninebot home charging cost for last month** and create a script. Select the dedicated plug’s cumulative Wh or kWh sensor, the fixed price per kWh that applied throughout the month, and its currency. Run the script as a Home Assistant administrator. It uses the previous calendar month in your Home Assistant time zone. [Import the charging cost blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.66%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
+Select the cumulative Wh or kWh sensor of the plug dedicated to your charger. If the plug also has a cumulative monetary sensor, select it and enter the currency used throughout the month. It can record time-of-use rates and credits. With a single tariff you can leave the cost sensor empty and enter the price per kWh. Import the blueprint, save the script and run it as a Home Assistant administrator. The reporting month follows your Home Assistant time zone. [Import the charging cost blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.80%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
 
-With 0.28 kWh recorded at 0.62 CNY/kWh, the estimated energy charge is 0.1736 CNY (0.17 CNY to two decimals). The script returns `recorded_wall_energy_kwh`, `price_per_kwh`, `currency` and `estimated_energy_cost`. A month with missing hourly totals or a missing opening reading returns `insufficient_statistics`. In time zones where a month boundary falls between Recorder’s hourly buckets, it returns `unavailable_hour_alignment`. A plug that reconnects after midnight can report the previous evening’s use in the next month.
+| Cost source | Example for 0.28 kWh at the socket | Result |
+|---|---|---|
+| Recorded cost for this plug | A charge of 0.10 CNY and a credit of 0.06 CNY | `recorded_charging_cost` = 0.04 CNY |
+| Fixed price for the month | 0.28 kWh × 0.62 CNY/kWh | `estimated_energy_cost` = 0.1736 CNY |
 
-For a monthly message, run your saved script from an automation after the first hour of the new month. Under **Action when the report is ready**, choose your phone notification and use this message template. The report uses the plug readings and one tariff for volume charges. Vehicle ride energy is recorded separately in Wh.
+Recorder needs an opening reading and an unbroken sequence of hourly totals. Energy and cost have separate coverage. A gap in the cost history leaves that amount unknown and preserves any complete energy reading. The recorded amount can be zero or negative. A plug that reconnects after midnight may report some use in the next month. A month boundary between Recorder’s hourly buckets returns `unavailable_hour_alignment`.
+
+To receive a monthly receipt, run your saved script after the first hour of the new month. Under **Action when the report is ready**, choose a phone notification and use this message. The plug reports electricity drawn from the wall. The vehicle records ride energy separately in Wh.
 
 ```jinja
-{% if report.status == 'estimate' %}
+{% if report.status == 'recorded' %}
+  Recorded charging cost · {{ report.recorded_charging_cost | round(2) }} {{ report.currency }}
+{% elif report.status == 'estimate' %}
   {{ report.recorded_wall_energy_kwh }} kWh · {{ report.estimated_energy_cost | round(2) }} {{ report.currency }}
 {% else %}
-  Monthly estimate unavailable ({{ report.status }}).
+  Charging cost unavailable ({{ report.status }}).
 {% endif %}
 ```
 

@@ -223,17 +223,24 @@ response_variable: trip_range
 
 ### 上月在家充电花了多少钱
 
-导入 **Ninebot home charging cost for last month** 蓝图，创建脚本，选择充电器独用插座的累计 Wh 或 kWh 传感器，填写上月整月适用的固定电价和币种。用 HA 管理员账号运行，结算月份按 HA 所设时区计算。[导入充电费用蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.66%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder 统计](https://www.home-assistant.io/actions/recorder.get_statistics/)
+选择充电器独用插座的累计 Wh 或 kWh 传感器。使用峰谷电价时，可以再选同一插座的累计电费传感器，填写整月使用的币种。使用固定电价时，留空电费传感器并填写每度电的价格。导入蓝图、保存脚本后，用 HA 管理员账号运行。结算月份按 Home Assistant 时区计算。[导入充电费用蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.80%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder 统计](https://www.home-assistant.io/actions/recorder.get_statistics/)
 
-例如，插座记录 0.28 kWh，电价为每度 0.62 元，按量电费为 0.1736 元，保留两位小数为 0.17 元。脚本返回插座供电量、单价、币种和估算费用。缺少月初基线或任一小时的累计读数时返回 `insufficient_statistics`。当地月界落在 Recorder 两个整点之间时返回 `unavailable_hour_alignment`。插座跨午夜离线，恢复时上报的用电量可能归入次月。车辆档案中的骑行耗电另按 Wh 记录。
+| 费用来源 | 同样是插座供电 0.28 度 | 回执 |
+|---|---|---|
+| 插座累计电费 | 计费 0.10 元，抵扣 0.06 元 | `recorded_charging_cost` 为 0.04 元 |
+| 整月固定电价 | 0.28 度 × 每度 0.62 元 | `estimated_energy_cost` 为 0.1736 元 |
 
-要收到月度小票，可以让自动化在每月一日凌晨一点后运行脚本，在 **Action when the report is ready** 选择自己的手机通知，并在消息中填写：
+Recorder 需要月初基线及其后连续的小时累计值。用电量和费用分别核对，电费缺报时仍可看到记录完整的用电量。实记费用可以为零，也可以因抵扣而为负。插座跨午夜离线，恢复时上报的用电量可能归入次月。当地月界落在两条整点记录之间时，回执标明 `unavailable_hour_alignment`。
+
+要收到月度小票，可在每月一日凌晨一点以后运行脚本，在 **Action when the report is ready** 选择手机通知并填写以下消息。插座记录从电网取用的电量，车辆行程耗电另按 Wh 统计。
 
 ```jinja
-{% if report.status == 'estimate' %}
+{% if report.status == 'recorded' %}
+  实记充电费用 {{ report.recorded_charging_cost | round(2) }} {{ report.currency }}
+{% elif report.status == 'estimate' %}
   充电 {{ report.recorded_wall_energy_kwh }} 度，估算 {{ report.estimated_energy_cost | round(2) }} {{ report.currency }}
 {% else %}
-  本次未生成月账单（{{ report.status }}）。
+  充电费用暂缺（{{ report.status }}）。
 {% endif %}
 ```
 
