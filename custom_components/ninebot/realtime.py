@@ -52,6 +52,7 @@ class RealtimePolling:
 
     def _deadlines(self) -> list[tuple[float, str, str]]:
         co, now = self.co, self.co.monotonic()
+        retry_at = now + co.broker.retry_delay
         keys = [("", "profile")]
         for sn in co.data:
             if not co.status_pollable(sn):
@@ -68,6 +69,8 @@ class RealtimePolling:
             deadline = co.group_deadline(sn, group, now)
             if deadline > now and co._due(sn, group, now):
                 deadline = now  # Business-day rollover, without bypassing backoff.
+            if retry_at > now and (group != "status" or not co.broker.can_poll_status(sn)):
+                deadline = max(deadline, retry_at)
             deadlines.append((deadline, sn, group))
         return deadlines
 
@@ -90,7 +93,6 @@ class RealtimePolling:
             delay = max(
                 1,
                 min(row[0] for row in deadlines) - co.monotonic(),
-                co.broker.retry_delay,
                 co.periodic_delay(),
             )
             self.cancel = async_call_later(co.hass, delay, self._wake)
@@ -110,7 +112,7 @@ class RealtimePolling:
     @callback
     def dispatch(self) -> None:
         co = self.co
-        if co._stopping or not co._authenticated or co.broker.cooling_down:
+        if co._stopping or not co._authenticated:
             return
         due = [row for row in self._deadlines() if row[0] <= co.monotonic()]
         while due and len(self.jobs) < MAX_DISPATCHED:
@@ -129,6 +131,8 @@ class RealtimePolling:
             co._active.add(task)
             task.add_done_callback(co._active.discard)
             task.add_done_callback(lambda done: None if done.cancelled() else done.exception())
+            if co.broker.cooling_down:
+                break  # During backoff, the worker admits only one possible probe.
         self.schedule()
 
     async def _run(self) -> None:

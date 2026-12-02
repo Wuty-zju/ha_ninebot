@@ -47,6 +47,7 @@ class FailurePhase(StrEnum):
     UNKNOWN = "unknown"
     BACKEND_START = "backend_start"
     LOOPBACK_AUTH = "loopback_auth"
+    LOOPBACK_CONNECT = "loopback_connect"
     SESSION_PREPARE = "session_prepare"
     AUTH_LOGIN = "auth_login"
     ACCOUNT_IDENTITY = "account_identity"

@@ -8,7 +8,12 @@ from datetime import datetime
 from enum import IntEnum
 from typing import Any, cast
 
-from .exceptions import ErrorKind, NinebotError
+from .exceptions import ErrorKind, FailurePhase, NinebotError
+from .raw import Endpoint
+
+_SHARED_FAILURE_PHASES = frozenset(
+    {FailurePhase.BACKEND_START, FailurePhase.LOOPBACK_AUTH, FailurePhase.LOOPBACK_CONNECT}
+)
 
 
 class Priority(IntEnum):
@@ -47,6 +52,7 @@ class _Job:
     priority: Priority
     sequence: int
     future: asyncio.Future[QueryReceipt[Any]]
+    cooldown_probe: Callable[[], Awaitable[Any]] | None = None
     waiters: int = 0
     task: asyncio.Task[QueryReceipt[Any]] | None = None
     submitted_monotonic: float = 0
@@ -56,6 +62,20 @@ class _Job:
 
 class _Cooldown(NinebotError):
     """Reject queued work without extending the original recovery deadline."""
+
+
+@dataclass
+class _StatusProbe:
+    failed_vehicle: str
+    attempted: bool = False
+    confirmed_vehicle: str | None = None
+
+    def allows(self, vehicle: str) -> bool:
+        return bool(
+            vehicle
+            and vehicle != self.failed_vehicle
+            and (not self.attempted or vehicle == self.confirmed_vehicle)
+        )
 
 
 class QueryBroker:
@@ -96,6 +116,8 @@ class QueryBroker:
         self._cooldown_until = 0.0
         self._cooldown_kind = ErrorKind.CONNECTION
         self._connection_failures = 0
+        self._connection_failure_vehicle: str | None = None
+        self._status_probe: _StatusProbe | None = None
         self._counters: Counter[str] = Counter()
         self._errors: Counter[str] = Counter()
 
@@ -107,8 +129,17 @@ class QueryBroker:
         priority: Priority = Priority.INTERACTIVE,
         *,
         before_request: Callable[[], Awaitable[None]] | None = None,
+        cooldown_probe: Callable[[], Awaitable[T]] | None = None,
     ) -> QueryReceipt[T]:
-        return await self._submit(key, key.vehicle, operation, guard, priority, before_request)
+        return await self._submit(
+            key,
+            key.vehicle,
+            operation,
+            guard,
+            priority,
+            before_request=before_request,
+            cooldown_probe=cooldown_probe,
+        )
 
     async def async_command(
         self, vehicle: str, operation: Callable[[], Awaitable[None]], guard: Callable[[], bool]
@@ -122,7 +153,9 @@ class QueryBroker:
         operation: Callable[[], Awaitable[T]],
         guard: Callable[[], bool],
         priority: Priority,
+        *,
         before_request: Callable[[], Awaitable[None]] | None = None,
+        cooldown_probe: Callable[[], Awaitable[T]] | None = None,
     ) -> QueryReceipt[T]:
         if self._closed:
             raise NinebotError(ErrorKind.CLOSED)
@@ -152,7 +185,9 @@ class QueryBroker:
             self._sequence += 1
             future = asyncio.get_running_loop().create_future()
             future.add_done_callback(lambda done: None if done.cancelled() else done.exception())
-            job = _Job(key, vehicle, operation, guard, priority, self._sequence, future)
+            job = _Job(
+                key, vehicle, operation, guard, priority, self._sequence, future, cooldown_probe
+            )
             job.submitted_monotonic = self.monotonic()
             self._jobs.append(job)
             if key:
@@ -214,24 +249,42 @@ class QueryBroker:
         async with self._wire_gate:
             if self._closed or not job.guard():
                 raise NinebotError(ErrorKind.CLOSED)
-            delay = self._cooldown_until - self.monotonic()
-            if delay > 0:
-                raise _Cooldown(self._cooldown_kind, retry_after=delay)
+            probe = None
+            if delay := self.retry_delay:
+                probe = self._status_probe
+                if (
+                    job.cooldown_probe is None
+                    or job.key is None
+                    or job.key.endpoint != Endpoint.STATUS
+                    or probe is None
+                    or not probe.allows(job.vehicle)
+                ):
+                    raise _Cooldown(self._cooldown_kind, retry_after=delay)
             await self._admit(job)
             if self._closed or not job.guard():
                 raise NinebotError(ErrorKind.CLOSED)
+            operation = job.operation
+            if probe is not None and job.cooldown_probe is not None and self.cooling_down:
+                # Use one attempt and spend the probe before cancellation can interrupt it.
+                probe.attempted = True
+                operation = job.cooldown_probe
+            else:
+                probe = None
             self._revision += 1
             revision = self._revision
             started = self._clock()
             started_monotonic = self.monotonic()
             try:
-                value = await job.operation()
+                value = await operation()
             except NinebotError as err:
                 err.request_revision = revision
                 raise
             if self._closed or (job.key is not None and not job.guard()):
                 raise NinebotError(ErrorKind.CLOSED)
             self._connection_failures = 0
+            self._connection_failure_vehicle = None
+            if probe is not None:
+                probe.confirmed_vehicle = job.vehicle
             self._counters["completed"] += 1
             return QueryReceipt(
                 value,
@@ -268,6 +321,46 @@ class QueryBroker:
         except TimeoutError:
             raise NinebotError(ErrorKind.BUSY) from None
 
+    def _record_failure(self, job: _Job, err: NinebotError) -> None:
+        self._errors[err.kind.value] += 1
+        if isinstance(err, _Cooldown):
+            return
+        if err.kind is ErrorKind.AUTH and self._on_auth_failure:
+            self._on_auth_failure()
+
+        delay = err.retry_after
+        shared = (
+            delay is not None
+            or err.kind is ErrorKind.AUTH
+            or err.context.phase in _SHARED_FAILURE_PHASES
+        )
+        if shared:
+            self._status_probe = None
+            self._connection_failure_vehicle = None
+        if err.kind in {ErrorKind.CONNECTION, ErrorKind.PLATFORM}:
+            cooling = self.cooling_down
+            vehicle = (
+                job.vehicle
+                if not shared and err.kind is ErrorKind.CONNECTION and job.key is not None
+                else ""
+            )
+            if not self._connection_failures:
+                self._connection_failure_vehicle = vehicle or None
+            elif self._connection_failure_vehicle != vehicle:
+                self._connection_failure_vehicle = None
+            self._connection_failures += 1
+            if cooling:
+                self._status_probe = None
+            if self._connection_failures >= 2:
+                delay = max(delay or 0, min(60, 15 * self._connection_failures))
+                if not cooling:
+                    # A streak that points at one vehicle is still ambiguous.
+                    failed_vehicle = self._connection_failure_vehicle
+                    self._status_probe = _StatusProbe(failed_vehicle) if failed_vehicle else None
+        if delay:
+            self._cooldown_kind = err.kind
+            self._cooldown_until = max(self._cooldown_until, self.monotonic() + delay)
+
     async def _run(self) -> None:
         try:
             while self._jobs and not self._closed:
@@ -283,28 +376,12 @@ class QueryBroker:
                     if self._closed:
                         raise
                 except Exception as err:  # Worker transfers the sanitized failure to its callers.
-                    if not isinstance(err, NinebotError):
-                        err = NinebotError(ErrorKind.PROTOCOL)
-                    if isinstance(err, NinebotError):
-                        self._errors[err.kind.value] += 1
-                        if err.kind is ErrorKind.AUTH and self._on_auth_failure:
-                            self._on_auth_failure()
-                        delay = err.retry_after if not isinstance(err, _Cooldown) else None
-                        if not isinstance(err, _Cooldown) and err.kind in {
-                            ErrorKind.CONNECTION,
-                            ErrorKind.PLATFORM,
-                        }:
-                            self._connection_failures += 1
-                            if self._connection_failures >= 2:
-                                delay = max(delay or 0, min(60, 15 * self._connection_failures))
-                        if delay:
-                            self._cooldown_kind = err.kind
-                            self._cooldown_until = max(
-                                self._cooldown_until,
-                                self.monotonic() + delay,
-                            )
+                    failure = (
+                        err if isinstance(err, NinebotError) else NinebotError(ErrorKind.PROTOCOL)
+                    )
+                    self._record_failure(job, failure)
                     if not job.future.done():
-                        job.future.set_exception(err)
+                        job.future.set_exception(failure)
                 else:
                     if not job.future.done():
                         job.future.set_result(result)
@@ -341,6 +418,12 @@ class QueryBroker:
     @property
     def cooling_down(self) -> bool:
         return self._cooldown_until > self.monotonic()
+
+    def can_poll_status(self, vehicle: str) -> bool:
+        """The account hold can admit one peer status read after ambiguous failures."""
+        return not self.cooling_down or (
+            self._status_probe is not None and self._status_probe.allows(vehicle)
+        )
 
     async def async_close(self) -> None:
         self._closed = True

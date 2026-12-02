@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.2.81
+
+- When repeated connection failures affect one vehicle and the cause is uncertain, another vehicle may make one due status request. A successful reply restores that vehicle’s normal status updates during the cooldown.
+- Explicit rate limits and local service failures still apply to the whole account. Active history requests finish in their existing slot and vehicle commands retain their original admission rules.
+
 ## 2.2.80
 
 - A monthly home-charging receipt can now use the cumulative cost sensor of the charger’s dedicated plug, including time-of-use prices and credits. The fixed-price estimate remains available for homes using a single tariff.
