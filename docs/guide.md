@@ -202,6 +202,24 @@ In **History**, select the vehicle’s charging state, main battery level and re
 
 If the charger has a dedicated energy-monitoring plug, add its cumulative kWh reading. For example, a rise from 1.84 to 2.12 kWh means the socket supplied 0.28 kWh between those two observations. Check for meter resets and other loads before attributing that difference to a charge. A monthly Utility Meter can track the socket from its first full billing period. The vehicle’s ride energy in Wh measures a separate part of the journey. [Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
 
+<a id="home-charging-cost"></a>
+
+### Last month’s charging cost
+
+Import **Ninebot home charging cost for last month** and create a script. Select the dedicated plug’s cumulative Wh or kWh sensor, the fixed price per kWh that applied throughout the month, and its currency. Run the script as a Home Assistant administrator. It uses the previous calendar month in your Home Assistant time zone. [Import the charging cost blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.66%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
+
+With 0.28 kWh recorded at 0.62 CNY/kWh, the estimated energy charge is 0.1736 CNY (0.17 CNY to two decimals). The script returns `recorded_wall_energy_kwh`, `price_per_kwh`, `currency` and `estimated_energy_cost`. A month with missing hourly totals or a missing opening reading returns `insufficient_statistics`. In time zones where a month boundary falls between Recorder’s hourly buckets, it returns `unavailable_hour_alignment`. A plug that reconnects after midnight can report the previous evening’s use in the next month.
+
+For a monthly message, run your saved script from an automation after the first hour of the new month. Under **Action when the report is ready**, choose your phone notification and use this message template. The report uses the plug readings and one tariff for volume charges. Vehicle ride energy is recorded separately in Wh.
+
+```jinja
+{% if report.status == 'estimate' %}
+  {{ report.recorded_wall_energy_kwh }} kWh · {{ report.estimated_energy_cost | round(2) }} {{ report.currency }}
+{% else %}
+  Monthly estimate unavailable ({{ report.status }}).
+{% endif %}
+```
+
 ## Run an action after arriving in a zone
 
 To turn on the entryway light when your Ninebot arrives home, enable the vehicle's location display and select its **location tracker**, the **Home** zone and the light action. You can choose any Home Assistant zone and set the required stay. The default is 30 seconds. You can also choose your own Companion notification. [Import the zone arrival blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)
