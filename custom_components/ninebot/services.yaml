@@ -156,6 +156,7 @@ get_recorded_trips:
             - departure_hours
             - departure_profile
             - calendar_events
+            - track_availability
     departures_only:
       advanced: true
       default: false

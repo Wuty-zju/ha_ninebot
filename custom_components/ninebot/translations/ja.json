@@ -1449,7 +1449,8 @@
         "rides": "走行履歴の一覧",
         "departure_hours": "出発時刻の時間帯別件数",
         "departure_profile": "出発時間帯レポート",
-        "calendar_events": "カレンダーの予定"
+        "calendar_events": "カレンダーの予定",
+        "track_availability": "保存済み軌跡の品質"
       }
     },
     "recorded_date_basis": {

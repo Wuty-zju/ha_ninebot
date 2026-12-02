@@ -141,6 +141,21 @@ response_variable: sync
 
 兼容保留 `start/continue/status/cancel` 范围任务（最多 360 月，每次最多三缺月）及 `repair/repair_continue/repair_status/repair_cancel` 散月任务。它们共享预算，“访问过范围”不等于完整云历史。现代增量优先使用 synchronize，不反复新建重叠任务。
 
+<a id="saved-track-review"></a>
+
+### 查看即将满 180 天的行程轨迹
+
+部分较早的云端详情只剩起终点。要看哪些路线已经保存在本机，可以导入[行程轨迹保全检查脚本](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.79%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml)，选择一辆车后运行。默认查看从今天起七个上海日期内满 180 天的行程，按行程结束日计算。180 天用于安排检查，某趟还能取到多少点以实际响应为准。
+
+| 本机档案 | 如何读结果 |
+|---|---|
+| 有行程清单，详情还未保存 | `missing_detail`。有详情引用时可以另行尝试获取。 |
+| 云端明确标记所存路线为简化 | `server_simplified`。只看到两个点且没有简化标记时，显示 `two_samples`。 |
+| 已存多点轨迹 | `sampled_unverified` 附有效点数。之后收到简化响应时，`latest_simplified` 会单独标出，先前保留的较好轨迹仍可用。 |
+| 详情只有单点、空轨迹、无效点、尚未扫完或等待分类 | 按实际情况分别返回。这些行程的详情已经保存。 |
+
+在 HA 动作中使用 `ninebot.get_recorded_trips`，将 `projection` 设为 `track_availability`，也可自行选择日期。默认按结束日筛选，每页只读本机档案，不含坐标。`counts_on_page` 只统计当前页；若 `pagination.has_more` 为真，用相同参数和 `next_cursor` 继续查。空页先核对月份覆盖。翻页期间档案变化导致游标失效时，从第一页重读即可。整个检查不消耗云端额度。
+
 ### 正确理解进度
 
 - **同步状态**是当前采集阶段。“等待请求预算”是本地调度，不是向九号申请权限。检查 next_request_at、retry_at、sync_phase 与错误。

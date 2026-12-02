@@ -1449,7 +1449,8 @@
         "rides": "Lista przejazdów",
         "departure_hours": "Liczba rozpoczęć jazdy według godziny",
         "departure_profile": "Raport godzin rozpoczęcia jazdy",
-        "calendar_events": "Wydarzenia w kalendarzu"
+        "calendar_events": "Wydarzenia w kalendarzu",
+        "track_availability": "Jakość zapisanych tras"
       }
     },
     "recorded_date_basis": {

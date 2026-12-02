@@ -141,6 +141,21 @@ Repeated requests join active work. `force: true` reschedules selected month lis
 
 Existing `start`/`continue`/`status`/`cancel` range jobs remain supported (up to 360 selected months and three missing months per call). `repair`/`repair_continue`/`repair_status`/`repair_cancel` target sparse months. They share request budgets and do not certify a complete cloud history simply because the requested months were visited. Prefer `synchronize` for current incremental operation; do not repeatedly start overlapping jobs.
 
+<a id="saved-track-review"></a>
+
+### Review rides approaching 180 days
+
+Some older cloud details contain just a start and an end. To see which routes you have already preserved, import the [ride archive review script](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.79%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml), choose one vehicle and run it. The default report covers rides turning 180 days old today or during the next six Shanghai dates. The age is a planning reference; availability depends on the response for that ride.
+
+| What the local archive contains | What the report shows |
+|---|---|
+| The ride is listed and its detail is missing | `missing_detail`. A list reference can help you request its detail separately. |
+| The server marked the saved route as simplified | `server_simplified`. Two samples without an explicit server flag appear as `two_samples`. |
+| Sampled geometry is already saved | `sampled_unverified`, with its valid point count. A later simplified response is shown separately in `latest_simplified`. |
+| A saved detail has one point, an empty or invalid route, an incomplete scan or no classification yet | The report returns the corresponding condition. A saved detail can exist in all of these cases. |
+
+Automations can use `ninebot.get_recorded_trips` with `projection: track_availability` for any supported date range. It defaults to the ride’s end date and returns one local page, without coordinates. `counts_on_page` covers just that page. If `pagination.has_more` is true, repeat the same query with `next_cursor`. Open the coverage section before treating an empty page as evidence for the whole period. If the archive changes between pages and a cursor expires, restart at the first page. The review spends no cloud quota.
+
 ### Read progress correctly
 
 - **Sync state** describes the current acquisition phase. Waiting for request budget is local scheduling, not an application for Ninebot permission. Inspect `next_request_at`, `retry_at`, `sync_phase` and errors before intervening.

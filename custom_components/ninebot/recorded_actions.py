@@ -18,7 +18,7 @@ from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE
 from .history_actions import cursor_value
 from .ride_archive import MAX_DEPARTURE_PROFILE_RIDES, ArchiveError, ArchiveFailure
-from .ride_models import Ride
+from .ride_models import GeometryKind, Ride
 from .services import (
     assert_query_scope,
     async_check_history_access,
@@ -51,7 +51,13 @@ RECORDED_SCHEMA = vol.Schema(
         vol.Optional("cursor"): cursor_value,
         vol.Optional("sort", default="asc"): vol.In(("asc", "desc")),
         vol.Optional("projection", default="rides"): vol.In(
-            ("rides", "departure_hours", "departure_profile", "calendar_events")
+            (
+                "rides",
+                "departure_hours",
+                "departure_profile",
+                "calendar_events",
+                "track_availability",
+            )
         ),
         vol.Optional("date_basis"): vol.In(DATE_BASES),
         vol.Optional("departures_only", default=False): bool,
@@ -164,17 +170,65 @@ def _departure_profile(
     }
 
 
+def _track_availability(page: RecordedPage) -> dict[str, Any]:
+    """Describe only the saved geometry of this page, without returning positions."""
+    statuses = page.track_status
+    if statuses is None:
+        raise validation_error("calendar_unavailable")
+    rides: list[dict[str, Any]] = []
+    counts: dict[str, int] = {}
+    for row in page.records:
+        ride = row.ride
+        if ride.ride_id is None or (status := statuses.get(ride.ride_id)) is None:
+            raise validation_error("calendar_unavailable")
+        kind = status.geometry_kind
+        if not status.detail_saved:
+            availability = "missing_detail"
+        elif kind is None:
+            availability = "unclassified"
+        elif kind == GeometryKind.SAMPLED_UNVERIFIED:
+            if status.scan_complete is not True:
+                availability = "partial_scan"
+            elif status.valid_points == 2:
+                availability = "two_samples"
+            else:
+                availability = kind.value
+        else:
+            availability = kind.value
+        counts[availability] = counts.get(availability, 0) + 1
+        rides.append(
+            {
+                "ride_id": ride.ride_id,
+                "query_month": ride.query_month,
+                "ended_at": iso(ride.ended_at),
+                "status": availability,
+                "detail_saved": status.detail_saved,
+                "has_list_detail_reference": ride.detail_id is not None,
+                "geometry_kind": kind.value if kind is not None else None,
+                "latest_kind": status.latest_kind.value if status.latest_kind is not None else None,
+                "latest_simplified": status.latest_simplified,
+                "valid_points": status.valid_points,
+                "invalid_points": status.invalid_points,
+                "scan_complete": status.scan_complete,
+            }
+        )
+    return {"track_availability": rides, "counts_on_page": counts}
+
+
 async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     # Internal callers may bypass the registered service schema defaults.
     sort = call.data.get("sort", "asc")
     projection = call.data.get("projection", "rides")
+    track_status = projection == "track_availability"
     profile = projection == "departure_profile"
     hourly = projection in ("departure_hours", "departure_profile")
     if hourly and call.data.get("date_basis") not in (None, "departure"):
         raise validation_error("departure_hour_basis")
     try:
         basis = recorded_date_basis(
-            call.data.get("date_basis", "end" if projection == "calendar_events" else None),
+            call.data.get(
+                "date_basis", "end" if projection == "calendar_events" or track_status else None
+            ),
             hourly or call.data.get("departures_only", False),
         )
     except ValueError:
@@ -219,7 +273,8 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             sort=sort,
             date_basis=basis,
             check_departure_coverage=basis == "departure",
-            check_end_coverage=projection == "calendar_events" and basis == "end",
+            check_end_coverage=(projection == "calendar_events" or track_status) and basis == "end",
+            include_track_status=track_status,
             departure_profile=profile,
         )
     except ValueError:
@@ -254,6 +309,8 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
     readings: dict[str, Any]
     if hourly:
         readings = {"departure_hours": _hour_counts(page, zone)}
+    elif track_status:
+        readings = _track_availability(page)
     elif projection == "calendar_events":
         readings = {
             "events": [

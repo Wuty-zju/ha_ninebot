@@ -715,6 +715,56 @@ async def test_calendar_events_follow_archive_identity_and_calendar_read_permiss
     app_client.async_get_trip_detail.assert_not_awaited()
 
 
+async def test_native_track_review_separates_saved_route_latest_simplification_and_missing(
+    hass, entry, device, app_client
+):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    first, second, _ = sample().rides
+    sampled = "10,20,1,4;10.001,20,2,5;10.002,20,3,6"
+    pair = "10,20,1,4;10.002,20,3,6"
+    for offset, ride, body in (
+        (1, first, {"trail": sampled}),
+        (2, first, {"trail": pair, "is_show_simple_point": True}),
+        (3, second, {"trail": pair}),
+    ):
+        at = NOW + timedelta(seconds=offset)
+        raw = build_record(Endpoint.TRIP_DETAIL, {"travel_id": ride.ride_id, **body}, at, "202610")
+        assert await archive.async_record_detail(SN, ride, at, raw=raw)
+
+    before = archive.path.read_bytes()
+    result = await call(hass, device, projection="track_availability", limit=2)
+    assert result["date_basis"] == "end" and "rides" not in result
+    assert result["counts_on_page"] == {"sampled_unverified": 1, "two_samples": 1}
+    preserved, two_points = result["track_availability"]
+    assert (preserved["ride_id"], preserved["valid_points"]) == ("first", 3)
+    assert preserved["latest_kind"] == "server_simplified" and preserved["latest_simplified"]
+    assert two_points["latest_simplified"] is None and two_points["detail_saved"]
+    assert not {"trail", "track", "coordinates", "vehicle", "geometry_hash"} & preserved.keys()
+    later = await call(hass, device, projection="track_availability", cursor=result["next_cursor"])
+    assert later["counts_on_page"] == {"missing_detail": 1}
+    assert later["track_availability"][0]["geometry_kind"] is None
+    assert not later["pagination"]["has_more"]
+    assert archive.path.read_bytes() == before
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+    calendar = next(
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), device)
+        if row.domain == "calendar"
+    )
+    permitted = SimpleNamespace(is_active=True, permissions=Mock())
+    permitted.permissions.access_all_entities.return_value = False
+    permitted.permissions.check_entity.side_effect = lambda entity, perm: entity == calendar
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(side_effect=[permitted, None])),
+        pytest.raises(Unauthorized),
+    ):
+        await call(
+            hass, device, context=Context(user_id="archive-reader"), projection="track_availability"
+        )
+
+
 async def test_hourly_coverage_counts_possible_untimed_departures_only_in_scope(archive):
     midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
     tomorrow = midnight + timedelta(days=1)

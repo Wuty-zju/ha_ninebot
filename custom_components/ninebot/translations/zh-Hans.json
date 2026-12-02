@@ -1449,7 +1449,8 @@
         "rides": "行程列表",
         "departure_hours": "按小时统计出发次数",
         "departure_profile": "出发时段报表",
-        "calendar_events": "日历事件"
+        "calendar_events": "日历事件",
+        "track_availability": "已存轨迹质量"
       }
     },
     "recorded_date_basis": {

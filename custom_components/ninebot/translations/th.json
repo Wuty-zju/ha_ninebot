@@ -1449,7 +1449,8 @@
         "rides": "รายการการเดินทาง",
         "departure_hours": "จำนวนเที่ยวที่ออกเดินทางในแต่ละชั่วโมง",
         "departure_profile": "รายงานเวลาออกเดินทางรายชั่วโมง",
-        "calendar_events": "กิจกรรมในปฏิทิน"
+        "calendar_events": "กิจกรรมในปฏิทิน",
+        "track_availability": "คุณภาพเส้นทางที่บันทึกไว้"
       }
     },
     "recorded_date_basis": {

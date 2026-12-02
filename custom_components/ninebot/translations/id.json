@@ -1449,7 +1449,8 @@
         "rides": "Daftar perjalanan",
         "departure_hours": "Keberangkatan per jam",
         "departure_profile": "Laporan keberangkatan per jam",
-        "calendar_events": "Acara kalender"
+        "calendar_events": "Acara kalender",
+        "track_availability": "Kualitas lintasan tersimpan"
       }
     },
     "recorded_date_basis": {

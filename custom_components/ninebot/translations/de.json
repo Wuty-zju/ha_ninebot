@@ -1449,7 +1449,8 @@
         "rides": "Fahrtenliste",
         "departure_hours": "Abfahrten pro Stunde",
         "departure_profile": "Bericht zu Abfahrtszeiten",
-        "calendar_events": "Kalendertermine"
+        "calendar_events": "Kalendertermine",
+        "track_availability": "Qualität gespeicherter Routen"
       }
     },
     "recorded_date_basis": {

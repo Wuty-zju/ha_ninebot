@@ -1449,7 +1449,8 @@
         "rides": "Lista de trajetos",
         "departure_hours": "Saídas por hora",
         "departure_profile": "Relatório de saídas por hora",
-        "calendar_events": "Eventos do calendário"
+        "calendar_events": "Eventos do calendário",
+        "track_availability": "Qualidade dos trajetos salvos"
       }
     },
     "recorded_date_basis": {
