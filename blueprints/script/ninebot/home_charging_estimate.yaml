@@ -1,8 +1,8 @@
 blueprint:
   name: Ninebot home charging cost for last month
   description: >-
-    Estimate last month’s electricity cost from a dedicated charging plug and
-    one price per kWh. The month follows Home Assistant’s local time zone.
+    Read last month’s energy and recorded cost from a dedicated charging plug,
+    or estimate the cost using one price per kWh. The month follows Home Assistant’s local time zone.
     An administrator can run the script and use its response in another action.
   domain: script
   homeassistant:
@@ -16,8 +16,19 @@ blueprint:
           filter:
             - domain: sensor
               device_class: energy
+    cost_meter:
+      name: Recorded cost for this charger
+      description: Optional. Select a cumulative monetary sensor for this plug if your tariff changes.
+      default: null
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: monetary
     fixed_rate:
       name: Fixed price per kWh for the reported month
+      description: Used when no recorded cost sensor is selected.
+      default: null
       selector:
         number:
           min: 0
@@ -25,7 +36,7 @@ blueprint:
           mode: box
     currency:
       name: Currency code
-      description: Three letters, such as CNY or EUR.
+      description: The currency used throughout the reported month, such as CNY or EUR.
       selector:
         text:
     on_report:
@@ -40,6 +51,7 @@ max: 3
 sequence:
   - variables:
       meter: !input plug
+      monetary_meter: !input cost_meter
       price: !input fixed_rate
       currency_input: !input currency
       window: >-
@@ -49,12 +61,17 @@ sequence:
                 baseline=(as_timestamp(start) - 3600) | timestamp_utc) }}
       currency_code: "{{ currency_input | trim | upper }}"
       preflight: >-
-        {% if not is_number(price) or price | float < 0 or not currency_code is match('^[A-Z]{3}$') %}
+        {% if not currency_code is match('^[A-Z]{3}$')
+            or (not monetary_meter and (not is_number(price) or price | float < 0)) %}
           invalid_rate_or_currency
         {% elif state_attr(meter, 'device_class') != 'energy'
             or state_attr(meter, 'unit_of_measurement') not in ['kWh', 'Wh']
             or state_attr(meter, 'state_class') not in ['total_increasing', 'total'] %}
           invalid_meter
+        {% elif monetary_meter and (state_attr(monetary_meter, 'device_class') != 'monetary'
+            or state_attr(monetary_meter, 'state_class') != 'total'
+            or state_attr(monetary_meter, 'unit_of_measurement') != currency_code) %}
+          invalid_cost_meter
         {% elif as_timestamp(window.start) % 3600 != 0 or as_timestamp(window.end) % 3600 != 0 %}
           unavailable_hour_alignment
         {% else %}
@@ -67,7 +84,7 @@ sequence:
     then:
       - action: recorder.get_statistics
         data:
-          statistic_ids: "{{ [meter] }}"
+          statistic_ids: "{{ [meter, monetary_meter] if monetary_meter else [meter] }}"
           start_time: "{{ window.baseline }}"
           end_time: "{{ window.end }}"
           period: hour
@@ -79,24 +96,38 @@ sequence:
           report: >-
             {% set baseline = as_timestamp(window.baseline) %}
             {% set expected = ((as_timestamp(window.end) - baseline) / 3600) | int %}
-            {% set available = rows.statistics.get(meter, []) %}
-            {% set coverage = namespace(complete=(available | count == expected), previous=none) %}
-            {% for row in available %}
-              {% set subtotal = row.get('sum') %}
-              {% if as_timestamp(row.get('start'), none) != baseline + loop.index0 * 3600 or not is_number(subtotal)
-                 or (coverage.previous is not none and subtotal | float < coverage.previous) %}
-                {% set coverage.complete = false %}
-              {% endif %}
-              {% set coverage.previous = subtotal | float if is_number(subtotal) else none %}
-            {% endfor %}
-            {% if coverage.complete %}
-              {% set consumption = (available[-1].sum | float) - (available[0].sum | float) %}
-              {{ dict(report, status='estimate', recorded_wall_energy_kwh=consumption | round(9),
+            {% macro period_delta(entity, increasing, returns) -%}
+              {% set available = rows.statistics.get(entity, []) %}
+              {% set coverage = namespace(complete=(available | count == expected), previous=none) %}
+              {% for row in available %}
+                {% set subtotal = row.get('sum') %}
+                {% if as_timestamp(row.get('start'), none) != baseline + loop.index0 * 3600 or not is_number(subtotal)
+                    or (increasing and coverage.previous is not none and subtotal | float < coverage.previous) %}
+                  {% set coverage.complete = false %}
+                {% endif %}
+                {% set coverage.previous = subtotal | float if is_number(subtotal) else none %}
+              {% endfor %}
+              {% set value = (available[-1].sum | float) - (available[0].sum | float)
+                  if coverage.complete else none %}
+              {% do returns(dict(value=value, hours=available | count)) %}
+            {%- endmacro %}
+            {% set measured = period_delta | as_function %}
+            {% set energy = measured(meter, true) %}
+            {% if monetary_meter %}
+              {% set cost = measured(monetary_meter, false) %}
+              {{ dict(report, status='recorded' if cost.value is not none else 'insufficient_statistics',
+                      cost_meter=monetary_meter, currency=currency_code,
+                      recorded_charging_cost=cost.value | round(9) if cost.value is not none else none,
+                      recorded_wall_energy_kwh=energy.value | round(9) if energy.value is not none else none,
+                      expected_hourly_buckets=expected,
+                      recorded_energy_buckets=energy.hours, recorded_cost_buckets=cost.hours) }}
+            {% elif energy.value is not none %}
+              {{ dict(report, status='estimate', recorded_wall_energy_kwh=energy.value | round(9),
                       price_per_kwh=price | float, currency=currency_code,
-                      estimated_energy_cost=(consumption * (price | float)) | round(9)) }}
+                      estimated_energy_cost=(energy.value * (price | float)) | round(9)) }}
             {% else %}
               {{ dict(report, status='insufficient_statistics', expected_hourly_buckets=expected,
-                      recorded_hourly_buckets=available | count) }}
+                      recorded_hourly_buckets=energy.hours) }}
             {% endif %}
   - sequence: !input on_report
   - stop: Monthly charging report
