@@ -335,9 +335,11 @@ class NinecliClient:
                             )
                             err.retryable = False
                         raise
-        except (aiohttp.ClientError, TimeoutError):
+        except (aiohttp.ClientError, TimeoutError) as err:
             await self._stop()
             failure = NinebotError(ErrorKind.CONNECTION, retryable=True)
+            if isinstance(err, aiohttp.ClientConnectorError):
+                failure.at_phase(FailurePhase.LOOPBACK_CONNECT)
             failure.at_endpoint(request_endpoint(path))
             failure.observe_response(status)
             raise failure from None

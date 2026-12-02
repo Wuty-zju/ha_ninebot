@@ -241,9 +241,16 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
         operation: Callable[[], Awaitable[BackendResult]],
         priority: Priority,
         before_request: Callable[[], Awaitable[None]] | None = None,
+        *,
+        cooldown_probe: Callable[[], Awaitable[BackendResult]] | None = None,
     ) -> BackendResult:
         receipt = await self.broker.async_read(
-            key, operation, lambda: self._owns(key), priority, before_request=before_request
+            key,
+            operation,
+            lambda: self._owns(key),
+            priority,
+            before_request=before_request,
+            cooldown_probe=cooldown_probe,
         )
         return replace(
             receipt.value,
@@ -690,15 +697,12 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
         stage = "request"
         try:
             if group == "status":
+                status_once = partial(self.backend.async_status_once, sn)
                 result = await self._read(
                     key,
-                    partial(
-                        self.backend.async_status_once
-                        if single_attempt
-                        else self.backend.async_status,
-                        sn,
-                    ),
+                    status_once if single_attempt else partial(self.backend.async_status, sn),
                     Priority.STATUS,
+                    cooldown_probe=None if single_attempt else status_once,
                 )
                 request_revision = result.request_revision
                 timing = result
@@ -1453,6 +1457,7 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
                     "deferred_reason": (
                         "transport_backoff"
                         if self.broker.cooling_down
+                        and (group != "status" or not self.broker.can_poll_status(sn))
                         else "group_backoff"
                         if self._failures.get((sn, group), 0)
                         else "in_flight"
