@@ -10,6 +10,7 @@ import { observedWindow, recordedButton, recordedRoutes, recordedTimeText, rende
 import { readRideLedger, ledgerRange } from './ride-ledger.js';
 import { downloadFile } from './download-file.js';
 import { TrackCsvDownload } from './track-csv.js';
+import { SharedFootprints } from './shared-footprints.js';
 
 function element(tag, className = '', text = '') {
   const node = document.createElement(tag);
@@ -85,6 +86,7 @@ export class TripCardView {
     p.tools.append(fit, follow);
     card.routeMap.element.className = 'map-surface';
     p.viewport.prepend(card.routeMap.element);
+    this.footprints = new SharedFootprints(this.stage, card.routeMap, (keys, origin) => this.chooseRoute(keys, origin));
     const source = button('', () => card.observed.toggle(), 'recorded-time', 'stage-source');
     p.extra.append(source);
     p.slider.dataset.control = 'scrub';
@@ -100,8 +102,11 @@ export class TripCardView {
     picker.addEventListener('close', () => {
       if (picker.open) return;
       choices.replaceChildren();
-      if (this.returnToChoice) p.pick.focus({ preventScroll: true });
-      this.returnToChoice = false;
+      if (this.returnToChoice) {
+        const target = this.returnToChoice.isConnected ? this.returnToChoice : p.pick;
+        target.focus({ preventScroll: true });
+      }
+      this.returnToChoice = null;
     });
 
     const filters = element('details', 'filters'), range = element('summary');
@@ -430,9 +435,9 @@ export class TripCardView {
       .filter(Boolean).join(' · ');
   }
 
-  chooseRoute(keys) {
+  chooseRoute(keys, origin = this.stage.parts.pick) {
     const { card, ui } = this;
-    if (ui.picker.open) return;
+    if (ui.picker.open || card.busy) return;
     const options = keys.filter(key => card.selection.selected.has(key)).map(key => {
       const option = button(this.routeTitle(key), () => {
         ui.picker.close();
@@ -443,14 +448,16 @@ export class TripCardView {
       return option;
     });
     if (!options.length) return;
-    this.returnToChoice = true;
+    this.returnToChoice = origin;
+    ui.pickerTitle.textContent = origin === this.stage.parts.pick ? card.labels().choose_route : card.labels().footprint_choose;
     (options.find(node => node.getAttribute('aria-pressed') === 'true') ?? options[0]).autofocus = true;
     ui.choices.replaceChildren(...options);
     ui.picker.showModal();
   }
 
   dismissRouteChoices() {
-    this.returnToChoice = false;
+    this.returnToChoice = null;
+    this.footprints.clear();
     this.comparing = false;
     this.stage.close();
     if (this.ui.picker.open) this.ui.picker.close();
@@ -523,6 +530,11 @@ export class TripCardView {
     const active = routes.find(route => route.key === primaryKey);
     const { ride, track } = active ?? {};
     const permitted = routes.filter(route => card.locations.get(route.ride.device_id)?.grant);
+    this.footprints.update(permitted, labels, this.language);
+    if (ui.picker.open && this.returnToChoice && !this.returnToChoice.isConnected) {
+      ui.picker.close();
+      ui.choices.replaceChildren();
+    }
     card.observed.select(permitted.includes(active) ? observedWindow(active, permitted) : null);
     const clock = recordedTimeText(this.language);
     const observationMessage = recordedButton(ui.source, card.observed, clock);
@@ -546,7 +558,6 @@ export class TripCardView {
     const announcement = title ? `${labels.active_route} · ${title}` : '';
     if (ui.activeRoute.textContent !== announcement) ui.activeRoute.textContent = announcement;
     ui.slider.setAttribute('aria-label', [clock.historyTime, title].filter(Boolean).join(' · '));
-    ui.pickerTitle.textContent = labels.choose_route;
     ui.cancel.textContent = labels.cancel;
     ui.compare.setAttribute('role', 'group');
     ui.compare.setAttribute('aria-label', labels.map);

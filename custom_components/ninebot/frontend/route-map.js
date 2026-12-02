@@ -44,6 +44,19 @@ function routePin(track) {
     title: track.title, elementSize: [44, 44], locationEditable: false, activatable: true, fit: false };
 }
 
+function footprintPin({ id, location, n, title }) {
+  const element = document.createElement('span');
+  element.className = 'ninebot-footprint-marker';
+  element.style.cssText = 'width:44px;height:44px;display:grid;place-items:center;cursor:pointer';
+  const badge = document.createElement('span');
+  badge.setAttribute('aria-hidden', 'true');
+  badge.textContent = n;
+  badge.style.cssText = 'min-width:26px;height:26px;display:grid;place-items:center;padding:0 4px;border-radius:4px;border:2px solid white;background:#105b5d;color:white;font:600 12px system-ui;box-shadow:0 0 0 1px #133638,0 1px 4px #0006';
+  element.append(badge);
+  return { id, location, element, title, elementSize: [44, 44], locationEditable: false,
+    activatable: true, fit: false };
+}
+
 function pinChoices(pins, hit) {
   const rect = hit.element.getBoundingClientRect();
   return pins.filter(pin => {
@@ -120,9 +133,12 @@ class NativeRouteMap {
   constructor(map, host, select) {
     this.map = map;
     this.pins = [];
+    this.footprints = [];
+    this.cursors = [];
     this.selectPin = event => {
       const pin = this.pins.find(item => item.id === event.detail?.id);
       if (pin) select(pinChoices(this.pins, pin));
+      else this.footprints.find(item => item.id === event.detail?.id)?.activate();
     };
     map.addEventListener('editable-location-clicked', this.selectPin);
     this.canFollow = typeof map.setView === 'function' && typeof map.containsLocation === 'function';
@@ -173,8 +189,16 @@ class NativeRouteMap {
       return { id: `ninebot-peer-${slot}`, location: location(peer), element,
         elementSize: [13, 13], locationEditable: false, fit: false };
     });
-    this.map.editableLocations = [...(point ? [{ id: 'ninebot-replay', location: location(point),
-      element: this.cursor, elementSize: [18, 18], locationEditable: false, fit: false }] : []), ...markers, ...this.pins];
+    this.cursors = [...(point ? [{ id: 'ninebot-replay', location: location(point),
+      element: this.cursor, elementSize: [18, 18], locationEditable: false, fit: false }] : []), ...markers];
+    this.drawPins();
+  }
+  setFootprints(areas) {
+    this.footprints = areas.map(area => ({ ...footprintPin(area), activate: area.activate }));
+    this.drawPins();
+  }
+  drawPins() {
+    this.map.editableLocations = [...this.cursors, ...this.pins, ...this.footprints];
   }
   fit(bottomInset) {
     if (this.bounds?.length) this.map.fitBounds(this.bounds, {
@@ -184,6 +208,7 @@ class NativeRouteMap {
   destroy() {
     this.map.removeEventListener('editable-location-clicked', this.selectPin);
     this.pins = [];
+    this.footprints = [];
     this.paths = [];
     this.map.paths = [];
     this.map.editableLocations = [];
@@ -237,23 +262,32 @@ class OfflineRouteMap {
         layer.addTo(this.routes);
       }
       const pin = pins.find(candidate => candidate.key === track.key);
-      if (pin) {
-        const icon = this.library.divIcon({ html: pin.element, iconSize: pin.elementSize,
-          className: 'ninebot-route-pin' });
-        const marker = this.library.marker(pin.location, { icon, title: pin.title, alt: pin.title,
-          keyboard: true, autoPanOnFocus: false });
-        const selectPin = () => this.select(pinChoices(pins, pin));
-        marker.on('click', selectPin);
-        onRouteTap(pin.element, selectPin);
-        marker.on('keydown', ({ originalEvent: event }) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          event.stopPropagation();
-          if (!event.repeat) this.select([track.key]);
-        });
-        marker.addTo(this.routes);
-        marker.getElement().setAttribute('aria-label', pin.title);
-      }
+      if (pin) this.addPin(pin, this.routes, 'ninebot-route-pin',
+        () => this.select(pinChoices(pins, pin)), () => this.select([track.key]));
+    }
+  }
+  addPin(pin, layer, className, activate, keyboard = activate) {
+    const icon = this.library.divIcon({ html: pin.element, iconSize: pin.elementSize, className });
+    const marker = this.library.marker(pin.location, { icon, title: pin.title, alt: pin.title,
+      keyboard: true, autoPanOnFocus: false });
+    marker.on('click', activate);
+    onRouteTap(pin.element, activate);
+    marker.on('keydown', ({ originalEvent: event }) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) keyboard();
+    });
+    marker.addTo(layer);
+    marker.getElement().setAttribute('aria-label', pin.title);
+    return marker;
+  }
+  setFootprints(areas) {
+    this.footprints?.clearLayers();
+    if (!areas.length) return;
+    this.footprints ??= this.library.layerGroup().addTo(this.map);
+    for (const area of areas) {
+      this.addPin(footprintPin(area), this.footprints, 'ninebot-footprint-pin', area.activate).setZIndexOffset(44);
     }
   }
   setSpeedLayer(speedTrack) {
@@ -305,6 +339,7 @@ class OfflineRouteMap {
     this.highlight(null);
     this.routes.clearLayers();
     this.speed.clearLayers();
+    this.footprints?.clearLayers();
     // Remove vectors before draining Canvas work owned by the renderer.
     this.renderer.remove();
     this.map.remove();
@@ -320,6 +355,7 @@ export class RouteMap {
     this.element = document.createElement('div');
     this.root = this.element.attachShadow({ mode: 'open' });
     this.serial = 0;
+    this.footprints = [];
   }
   async create(hass, serial) {
     let timer;
@@ -361,6 +397,7 @@ export class RouteMap {
     this.labels = null;
     this.point = null;
     this.peers = [];
+    this.footprints = [];
     this.fitting = false;
   }
   async update(tracks, hass, labels, slots = [], titles = [], speedTrack = null) {
@@ -393,6 +430,7 @@ export class RouteMap {
       this.pending = null;
       this.fitting = true;
       this.draw();
+      if (this.footprints.length) renderer.setFootprints(this.footprints);
     } catch {
       if (serial === this.serial) {
         this.clear();
@@ -408,6 +446,10 @@ export class RouteMap {
     this.renderer.setSpeedLayer(this.speedTrack, this.labels);
     this.renderer.highlight(this.point, this.pointColor, this.peers);
     if (this.fitting) this.fit();
+  }
+  setFootprints(areas) {
+    this.footprints = areas;
+    this.renderer?.setFootprints(areas);
   }
   highlight(point, color, follow = false, peers = []) {
     if (this.point === point && this.pointColor === color && this.peers?.length === peers.length &&
