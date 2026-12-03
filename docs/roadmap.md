@@ -2,12 +2,12 @@
 
 [Documentation](README.md) · [Development and validation](development.md) · [Release history](../CHANGELOG.md)
 
-| Channel | Delivered scope |
+| Version | Scope |
 |---|---|
-| **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **2.2.x development preview** | Compare vehicles on the recorded map, export saved rides, or ask for [household day and week totals](guide.md#household-ride-totals). [Preview changes](../CHANGELOG.md) |
+| **v2.2.0** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
+| **v2.3.0** | Consolidates the 85 public 2.2.x previews. The recorded map, household reports and account-scoped native statistics are documented in the [version history](../CHANGELOG.md#230). |
 
-正式版 **v2.2.0** 包含原生实体、车辆控制、账号档案和可选 Assistant。开发预览版可在一张地图上按记录时间查看多辆车、导出已存行程，或询问[家庭日／周汇总](guide_zh.md#household-ride-totals)。
+**v2.2.0** 包含原生实体、车辆控制、账号档案和可选 Assistant。**v2.3.0** 整合 85 个开发预览版，支持同图比较、[家庭日／周汇总](guide_zh.md#household-ride-totals)和[同账号原生统计连续性](history_zh.md#原生趋势图)。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>
@@ -24,7 +24,7 @@ The 2.0 cycle established isolated account sessions, stable vehicle and entity i
 
 ## Ninebot Assistant in 2.2
 
-- **v2.2.0 stable** ships optional read tools, versioned bilingual help, and separately enabled, human-reviewed history tasks.
+- **v2.2.0** ships optional read tools, versioned bilingual help, and separately enabled, human-reviewed history tasks.
 - **v2.2.9–v2.2.11 previews** unify the native catalog at `/api/mcp/ninebot`, configure reads and task access per vehicle, distinguish same-name vehicles, and preserve the business date across a turn.
 - **v2.2.12 preview** checks only the requested statistic under the selected vehicle's statistics grant. A verified result, including zero, ends the plan. An unresolved result can use the SK05 public checklist and may inspect synchronization health when the same vehicle grants that read. [Assistant guide](assistant.md)
 
@@ -56,6 +56,6 @@ Each change integrates through a short branch from `dev`. Publish a numeric prev
 
 ## Research, not committed features
 
-Point timestamps, speed units and coordinate systems require reviewed source samples before a clock-accurate replay or calibrated legend. Evaluate archive indexing against representative workloads, and require an explicit migration with duplicate-series and rollback checks for account-stable Recorder statistics IDs. New vehicle fields need verified units and stable entity semantics. A replacement protocol backend needs comparable behavior, auditable sources and a maintenance case.
+Reliable point timestamps, speed units and coordinate evidence are prerequisites for a clock-accurate archive replay and calibrated speed legend. Evaluate archive indexes against representative workloads. New vehicle fields need verified units and stable entity semantics. A replacement protocol backend needs comparable behavior, auditable sources and a maintenance case.
 
 真实时钟回放、轨迹速度图例以及更多车辆字段需补充可核验的源数据。归档索引以代表性负载评估，统计序列身份迁移须核对历史连续性、重复序列和回退。替代协议实现须具备可审核来源、等价行为验证和维护依据。

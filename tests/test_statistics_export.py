@@ -13,17 +13,21 @@ from homeassistant.components.recorder.statistics import (
     async_add_external_statistics,
     statistics_during_period,
 )
+from homeassistant.components.recorder.tasks import SynchronizeTask
 from homeassistant.core import Context, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
 
 from custom_components.ninebot import adapters
+from custom_components.ninebot.account_archive import async_recorder_entries, owner_key
 from custom_components.ninebot.compat import validation as vol
 from custom_components.ninebot.statistics_export import (
     MAX_SERIES_POINTS,
+    async_wait_statistics_writes,
     bucket,
     merge_periods,
     prepare_import,
@@ -97,7 +101,7 @@ async def call(hass, device, **data):
 
 
 async def read(recorder_mock, hass, sid, period="day"):
-    await async_wait_recording_done(hass)
+    await async_wait_statistics_writes(hass)
     result = await recorder_mock.async_add_executor_job(
         partial(
             statistics_during_period,
@@ -127,8 +131,9 @@ async def test_real_action_imports_days_and_months_without_cloud_or_current_muta
     assert (
         sum(item["source_points"] for item in response["series"]) == 121
     )  # first-day ride window unknown
-    daily_id = statistic_id(entry.entry_id, "SyntheticSN", "day", "distance_km")
-    monthly_id = statistic_id(entry.entry_id, "SyntheticSN", "month", "distance_km")
+    scope = f"account:{owner_key(entry.unique_id)}"
+    daily_id = statistic_id(scope, "SyntheticSN", "day", "distance_km")
+    monthly_id = statistic_id(scope, "SyntheticSN", "month", "distance_km")
     days = await read(recorder_mock, hass, daily_id)
     assert [row["change"] for row in days[:3]] == [1, 0, 2]
     assert len(days) == 30
@@ -167,6 +172,81 @@ async def test_real_action_imports_days_and_months_without_cloud_or_current_muta
     assert await read(recorder_mock, hass, daily_id) == corrected
 
 
+async def test_import_waits_behind_dequeued_writes_even_if_its_caller_cancels(hass):
+    with patch("custom_components.ninebot.statistics_export.get_instance") as instance:
+        wait = asyncio.create_task(async_wait_statistics_writes(hass))
+        await asyncio.sleep(0)
+        queued = instance.return_value.queue_task.call_args.args[0]
+        assert isinstance(queued, SynchronizeTask) and not wait.done()
+        wait.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await wait
+        assert not queued.future.cancelled()
+        queued.future.set_result(None)
+
+
+async def test_readd_retains_old_chart_and_account_series_without_adding_their_sums(
+    recorder_mock, hass, entry, export_device, freezer
+):
+    uid = entry.unique_id
+    legacy = statistic_id(entry.entry_id, "SyntheticSN", "day", "distance_km")
+    meta = {
+        "statistic_id": legacy,
+        "source": "ninebot",
+        "name": "Existing dashboard",
+        "mean_type": StatisticMeanType.NONE,
+        "has_sum": True,
+        "unit_class": "distance",
+        "unit_of_measurement": "km",
+    }
+    async_add_external_statistics(hass, meta, [{"start": START, "state": 7, "sum": 7}])
+    await record_month(entry)
+    initial = await call(hass, export_device)
+    ids = [item["statistic_id"] for item in initial["series"]]
+    assert legacy in ids
+    assert (await read(recorder_mock, hass, legacy))[-1]["sum"] == 3
+
+    replacement = MockConfigEntry(
+        domain="ninebot",
+        version=2,
+        unique_id=uid,
+        data={
+            "business_uid": uid,
+            "session_key": "b" * 32,
+            "identity_scheme": "v2",
+            "account": "fake-account",
+        },
+        options={"enable_coordinates": False},
+    )
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert await async_recorder_entries(hass, uid) == (entry.entry_id,)
+    assert await async_recorder_entries(hass, "another-account") == ()
+    replacement.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(replacement.entry_id)
+    await hass.async_block_till_done()
+    device = next(
+        item.id
+        for item in dr.async_entries_for_config_entry(dr.async_get(hass), replacement.entry_id)
+        if ("ninebot", "SyntheticSN") in item.identifiers
+    )
+    repeated = await call(hass, device)
+    assert repeated["status"] == "unchanged"
+    assert [item["statistic_id"] for item in repeated["series"]] == ids
+
+    # A second, already-existing series is reported without rewriting its sibling.
+    canonical = statistic_id(f"account:{owner_key(uid)}", "SyntheticSN", "day", "distance_km")
+    async_add_external_statistics(
+        hass, {**meta, "statistic_id": canonical}, [{"start": START, "state": 20, "sum": 20}]
+    )
+    freezer.tick(timedelta(seconds=1))
+    await record_month(replacement, corrected=True)
+    corrected = await call(hass, device)
+    item = next(row for row in corrected["series"] if row["statistic_id"] == canonical)
+    assert item["other_statistic_ids"] == [legacy] and item["queued_points"] == 30
+    assert (await read(recorder_mock, hass, canonical))[-1]["sum"] == 2
+    assert (await read(recorder_mock, hass, legacy))[-1]["sum"] == 3
+
+
 @pytest.mark.parametrize(
     ("old_sum", "old_name", "unchanged"),
     [
@@ -174,10 +254,12 @@ async def test_real_action_imports_days_and_months_without_cloud_or_current_muta
         (2, "Vehicle: day Distance", False),
         (None, "Vehicle: day Distance", False),
         (True, "Vehicle: day Distance", False),
-        (1, "Old name", False),
+        (1, "Old name", True),
     ],
 )
-def test_skip_requires_matching_cumulative_value_and_metadata(hass, old_sum, old_name, unchanged):
+def test_skip_requires_matching_sum_and_preserves_recorder_label(
+    hass, old_sum, old_name, unchanged
+):
     metadata = {
         "source": "ninebot",
         "name": old_name,
@@ -348,7 +430,9 @@ async def test_foreign_metadata_rejects_whole_batch_before_queue(
     with pytest.raises(HomeAssistantError) as exc:
         await call(hass, export_device)
     assert exc.value.translation_key == "statistics_import_data"
-    empty_sid = statistic_id(entry.entry_id, "SyntheticSN", "day", "distance_km")
+    empty_sid = statistic_id(
+        f"account:{owner_key(entry.unique_id)}", "SyntheticSN", "day", "distance_km"
+    )
     assert await read(recorder_mock, hass, empty_sid) == []
     assert entry.runtime_data.statistics_import_pending == 0
 

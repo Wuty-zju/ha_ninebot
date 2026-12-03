@@ -11,6 +11,7 @@ from pathlib import Path
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util.file import WriteError, write_utf8_file_atomic
 
 from .archive_resources import finish_job, temporary_workspace
 from .archive_transfer import digest_file, readonly, snapshot
@@ -48,6 +49,35 @@ def account_lock(hass: HomeAssistant, uid: str) -> asyncio.Lock:
     return hass.data.setdefault(f"{DOMAIN}_account_archive_locks", {}).setdefault(
         owner_key(uid), asyncio.Lock()
     )
+
+
+async def async_recorder_entries(
+    hass: HomeAssistant, uid: str, remember: str | None = None
+) -> tuple[str, ...]:
+    """Local provenance for old Recorder series. Ride exports travel separately."""
+    path = Path(hass.config.path(".storage", f"{DOMAIN}.recorder.{owner_key(uid)}"))
+
+    def load_entries() -> tuple[str, ...]:
+        try:
+            entries = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            entries = []
+        if not isinstance(entries, list) or not all(
+            isinstance(item, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", item)
+            for item in entries
+        ):
+            raise ValueError("Invalid account Recorder entry history")
+        if remember is not None and remember not in entries:
+            entries.append(remember)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                write_utf8_file_atomic(str(path), json.dumps(entries), private=True)
+            except WriteError as err:
+                raise OSError("Unable to save Recorder entry history") from err
+        return tuple(entries)
+
+    async with account_lock(hass, uid):
+        return await hass.async_add_executor_job(load_entries)
 
 
 def _sources(hass: HomeAssistant, uid: str) -> list[Path]:

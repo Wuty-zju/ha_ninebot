@@ -6,7 +6,7 @@ No cloud access, raw payload, location or per-ride state is needed here.
 """
 
 import math
-from asyncio import timeout
+from asyncio import Future, shield, timeout
 from datetime import datetime
 from functools import partial
 from hashlib import sha256
@@ -26,12 +26,14 @@ from homeassistant.components.recorder.statistics import (
     get_metadata,
     statistics_during_period,
 )
+from homeassistant.components.recorder.tasks import SynchronizeTask
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.recorder import DATA_INSTANCE
 from homeassistant.util import dt as dt_util
 
+from .account_archive import async_recorder_entries, owner_key
 from .compat import validation as vol
-from .const import BUSINESS_TIMEZONE, DOMAIN
+from .const import BUSINESS_TIMEZONE, CONF_BUSINESS_UID, DOMAIN
 from .services import (
     action_scope_guard,
     assert_query_scope,
@@ -71,8 +73,8 @@ CHINESE_LABELS = {
 type Grain = Literal["day", "month"]
 
 
-def statistic_id(entry_id: str, sn: str, grain: Grain, metric: str) -> str:
-    identity = sha256(f"{entry_id}\0{sn}".encode()).hexdigest()[:32]
+def statistic_id(scope: str, sn: str, grain: Grain, metric: str) -> str:
+    identity = sha256(f"{scope}\0{sn}".encode()).hexdigest()[:32]
     return f"{DOMAIN}:{identity}_{grain}_{metric}"
 
 
@@ -146,21 +148,24 @@ def merge_periods(
 
 def prepare_import(
     hass: HomeAssistant,
-    entry_id: str,
+    scope: str,
     sn: str,
     name: str,
     response: dict[str, Any],
     now: datetime,
     chinese: bool = False,
+    *,
+    legacy_scopes: tuple[str, ...] = (),
 ) -> tuple[list[tuple[StatisticMetaData, list[StatisticData]]], list[dict[str, Any]]]:
     """Recorder executor only; immutable response, bounded own series reads."""
     plans: list[tuple[StatisticMetaData, list[StatisticData]]] = []
     descriptions: list[dict[str, Any]] = []
-    active: dict[str, tuple[StatisticMetaData, dict[datetime, float], dict[str, Any]]] = {}
+    candidates: dict[str, tuple[str, ...]] = {}
+    active: list[tuple[StatisticMetaData, dict[datetime, float], dict[str, Any]]] = []
     for grain in ("day", "month"):
         rows = response["days" if grain == "day" else "months"]
         for metric in METRICS:
-            sid = statistic_id(entry_id, sn, grain, metric)
+            sid = statistic_id(scope, sn, grain, metric)
             incoming = {
                 bucket(row["date" if grain == "day" else "month"], grain): float(row[metric])
                 for row in rows
@@ -178,6 +183,11 @@ def prepare_import(
                 "unchanged_points": 0,
             }
             descriptions.append(description)
+            if incoming or legacy_scopes:
+                candidates[sid] = (
+                    sid,
+                    *(statistic_id(old, sn, grain, metric) for old in legacy_scopes),
+                )
             if not incoming:
                 continue
             unit_class, unit = UNITS[metric]
@@ -194,13 +204,27 @@ def prepare_import(
                 "unit_class": unit_class,
                 "unit_of_measurement": unit,
             }
-            active[sid] = metadata, incoming, description
+            active.append((metadata, incoming, description))
 
+    if not candidates:
+        return plans, descriptions
+    existing_metadata = get_metadata(
+        hass, statistic_ids={sid for group in candidates.values() for sid in group}
+    )
+    for description in descriptions:
+        preferred = description["statistic_id"]
+        present = [sid for sid in candidates.get(preferred, ()) if sid in existing_metadata]
+        if present:
+            description["statistic_id"] = present[0]
+            if len(present) > 1:
+                description["other_statistic_ids"] = present[1:]
     if not active:
         return plans, descriptions
-    ids = set(active)
-    existing_metadata = get_metadata(hass, statistic_ids=ids)
-    for sid, (metadata, _, _) in active.items():
+    ids: set[str] = set()
+    for metadata, _, description in active:
+        sid = description["statistic_id"]
+        metadata["statistic_id"] = sid
+        ids.add(sid)
         old_meta = existing_metadata.get(sid)
         if old_meta and any(
             old_meta[1].get(key) != metadata[key]
@@ -210,15 +234,18 @@ def prepare_import(
     stored = statistics_during_period(
         hass, bucket("200001", "month"), None, ids, "hour", None, {"state", "sum"}
     )
-    for sid, (metadata, incoming, description) in active.items():
+    for metadata, incoming, description in active:
+        sid = metadata["statistic_id"]
         grain, metric = description["grain"], description["metric"]
         old_meta = existing_metadata.get(sid)
         existing = stored.get(sid, [])
         points = merge_periods(existing, incoming, grain, metric, now)
         description["name"] = metadata["name"]
+        if old_meta:
+            # Recorder can retain its original label. The returned card uses the current name.
+            metadata["name"] = old_meta[1].get("name")
         if (
             old_meta
-            and old_meta[1].get("name") == metadata["name"]
             and len(existing) == len(points)
             and all(
                 old.get("start") == point["start"].timestamp()
@@ -233,6 +260,17 @@ def prepare_import(
         description["queued_points"] = len(points)
         plans.append((metadata, points))
     return plans, descriptions
+
+
+async def async_wait_statistics_writes(hass: HomeAssistant) -> None:
+    """Wait behind imports even when Recorder has already dequeued the last write."""
+    committed: Future[None] = hass.loop.create_future()
+    get_instance(hass).queue_task(SynchronizeTask(committed))
+    try:
+        async with timeout(30):
+            await shield(committed)
+    except TimeoutError as err:
+        raise validation_error("statistics_recorder") from err
 
 
 async def async_import_statistics(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
@@ -254,26 +292,26 @@ async def async_import_statistics(hass: HomeAssistant, call: ServiceCall) -> dic
                 hass, call.data["device_id"], entry.entry_id, sn, False, require_live=False
             )
             recorder = get_instance(hass)
-            # A second import must read committed values from the first, even if
-            # its caller was cancelled after queueing the previous write.
-            try:
-                async with timeout(30):
-                    await recorder.async_block_till_done()
-            except TimeoutError as err:
-                raise validation_error("statistics_recorder") from err
+            await async_wait_statistics_writes(hass)
             response = await async_statistics_query(hass, call)
             now = dt_util.utcnow()
             name = runtime.coordinator.data[sn].profile.name
+            uid = entry.data[CONF_BUSINESS_UID]
+            try:
+                previous = await async_recorder_entries(hass, uid)
+            except (OSError, ValueError) as err:
+                raise validation_error("statistics_import_data") from err
             plans, series = await recorder.async_add_executor_job(
                 partial(
                     prepare_import,
                     hass,
-                    entry.entry_id,
+                    f"account:{owner_key(uid)}",
                     sn,
                     name,
                     response,
                     now,
                     hass.config.language.startswith("zh"),
+                    legacy_scopes=tuple(dict.fromkeys((*previous, entry.entry_id))),
                 )
             )
             await check()

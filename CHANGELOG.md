@@ -2,6 +2,18 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.0
+
+Changes since [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) bring the 2.2.x preview series together.
+
+- **Ride history.** Motorcycles and e-bikes follow their respective travel data paths. The local archive resumes interrupted scans, reuses verified pages and keeps the best saved track when an older ride comes back with only its endpoints. Review coverage per vehicle. [Ride history](docs/history.md)
+- **Maps.** Compare up to five saved rides, including overlapping routes. Scrub across actual Home Assistant tracker observations for multiple vehicles. Recorded positions carry their observation times. The standalone example can overlay a GPX file in the browser. [Map and replay](docs/history.md#add-the-history-map)
+- **Assistant.** Assist and MCP share the Ninebot tool catalog and per-vehicle grants. Follow-up questions can keep the selected date, vehicle and metric. Household day and week totals identify which vehicles contributed data. Cloud tasks require review. [Assistant guide](docs/assistant.md)
+- **Home automations.** Use native actions and blueprints for a ride yearbook, Activity receipts and charging reports. The local archive supplies the ride figures and coverage. [Home automation guide](docs/guide.md)
+- **Recorder continuity.** Removing and re-adding the same account keeps new ride statistics together. Existing 2.2.x series with a verified local owner retain their chart IDs. If two histories already exist, the import receipt identifies both and updates one. [Native trend charts](docs/history.md#native-charts)
+
+中文说明见[使用指南](docs/guide_zh.md)、[行程档案和原生趋势图](docs/history_zh.md#原生趋势图)及[车辆助手](docs/assistant_zh.md)。
+
 ## 2.2.85
 
 - Add ride and charging receipts to **Home Assistant Activity** with an optional automation blueprint. Select a vehicle and a message language. Completed rides show their reported duration, distance and energy. Observed charging sessions show the start and end percentages when present.
