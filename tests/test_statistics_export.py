@@ -13,6 +13,7 @@ from homeassistant.components.recorder.statistics import (
     async_add_external_statistics,
     statistics_during_period,
 )
+from homeassistant.components.recorder.tasks import SynchronizeTask
 from homeassistant.core import Context, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import device_registry as dr
@@ -26,6 +27,7 @@ from custom_components.ninebot.account_archive import async_recorder_entries, ow
 from custom_components.ninebot.compat import validation as vol
 from custom_components.ninebot.statistics_export import (
     MAX_SERIES_POINTS,
+    async_wait_statistics_writes,
     bucket,
     merge_periods,
     prepare_import,
@@ -168,6 +170,19 @@ async def test_real_action_imports_days_and_months_without_cloud_or_current_muta
     assert sum(item["unchanged_points"] for item in repeated["series"]) == 121
     assert len(repeated["dashboard_cards"]) == 8
     assert await read(recorder_mock, hass, daily_id) == corrected
+
+
+async def test_import_waits_behind_dequeued_writes_even_if_its_caller_cancels(hass):
+    with patch("custom_components.ninebot.statistics_export.get_instance") as instance:
+        wait = asyncio.create_task(async_wait_statistics_writes(hass))
+        await asyncio.sleep(0)
+        queued = instance.return_value.queue_task.call_args.args[0]
+        assert isinstance(queued, SynchronizeTask) and not wait.done()
+        wait.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await wait
+        assert not queued.future.cancelled()
+        queued.future.set_result(None)
 
 
 async def test_readd_retains_old_chart_and_account_series_without_adding_their_sums(

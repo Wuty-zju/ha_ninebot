@@ -6,7 +6,7 @@ No cloud access, raw payload, location or per-ride state is needed here.
 """
 
 import math
-from asyncio import timeout
+from asyncio import Future, shield, timeout
 from datetime import datetime
 from functools import partial
 from hashlib import sha256
@@ -26,6 +26,7 @@ from homeassistant.components.recorder.statistics import (
     get_metadata,
     statistics_during_period,
 )
+from homeassistant.components.recorder.tasks import SynchronizeTask
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.recorder import DATA_INSTANCE
 from homeassistant.util import dt as dt_util
@@ -261,6 +262,17 @@ def prepare_import(
     return plans, descriptions
 
 
+async def async_wait_statistics_writes(hass: HomeAssistant) -> None:
+    """Wait behind imports even when Recorder has already dequeued the last write."""
+    committed: Future[None] = hass.loop.create_future()
+    get_instance(hass).queue_task(SynchronizeTask(committed))
+    try:
+        async with timeout(30):
+            await shield(committed)
+    except TimeoutError as err:
+        raise validation_error("statistics_recorder") from err
+
+
 async def async_import_statistics(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     """A write action: explicit source range, no upstream refresh or auto-import."""
     entry, sn = resolve_vehicle(hass, call.data["device_id"], require_live=False)
@@ -280,13 +292,7 @@ async def async_import_statistics(hass: HomeAssistant, call: ServiceCall) -> dic
                 hass, call.data["device_id"], entry.entry_id, sn, False, require_live=False
             )
             recorder = get_instance(hass)
-            # A second import must read committed values from the first, even if
-            # its caller was cancelled after queueing the previous write.
-            try:
-                async with timeout(30):
-                    await recorder.async_block_till_done()
-            except TimeoutError as err:
-                raise validation_error("statistics_recorder") from err
+            await async_wait_statistics_writes(hass)
             response = await async_statistics_query(hass, call)
             now = dt_util.utcnow()
             name = runtime.coordinator.data[sn].profile.name
