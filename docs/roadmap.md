@@ -2,12 +2,12 @@
 
 [Documentation](README.md) · [Development and validation](development.md) · [Release history](../CHANGELOG.md)
 
-| Channel | Delivered scope |
+| Version | Scope |
 |---|---|
-| **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.3.0 candidate** | Consolidates the 85 public 2.2.x previews. The recorded map, household reports and account-scoped native statistics are documented in the [candidate changes](../CHANGELOG.md#230). |
+| **v2.2.0** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
+| **v2.3.0** | Consolidates the 85 public 2.2.x previews. The recorded map, household reports and account-scoped native statistics are documented in the [version history](../CHANGELOG.md#230). |
 
-正式版 **v2.2.0** 包含原生实体、车辆控制、账号档案和可选 Assistant。**v2.3.0 候选**整合 85 个开发预览版，支持同图比较、[家庭日／周汇总](guide_zh.md#household-ride-totals)和[同账号原生统计连续性](history_zh.md#原生趋势图)。
+**v2.2.0** 包含原生实体、车辆控制、账号档案和可选 Assistant。**v2.3.0** 整合 85 个开发预览版，支持同图比较、[家庭日／周汇总](guide_zh.md#household-ride-totals)和[同账号原生统计连续性](history_zh.md#原生趋势图)。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>
@@ -24,7 +24,7 @@ The 2.0 cycle established isolated account sessions, stable vehicle and entity i
 
 ## Ninebot Assistant in 2.2
 
-- **v2.2.0 stable** ships optional read tools, versioned bilingual help, and separately enabled, human-reviewed history tasks.
+- **v2.2.0** ships optional read tools, versioned bilingual help, and separately enabled, human-reviewed history tasks.
 - **v2.2.9–v2.2.11 previews** unify the native catalog at `/api/mcp/ninebot`, configure reads and task access per vehicle, distinguish same-name vehicles, and preserve the business date across a turn.
 - **v2.2.12 preview** checks only the requested statistic under the selected vehicle's statistics grant. A verified result, including zero, ends the plan. An unresolved result can use the SK05 public checklist and may inspect synchronization health when the same vehicle grants that read. [Assistant guide](assistant.md)
 

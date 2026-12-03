@@ -240,9 +240,11 @@ def prepare_import(
         existing = stored.get(sid, [])
         points = merge_periods(existing, incoming, grain, metric, now)
         description["name"] = metadata["name"]
+        if old_meta:
+            # Recorder can retain its original label. The returned card uses the current name.
+            metadata["name"] = old_meta[1].get("name")
         if (
             old_meta
-            and old_meta[1].get("name") == metadata["name"]
             and len(existing) == len(points)
             and all(
                 old.get("start") == point["start"].timestamp()

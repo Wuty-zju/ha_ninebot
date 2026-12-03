@@ -1,16 +1,16 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.80",
+  "corpus_version": "1.3.0",
   "source_version": "2.2.80",
   "entries": [
     {
       "id": "statistics_missing",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -44,17 +44,17 @@
           ]
         }
       },
-      "content_sha256": "986c80ac0209958baf88892e416be8447ba04b64f5a8874df62aac6328c621d5",
+      "content_sha256": "70f17e2ade4ef00f6733557bcd6017357de769d381d63144e45f79df6f8ea7c8",
       "procedure_id": "SK05"
     },
     {
       "id": "business_dates",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -91,17 +91,17 @@
           ]
         }
       },
-      "content_sha256": "36a4204f2d840a235cbeadfec3b7f3c242f10e39bd2db1da54d1c537f8591f6e",
+      "content_sha256": "49d0872f9596d74a10fcf6bf65729345c16167d08513b44f717d69b600e7d088",
       "procedure_id": "SK03"
     },
     {
       "id": "sync_budget",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -134,17 +134,17 @@
           ]
         }
       },
-      "content_sha256": "0e3d052d069d8471a43521ad57f7677bd5e641280ce1381a3665e43d9e549af1",
+      "content_sha256": "f88519475caf260ad068f9548952c608a92ddde85d1419714be188060b090e4c",
       "procedure_id": "SK06"
     },
     {
       "id": "history_coverage",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -178,17 +178,17 @@
           ]
         }
       },
-      "content_sha256": "253cf3300c1b26d6af245b8aef341a5ce7ae447553c6b3bfd952caae271a9cc1",
+      "content_sha256": "d785478b44ada840ba397a891c86e85e1a703c5a9445e2a1d3cd49b98e65fdeb",
       "procedure_id": "SK06"
     },
     {
       "id": "history_archive_counts",
       "applicable_versions": {
         "min_inclusive": "2.2.5",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-22",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -227,17 +227,17 @@
           ]
         }
       },
-      "content_sha256": "031e1d802d02dd838d9122a84fac3affeafaf561a6952b4447ce187c2b695d62",
+      "content_sha256": "e1bd6988a6728fecdbcbdaf47305fe489f6590ae0499560bc66d0ebc780e7b96",
       "procedure_id": "SK06"
     },
     {
       "id": "saved_detail",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -273,17 +273,17 @@
           ]
         }
       },
-      "content_sha256": "d8c20ac73605d5970b3e2d71087b6783387737422d7cc015656abb9e6a57fdc0",
+      "content_sha256": "5cc0f14fe581a0191baaa33a06db3c8dfdb44daeeb7bef28a7f29df740f264b9",
       "procedure_id": "SK04"
     },
     {
       "id": "ride_map_replay",
       "applicable_versions": {
         "min_inclusive": "2.2.6",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-27",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -326,16 +326,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "acde06dbf6bf2d6d031e141dcd3ed8e0d4b871cd6f14a52c2c6727cc441c2dc2"
+      "content_sha256": "9b99a1107960147e141504de23737ce34f5db286d2ebde98d5ecf33e45f7e00f"
     },
     {
       "id": "status_freshness",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -368,17 +368,17 @@
           ]
         }
       },
-      "content_sha256": "300c283ffc7544ebc728d7723116ef387657d298d4e52c076115022b5a8039cc",
+      "content_sha256": "5dd8e31e0bf7e7580f5eea6f458dd91bf5b075d08b18f899ff95613c7f1667fe",
       "procedure_id": "SK02"
     },
     {
       "id": "measurement_units",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -412,17 +412,17 @@
           ]
         }
       },
-      "content_sha256": "e03d6f80ff64b2957afe3af54c8f6c4cf97649feee1741d31b17c34f6c67aa59",
+      "content_sha256": "ee8670b7847b87a9485f301a675900f32de6efdc6a4c607753d52eb7ead5cad6",
       "procedure_id": "SK08"
     },
     {
       "id": "sample_units",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -455,17 +455,17 @@
           ]
         }
       },
-      "content_sha256": "ffea84b974d7757379896445790ccf5e3d1bbdee687d241f1f65dbf6665f639c",
+      "content_sha256": "ffaba32d2ab1e482a5506ca789a57ee4960d3ac815807ad9e82a3634fed0c02d",
       "procedure_id": "SK08"
     },
     {
       "id": "authentication_support",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -499,17 +499,17 @@
           ]
         }
       },
-      "content_sha256": "e8c9be556084a0bcb44754da8bb17e0b2f3f98e0c18e850873e70ac759fd7cf9",
+      "content_sha256": "d269394bd8d2700177d76fba2e903976842886514a6a984f703e10c083a8585a",
       "procedure_id": "SK07"
     },
     {
       "id": "archive_retention",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -543,7 +543,7 @@
           ]
         }
       },
-      "content_sha256": "821c3320d6c7dd63a8cff505051f308d04e04813badd9b4a450627593586c997",
+      "content_sha256": "6a5487fe0008cd1bc9e9a8f1ec73b28235fd3f36ced7a67be3ba60905d2bd737",
       "procedure_id": null
     },
     {
@@ -593,10 +593,10 @@
       "id": "assistant_vehicle_access",
       "applicable_versions": {
         "min_inclusive": "2.2.9",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-27",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -633,17 +633,17 @@
           ]
         }
       },
-      "content_sha256": "bd90a6c94d0ee38bafaea8ffb5e8dc53c95fccfdc67588e05e55a98ba85f51ec",
+      "content_sha256": "aea9767e2827f8363bf42c1995ed985d2c9d2de8581e309180b44b4db9ec2bd7",
       "procedure_id": null
     },
     {
       "id": "vehicle_selection",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -676,7 +676,7 @@
           ]
         }
       },
-      "content_sha256": "bccae56339072d440699f48e3f858ad3696e1b840645355ea1d4234c0883a864"
+      "content_sha256": "0b4720b7a241c272c9db93e78b3a7395f92e945d23a31a7743b321715fb0dc0b"
     },
     {
       "id": "task_application",
@@ -769,12 +769,12 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.2.9",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-27",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
-      "content_sha256": "8ca2f33caf858ff6a59f5e28981667d81676a0f11d1fb5b4e82e61bb92ec68c4"
+      "content_sha256": "8dde636d745f03c6c5d0c31c6d564e962e7e0ef00b87d9caa687d36ef0695e1a"
     },
     {
       "id": "task_progress",
@@ -820,12 +820,12 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
-      "content_sha256": "7fccd56a0ac862dfec290c6c2a39be48beb2c16e29228eb6b346b034fc3ae437"
+      "content_sha256": "7bbf75162f3ae7d5eefa6e507143294f224701c4e1760ff12c106aff228f24a6"
     },
     {
       "id": "mcp_configuration",
@@ -875,10 +875,10 @@
       "id": "mcp_single_api",
       "applicable_versions": {
         "min_inclusive": "2.2.9",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-27",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -918,17 +918,17 @@
           ]
         }
       },
-      "content_sha256": "33a52e61b97116ce475671ee4b397e6b2623eb4f8a3cbe98ccda6b259f49dc46",
+      "content_sha256": "7a9ad89cd0f7016745b1abeccce6e53db082fd3e7575757e7794b8cd9982fa6d",
       "procedure_id": null
     },
     {
       "id": "data_availability",
       "applicable_versions": {
         "min_inclusive": "2.1.24",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -967,16 +967,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "01b6636901ed602cda202eb504fa4db615942fe699c0ea525d754925de6c5dd2"
+      "content_sha256": "4aec5ba3e7ab98766c6b0e0125284064f0a12f4a4870f23551c6c2044b74d2dc"
     },
     {
       "id": "control_outcomes",
       "applicable_versions": {
         "min_inclusive": "2.1.24",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -1013,16 +1013,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "cb1ad9ebe78de2bfddcce359eb2d1e7ab0dab07be0939ad22a81a4f970e2d290"
+      "content_sha256": "c13be818c764ab630f18b3c5a9c5f6a5dd0a4d6d3a09c74bedacaf2716d8fe30"
     },
     {
       "id": "battery_support",
       "applicable_versions": {
         "min_inclusive": "2.1.24",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -1055,16 +1055,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "0f8029198672764a020e43daedfd01f0164727583a600b1915e473af32995618"
+      "content_sha256": "4a7ded80ea6019c498711c9d0fcf1e5514e03957bb7c4b5691a374f0256dbcf4"
     },
     {
       "id": "control_diagnostics",
       "applicable_versions": {
         "min_inclusive": "2.1.26",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -1093,16 +1093,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "381f0304a9a04b000095b54cc952261655d841741a98db60a5473e3b455633fb"
+      "content_sha256": "51ec293e0b90443055a1a06a9a7b2af4fe48e12aabc532dbacc5998a077841a1"
     },
     {
       "id": "map_selection_statistics",
       "applicable_versions": {
         "min_inclusive": "2.2.12",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-28",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1135,16 +1135,16 @@
           ]
         }
       },
-      "content_sha256": "9d401c5fb374fd3b59139515019f00a0d68946617dff4cc249f336516ed8c746"
+      "content_sha256": "5557a5eab4ec1ff0a62933d49f4d374510b7cf98c992893a0dfb2d3960840c65"
     },
     {
       "id": "metric_check_evidence",
       "applicable_versions": {
         "min_inclusive": "2.2.12",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-28",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": "SK05",
       "source": {
@@ -1175,16 +1175,16 @@
           ]
         }
       },
-      "content_sha256": "fd4f75f93fcce1f4141f9247566ad6da3beac11dc2f612648af9d643c8e0b555"
+      "content_sha256": "9a64f557a743150ec63616826fd9d8ddf405dc9f22e4ead4756ccf39cd5a4fcf"
     },
     {
       "id": "daily_query_followups",
       "applicable_versions": {
         "min_inclusive": "2.2.13",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-28",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -1214,17 +1214,17 @@
           ]
         }
       },
-      "content_sha256": "bbd8d5fab0be9ef9605ff8731ee02bb9c9c7c0a6a1d19f33f2d78cc6164f72a2",
+      "content_sha256": "54220bebb6d4c0da521fc67184b882757042035a2678a1a410c0f711742300fb",
       "procedure_id": null
     },
     {
       "id": "monthly_metric_followups",
       "applicable_versions": {
         "min_inclusive": "2.2.14",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-28",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -1255,16 +1255,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "41e6f93744b956a0e605318cf9615679297ac97df5ae8c672ffaeeec02f350c5"
+      "content_sha256": "0505744623c974e20f9c3e190dd66c1f412065e6d9a4fe27edecbbef4b0888c4"
     },
     {
       "id": "combined_vehicle_statistics",
       "applicable_versions": {
         "min_inclusive": "2.2.15",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-28",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -1293,16 +1293,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "a711793a35d39bcc62e462b77547ed987d93b10e45ee07475947c6d7e6cb213e"
+      "content_sha256": "df93a9c0cdaf6f3c5138ba70d1b53f537f2b4e24ea7f04143e6966415f309365"
     },
     {
       "id": "confirmed_vehicle_choice",
       "applicable_versions": {
         "min_inclusive": "2.2.16",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-28",
+      "reviewed_at": "2026-12-03",
       "supersedes": [
         "combined_vehicle_statistics"
       ],
@@ -1335,16 +1335,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "50afc6cae8f3e618da70c6860947fae9a7718a9ca678c3909dadc4e06c2a6988"
+      "content_sha256": "2329fb9bb27a999addac99486df914c161c732f49ea1482aae67e5b44f6367ae"
     },
     {
       "id": "numbered_vehicle_choice",
       "applicable_versions": {
         "min_inclusive": "2.2.17",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-28",
+      "reviewed_at": "2026-12-03",
       "supersedes": [
         "confirmed_vehicle_choice",
         "combined_vehicle_statistics"
@@ -1380,16 +1380,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "61fa240e9754838e75d7571ef9c5c4838edb0268fe20a7eb1ba6d61d70a4e6bf"
+      "content_sha256": "392b93b24d5e2298151af6f86e48be14bb8cd9b8ad866575f863110ab905e6c2"
     },
     {
       "id": "commute_time_and_consumption",
       "applicable_versions": {
         "min_inclusive": "2.2.22",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-01",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": "SK11",
       "source": {
@@ -1429,16 +1429,16 @@
           ]
         }
       },
-      "content_sha256": "db821387c1f05e110fe023d3e94398f6bec0469c2e4d02369bbe4a2e24518415"
+      "content_sha256": "41a44e7c05ec93e1906334343ec570b29ed43b561da534786c4cf57ec635ccfc"
     },
     {
       "id": "first_recorded_departure",
       "applicable_versions": {
         "min_inclusive": "2.2.30",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-01",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -1471,16 +1471,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "78627f1de94440c9452a0603cd6b98848039132f2348d9b251cf4d8848f2c4ea"
+      "content_sha256": "a0be94a05808ef0396b3049d05a437404b40cd7a7589f79e2e8ad56950610edc"
     },
     {
       "id": "battery_equipment_report",
       "applicable_versions": {
         "min_inclusive": "2.2.34",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-01",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -1513,16 +1513,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "3dad2560dab4dc08a6db0f04fe0be3e7276755c827a315024a6b667e0364f623"
+      "content_sha256": "2578190be0d118a1b4faba18f8fd6ee948145a7ae116d90f17597b06eb62d683"
     },
     {
       "id": "weekly_ride_activity",
       "applicable_versions": {
         "min_inclusive": "2.2.33",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-01",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -1555,13 +1555,13 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "bf9ae1e38a1ea84d0c0805887e59204001ef5a3dec2af5ded4ffa5ebfa15a0a5"
+      "content_sha256": "a3b1eaf80ca7784448e8e193847e78f1df099dc1026342e9fde72f92e8d6c4a4"
     },
     {
       "id": "weekly_day_map",
       "applicable_versions": {
         "min_inclusive": "2.2.37",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "source": {
         "path": "docs/assistant.md",
@@ -1569,7 +1569,7 @@
         "sha256": "b069e4c67ec1fb9f1f94ca6abcce733b9e5a2d1044ca443b1781b8c73ce9f369",
         "url": "https://github.com/Wuty-zju/ha_ninebot/blob/fa045fa0e675bbb3380346a92a0fec21160c1ac2/docs/assistant.md#day-map"
       },
-      "reviewed_at": "2026-12-01",
+      "reviewed_at": "2026-12-03",
       "evidence_status": "first_party_contract",
       "supersedes": [],
       "procedure_id": "SK12",
@@ -1596,16 +1596,16 @@
           ]
         }
       },
-      "content_sha256": "2a3d35bb569e17f25a0467d929ff1404dd33aa6d77a5bbbd45197187b2e7f7b6"
+      "content_sha256": "66b967d05c0392e91b88fe7cd57c5a3761ff70123bba352c611d98dd7680e593"
     },
     {
       "id": "mobile_ride_receipt",
       "applicable_versions": {
         "min_inclusive": "2.2.41",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-01",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -1642,16 +1642,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "85efc4d7cb03cecb265405614a12625b80365daabcbd95b45b0e9b23c263e21a"
+      "content_sha256": "c1c14020a82b75ba70faa86d91dab97c0fed1346bfcf1c0e2bb9f9f01deba598"
     },
     {
       "id": "recorded_time_map",
       "applicable_versions": {
         "min_inclusive": "2.2.55",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [
         "ride_map_replay"
       ],
@@ -1699,16 +1699,16 @@
           ]
         }
       },
-      "content_sha256": "e7070c0a87849111da07678427613802be9214b8102a0c5aceb418a1f471e92c"
+      "content_sha256": "65a6d740685a19edf869a57bc2a902d8a4b78deae5cb8658d74f5e2a8673188d"
     },
     {
       "id": "recorded_time_comparison",
       "applicable_versions": {
         "min_inclusive": "2.2.55",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [
         "map_selection_statistics"
       ],
@@ -1746,16 +1746,16 @@
           ]
         }
       },
-      "content_sha256": "839db781605bdc7c6d23750f38c8802fcbed1b164ee4f6a3a8aad9273a613fd0"
+      "content_sha256": "3a9f0eb436e91ad30d88942948338b95213eca75e738c1b02a11084cd9bd3f96"
     },
     {
       "id": "ride_spreadsheet",
       "applicable_versions": {
         "min_inclusive": "2.2.57",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1790,16 +1790,16 @@
           ]
         }
       },
-      "content_sha256": "469bd1aa3d6bd3b4215c18a761b2ba913d47a9ca05f8b235e2c594c7900d99ab"
+      "content_sha256": "4396fffbd64f85d80f3b90257f23d196233d26ac1ac7f1bf5aeaedaf61c10f3c"
     },
     {
       "id": "departure_charge_check",
       "applicable_versions": {
         "min_inclusive": "2.2.56",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1832,16 +1832,16 @@
           ]
         }
       },
-      "content_sha256": "f236e787407d5c327fdddf9231ddd66a34f395d3fcccfc04dfa2d202984df857"
+      "content_sha256": "78839fe3b172006baddc11c49db4837f16af4be3a0b50f030dc0412e609167ab"
     },
     {
       "id": "hourly_departures_script",
       "applicable_versions": {
         "min_inclusive": "2.2.63",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1875,16 +1875,16 @@
           ]
         }
       },
-      "content_sha256": "03f37b0398c1ae01085621ddc8e35d174ae18c5c7d6951d0a44bbcf5481fb75d"
+      "content_sha256": "19aefdba6667326433eed6472854c6c48c6f343d93bcc5f2dd16fd829e0b3ffd"
     },
     {
       "id": "weekly_summary_automation",
       "applicable_versions": {
         "min_inclusive": "2.2.63",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1917,16 +1917,16 @@
           ]
         }
       },
-      "content_sha256": "03ebc77f6f2d4c640b35d42de1716ee396c6e2a8c614ef62e7ca6dd926089d13"
+      "content_sha256": "9084fa8dc910d3a9949098d575dbfe3531f3b7f013e7882e6f55138d3b796943"
     },
     {
       "id": "ride_calendar_download",
       "applicable_versions": {
         "min_inclusive": "2.2.65",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1964,16 +1964,16 @@
           ]
         }
       },
-      "content_sha256": "5610f811373849b452496f9c4bea85cdd5023a833d2425934b555b58a2463808"
+      "content_sha256": "05b4b75a2a563ec7195b22e2fe11a94d3e2bafb202fb539d59b00fe757029848"
     },
     {
       "id": "home_charging_cost",
       "applicable_versions": {
         "min_inclusive": "2.2.66",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -2010,16 +2010,16 @@
           ]
         }
       },
-      "content_sha256": "6870c4da6b06b99a346f323dbd81e58a4e7afe4db21cabbba2cfccd7ab8441e2"
+      "content_sha256": "cd9a5b54f7665bf768165d854a299bc11fc75c6e65674ca0eb618137806867f7"
     },
     {
       "id": "household_energy_basis",
       "applicable_versions": {
         "min_inclusive": "2.2.75",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -2052,16 +2052,16 @@
           ]
         }
       },
-      "content_sha256": "5007b2ce8561f9813cc7cf2975cee24b40791b4081e367fb55344740d0204674"
+      "content_sha256": "662747b05178c46fbbccea59a3602bac6133be028634149a1b7bcd23331ce488"
     },
     {
       "id": "shared_sampled_areas",
       "applicable_versions": {
         "min_inclusive": "2.2.74",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -2093,16 +2093,16 @@
           ]
         }
       },
-      "content_sha256": "d4e20fbbfc0d27d0b633ae869e96417ec2c27b1436edd013a1486c2648e0943c"
+      "content_sha256": "54bd11eee0cee57e3fd270326909c5642e8aadf8b6e033d006fc835221ef5e26"
     },
     {
       "id": "track_preservation_window",
       "applicable_versions": {
         "min_inclusive": "2.2.79",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -2145,16 +2145,16 @@
           ]
         }
       },
-      "content_sha256": "1a70cd90f686e3b097d386dae6dae3319e6639f5d0d64a80fde443cdeb25422b"
+      "content_sha256": "3eab7821ab7618596d0daead5b0b873ec9bf2b026bad046fe820cf5c6275fdb0"
     },
     {
       "id": "recorded_home_charging_cost",
       "applicable_versions": {
         "min_inclusive": "2.2.80",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-02",
+      "reviewed_at": "2026-12-03",
       "supersedes": [
         "home_charging_cost"
       ],
@@ -2199,7 +2199,7 @@
           ]
         }
       },
-      "content_sha256": "2de80cabb388a7ce5b2cae6596a6de207a3a5b038cc908c43b852a7b218853a5"
+      "content_sha256": "b27671bd3bf95c84fa8b061c19404aaf2d358838dfbc52a9bf5d3294c0cbc5b8"
     }
   ],
   "procedures": [
@@ -2213,10 +2213,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_vehicles"
       ],
@@ -2249,7 +2249,7 @@
           "verify": "查询实测值前得到唯一的已授权车辆。"
         }
       },
-      "content_sha256": "4b0ff3567247debe5d51000af2deb9d50f1114eb06bb5f70d0484112b0a1ef93"
+      "content_sha256": "0466f70e2e4593be23bada5749900d9ce235beed837823732a83d3a9688f7ae0"
     },
     {
       "id": "SK02",
@@ -2261,10 +2261,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_vehicle_status",
         "search_help"
@@ -2298,7 +2298,7 @@
           "verify": "null保留未知，query as_of不是实测时间。"
         }
       },
-      "content_sha256": "cab6b6f5fe79e8e820c3eaae9a293c61d6def8c788a849ec1d80034bd60aa596"
+      "content_sha256": "70c77ea1ab91670abcb9bfea497055ebd5c1fab434279576dd5b72d658003bf3"
     },
     {
       "id": "SK03",
@@ -2310,10 +2310,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_statistics",
         "search_help"
@@ -2349,7 +2349,7 @@
           "verify": "说明车辆、日期范围、来源和覆盖情况。"
         }
       },
-      "content_sha256": "f399fcc1153750fce1931b2486e439f40ea99e1ded3fe89edbb0c5f7a2e7bea4"
+      "content_sha256": "a3403cb542c3c1a49be82f3946ddbb718171eac09c0184e9276c57d2a0669395"
     },
     {
       "id": "SK04",
@@ -2361,10 +2361,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_recorded_trips",
         "get_trip_detail"
@@ -2400,7 +2400,7 @@
           "verify": "一页不是周期总量，区分未保存和已有详情。"
         }
       },
-      "content_sha256": "b030f0cbde819783415713c6946ba765fbf1f305349d0d93357347ac851ccfc1"
+      "content_sha256": "b66b1c308b2e52320657c96085467e5e40df17a4f1bfe9ae7c634f61c25915a0"
     },
     {
       "id": "SK05",
@@ -2412,10 +2412,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_statistics",
         "get_sync_health",
@@ -2452,7 +2452,7 @@
           "verify": "引用周期、原因、来源和有界下一步。"
         }
       },
-      "content_sha256": "72584127ea785862dbfa20b09a764533dd8e35cfae4b517a9d6d069761414ab4"
+      "content_sha256": "c13b3dfdc097e70aee9ae02254775db7c8a2fe8975965cb881312a15207e5ac1"
     },
     {
       "id": "SK06",
@@ -2464,10 +2464,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_sync_health",
         "get_recorded_trips",
@@ -2506,7 +2506,7 @@
           "verify": "区分发现、保存、映射与校验，说明下次/重试时间。"
         }
       },
-      "content_sha256": "92f1c51ede5f0375413634cf6347398d178e22faaa09de453144ba3e474d68f3"
+      "content_sha256": "a32c20a3f665ec34825f1e6ac516e66483e3e2ac4abc6f000866061371913dd1"
     },
     {
       "id": "SK07",
@@ -2518,10 +2518,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_sync_health",
         "search_help"
@@ -2557,7 +2557,7 @@
           "verify": "区分需登录与等待重试，仅索取已审阅的支持信息。"
         }
       },
-      "content_sha256": "dc3d44fa0041b0b3b28bcb50e854c9e2de84dc271e2366175a42431cc38e355d"
+      "content_sha256": "39bf04f4f126b7577198fb20f370892d5f2d306825e188b657c09fdf6a00d963"
     },
     {
       "id": "SK08",
@@ -2569,10 +2569,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_vehicle_status",
         "get_recorded_trips",
@@ -2610,7 +2610,7 @@
           "verify": "区分服务端最高速度、距离/时长平均和采样值。"
         }
       },
-      "content_sha256": "47b8f3004194ad402d7ebbff44889340658f40f0980471cd5fcce05dbe78cd18"
+      "content_sha256": "ffe0e1f5ba0d85f6de625083a2c54343df2c62f9086cc571bff7383d6fc50a66"
     },
     {
       "id": "SK09",
@@ -2663,11 +2663,11 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-27",
-      "content_sha256": "4d4106c25e139c15de933678ed6aab889789e0cec6732f76ea1bd15580dc9d2c"
+      "reviewed_at": "2026-12-03",
+      "content_sha256": "1def6f1f0249794bea5f0eba1bd03fd6ca52171b3d0a13f4035a2877a0640d32"
     },
     {
       "id": "SK10",
@@ -2722,11 +2722,11 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-27",
-      "content_sha256": "48fc01d35f86fba43913179c22dcb01335397af32a262fe5d824e09e9acf930c"
+      "reviewed_at": "2026-12-03",
+      "content_sha256": "208e529917f9d38b08114e672feadff74b54e75a7b359233301f3bd8f48cd64c"
     },
     {
       "id": "SK11",
@@ -2743,9 +2743,9 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.2.22",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
-      "reviewed_at": "2026-12-01",
+      "reviewed_at": "2026-12-03",
       "evidence_status": "reviewed_procedure",
       "translations": {
         "en": {
@@ -2779,13 +2779,13 @@
           "verify": "回答保留原序号和单位，区分实测零和缺耗电。仅在工具返回地图链接时附上。"
         }
       },
-      "content_sha256": "869164944ce75da01d53ab12f093b9902f5cb710f3c5c69782742c4f666c2f8e"
+      "content_sha256": "76fdf4158af20cde8e1e39dd4df39c88d2372b4311f8f0de9580573075082f71"
     },
     {
       "id": "SK12",
       "applicable_versions": {
         "min_inclusive": "2.2.37",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "source": {
         "path": "docs/assistant.md",
@@ -2793,7 +2793,7 @@
         "sha256": "b069e4c67ec1fb9f1f94ca6abcce733b9e5a2d1044ca443b1781b8c73ce9f369",
         "url": "https://github.com/Wuty-zju/ha_ninebot/blob/fa045fa0e675bbb3380346a92a0fec21160c1ac2/docs/assistant.md#day-map"
       },
-      "reviewed_at": "2026-12-01",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_recorded_trips",
         "get_trip_detail",
@@ -2829,7 +2829,7 @@
           "verify": "使用当前授权回执中的地图链接。缺少轨迹或链接时如实说明。要确认当天记全，还需查询覆盖依据。"
         }
       },
-      "content_sha256": "fdd0e78eebc7c1e70ce3096e0cb9d0160e556d305f4e45ff788a7208a4a3798e"
+      "content_sha256": "96cc0762b4c9df367e69d24f70be2603906a9a82d64de085ef3c666a3ca7caf7"
     }
   ]
 }

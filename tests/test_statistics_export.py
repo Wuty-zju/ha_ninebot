@@ -195,8 +195,13 @@ async def test_readd_retains_old_chart_and_account_series_without_adding_their_s
         domain="ninebot",
         version=2,
         unique_id=uid,
-        data=dict(entry.data),
-        options=dict(entry.options),
+        data={
+            "business_uid": uid,
+            "session_key": "b" * 32,
+            "identity_scheme": "v2",
+            "account": "fake-account",
+        },
+        options={"enable_coordinates": False},
     )
     await hass.config_entries.async_remove(entry.entry_id)
     assert await async_recorder_entries(hass, uid) == (entry.entry_id,)
@@ -233,10 +238,12 @@ async def test_readd_retains_old_chart_and_account_series_without_adding_their_s
         (2, "Vehicle: day Distance", False),
         (None, "Vehicle: day Distance", False),
         (True, "Vehicle: day Distance", False),
-        (1, "Old name", False),
+        (1, "Old name", True),
     ],
 )
-def test_skip_requires_matching_cumulative_value_and_metadata(hass, old_sum, old_name, unchanged):
+def test_skip_requires_matching_sum_and_preserves_recorder_label(
+    hass, old_sum, old_name, unchanged
+):
     metadata = {
         "source": "ninebot",
         "name": old_name,
