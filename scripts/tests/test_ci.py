@@ -197,6 +197,14 @@ class ScopeTests(unittest.TestCase):
         standalone = self.plan("examples/ride-replay/gpx.mjs", "docs/history.md")
         self.assertTrue(standalone["frontend"] and standalone["standalone_only"])
         self.assertEqual(standalone["tests"], [])
+        for dependency in ("trip-format.js", "vendor/leaflet/leaflet-src.esm.js"):
+            with self.subTest(dependency=dependency):
+                plan = self.plan(f"custom_components/ninebot/frontend/{dependency}")
+                self.assertTrue(plan["standalone"] and plan["frontend"])
+                self.assertFalse(plan["standalone_only"])
+        self.assertFalse(
+            self.plan("custom_components/ninebot/frontend/assistant-review.js")["standalone"]
+        )
         for shared in ("custom_components/ninebot/frontend/route-map.js", "scripts/ci.py"):
             with self.subTest(shared=shared):
                 mixed = self.plan("tests/browser/ride-collections.mjs", shared)

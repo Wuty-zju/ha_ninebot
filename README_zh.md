@@ -16,7 +16,7 @@
 
 把九号车辆接入 Home Assistant，查看实时车况，长期保存行程，并将数据用于日常自动化。每个账号分别管理车辆、授权和本地 SQLite 档案。
 
-日常使用可安装[正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。开发预览版可以在同一时间轴对照多辆车、把骑行小票发到手机，或查看哪些旧行程还保有详细轨迹。 [预览版变更](CHANGELOG.md) · [行程地图](docs/history_zh.md#重放已保存的轨迹) · [旧轨迹复查](docs/history_zh.md#saved-track-review)
+日常使用可安装[当前正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。本页介绍 2.3 的功能，包括多车同图回看、骑行小票，以及删除重加账号后仍能接续的原生统计。[版本记录](CHANGELOG.md) · [地图与行程档案](docs/history_zh.md)
 
 ## 可以做什么
 
@@ -24,9 +24,9 @@
 |---|---|
 | **设备页面** | 查看车辆上报的主电池电量、续航、温度、位置和已确认的锁状态。这些实体可直接用于仪表盘与自动化。 |
 | **行程档案** | 查询日／月统计，启用行程日历，长期保存已经取得的详细轨迹。 |
-| **历史地图** · 预览 | 跨车辆和日期选取最多五趟行程。拖动一根时间轴，看 HA 当时记录了哪些车的位置，同时比较整趟的里程、时长与能耗。 |
-| **家庭自动化** · 预览 | 保存[骑行和充电手账](docs/guide_zh.md#ride-activity-log)，生成[骑行年报](docs/history_zh.md#ride-yearbook)，或用专用插座核对[上月家充电费](docs/guide_zh.md#home-charging-cost)。 |
-| **Assistant** · 可选 | 查询单车最近读数、已存行程和使用指南。预览版可选择 2–5 辆车，询问[合计耗电与里程](docs/guide_zh.md#household-ride-totals)，每辆车单独授权。 |
+| **历史地图** | 跨车辆和日期选取最多五趟行程。拖动一根时间轴，看 HA 当时记录了哪些车的位置，同时比较整趟的里程、时长与能耗。 |
+| **家庭自动化** | 保存[骑行和充电手账](docs/guide_zh.md#ride-activity-log)，生成[骑行年报](docs/history_zh.md#ride-yearbook)，或用专用插座核对[上月家充电费](docs/guide_zh.md#home-charging-cost)。 |
+| **Assistant** · 可选 | 查询单车最近读数、已存行程和使用指南。可选择 2–5 辆车，询问[合计耗电与里程](docs/guide_zh.md#household-ride-totals)，每辆车单独授权。 |
 
 <a id="升级与开发"></a>
 <a id="安装与账号"></a>

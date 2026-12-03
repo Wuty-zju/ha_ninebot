@@ -14,7 +14,12 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .account import ACCOUNT_METADATA, AUTOMATIC_TITLE, AccountDisplay, account_update
-from .account_archive import CONF_RETAIN_ARCHIVE, async_prepare_account, async_remove_account
+from .account_archive import (
+    CONF_RETAIN_ARCHIVE,
+    async_prepare_account,
+    async_recorder_entries,
+    async_remove_account,
+)
 from .archive_lifecycle import async_remove_archive
 from .archive_options import register_download
 from .assistant import (
@@ -327,6 +332,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> 
             except (OSError, ValueError):
                 failed = True
 
+        uid = entry.data.get(CONF_BUSINESS_UID)
+        if isinstance(uid, str) and uid and uid == entry.unique_id:
+            try:
+                await async_recorder_entries(hass, uid, entry.entry_id)
+            except (OSError, ValueError):
+                failed = True
         if not defer_removal(hass, remove):
             await remove()
         await remove_store(TravelStatisticsStore(hass, entry.entry_id).async_remove)

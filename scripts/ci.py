@@ -122,6 +122,8 @@ def select(paths: list[str], config: dict, available: set[str]) -> dict:
                 [
                     "custom_components/ninebot/frontend/ride-collection*.js",
                     "custom_components/ninebot/frontend/ride-quiz.js",
+                    "custom_components/ninebot/frontend/trip-format.js",
+                    "custom_components/ninebot/frontend/vendor/leaflet/leaflet-src.esm.js",
                 ],
             ):
                 standalone = True

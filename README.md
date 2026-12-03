@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-The [stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) is available for everyday use. In the development preview you can compare vehicles on one recorded timeline, get a ride receipt on your phone and review which older trips still have detailed tracks. [Preview changes](CHANGELOG.md) · [Ride history](docs/history.md#replay-saved-routes) · [Saved track review](docs/history.md#saved-track-review)
+Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. This guide covers the 2.3 feature set, including multi-vehicle replay, ride receipts and native statistics that follow an account when you add it again. [Version history](CHANGELOG.md) · [Map and archive](docs/history.md)
 
 ## What you can do
 
@@ -24,9 +24,9 @@ The [stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) is 
 |---|---|
 | **Device overview** | Battery charge, range, temperature, location and confirmed lock state, according to what the vehicle reports. Use the same entities in dashboards and automations. |
 | **Ride history** | Daily and monthly statistics, an optional ride calendar and a local archive that can outlive the cloud’s detailed track. |
-| **History map** · preview | Pick up to five saved rides across vehicles and dates. Drag one clock to see the positions Home Assistant recorded for each vehicle. Compare whole-ride distance, duration and energy alongside the map. |
-| **Home automations** · preview | Keep a [ride and charging log](docs/guide.md#ride-activity-log), make a [ride yearbook](docs/history.md#ride-yearbook), or read [last month’s charging cost](docs/guide.md#home-charging-cost) from a dedicated plug. |
-| **Assistant** · opt-in | Ask about a vehicle’s last reading, a saved ride or the user guide. In the preview, choose two to five vehicles for [combined energy and distance](docs/guide.md#household-ride-totals). Each vehicle has its own permission. |
+| **History map** | Pick up to five saved rides across vehicles and dates. Drag one clock to see the positions Home Assistant recorded for each vehicle. Compare whole-ride distance, duration and energy alongside the map. |
+| **Home automations** | Keep a [ride and charging log](docs/guide.md#ride-activity-log), make a [ride yearbook](docs/history.md#ride-yearbook), or read [last month’s charging cost](docs/guide.md#home-charging-cost) from a dedicated plug. |
+| **Assistant** · opt-in | Ask about a vehicle’s last reading, a saved ride or the user guide. Choose two to five vehicles for [combined energy and distance](docs/guide.md#household-ride-totals). Each vehicle has its own permission. |
 
 <a id="installation-and-account"></a>
 <a id="upgrade-and-development"></a>
