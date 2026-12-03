@@ -101,7 +101,7 @@ async def call(hass, device, **data):
 
 
 async def read(recorder_mock, hass, sid, period="day"):
-    await async_wait_recording_done(hass)
+    await async_wait_statistics_writes(hass)
     result = await recorder_mock.async_add_executor_job(
         partial(
             statistics_during_period,
@@ -186,7 +186,7 @@ async def test_import_waits_behind_dequeued_writes_even_if_its_caller_cancels(ha
 
 
 async def test_readd_retains_old_chart_and_account_series_without_adding_their_sums(
-    recorder_mock, hass, entry, export_device
+    recorder_mock, hass, entry, export_device, freezer
 ):
     uid = entry.unique_id
     legacy = statistic_id(entry.entry_id, "SyntheticSN", "day", "distance_km")
@@ -238,10 +238,11 @@ async def test_readd_retains_old_chart_and_account_series_without_adding_their_s
     async_add_external_statistics(
         hass, {**meta, "statistic_id": canonical}, [{"start": START, "state": 20, "sum": 20}]
     )
+    freezer.tick(timedelta(seconds=1))
     await record_month(replacement, corrected=True)
     corrected = await call(hass, device)
     item = next(row for row in corrected["series"] if row["statistic_id"] == canonical)
-    assert item["other_statistic_ids"] == [legacy]
+    assert item["other_statistic_ids"] == [legacy] and item["queued_points"] == 30
     assert (await read(recorder_mock, hass, canonical))[-1]["sum"] == 2
     assert (await read(recorder_mock, hass, legacy))[-1]["sum"] == 3
 
