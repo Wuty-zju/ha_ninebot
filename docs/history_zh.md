@@ -2,7 +2,7 @@
 
 [English](history.md) · [安装与选项](guide_zh.md) · [文档入口](README.md)
 
-本文随[开发预览版](../CHANGELOG.md)更新。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)为准。
+本页对应 2.3 系列。使用 v2.2.0 时，可查阅[随该版本发布的指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)。
 
 使用随包仪表盘卡片回放及对比已保存行程，使用 HA 原生视图查看定位、日期和趋势。回放界面处于预览阶段，档案 Action 和存储可独立使用。
 
@@ -306,7 +306,7 @@ HA 按定位实体 ID 保存历史。时间轴从当前定位实体最近的注�
 
 ## 查询 Action
 
-在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[预览版动作字段](../custom_components/ninebot/services.yaml)或[正式版 2.2.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml)。
+在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[2.3 动作字段](../custom_components/ninebot/services.yaml)或[正式版 2.2.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml)。
 
 | Action | 范围 | 云与写入行为 |
 |---|---|---|
@@ -464,7 +464,7 @@ response_variable: imported
 
 读取已有库，最多八条原生系列：日/月 km、Wh、次数、秒。需 Recorder 与 HA 时区 Asia/Shanghai；只导入已结束且核验周期，不把月 Wh 摊到日。queued 是队列接受，不是数据库持久提交。重复导入先核对已提交的数值、累计值与元数据；完全一致时返回 status: unchanged 和 unchanged_points，不重复写入，仍返回统计图配置。周期值发生变化时覆盖同周期，并修正后续累计避免重复计数；新值缺失保留旧已核验点并提示。元数据/单位冲突或每系列超 12,000 点拒绝批次。
 
-新的 Recorder 统计 ID 按认证账号和车辆生成。在同一台 HA 上删除再添加同账号，会沿用原系列。对 2.2.x 已有统计，只要能从本机条目记录确认归属，就继续更新原系列。若同一指标已有多个系列，回执的 `statistic_id` 指明本次更新哪一个，`other_statistic_ids` 列出其余系列。已有图表保留原 ID 和 Recorder 名称。返回的卡片采用当前车辆名称及语言。仅修改显示名称时，导入不会重写统计。升级前已删除且失去对应关系的旧条目，可保留原图表查看历史。行程数据库导出只包含行程；整机迁移时请使用 HA 备份一并保留 Recorder 历史及本机对应关系。
+新的 Recorder 统计 ID 按认证账号和车辆生成。在同一台 HA 上删除再添加同账号，会沿用原系列。对 2.2.x 已有统计，只要能从本机条目记录确认归属，就继续更新原系列。若同一指标已有多个系列，回执的 `statistic_id` 指明本次更新哪一个，`other_statistic_ids` 列出其余系列。已有图表保留原 ID 和 Recorder 名称。返回的卡片采用当前车辆名称及语言。仅修改显示名称时，导入不会重写统计。升级前已删除且失去对应关系的旧条目，可保留原图表查看历史。行程数据库导出只包含行程；整机迁移时用 HA 备份还原本机对应关系，并一并迁移 Recorder 数据库。若 Recorder 使用外部数据库，请另行备份该库。
 
 使用返回的 dashboard_cards，或实际 statistic_id：
 

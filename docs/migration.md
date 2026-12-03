@@ -2,15 +2,21 @@
 
 [简体中文](migration_zh.md) · [Documentation](README.md)
 
-This guide follows the development preview. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/migration.md).
+This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/migration.md).
 
-For a normal 2.2 update, keep the installed account and archive. If you are restoring an older release, confirm the archive compatibility before restarting. Check the historical sections only for a version that crosses those changes.
+Keep the account entry when upgrading. For a downgrade, check which archive schema the target version reads before restarting.
 
 ## Before upgrading
 
 1. Back up the full matching HA configuration and storage, including registries, account entries, private sessions, settings and archive/recovery files.
 2. To move saved rides or keep a separate copy of new data before restoring an older HA backup, use [archive export/import](guide.md#export-and-import-history-databases). Treat exports as private GPS records.
 3. Keep the account entry installed. After changing code, follow the restart prompt and refresh the dashboard browser. If moving to an older archive schema or identity store, use [storage rollback](#archive-schema-and-rollback).
+
+## Upgrade from 2.2 to 2.3
+
+1. Back up Home Assistant and update the existing account in place. The integration retains archive schema 9 and applies the existing migrations for earlier 2.2 databases. Account options carry forward.
+2. If a conversation host previously selected **Ninebot tasks**, select **Ninebot** and start a new conversation. Review per-vehicle task grants in account options. [Assistant migration](assistant.md#upgrade-to-the-single-ninebot-api)
+3. Open a saved ride. If you already imported native statistics, repeat one previous date range and compare the returned series IDs with your charts. [Native charts](history.md#native-charts)
 
 ## Move between 2.2 releases
 

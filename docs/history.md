@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide follows the [development preview](../CHANGELOG.md). For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -286,7 +286,7 @@ The panel shows 20 rides per page and keeps the five most recent pages in memory
 
 ## Try replay outside Home Assistant
 
-From a checkout of this preview, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
+From a checkout of this version, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
 
 The [standalone example](../examples/ride-replay/) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
 
@@ -308,7 +308,7 @@ Diagnostic entities can appear in Recorder. Use explicit Recorder filters to exc
 
 ## Query Actions
 
-Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [current preview](../custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
+Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [2.3 action schemas](../custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|
@@ -464,7 +464,7 @@ response_variable: imported
 
 Import reads existing data and queues up to eight native series: day/month distance (km), energy (Wh), ride count and duration (s). Recorder must run; HA timezone must be `Asia/Shanghai`. Only closed verified periods enter; no spreading monthly Wh across days. `status: queued` means queue acknowledgement, not a durable commit. Repeated imports compare the committed values, cumulative sums and metadata first. Identical series return `status: unchanged` with `unchanged_points` and queue no writes; chart configurations remain available. Changed periods replace previous values, and corrections rebuild later cumulative sums without double counting. Missing updates retain prior verified points with warnings. Incompatible metadata/units or over 12,000 points/series reject the batch.
 
-New Recorder series use the authenticated account and vehicle. On the same HA installation, removing and re-adding that account keeps the series IDs. Imports continue an existing 2.2.x series when its configuration entry can be traced to this account. If several series exist for a metric, the response names the one updated in `statistic_id` and lists the others in `other_statistic_ids`. Existing charts keep their references and Recorder labels. The returned card uses the current vehicle name and language. Changing the display name alone queues no writes. For an entry removed before this mapping was available, keep its old chart ID for historical viewing. Ride database exports carry rides only. Use a Home Assistant backup when moving Recorder history and its local mapping to another installation.
+New Recorder series use the authenticated account and vehicle. On the same HA installation, removing and re-adding that account keeps the series IDs. Imports continue an existing 2.2.x series when its configuration entry can be traced to this account. If several series exist for a metric, the response names the one updated in `statistic_id` and lists the others in `other_statistic_ids`. Existing charts keep their references and Recorder labels. The returned card uses the current vehicle name and language. Changing the display name alone queues no writes. For an entry removed before this mapping was available, keep its old chart ID for historical viewing. Ride database exports carry rides only. For a move to another installation, restore the local mapping from a Home Assistant backup and include the Recorder database. Back up an externally hosted Recorder database separately.
 
 Use returned `dashboard_cards` or the actual returned `statistic_id`:
 
