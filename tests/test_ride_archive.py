@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from time import perf_counter
 
 import pytest
+from archive_schema_fixture import set_legacy_version
 
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.archive_codec import (
@@ -153,6 +154,38 @@ async def archive(tmp_path):
     await store.async_open()
     yield store
     await store.async_close()
+
+
+async def test_schema7_at_capacity_migrates_without_reopening_acquisition(archive):
+    ride_ids = tuple(f"saved-ride-{index:03d}" for index in range(72))
+    await archive.async_record_month(SN, sample(ids=ride_ids), NOW)
+    path = archive.path
+    await archive.async_close()
+    with closing(sqlite3.connect(path)) as db:
+        with db:
+            set_legacy_version(db, 7)
+        db.execute("VACUUM")
+        assert db.execute("PRAGMA freelist_count").fetchone() == (0,)
+
+    quota = path.stat().st_size
+    migrated = RideArchive(path, OWNER, max_bytes=quota)
+    try:
+        await migrated.async_open()
+        assert migrated.max_bytes == quota and migrated.write_paused
+        assert len((await migrated.async_page(SN)).rides) == len(ride_ids)
+        with closing(sqlite3.connect(path)) as db:
+            assert db.execute("SELECT count(*) FROM membership_witnesses").fetchone() == (
+                len(ride_ids),
+            )
+        [backup] = path.parent.glob("rides.schema7-*.sqlite3")
+        with closing(sqlite3.connect(backup)) as db:
+            assert db.execute("PRAGMA user_version").fetchone() == (7,)
+            assert db.execute("SELECT count(*) FROM rides").fetchone() == (len(ride_ids),)
+        with pytest.raises(ArchiveError) as error:
+            await migrated.async_record_month(SN, sample(), NOW + timedelta(minutes=1))
+        assert error.value.kind is ArchiveFailure.CAPACITY
+    finally:
+        await migrated.async_close()
 
 
 def test_codec_preserves_precision_sources_but_excludes_track_and_naive_time():

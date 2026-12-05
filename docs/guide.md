@@ -47,7 +47,7 @@ An update to HA 2026.11 transfers installed projects, custom repositories and up
 
 ## Install manually
 
-Download `ninebot.zip` from [the stable release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0). Extract it so the manifest is at `<config>/custom_components/ninebot/manifest.json`. Restart Home Assistant and add Ninebot from **Devices & services**. The ZIP already includes dashboard assets and translations.
+Download [`ninebot.zip` from the latest stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest/download/ninebot.zip). Extract it so the manifest is at `<config>/custom_components/ninebot/manifest.json`. Restart Home Assistant and add Ninebot from **Devices & services**. The ZIP includes the dashboard assets and translations. [Release notes and checksum](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 ## Update an installed integration
 

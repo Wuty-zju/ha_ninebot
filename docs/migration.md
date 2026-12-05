@@ -14,9 +14,11 @@ Keep the account entry when upgrading. For a downgrade, check which archive sche
 
 ## Upgrade from 2.2 to 2.3
 
-1. Back up Home Assistant and update the existing account in place. The integration retains archive schema 9 and applies the existing migrations for earlier 2.2 databases. Account options carry forward.
+1. Back up Home Assistant and update the existing account in place. The v2.2.0 archive moves from schema 7 to 9. Previews v2.2.67–v2.2.76 move from 8 to 9, and v2.2.77 and later previews already use schema 9. Account options carry forward.
 2. If a conversation host previously selected **Ninebot tasks**, select **Ninebot** and start a new conversation. Review per-vehicle task grants in account options. [Assistant migration](assistant.md#upgrade-to-the-single-ninebot-api)
 3. Open a saved ride. If you already imported native statistics, repeat one previous date range and compare the returned series IDs with your charts. [Native charts](history.md#native-charts)
+
+If an older archive reaches its storage allowance during migration, you can still read and export it once the migration succeeds. Free disk space is needed for the migration and its rollback copy. Increase the account’s allowance if you want to resume automatic acquisition.
 
 ## Move between 2.2 releases
 

@@ -24,7 +24,7 @@
 |---|---|
 | **设备页面** | 查看车辆上报的主电池电量、续航、温度、位置和已确认的锁状态。这些实体可直接用于仪表盘与自动化。 |
 | **行程档案** | 查询日／月统计，启用行程日历，长期保存已经取得的详细轨迹。 |
-| **历史地图** | 跨车辆和日期选取最多五趟行程。拖动一根时间轴，看 HA 当时记录了哪些车的位置，同时比较整趟的里程、时长与能耗。 |
+| **历史地图** | 跨车辆和日期选择最多五趟行程同图比较。切到**记录时间**，可回看 HA 当时观测到的车辆位置。 |
 | **家庭自动化** | 保存[骑行和充电手账](docs/guide_zh.md#ride-activity-log)，生成[骑行年报](docs/history_zh.md#ride-yearbook)，或用专用插座核对[上月家充电费](docs/guide_zh.md#home-charging-cost)。 |
 | **Assistant** · 可选 | 查询单车最近读数、已存行程和使用指南。可选择 2–5 辆车，询问[合计耗电与里程](docs/guide_zh.md#household-ride-totals)，每辆车单独授权。 |
 
@@ -35,7 +35,7 @@
 
 ### 环境要求
 
-需要 Home Assistant **2026.1.0 或更新版本**、受支持的 64 位运行环境，以及在九号 App 中可以查看车辆的账号。登录和实时数据需要联网，已保存的行程可以在本地读取。可选 Assistant 工具还需要兼容的 HA 原生 API 和对话宿主。[运行环境与账号](docs/guide_zh.md#环境要求)
+需要 Home Assistant **2026.1.0 或更新版本**、受支持的 64 位运行环境，以及在九号 App 中可以查看车辆的账号。登录和实时数据需要联网，已保存的行程可以在本地读取。可选的原生 Assistant 工具需要 **HA 2026.11 或更新版本**及支持工具调用的宿主。[运行环境与账号](docs/guide_zh.md#环境要求)
 
 支持平台和账号服务地区的验证情况见使用指南。
 
@@ -46,7 +46,7 @@
 
 [![在 Marketplace 中打开 Ninebot](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Wuty-zju&repository=ha_ninebot&category=integration)
 
-目前通过链接安装。打开 **设置 → Marketplace → ⋮ → 通过链接添加**，按提示连接 GitHub，输入 `Wuty-zju/ha_ninebot`，类别选 **集成**。安装正式版后，进入 Ninebot 的账号设置。同意 Marketplace 提示后，默认目录中的项目可直接搜索并安装。 [Marketplace 安装指南](docs/guide_zh.md#通过-marketplace-安装ha-202611)
+打开 **设置 → Marketplace → ⋮ → 通过链接添加**，按提示连接 GitHub，输入 `Wuty-zju/ha_ninebot`，类别选 **集成**。安装正式版后进入 Ninebot 的账号设置。[Marketplace 安装指南](docs/guide_zh.md#通过-marketplace-安装ha-202611)
 
 <a id="hacs--推荐"></a>
 <a id="hacs"></a>
@@ -66,9 +66,13 @@
 
 <!-- ha-marketplace:exclude-end -->
 
+### 从 2.2 升级
+
+先备份 Home Assistant，保留原账号条目更新。更新后打开一趟已保存的行程。若 Assist 或 MCP 客户端曾选择 **Ninebot tasks**，改选 **Ninebot** 再开始新会话。[2.2 → 2.3 升级检查](docs/migration_zh.md#upgrade-from-22-to-23)
+
 ### 从 1.x 升级
 
-先备份 Home Assistant 配置及私有存储。2.0 重构了账号模型，并将部分控制迁移到原生锁实体。升级后可对照指南核对原有自动化。已在使用 2.x 的安装可就地更新。[迁移与回退](docs/migration_zh.md)
+2.0 重构了账号模型，并将部分控制迁移到原生锁实体。请先备份 Home Assistant，再对照迁移指南核对原有自动化。[迁移与回退](docs/migration_zh.md)
 
 ## 添加账号
 
@@ -94,8 +98,9 @@
 
 | 地图操作 | 读数含义 |
 |---|---|
-| 轨迹回放 | 光标按保存顺序经过各点，可拖动查看。里程、时长与耗电量始终描述整趟行程。 |
-| 当前行程与全部所选行程 | 可将当前行程与最多五趟所选行程比较。平均速度取总里程除以各趟时长之和，平均能耗取总耗电量除以总里程。缺少输入时显示有数据的行程数。 |
+| 已保存路线 | 光标按档案中的采样顺序移动。侧边读数仍显示整趟里程、时长与耗电量。 |
+| 记录时间 | 拖动时间轴查看 HA Recorder 的位置记录。每辆车显示实际观测时间，缺少可用记录时暂时收起车标。 |
+| 当前行程与全部所选行程 | 对照当前这趟和所选合计，含当前行程最多五趟。平均速度取总里程除以各趟时长之和，平均能耗取总耗电量除以总里程。缺少输入时显示有数据的行程数。 |
 | 专看一趟 | 选择只保留当前行程可移除其余路线，保留当前回放位置。仅有起终点的记录以两个独立点展示。 |
 
 卡片读取本地账号档案。自动化可使用 `ninebot.get_recorded_trips` 和 `ninebot.get_trip_detail` 查询同一批记录。[添加地图与理解覆盖情况](docs/history_zh.md)

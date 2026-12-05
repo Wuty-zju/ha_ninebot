@@ -24,7 +24,7 @@ Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/rele
 |---|---|
 | **Device overview** | Battery charge, range, temperature, location and confirmed lock state, according to what the vehicle reports. Use the same entities in dashboards and automations. |
 | **Ride history** | Daily and monthly statistics, an optional ride calendar and a local archive that can outlive the cloud’s detailed track. |
-| **History map** | Pick up to five saved rides across vehicles and dates. Drag one clock to see the positions Home Assistant recorded for each vehicle. Compare whole-ride distance, duration and energy alongside the map. |
+| **History map** | Compare up to five saved rides across vehicles and dates. Switch to **Recorded time** to see the positions Home Assistant observed for those vehicles. |
 | **Home automations** | Keep a [ride and charging log](docs/guide.md#ride-activity-log), make a [ride yearbook](docs/history.md#ride-yearbook), or read [last month’s charging cost](docs/guide.md#home-charging-cost) from a dedicated plug. |
 | **Assistant** · opt-in | Ask about a vehicle’s last reading, a saved ride or the user guide. Choose two to five vehicles for [combined energy and distance](docs/guide.md#household-ride-totals). Each vehicle has its own permission. |
 
@@ -35,7 +35,7 @@ Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/rele
 
 ### Requirements
 
-Home Assistant **2026.1.0 or newer**, a supported 64-bit runtime, and an account with vehicles visible in the Ninebot app. Authentication and live data require internet access. Saved rides can be read locally. The optional native Assistant tools require a compatible HA API and host. [Platform and account requirements](docs/guide.md#requirements)
+Home Assistant **2026.1.0 or newer**, a supported 64-bit runtime, and an account with vehicles visible in the Ninebot app. Authentication and live data require internet access. Saved rides can be read locally. The optional native Assistant tools require **HA 2026.11 or newer** and a tool-capable host. [Platform and account requirements](docs/guide.md#requirements)
 
 Service-region and platform coverage are listed in the user guide.
 
@@ -46,7 +46,7 @@ Service-region and platform coverage are listed in the user guide.
 
 [![Open Ninebot in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Wuty-zju&repository=ha_ninebot&category=integration)
 
-Install from the repository link today. In **Settings → Marketplace → ⋮ → Add from link**, connect GitHub if prompted and enter `Wuty-zju/ha_ninebot` as an **Integration**. Install the stable version and open Ninebot's account setup. Projects in the default catalog can be found through Marketplace search after you accept the Marketplace warning. [Marketplace installation guide](docs/guide.md#install-through-marketplace--ha-202611)
+In **Settings → Marketplace → ⋮ → Add from link**, connect GitHub if prompted and enter `Wuty-zju/ha_ninebot` as an **Integration**. Install the stable version and open Ninebot's account setup. [Marketplace installation guide](docs/guide.md#install-through-marketplace--ha-202611)
 
 <a id="hacs--recommended"></a>
 <a id="hacs"></a>
@@ -66,9 +66,13 @@ Download `ninebot.zip` from [the latest stable release](https://github.com/Wuty-
 
 <!-- ha-marketplace:exclude-end -->
 
+### Upgrading from 2.2
+
+Back up Home Assistant and update the existing account in place. Open a saved ride afterward. If your Assist or MCP client selected **Ninebot tasks**, select **Ninebot** and start a new session. [2.2 → 2.3 upgrade checklist](docs/migration.md#upgrade-from-22-to-23)
+
 ### Upgrading from 1.x
 
-Back up the Home Assistant configuration and private storage first. The 2.0 refactor introduced a new account model and moved some functions to native Lock entities. Check existing automations against the migration guide. Installations already on 2.x can update in place. [Migration and rollback](docs/migration.md)
+The 2.0 refactor introduced a new account model and moved some functions to native Lock entities. Back up Home Assistant and check existing automations against the migration guide. [Migration and rollback](docs/migration.md)
 
 ## Add your accounts
 
@@ -93,8 +97,9 @@ The device page shows today, yesterday, this month and the latest ride. Open the
 
 | On the ride map | How to read it |
 |---|---|
-| Playback | The cursor visits saved points in order. Drag to inspect a point. The ride’s distance, duration and energy describe the entire trip. |
-| Current ride and selection | Compare the active ride with up to five selected rides. Average speed uses total distance divided by summed ride time. Energy use per kilometre uses total Wh divided by total km. Missing inputs show how many rides contribute. |
+| Saved route | The cursor follows the archive’s sample order. Whole-ride distance, duration and energy stay in view. |
+| Recorded time | Move the clock through HA Recorder observations. Each vehicle shows its actual observation time. Gaps remove its marker until another position is available. |
+| Current ride and selection | Compare the active ride with the selection of up to five in total. Average speed uses total distance divided by summed ride time. Energy use per kilometre uses total Wh divided by total km. Missing inputs show how many rides contribute. |
 | One ride in focus | Keep the current ride to clear the others while preserving its playback position. An endpoint-only record shows the two known positions. |
 
 The library reads the account archive. The same data is available to automations through `ninebot.get_recorded_trips` and `ninebot.get_trip_detail`. [Set up the map and read coverage](docs/history.md)
