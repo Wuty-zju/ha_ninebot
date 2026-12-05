@@ -857,13 +857,17 @@ class RideArchive:
         try:
             pages = db.execute("PRAGMA page_count").fetchone()[0]
             size = db.execute("PRAGMA page_size").fetchone()[0]
-            limit = max(pages, self.max_bytes // size)
+            growth = (free - reserve) // size
             if version == 8:
                 # Empty tables and partial indexes need a few pages even at quota.
-                # The regular actor enforces the configured budget after this DDL.
-                limit = pages + V8_SCHEMA_HEADROOM_PAGES
-                if free < reserve + V8_SCHEMA_HEADROOM_PAGES * size:
+                if growth < V8_SCHEMA_HEADROOM_PAGES:
                     raise ArchiveError(ArchiveFailure.CAPACITY)
+                growth = V8_SCHEMA_HEADROOM_PAGES
+            else:
+                # Backfilling membership scales with stored rides and may fill
+                # an archive already at quota. Bound growth by disk space and
+                # the archive size limit; the regular quota applies after open.
+                growth = min(growth, max(0, MAX_ARCHIVE_BYTES // size - pages))
             if not destination.exists():
                 descriptor, filename = tempfile.mkstemp(
                     prefix=".ninebot-migration-", dir=self.path.parent
@@ -899,7 +903,7 @@ class RideArchive:
                     self._check(target, version)
                 finally:
                     target.close()
-            db.execute(f"PRAGMA max_page_count={limit}")
+            db.execute(f"PRAGMA max_page_count={pages + growth}")
             db.execute("BEGIN IMMEDIATE")
             try:
                 from .archive_evidence import SCHEMA as EVIDENCE_SCHEMA
