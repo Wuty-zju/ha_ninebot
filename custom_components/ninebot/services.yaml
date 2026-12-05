@@ -1,3 +1,49 @@
+check_charge_target:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+    target_percent:
+      required: true
+      example: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
+
+check_trip_range:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+    distance_km:
+      required: true
+      example: 24
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: any
+          unit_of_measurement: km
+          mode: box
+    reserve_km:
+      default: 0
+      example: 8
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: any
+          unit_of_measurement: km
+          mode: box
+
 ask:
   fields:
     question:
@@ -6,7 +52,6 @@ ask:
         text:
           multiline: true
     ai_task_entity_id:
-      required: true
       selector:
         entity:
           domain: ai_task
@@ -14,6 +59,53 @@ ask:
       selector:
         device:
           integration: ninebot
+    query_context:
+      selector:
+        object:
+    selection_ref:
+      selector:
+        text:
+get_first_ride_date:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+get_calendar_ride_summary:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+    calendar_entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: calendar
+    start_date:
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+
+get_household_statistics:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+          multiple: true
+    period:
+      default: last_week
+      example: yesterday
+      selector:
+        text:
+
 get_recorded_trips:
   fields:
     device_id:
@@ -45,6 +137,31 @@ get_recorded_trips:
           options:
             - asc
             - desc
+    date_basis:
+      selector:
+        select:
+          translation_key: recorded_date_basis
+          options:
+            - overlap
+            - departure
+            - end
+    projection:
+      advanced: true
+      default: rides
+      selector:
+        select:
+          translation_key: recorded_projection
+          options:
+            - rides
+            - departure_hours
+            - departure_profile
+            - calendar_events
+            - track_availability
+    departures_only:
+      advanced: true
+      default: false
+      selector:
+        boolean:
     cursor:
       selector:
         text:
@@ -172,13 +289,23 @@ get_statistics:
       selector:
         device:
           integration: ninebot
+    period:
+      example: "yesterday"
+      selector:
+        text:
+    compare_previous_week:
+      default: false
+      selector:
+        boolean:
+    include_ride_records:
+      default: false
+      selector:
+        boolean:
     start_month:
-      required: true
       example: "202605"
       selector:
         text:
     end_month:
-      required: true
       example: "202610"
       selector:
         text:

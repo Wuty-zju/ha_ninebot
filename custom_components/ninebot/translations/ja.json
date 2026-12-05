@@ -107,9 +107,7 @@
           "history_storage_mib": "履歴保存上限（MiB） (Beta)",
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
-          "enable_assistant": "Ninebot Assistantを有効にする（ベータ）",
-          "assistant_vehicles": "Assistantに公開する車両",
-          "enable_assistant_tasks": "確認が必要な履歴タスクを許可（ベータ）",
+          "configure_assistant": "Ninebot Assistantを設定",
           "debug_mode": "診断エンティティを表示"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "現在の状態／バッテリー／走行の間隔：{polling_setting}。充電と車両の活動に応じて調整します。",
-          "enable_assistant": "選択したAIホストに、対象車両の名前、ローカルの値、時刻、データ品質の読み取りを許可します。アカウント、認証情報、正確な位置、未加工の応答は含みません。クラウドの更新や車両操作は行いません。",
-          "assistant_vehicles": "遠隔操作の対象とは別に車両を選択します。Assistantを無効にしても選択は保持されます。",
-          "enable_assistant_tasks": "保存後、クラウドへのリクエストを開始する前に、[Ninebot Assistant](/ninebot-assistant)で対象範囲を確認し、走行詳細の同期リクエストを承認してください。既定ではオフです。",
+          "configure_assistant": "アシスタントがアクセスできる車両、データ、履歴タスクを選択します。",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
+        }
+      },
+      "assistant_access": {
+        "title": "アシスタントのアクセス権限",
+        "data": {
+          "assistant_enabled": "このアカウントでアシスタントを有効にする",
+          "assistant_vehicle": "車両",
+          "review_assistant_tasks": "現在のタスク権限を確認"
+        },
+        "data_description": {
+          "assistant_enabled": "オフにすると、このアカウントへのアクセス権限が取り消されます。保存済みの車両設定は保持されます。"
+        }
+      },
+      "assistant_vehicle": {
+        "title": "車両のアクセス権限",
+        "description": "アシスタントが {vehicle} でアクセスできるデータやタスクを選択します。",
+        "data": {
+          "assistant_reads": "読み取りを許可",
+          "assistant_task_access": "履歴タスク",
+          "edit_another_assistant_vehicle": "別の車両を編集"
+        },
+        "data_description": {
+          "assistant_task_access": "プレビューでは自分のリクエストも確認できます。同期を開始する前に、[Ninebot Assistant](/ninebot-assistant) パネルで新しいリクエストを承認してください。"
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "履歴タスクのアクセス権限を確認",
+        "description": "選択したタスク設定を適用するか選択します。確認するまでは既存のリクエストに元の権限が適用されます。タスク権限を縮小すると、既存のリクエストが無効になる場合があります。",
+        "data": {
+          "assistant_confirmation": "タスク設定"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "Load the integration and choose a current vehicle before configuring rated parameters.",
       "archive_admin_required": "Only Home Assistant administrators can import or export history databases.",
-      "archive_busy": "The archive download limit has been reached. Try again later."
+      "archive_busy": "The archive download limit has been reached. Try again later.",
+      "assistant_access_version": "このバージョンのNinebotでは保存済みのアシスタント設定を編集できません。",
+      "assistant_access_changed": "このページを開いている間にアシスタント設定が変更されました。Ninebotのオプションを開き直して、最新の設定を確認してください。",
+      "assistant_vehicle_unavailable": "このアカウントの車両を選択してください。"
     },
     "error": {
       "model_unavailable": "Choose a current vehicle belonging to this integration account.",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "遠隔操作を許可する車両を1台以上選択してください。",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicles_required": "このアカウントからAssistantに公開する車両を1台以上選択してください。"
+      "assistant_vehicle_unavailable": "このアカウントの車両を選択してください。"
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "AI 推定航続距離"
       },
+      "vehicle_type": {
+        "name": "車両の種類",
+        "state": {
+          "ebike": "電動自転車",
+          "motor": "電動オートバイ"
+        }
+      },
+      "saved_trip_count": {
+        "name": "走行記録数"
+      },
+      "simplified_trip_count": {
+        "name": "簡略化された走行記録数"
+      },
       "history_sync_state": {
         "name": "履歴同期状態",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "記録を検証中",
           "incremental": "差分同期中",
           "with_gaps": "一部不足で完了",
+          "tracks_limited": "同期済み、一部の走行軌跡に制限あり",
           "synced": "ローカル同期完了",
           "vehicle_not_present": "アカウントの車両一覧にありません"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "ローカルの走行アーカイブを一時的に利用できません。しばらくしてから再試行してください。"
     },
+    "departure_hour_basis": {
+      "message": "時間帯別に集計するには、出発日を基準にしてください。"
+    },
+    "departure_profile_range": {
+      "message": "上海時間で終了済みの日を、日付順に1〜31日選択してください。アーカイブの読み取り上限を超えた場合は期間を短くしてください。"
+    },
     "recorded_range": {
       "message": "日付順に最大5年間を選択してください。読み取り上限を超えた場合は期間を短くしてください。"
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "解錠指令を送信しました。シート下収納の状態を確認してください。"
+    },
+    "statistics_period": {
+      "message": "現在または過去の日・週を選んでください。開始月と終了月は空欄にし、クラウド更新はオフにしてください。"
+    },
+    "calendar_summary_dates": {
+      "message": "上海時間で終了した 1～7 日間の開始日と終了日を入力してください。両方を空欄にすると先週を集計します。"
+    },
+    "household_duplicate_vehicle": {
+      "message": "同じ車両には Home Assistant のデバイスを1つだけ選択してください。"
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "走行距離と航続距離を確認",
+      "description": "予定の走行距離と余裕分を、車両が報告した精密推定航続距離と比較します。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "distance_km": {
+          "name": "予定の走行距離"
+        },
+        "reserve_km": {
+          "name": "余裕分の距離"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "目標充電率を確認",
+      "description": "主バッテリーの最新の充電率と目標値を比較し、差をパーセントポイントで返します。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "目標充電率"
+        }
+      }
+    },
     "get_trips": {
       "name": "走行記録を取得",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
@@ -1127,6 +1212,16 @@
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
         },
+        "period": {
+          "name": "日または週",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). 現在または過去の日・週を選んでください。開始月と終了月は空欄にし、クラウド更新はオフにしてください。"
+        },
+        "include_ride_records": {
+          "name": "1回の走行の最長距離と最長時間を含める"
+        },
+        "compare_previous_week": {
+          "name": "前の週と消費電力量を比較"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "最初に記録された走行の出発日",
+      "description": "保存済みの走行から最も早い出発日を取得し、上海の日付で記念日か確認します。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "記録済みの走行を表示",
       "description": "ローカル履歴のみ読み取り、クラウドに問い合わせません。",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "Sort order",
           "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "departures_only": {
+          "name": "期間内に出発した走行のみ"
+        },
+        "projection": {
+          "name": "応答形式",
+          "description": "上海時間の出発時刻で時間帯ごとの件数を集計します。"
+        },
+        "date_basis": {
+          "name": "対象とする走行"
         }
       }
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "Ask about local data or follow up on a ride comparison. Returns authorized results with their sources and quality.",
       "fields": {
         "question": {
           "name": "Question",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
         },
         "device_id": {
           "name": "Vehicle",
           "description": "Select a vehicle when more than one is allowed for Assistant."
+        },
+        "query_context": {
+          "name": "前回の統計の問い合わせ",
+          "description": "前回の日別または月別統計に含まれる query_context を指定します。"
+        },
+        "selection_ref": {
+          "name": "Previous ride selection",
+          "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "予定の時間帯に含まれる走行を集計",
+      "description": "出発と到着が同じ予定の時間内に収まる保存済みの走行を集計します。既定では上海時間の先週月曜から日曜までを対象とします。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "走行予定のカレンダー"
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "家族の走行記録の集計",
+      "description": "最大5台の車両について、ローカルの走行記録を日別または週別に集計します。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "period": {
+          "name": "日または週",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "バランス",
         "slower": "遅い",
         "very_slow": "非常に遅い"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "車両の状態",
+        "statistics": "集計統計",
+        "trips": "個別の走行履歴",
+        "sync": "同期状態"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "オフ",
+        "preview": "プレビューのみ",
+        "request": "リクエストを許可"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "確認を保留",
+        "apply": "車両ごとのタスク権限を適用"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "走行履歴の一覧",
+        "departure_hours": "出発時刻の時間帯別件数",
+        "departure_profile": "出発時間帯レポート",
+        "calendar_events": "カレンダーの予定",
+        "track_availability": "保存済み軌跡の品質"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "期間と重なる走行",
+        "departure": "期間内に出発した走行",
+        "end": "期間内に終了した走行"
       }
     }
   }

@@ -8,6 +8,7 @@ import pytest
 
 from custom_components.ninebot import archive_timeline
 from custom_components.ninebot.adapters import travel
+from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure, RideArchive
 
 NOW = datetime(2026, 10, 8, 10, tzinfo=UTC)
@@ -78,22 +79,52 @@ async def test_exclusive_overlap_cross_midnight_timezone_and_empty_range(archive
     assert not (await archive.async_timeline(SN, crossing - timedelta(hours=1), crossing)).records
 
 
-async def test_complete_omissions_hide_current_view_but_partial_omissions_retain(archive):
+async def test_complete_omissions_hide_current_view_but_partial_omissions_retain(
+    archive, monkeypatch
+):
+    checked = []
+    original = archive_timeline._selection_summary
+
+    def inspect(data):
+        checked.append(archive_timeline.decoded(data)["month"])
+        return original(data)
+
+    monkeypatch.setattr(archive_timeline, "_selection_summary", inspect)
+    await archive.async_record_month(SN, sample(ids=(), month="202609"), NOW)
     await archive.async_record_month(SN, sample(), NOW)
+    assert len((await archive.async_timeline(SN, START, NOW)).records) == 2
+    assert checked == []
     await archive.async_record_month(
         SN, sample(ids=("first",), count=3), NOW + timedelta(seconds=1)
     )
     view = await archive.async_timeline(SN, START, NOW)
     assert len(view.records) == 2
+    assert checked == ["202610"]
     await archive.async_record_month(SN, sample(ids=("first",)), NOW + timedelta(seconds=2))
     assert [r.ride.ride_id for r in (await archive.async_timeline(SN, START, NOW)).records] == [
         "first"
     ]
     assert len((await archive.async_page(SN)).rides) == 2  # Evidence is not deleted.
-    await archive.async_record_month(SN, sample(ids=()), NOW + timedelta(seconds=3))
+    received = NOW + timedelta(seconds=3)
+    empty = {"month": "202610", "times": 0, "list": []}
+    await archive.async_record_month(
+        SN,
+        travel(empty, "202610"),
+        received,
+        "0.1.7",
+        raw=build_record(Endpoint.TRAVEL, empty, received, "202610", backend_version="0.1.7"),
+    )
     assert not (await archive.async_timeline(SN, START, NOW)).records
     assert await archive.async_latest(SN, NOW) is None
     assert len((await archive.async_page(SN)).rides) == 2
+
+
+def test_membership_reads_the_same_json_boolean_as_the_archive_codec():
+    read = archive_timeline._selection_summary
+    assert read('{"summary":{"list_complete":false,"list_complete":true}}')["list_complete"] is True
+    assert read('{"summary":{"list_complete":true,"list_complete":null}}')["list_complete"] is None
+    with pytest.raises(ValueError, match="completeness"):
+        archive_timeline._selection_summary('{"summary":{"list_complete":1}}')
 
 
 async def test_cross_month_membership_deduplicates_without_false_deletion(archive):
@@ -200,10 +231,21 @@ async def test_archive_change_notifications_are_scoped_content_only_and_unsubscr
         )
         await hass.async_block_till_done()
         assert calls == ["changed", "changed"]
-        remove()
-        await store.async_record(SN, sample(ids=()), NOW + timedelta(seconds=3))
+        empty = {"times": 0, "list": []}
+        month = "202610"
+        await store.async_record(SN, travel(empty, month), NOW + timedelta(seconds=3), "0.1.7")
         await hass.async_block_till_done()
-        assert calls == ["changed", "changed"]
+        assert calls == ["changed"] * 3
+        for offset in (4, 5):
+            received = NOW + timedelta(seconds=offset)
+            raw = build_record(Endpoint.TRAVEL, empty, received, month, backend_version="0.1.7")
+            await store.async_record(SN, travel(empty, month), received, "0.1.7", raw=raw)
+            await hass.async_block_till_done()
+            assert calls == ["changed"] * 4  # The second matching original only renews its receipt.
+        remove()
+        await store.async_record(SN, travel(empty, month), NOW + timedelta(seconds=6), "0.1.7")
+        await hass.async_block_till_done()
+        assert calls == ["changed"] * 4
         assert SN not in store._signal(SN)
     finally:
         other()

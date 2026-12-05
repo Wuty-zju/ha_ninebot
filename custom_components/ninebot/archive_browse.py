@@ -1,32 +1,42 @@
 """Bounded local keyset pages sharing Calendar's current selection semantics."""
 
+import json
 import secrets
 import sqlite3
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from .archive_codec import decoded, restored_month, restored_ride, stamp
+from .archive_membership import visible_sql
 from .archive_timeline import (
     MAX_TIMELINE_BYTES,
     MAX_TIMELINE_RIDES,
     ArchivedRide,
     TimelineLimitError,
     current_selection,
+    retained_months,
     valid_timed_ride,
 )
-from .archive_versions import catalog_version
-from .month_enumeration import RecordedEnumeration, recorded_enumeration
+from .archive_versions import catalog_version, track_version
+from .detail_health import RecordedTrackStatus, recorded_track_status
+from .month_enumeration import RecordedEnumeration, empty_list_basis, recorded_enumeration
+
 
 # The stored request month must still be an active or retained partial membership.
 # Fixed SQL only; the caller supplies vehicle and bounded archive identities.
-CURRENT_DETAIL_MAPPING = (
-    "EXISTS (SELECT 1 FROM membership dm JOIN months mo "
-    "ON mo.vehicle=dm.vehicle AND mo.month=dm.month "
-    "WHERE dm.vehicle=r.vehicle AND dm.ride=r.id "
-    "AND dm.month=json_extract(r.data,'$.query_month') "
-    "AND (dm.latest=1 OR json_extract(mo.data,'$.summary.list_complete') IS NOT 1))"
-)
+def current_detail_mapping_sql(*, named: bool = False) -> str:
+    months = ":retained_months" if named else "?"
+    return (
+        "EXISTS (SELECT 1 FROM membership dm WHERE dm.vehicle=r.vehicle AND dm.ride=r.id "
+        "AND dm.month=json_extract(r.data,'$.query_month') AND "
+        f"(dm.latest=1 OR dm.month IN (SELECT value FROM json_each({months}))) "
+        f"AND {visible_sql('dm')})"
+    )
+
+
+def retained_month_parameter(db: sqlite3.Connection, vehicle: str) -> str:
+    return json.dumps(retained_months(db, vehicle).partial)
 
 
 def current_detail_mappings(
@@ -41,10 +51,31 @@ def current_detail_mappings(
         row[0]
         for row in db.execute(
             "SELECT r.id FROM rides r WHERE r.vehicle=? AND r.id IN "
-            f"({','.join('?' for _ in identities)}) AND {CURRENT_DETAIL_MAPPING}",
-            (vehicle, *identities),
+            f"({','.join('?' for _ in identities)}) AND {current_detail_mapping_sql()}",
+            (vehicle, *identities, retained_month_parameter(db, vehicle)),
         )
     )
+
+
+DATE_BASES = ("overlap", "departure", "end")
+
+
+def recorded_date_basis(date_basis: object, departures_only: object = False) -> str:
+    """Resolve the public date rule and the original departure-only action option."""
+    if type(departures_only) is not bool:
+        raise ValueError("Invalid recorded date basis")
+    if date_basis is None:
+        return "departure" if departures_only else "overlap"
+    if not isinstance(date_basis, str) or date_basis not in DATE_BASES:
+        raise ValueError("Invalid recorded date basis")
+    if departures_only and date_basis != "departure":
+        raise ValueError("Conflicting recorded date rules")
+    return date_basis
+
+
+def first_observation_day(start: date, date_basis: str) -> date:
+    """Rides ending on the first may be listed under the previous month."""
+    return start - timedelta(days=1) if date_basis == "end" and start.day == 1 else start
 
 
 class RecordedCursorMismatch(Exception):
@@ -63,6 +94,8 @@ class RecordedCursor:
     after_id: str
     sort: str = "asc"
     selection_version: str | None = None
+    date_basis: str = "overlap"
+    track_revision: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +117,9 @@ class RecordedPage:
     skipped_conflicting_times: int
     saved_detail_ids: frozenset[str] = frozenset()
     selection_version: str | None = None
+    has_unplaced_departures: bool | None = None
+    has_unplaced_endings: bool | None = None
+    track_status: dict[str, RecordedTrackStatus] | None = None
 
 
 class RecordedCursors:
@@ -129,32 +165,103 @@ def recorded_page(
     last_month: str,
     cursor: RecordedCursor | None,
     sort: str = "asc",
+    date_basis: str = "overlap",
+    check_departure_coverage: bool = False,
+    check_end_coverage: bool = False,
+    *,
+    include_saved_details: bool = True,
+    include_track_status: bool = False,
 ) -> RecordedPage:
     """Single actor read, at most one output page; never load every ride first."""
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
-    scoped = catalog_version(db, vehicle) if sort == "desc" else None
+    membership = retained_months(db, vehicle)
+    scoped = catalog_version(db, vehicle, membership)
+    # The ordinary catalog tracks selection and detail presence. Quality pages
+    # also depend on indexed geometry, but other vehicles may keep syncing.
+    track_revision = track_version(db, vehicle) if include_track_status else None
     if cursor and (
         cursor.owner != owner
         or cursor.vehicle != vehicle
-        or (
-            cursor.selection_version != scoped
-            if scoped is not None
-            else cursor.revision != revision
-        )
+        or cursor.selection_version != scoped
+        or (sort == "asc" and not include_track_status and cursor.revision != revision)
         or cursor.start != start
         or cursor.end != end
         or cursor.as_of != as_of
         or cursor.sort != sort
+        or cursor.date_basis != date_basis
+        or cursor.track_revision != track_revision
     ):
         raise RecordedCursorMismatch
-    selection, arguments = current_selection(db, vehicle)
+    selection, arguments = current_selection(db, vehicle, membership)
+    # The timeline query below can only return rows with two usable index times.
+    # For an hourly report, look for a selected ride that could belong to the
+    # requested dates but cannot be counted. A missing start needs month membership.
+    unplaced = None
+    if check_departure_coverage and cursor is None:
+        unplaced = (
+            db.execute(
+                "SELECT 1 FROM rides WHERE vehicle=? AND started>=? AND started<? "
+                f"AND (ended IS NULL OR ended<=started) AND {selection} "
+                "UNION ALL SELECT 1 FROM membership m JOIN rides r "
+                "ON r.vehicle=m.vehicle AND r.id=m.ride WHERE m.vehicle=? "
+                "AND m.month BETWEEN ? AND ? AND (m.latest=1 OR m.month IN "
+                f"(SELECT value FROM json_each(?))) AND {visible_sql('m')} AND r.started='' "
+                "AND (r.ended IS NULL OR r.ended>?) LIMIT 1",
+                (
+                    vehicle,
+                    start,
+                    end,
+                    *arguments,
+                    vehicle,
+                    first_month,
+                    last_month,
+                    json.dumps(membership.partial),
+                    start,
+                ),
+            ).fetchone()
+            is not None
+        )
+    unplaced_endings = None
+    if check_end_coverage and date_basis == "end" and cursor is None:
+        # A known end places the missing interval precisely. For a missing end,
+        # only inspect active/retained rides from the relevant source months.
+        unplaced_endings = (
+            db.execute(
+                "SELECT 1 FROM rides WHERE vehicle=? AND ended>=? AND ended<? AND ended<=? "
+                f"AND (started='' OR ended<=started) AND {selection} "
+                "UNION ALL SELECT 1 FROM membership m JOIN rides r "
+                "ON r.vehicle=m.vehicle AND r.id=m.ride WHERE m.vehicle=? "
+                "AND m.month BETWEEN ? AND ? AND (m.latest=1 OR m.month IN "
+                f"(SELECT value FROM json_each(?))) AND {visible_sql('m')} AND r.ended IS NULL "
+                "AND r.started<? AND r.started<=? LIMIT 1",
+                (
+                    vehicle,
+                    start,
+                    end,
+                    as_of,
+                    *arguments,
+                    vehicle,
+                    first_month,
+                    last_month,
+                    json.dumps(membership.partial),
+                    end,
+                    as_of,
+                ),
+            ).fetchone()
+            is not None
+        )
     # Direction is validated by the actor; never interpolate client SQL.
     order, comparison = ("DESC", "<") if sort == "desc" else ("ASC", ">")
+    date_window = {
+        "overlap": "ended>? AND started<?",
+        "departure": "started>=? AND started<?",
+        "end": "ended>=? AND ended<?",
+    }[date_basis]
     following = f" AND (started,id){comparison}(?,?)" if cursor else ""
     after = (cursor.after_start, cursor.after_id) if cursor else ()
     rows = db.execute(
         "SELECT data,observed,started,id FROM rides "
-        "WHERE vehicle=? AND ended>? AND started<? AND ended<=? "
+        f"WHERE vehicle=? AND {date_window} AND ended<=? "
         f"AND started<>'' AND ended>started AND {selection}{following} "
         f"ORDER BY started {order},id {order} LIMIT ?",
         (vehicle, start, end, as_of, *arguments, *after, MAX_TIMELINE_RIDES + 1),
@@ -171,11 +278,23 @@ def recorded_page(
         ride = restored_ride(decoded(data))
         if not valid_timed_ride(ride):
             skipped += 1
+            # Advance past discarded rows so the next page cannot count them again.
+            position = started, identity
             continue
         if len(records) == limit:
             assert position is not None
             next_cursor = RecordedCursor(
-                owner, vehicle, revision, start, end, as_of, *position, sort, scoped
+                owner,
+                vehicle,
+                revision,
+                start,
+                end,
+                as_of,
+                *position,
+                sort,
+                scoped,
+                date_basis,
+                track_revision,
             )
             break
         records.append(ArchivedRide(ride, stamp(observed)))
@@ -193,29 +312,56 @@ def recorded_page(
         travel = restored_month(decoded(data))
         assert travel.summary is not None
         summary = travel.summary
+        pages = recorded_enumeration(db, vehicle, month, observed, summary.ride_count, as_of)
+        complete = summary.list_complete
+        if complete is True and summary.ride_count == 0 and summary.returned_count == 0:
+            basis = membership.empty_proofs.get(month)
+            if basis is None:
+                basis = empty_list_basis(
+                    db, vehicle, month, observed, pages_verified=pages is not None
+                )
+            if basis == "unverified" or (basis == "verified_pages" and pages is None):
+                complete = None
         months.append(
             RecordedMonth(
                 month,
                 stamp(observed),
-                summary.list_complete,
+                complete,
                 summary.ride_count,
                 summary.returned_count,
-                recorded_enumeration(db, vehicle, month, observed, summary.ride_count, as_of),
+                pages,
             )
         )
-    ids = tuple(row.ride.ride_id for row in records if row.ride.ride_id is not None)
-    saved = (
-        frozenset(
-            row[0]
-            for row in db.execute(
-                "SELECT ride FROM details WHERE vehicle=? AND ride IN "
-                f"({','.join('?' for _ in ids)})",
-                (vehicle, *ids),
-            )
-        )
-        if ids
-        else frozenset()
+    ids = (
+        tuple(row.ride.ride_id for row in records if row.ride.ride_id is not None)
+        if include_saved_details or include_track_status
+        else ()
     )
+    track_status = recorded_track_status(db, vehicle, ids) if include_track_status else None
+    if track_status is not None:
+        saved = frozenset(ride for ride, status in track_status.items() if status.detail_saved)
+    else:
+        saved = (
+            frozenset(
+                row[0]
+                for row in db.execute(
+                    "SELECT ride FROM details WHERE vehicle=? AND ride IN "
+                    f"({','.join('?' for _ in ids)})",
+                    (vehicle, *ids),
+                )
+            )
+            if ids
+            else frozenset()
+        )
     return RecordedPage(
-        tuple(records), revision, next_cursor, tuple(months), skipped, saved, scoped
+        tuple(records),
+        revision,
+        next_cursor,
+        tuple(months),
+        skipped,
+        saved,
+        scoped if sort == "desc" else None,
+        unplaced,
+        unplaced_endings,
+        track_status,
     )

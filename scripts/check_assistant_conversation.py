@@ -9,12 +9,13 @@ checks establish host contracts rather than model answer quality.
 import asyncio
 from contextlib import suppress
 from dataclasses import replace
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
 
 async def check(fixture: SimpleNamespace) -> None:
-    from homeassistant.components.conversation import ChatLog, ConversationInput
+    from homeassistant.components.conversation import ChatLog, ConversationInput, ConverseError
     from homeassistant.components.conversation.chat_log import (
         SystemContent,
         ToolResultContent,
@@ -28,8 +29,9 @@ async def check(fixture: SimpleNamespace) -> None:
     from custom_components.ninebot import assistant_policy, assistant_queries
     from custom_components.ninebot.archive_statistics import ArchiveStatisticsView
     from custom_components.ninebot.assistant_api import PROMPT
+    from custom_components.ninebot.assistant_catalog import QUERY_SPECS
     from custom_components.ninebot.assistant_limits import DATA_KEY
-    from custom_components.ninebot.statistics_actions import months_between, statistics_response
+    from scripts.check_assistant_followups import PERIODS, fixture_statistics
 
     hass = fixture.hass
     log = ChatLog(hass, "synthetic-conversation", content=[SystemContent("")])
@@ -43,6 +45,7 @@ async def check(fixture: SimpleNamespace) -> None:
         *,
         prompt: str = "Answer the user's question using the selected tools.",
         extra_system_prompt: str | None = None,
+        selected_api: str | list[str] = "ninebot",
     ) -> None:
         nonlocal current_context
         current_context = Context(user_id="synthetic-admin")
@@ -59,19 +62,19 @@ async def check(fixture: SimpleNamespace) -> None:
         log.async_add_user_content(UserContent(text))
         await log.async_provide_llm_data(
             user_input.as_llm_context("synthetic_provider"),
-            "ninebot",
+            selected_api,
             prompt,
             user_input.extra_system_prompt,
         )
         assert log.llm_api is not None
         assert log.llm_api.llm_context.context is current_context
 
-    async def authorize(actual_hass, context, target):
+    async def authorize(actual_hass, context, target, **kwargs):
         assert actual_hass is hass and context is current_context
         authorized_contexts.append(context)
         # Use the real policy; only the canary's MCP-specific Context assertion
         # is replaced while the native Conversation path is under test.
-        return await assistant_policy.async_authorize(actual_hass, context, target)
+        return await assistant_policy.async_authorize(actual_hass, context, target, **kwargs)
 
     async def stream_call(name: str, arguments: dict) -> ToolResultContent:
         nonlocal sequence
@@ -98,21 +101,14 @@ async def check(fixture: SimpleNamespace) -> None:
         assert call.data["device_id"] == fixture.vehicle_ref
         assert call.data["refresh"] is False
         action_contexts.append(call.context)
-        return statistics_response(
-            ArchiveStatisticsView(),
-            "synthetic-vehicle",
-            months_between(call.data["start_month"], call.data["end_month"]),
-            dt_util.utcnow(),
-            call.data["include_daily"],
-        )
+        return fixture_statistics(call, ArchiveStatisticsView())
 
     with patch.object(assistant_queries, "async_authorize", side_effect=authorize):
         await turn("Which vehicle can I ask about?")
         assert PROMPT in log.content[0].content
         instance = log.llm_api
-        assert {tool.name for tool in instance.tools} == {
-            f"ninebot__{spec.key}" for spec in assistant_queries.SPECS
-        }
+        queries = {f"ninebot__{spec.key}" for spec in QUERY_SPECS}
+        assert {tool.name for tool in instance.tools} == queries
         roster = await stream_call("ninebot__get_vehicles", {})
         assert not roster.result.error
         assert len(roster.result.data["data"]["vehicles"]) == 2
@@ -189,6 +185,78 @@ async def check(fixture: SimpleNamespace) -> None:
         assert missing.result.data["data"]["ride_count"] is None
         assert action_contexts[-1] is current_context
 
+        # The host keeps the chat log. Every call in the next turn uses a new HA Context.
+        async def other_statistics(call):
+            assert call.context is current_context
+            assert call.data["device_id"] == fixture.other_ref
+            assert call.data["refresh"] is False
+            action_contexts.append(call.context)
+            if call.data["include_daily"]:
+                return {"days": [{"date": "2026-10-01", "ride_count": 2}]}
+            month = call.data["start_month"]
+            return {"months": [{"month": month, "energy_wh": PERIODS["last_month"]["energy_wh"]}]}
+
+        hass.services.async_register(
+            "ninebot", "get_statistics", other_statistics, supports_response=SupportsResponse.ONLY
+        )
+        followup = {
+            "vehicle_ref": fixture.vehicle_ref,
+            "metric": "ride_count",
+            "period": "2026-10-01",
+            "other_vehicle": True,
+        }
+        await turn("另一辆呢？")
+        other = await stream_call("ninebot__get_statistics", followup)
+        assert not other.result.error
+        assert other.result.data["query_context"] == {
+            "device_id": fixture.other_ref,
+            "date": "2026-10-01",
+            "metric": "ride_count",
+        }
+        compound = {
+            "vehicle_ref": fixture.vehicle_ref,
+            "period": "2026-11-05",
+            "metric": "ride_count",
+            "change": {"vehicle": "other", "period": "last_month", "metric": "energy_wh"},
+        }
+        before = len(action_contexts)
+        with patch.object(dt_util, "utcnow", return_value=datetime(2026, 11, 5, tzinfo=UTC)):
+            await turn("那另一辆车上个月耗电多少？")
+            combined = await stream_call("ninebot__get_statistics", compound)
+        assert not combined.result.error and len(action_contexts) == before + 1
+        assert combined.result.data["data"] == {
+            "energy_wh": PERIODS["last_month"]["energy_wh"],
+            "units": {"energy_wh": "Wh"},
+        }
+        assert combined.result.data["query_context"] == {
+            "device_id": fixture.other_ref,
+            "metric": "energy_wh",
+            "month": "2026-10",
+            "through_date": "2026-10-31",
+        }
+        month_args = {
+            "vehicle_ref": fixture.other_ref,
+            "metric": "ride_count",
+            "period": "2026-10",
+            "change": "energy_wh",
+        }
+        count = len(action_contexts)
+        moved = await stream_call(
+            "ninebot__get_statistics", {**month_args, "through_date": "2026-10-01"}
+        )
+        assert moved.result.error and moved.result.data["error"]["code"] == "period_changed"
+        assert len(action_contexts) == count
+        called = len(action_contexts)
+        fixture.entry.options["assistant_vehicles"].remove(fixture.other_sn)
+        try:
+            await turn("再看下另一辆呢？")
+            absent = await stream_call("ninebot__get_statistics", compound)
+            assert absent.result.error and "data" not in absent.result.data
+            assert absent.result.data["error"]["code"] == "no_other_vehicle"
+            assert len(action_contexts) == called
+        finally:
+            fixture.entry.options["assistant_vehicles"].append(fixture.other_sn)
+
         entered, cancelled = asyncio.Event(), asyncio.Event()
 
         async def blocked_statistics(call):
@@ -252,6 +320,20 @@ async def check(fixture: SimpleNamespace) -> None:
         finally:
             user.is_active = True
 
+        first, last = fixture.companion_ids
+        for stale in ([first, "ninebot", "ninebot_tasks", last], ["ninebot_tasks"]):
+            try:
+                await turn("Prepare the saved tool selection.", selected_api=stale)
+            except ConverseError as err:
+                assert str(err.__cause__) == "API ninebot_tasks not found"
+            else:
+                raise AssertionError("Conversation unexpectedly accepted the retired API ID")
+        await turn("Prepare the revised selection.", selected_api=[first, "ninebot", last])
+        assert {tool.name for tool in log.llm_api.tools} == queries | {
+            f"{first}__probe",
+            f"{last}__probe",
+        }
+
     serialized = json_dumps([item.as_dict() for item in log.content])
     assert not any(
         value in serialized
@@ -266,6 +348,6 @@ async def check(fixture: SimpleNamespace) -> None:
     )
     assert hass.data[DATA_KEY].active == 0
     print(
-        "Native Conversation: eight tools, clarification, turn Context/view updates, quality, "
-        "Action response, tool-I/O cancellation and cached-API revocation OK (scripted; no model)"
+        "Native Conversation: scoped tools, clarification, turn Context/view updates, quality, "
+        "Action response, tool-I/O cancellation, cached-API revocation and saved selection OK"
     )

@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from . import archive_membership
 from .archive_codec import decoded, encoded, merged_ride, restored_ride, stamp
 from .detail_codec import scoped_ride, unpacked
 from .raw import Endpoint
@@ -59,8 +60,16 @@ def readonly(path: Path) -> sqlite3.Connection:
     return db
 
 
-def snapshot(db: sqlite3.Connection, target: Path, vehicles: tuple[str, ...] | None = None) -> None:
+def snapshot(
+    db: sqlite3.Connection,
+    target: Path,
+    vehicles: tuple[str, ...] | None = None,
+    *,
+    compact_months: bool = False,
+) -> None:
     """SQLite backup API gives a consistent committed image, including WAL sources."""
+    from . import month_payloads
+
     if db.in_transaction:
         raise ValueError("Cannot snapshot an uncommitted writer")
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -100,6 +109,11 @@ def snapshot(db: sqlite3.Connection, target: Path, vehicles: tuple[str, ...] | N
                 if not any(v in key for v in allowed):
                     out.execute("DELETE FROM meta WHERE key=?", (key,))
             out.commit()
+        if (compact_months or vehicles is not None) and month_payloads.supported(out):
+            with out:
+                if compact_months:
+                    month_payloads.compact_inline(out)
+                month_payloads.prune(out)
         out.execute("VACUUM")
     finally:
         out.close()
@@ -109,7 +123,13 @@ def snapshot(db: sqlite3.Connection, target: Path, vehicles: tuple[str, ...] | N
 
 def validate(actor: "RideArchive", db: sqlite3.Connection) -> None:
     """Deep validation: bounds, strict codecs, foreign keys and raw digest/scope."""
-    actor._check(db)
+    from . import month_payloads
+    from .ride_archive import SCHEMA_VERSION, ArchiveError, ArchiveFailure
+
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if not 7 <= version <= SCHEMA_VERSION:
+        raise ArchiveError(ArchiveFailure.SCHEMA)
+    actor._check(db, version=version, verify_membership_sources=True)
     for vehicle, identity, digest, body, observed, month, backend, endpoint in db.execute(
         "SELECT * FROM detail_payloads"
     ):
@@ -118,10 +138,19 @@ def validate(actor: "RideArchive", db: sqlite3.Connection) -> None:
         ).fetchone()
         raw = unpacked(body, digest, stamp(observed), month, backend, endpoint)
         scoped_ride(db, vehicle, raw, restored_ride(decoded(row[0])))
-    for _, month, digest, body, observed, backend, endpoint, _ in db.execute(
-        "SELECT * FROM month_sources"
+    for month, digest, inline, observed, backend, endpoint, key in db.execute(
+        "SELECT month,digest,body,observed,backend,endpoint,"
+        f"{month_payloads.column(db)} FROM month_sources"
     ):
-        unpacked(body, digest, stamp(observed), month, backend, endpoint, source=Endpoint.TRAVEL)
+        unpacked(
+            month_payloads.resolve(db, inline, key),
+            digest,
+            stamp(observed),
+            month,
+            backend,
+            endpoint,
+            source=Endpoint.TRAVEL,
+        )
     from .archive_evidence import check as check_evidence
 
     check_evidence(db, deep=True)
@@ -187,6 +216,7 @@ def merge(
     evidence_sources: tuple[Path, ...] = (),
 ) -> dict[str, int]:
     """One transaction for all sources; successful imports leave one account DB."""
+    from . import month_payloads
     from .archive_evidence import absorb, prune_duplicates
     from .payload_inventory import advance
 
@@ -200,6 +230,7 @@ def merge(
                 raise ValueError("Cannot import the live database")
             incoming = readonly(path)
             stack.callback(incoming.close)
+            incoming.execute("BEGIN")
             validate(actor, incoming)
             sources.append(incoming)
         selected = {
@@ -221,7 +252,21 @@ def merge(
                 ).encode()
             ).hexdigest()
         )
-        if db.execute("SELECT 1 FROM meta WHERE key=?", (receipt,)).fetchone():
+        previous = db.execute("SELECT value FROM meta WHERE key=?", (receipt,)).fetchone()
+        # Early imports could keep endpoints on the map and leave the detailed
+        # original in evidence or in the separate latest-response slot.
+        if previous and (
+            previous[0] == "2"
+            or not any(
+                db.execute(
+                    "SELECT 1 FROM archive_evidence WHERE vehicle=? AND kind='detail' "
+                    "UNION ALL SELECT 1 FROM details WHERE vehicle=? "
+                    "AND latest_hash<>geometry_hash LIMIT 1",
+                    (vehicle, vehicle),
+                ).fetchone()
+                for vehicle in selected
+            )
+        ):
             return {"rides": 0, "details": 0}
         before = {
             t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("rides", "details")
@@ -236,10 +281,11 @@ def merge(
                     _merge_rows(actor, incoming, selected)
                     absorb(db, incoming, selected)
                 prune_duplicates(db)
+                month_payloads.prune(db)
                 for vehicle in selected:
                     db.execute("DELETE FROM payload_checks WHERE vehicle=?", (vehicle,))
                     advance(db, vehicle)
-                db.execute("INSERT INTO meta VALUES (?,?)", (receipt, "1"))
+                db.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (receipt, "2"))
                 actor._revision(bump=True)
                 validate(actor, db)
         except BaseException:
@@ -256,6 +302,9 @@ def merge(
 
 
 def _merge_rows(actor: "RideArchive", incoming: sqlite3.Connection, selected: set[str]) -> None:
+    from .archive_evidence import put_month
+    from .month_source import original_row, put_original
+
     db = actor._db(write=True)
     for row in incoming.execute("SELECT * FROM vehicles"):
         if row[0] not in selected:
@@ -292,12 +341,22 @@ def _merge_rows(actor: "RideArchive", incoming: sqlite3.Connection, selected: se
                 continue
         actor._upsert_ride(vehicle, candidate, row[3])
     for row in incoming.execute("SELECT * FROM months"):
-        if row[0] not in selected:
+        vehicle, month = row[0], row[1]
+        if vehicle not in selected:
             continue
         old = db.execute(
-            "SELECT observed,revision FROM months WHERE vehicle=? AND month=?", row[:2]
+            "SELECT observed,revision,data,ids FROM months WHERE vehicle=? AND month=?", row[:2]
         ).fetchone()
+        prior_exact = archive_membership.current(db, vehicle, month)
+        if old is not None and prior_exact is None:
+            proof = archive_membership.existing(
+                db, vehicle, month, old[0], decoded(old[2])["summary"], actor._ids(old[3])
+            )
+            if proof is not None:
+                prior_exact = archive_membership.apply(db, vehicle, month, proof, None)
         if old is None or old[0] < row[3]:
+            if prior_exact is not None:
+                archive_membership.preserve_source(db, vehicle, month, prior_exact)
             replacement = (*row[:4], max(row[4], old[1] if old else 0) + 1, *row[5:])
             _insert(db, "months", replacement)
             db.execute("UPDATE membership SET latest=0 WHERE vehicle=? AND month=?", row[:2])
@@ -309,21 +368,23 @@ def _merge_rows(actor: "RideArchive", incoming: sqlite3.Connection, selected: se
                     "DO UPDATE SET latest=1",
                     (*row[:2], ride_id),
                 )
-            db.execute(
-                "INSERT OR IGNORE INTO archive_evidence SELECT vehicle,'month',month,"
-                "digest,body,observed,month,backend,endpoint FROM month_sources"
-                " WHERE vehicle=? AND month=?",
-                row[:2],
-            )
-            db.execute("DELETE FROM month_sources WHERE vehicle=? AND month=?", row[:2])
-            raw = incoming.execute(
-                "SELECT * FROM month_sources WHERE vehicle=? AND month=?", row[:2]
-            ).fetchone()
+            prior_raw = original_row(db, vehicle, month)
+            if prior_raw is not None:
+                _, _, digest, body, received, backend, endpoint, _ = prior_raw
+                put_month(
+                    db, (vehicle, "month", month, digest, body, received, month, backend, endpoint)
+                )
+            raw = original_row(incoming, vehicle, month)
             if raw:
-                _insert(db, "month_sources", raw)
+                put_original(db, raw)
+            else:
+                db.execute("DELETE FROM month_sources WHERE vehicle=? AND month=?", row[:2])
     for row in incoming.execute("SELECT vehicle,month,ride,0 FROM membership"):
         if row[0] in selected:
             db.execute("INSERT OR IGNORE INTO membership VALUES (?,?,?,?)", row)
+    legacy_membership = incoming.execute("PRAGMA user_version").fetchone()[0] == 7
+    for vehicle in selected:
+        archive_membership.merge_vehicle(db, incoming, vehicle, legacy=legacy_membership)
     for row in incoming.execute("SELECT * FROM details"):
         vehicle, ride_id, latest_hash, geometry_hash, observed, revision, selection = row
         if vehicle not in selected:
@@ -392,7 +453,8 @@ def _merge_rows(actor: "RideArchive", incoming: sqlite3.Connection, selected: se
         )
         db.execute(
             "INSERT OR IGNORE INTO archive_evidence SELECT vehicle,'detail',ride,hash,body,"
-            "observed,month,backend,endpoint FROM detail_payloads WHERE vehicle=? AND ride=?"
+            "observed,month,backend,endpoint,NULL,NULL FROM detail_payloads"
+            " WHERE vehicle=? AND ride=?"
             " AND hash NOT IN (?,?)",
             (vehicle, ride_id, latest_hash, geometry_hash),
         )

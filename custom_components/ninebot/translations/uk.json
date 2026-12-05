@@ -107,9 +107,7 @@
           "history_storage_mib": "Ліміт сховища історії (MiB) (Beta)",
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
-          "enable_assistant": "Увімкнути Ninebot Assistant (бета)",
-          "assistant_vehicles": "Транспорт, доступний Assistant",
-          "enable_assistant_tasks": "Дозволити завдання історії поїздок із підтвердженням (бета)",
+          "configure_assistant": "Налаштувати Ninebot Assistant",
           "debug_mode": "Показувати діагностичні сутності"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Інтервали стану/батареї/поїздок: {polling_setting}. Враховуються заряджання й активність.",
-          "enable_assistant": "Дозвольте вибраній системі ШІ читати назви вибраного транспорту, локальні значення, час і якість даних. Облікові записи, дані входу, точні координати й необроблені відповіді виключено. Без оновлення з хмари та керування транспортом.",
-          "assistant_vehicles": "Вибирайте транспорт окремо від дистанційного керування. Вимкнення Assistant зберігає вибір.",
-          "enable_assistant_tasks": "Після збереження перевірте обсяг і підтвердьте пропозиції синхронізації деталей поїздок у [Ninebot Assistant](/ninebot-assistant), перш ніж почнуться запити до хмари. Типово вимкнено.",
+          "configure_assistant": "Виберіть транспорт, дані й завдання історії, до яких помічник матиме доступ.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
+        }
+      },
+      "assistant_access": {
+        "title": "Доступ помічника",
+        "data": {
+          "assistant_enabled": "Увімкнути помічник для цього облікового запису",
+          "assistant_vehicle": "Транспорт",
+          "review_assistant_tasks": "Перевірити наявні дозволи на завдання"
+        },
+        "data_description": {
+          "assistant_enabled": "Вимкнення відкликає доступ до облікового запису й зберігає налаштування транспорту."
+        }
+      },
+      "assistant_vehicle": {
+        "title": "Доступ до транспорту",
+        "description": "Виберіть, до яких даних і завдань для {vehicle} помічник матиме доступ.",
+        "data": {
+          "assistant_reads": "Дозволені для читання дані",
+          "assistant_task_access": "Завдання історії",
+          "edit_another_assistant_vehicle": "Налаштувати інший транспортний засіб"
+        },
+        "data_description": {
+          "assistant_task_access": "У попередньому перегляді доступні й ваші запити. Схваліть нові запити на панелі [Ninebot Assistant](/ninebot-assistant) перед початком синхронізації."
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "Підтвердити доступ до завдань історії",
+        "description": "Виберіть, чи застосувати вибрані налаштування завдань. Наявні запити зберігають початкові дозволи до підтвердження. Обмеження доступу може зробити наявні запити недійсними.",
+        "data": {
+          "assistant_confirmation": "Налаштування завдань"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "Load the integration and choose a current vehicle before configuring rated parameters.",
       "archive_admin_required": "Only Home Assistant administrators can import or export history databases.",
-      "archive_busy": "The archive download limit has been reached. Try again later."
+      "archive_busy": "The archive download limit has been reached. Try again later.",
+      "assistant_access_version": "Ця версія Ninebot не може змінити збережені налаштування помічника.",
+      "assistant_access_changed": "Налаштування помічника змінилися, поки ця сторінка була відкрита. Знову відкрийте параметри Ninebot, щоб переглянути поточні налаштування.",
+      "assistant_vehicle_unavailable": "Виберіть транспортний засіб цього облікового запису."
     },
     "error": {
       "model_unavailable": "Choose a current vehicle belonging to this integration account.",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "Виберіть хоча б один транспортний засіб для дистанційного керування.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicles_required": "Виберіть хоча б один транспортний засіб цього облікового запису для Assistant."
+      "assistant_vehicle_unavailable": "Виберіть транспортний засіб цього облікового запису."
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "Запас ходу за оцінкою ШІ"
       },
+      "vehicle_type": {
+        "name": "Тип транспортного засобу",
+        "state": {
+          "ebike": "Електровелосипед",
+          "motor": "Електромотоцикл"
+        }
+      },
+      "saved_trip_count": {
+        "name": "Кількість поїздок"
+      },
+      "simplified_trip_count": {
+        "name": "Кількість спрощених поїздок"
+      },
       "history_sync_state": {
         "name": "Стан синхронізації історії",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "Перевірка записів",
           "incremental": "Додаткова синхронізація",
           "with_gaps": "Завершено з пропусками",
+          "tracks_limited": "Синхронізовано, деякі треки обмежені",
           "synced": "Локальна синхронізація завершена",
           "vehicle_not_present": "Транспорт відсутній у списку облікового запису"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "Локальний архів поїздок тимчасово недоступний. Спробуйте пізніше."
     },
+    "departure_hour_basis": {
+      "message": "Для погодинного підрахунку виберіть фільтрацію за датою початку поїздки."
+    },
+    "departure_profile_range": {
+      "message": "Виберіть від 1 до 31 завершеного дня за часом Шанхая в хронологічному порядку. Зменште період, якщо перевищено ліміт читання архіву."
+    },
     "recorded_range": {
       "message": "Виберіть до п’яти років у порядку дат. Якщо перевищено ліміт читання, скоротіть діапазон."
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "Команду розблокування надіслано. Перевірте відсік під сидінням."
+    },
+    "statistics_period": {
+      "message": "Виберіть поточний або минулий день чи тиждень. Залиште обидва поля місяця порожніми й вимкніть оновлення з хмари."
+    },
+    "calendar_summary_dates": {
+      "message": "Введіть обидві дати для 1–7 завершених днів за часом Шанхая або залиште їх порожніми для минулого тижня."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Виберіть лише один пристрій Home Assistant для кожного транспортного засобу."
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Перевірити запас ходу для поїздки",
+      "description": "Порівнює відстань поїздки та резерв із точним запасом ходу, повідомленим транспортним засобом.",
+      "fields": {
+        "device_id": {
+          "name": "Транспортний засіб"
+        },
+        "distance_km": {
+          "name": "Відстань поїздки"
+        },
+        "reserve_km": {
+          "name": "Резерв відстані"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "Перевірити цільовий заряд",
+      "description": "Порівнює останній показник основної батареї з ціллю і повертає різницю у відсоткових пунктах.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Цільовий заряд"
+        }
+      }
+    },
     "get_trips": {
       "name": "Отримати поїздки",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
@@ -1127,6 +1212,16 @@
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
         },
+        "period": {
+          "name": "День або тиждень",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Виберіть поточний або минулий день чи тиждень. Залиште обидва поля місяця порожніми й вимкніть оновлення з хмари."
+        },
+        "include_ride_records": {
+          "name": "Включити найбільшу відстань і тривалість поїздок"
+        },
+        "compare_previous_week": {
+          "name": "Порівняти споживання енергії з попереднім тижнем"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "Дата першої збереженої поїздки",
+      "description": "Показує найранішу дату виїзду й перевіряє річницю за шанхайським часом.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Перегляд збережених поїздок",
       "description": "Лише локальна історія, без запитів до хмари.",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "Sort order",
           "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "departures_only": {
+          "name": "Лише поїздки, що почалися протягом вибраного періоду"
+        },
+        "projection": {
+          "name": "Формат відповіді",
+          "description": "Поїздки підраховуються за годиною початку в часовому поясі Шанхая."
+        },
+        "date_basis": {
+          "name": "Які поїздки включити"
         }
       }
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "Ask about local data or follow up on a ride comparison. Returns authorized results with their sources and quality.",
       "fields": {
         "question": {
           "name": "Question",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
         },
         "device_id": {
           "name": "Vehicle",
           "description": "Select a vehicle when more than one is allowed for Assistant."
+        },
+        "query_context": {
+          "name": "Попередній статистичний запит",
+          "description": "Передайте query_context з попередньої статистики за день або місяць."
+        },
+        "selection_ref": {
+          "name": "Previous ride selection",
+          "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Зведення поїздок за проміжками календаря",
+      "description": "Підраховує збережені поїздки, що повністю вкладаються в одну подію із зазначеним часом. Типовий період — минулий тиждень з понеділка до неділі за часом Шанхая.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Календар із часом поїздок"
+        },
+        "start_date": {
+          "name": "Початкова дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Кінцева дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Підсумок поїздок родини",
+      "description": "Підсумовує збережені локально поїздки щонайбільше п’яти транспортних засобів за день або тиждень.",
+      "fields": {
+        "device_id": {
+          "name": "Транспортні засоби"
+        },
+        "period": {
+          "name": "День або тиждень",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "Збалансовано",
         "slower": "Повільніше",
         "very_slow": "Дуже повільно"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "Стан транспорту",
+        "statistics": "Зведена статистика",
+        "trips": "Окремі поїздки",
+        "sync": "Стан синхронізації"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "Вимкнено",
+        "preview": "Лише попередній перегляд",
+        "request": "Дозволити запити"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "Відкласти підтвердження",
+        "apply": "Застосувати дозволи для кожного транспортного засобу"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Список поїздок",
+        "departure_hours": "Початок поїздок за годинами",
+        "departure_profile": "Звіт про початок поїздок за годинами",
+        "calendar_events": "Події календаря",
+        "track_availability": "Якість збережених треків"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "Перетинаються з періодом",
+        "departure": "Почалися в цей період",
+        "end": "Завершилися в цей період"
       }
     }
   }

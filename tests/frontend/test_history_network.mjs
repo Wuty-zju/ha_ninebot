@@ -1,8 +1,54 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { invokeHistory, watchHistory } from '../../custom_components/ninebot/frontend/history-network.js';
+import { readRecordedPositions } from '../../custom_components/ninebot/frontend/recorder-timeline.js';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const data = { device_id: 'a', ride_id: 'ride', local_only: true, point_offset: 0 };
+
+test('map and dashboard share a Recorder read and recheck each caller before delivery', async () => {
+  const sent = [], release = Promise.withResolvers();
+  const hass = { user: { id: 'reader' }, connection: {}, callWS: async ({ start_time }) => {
+    sent.push(start_time);
+    if (start_time === 'first') await release.promise;
+    return { window: start_time };
+  } };
+  const data = { start_time: 'first', end_time: 'end', device_ids: ['b', 'a'] };
+  let allowed = true;
+  const first = readRecordedPositions(hass, data, () => allowed);
+  const shared = readRecordedPositions(hass, { ...data, device_ids: ['a', 'b'] }, () => true);
+  const next = readRecordedPositions(hass, { ...data, start_time: 'second' }, () => true);
+  const dropped = readRecordedPositions(hass, { ...data, start_time: 'dropped' }, () => allowed);
+  const rejected = Promise.all([assert.rejects(first, /unauthorized/), assert.rejects(dropped, /unauthorized/)]);
+  await tick();
+  assert.deepEqual(sent, ['first']);
+  allowed = false;
+  release.resolve();
+  assert.deepEqual(await Promise.all([shared, next]), [{ window: 'first' }, { window: 'second' }]);
+  await rejected;
+  assert.deepEqual(sent, ['first', 'second']);
+});
+
+test('restored access reopens the same Recorder window after the retired grant settles', async () => {
+  for (const rejected of [true, false]) {
+    let allowed = true, calls = 0;
+    const pending = Promise.withResolvers();
+    const hass = { user: { id: 'synthetic' }, connection: {},
+      callWS: () => ++calls === 1 ? pending.promise : Promise.resolve({ fresh: true }) };
+    const window = { device_ids: ['car'], start_time: 'first', end_time: 'last' };
+    const old = readRecordedPositions(hass, window, () => allowed);
+    const oldDenied = assert.rejects(old, /unauthorized/);
+    await tick();
+    allowed = false;
+    const again = readRecordedPositions(hass, window, () => true);
+    const joined = readRecordedPositions(hass, window, () => true);
+    await tick();
+    assert.equal(calls, 1);
+    if (rejected) pending.reject(new Error('unauthorized')); else pending.resolve({ retired: true });
+    assert.deepEqual(await Promise.all([again, joined]), [{ fresh: true }, { fresh: true }]);
+    await oldDenied;
+    assert.equal(calls, 2);
+  }
+});
 
 test('only pure local identical in-flight details share one request and never cache resolved GPS', async () => {
   let calls = 0, resolve;
@@ -25,6 +71,24 @@ test('different user/connection/parameters never join local private reads', asyn
   assert.equal(calls, 4);
 });
 
+test('a fresh archive view waits for a retired in-flight detail without reusing it', async () => {
+  let calls = 0, visible = true, release;
+  const held = new Promise(resolve => { release = resolve; });
+  const hass = { user: { id: 'u' }, connection: {}, callWS: async () => {
+    const request = ++calls;
+    if (request === 1) await held;
+    return { response: request };
+  } };
+  const old = invokeHistory(hass, 'get_trip_detail', data, () => visible);
+  await tick();
+  visible = false;
+  const fresh = invokeHistory(hass, 'get_trip_detail', data);
+  assert.equal(calls, 1);
+  release();
+  assert.equal(await old, 1);
+  assert.equal(await fresh, 2);
+});
+
 test('shared subscriptions validate metadata, count references and cancel late acknowledgements', async () => {
   let callback, calls = 0, stopped = 0, ack;
   const connection = { subscribeMessage(fn) { calls++; callback = fn; return new Promise(resolve => { ack = () => resolve(() => { stopped++; }); }); } };
@@ -35,6 +99,29 @@ test('shared subscriptions validate metadata, count references and cancel late a
   assert.equal(one.length, 1); assert.equal(two.length, 1); assert.ok(!JSON.stringify(one).includes('must-not-retain'));
   a(); assert.equal(stopped, 0); b(); ack(); await tick(); assert.equal(stopped, 1);
   callback({ schema_version: 1, type: 'changed', vehicles: [] }); assert.equal(one.length, 1);
+});
+
+test('replay never borrows a summary-only history subscription', async () => {
+  const requests = [];
+  const hass = { user: { id: 'u' }, connection: { async subscribeMessage(callback, message) {
+    requests.push({ callback, message });
+    return () => {};
+  } } };
+  const standard = [], replay = [];
+  const stopStandard = watchHistory(hass, ['a'], event => standard.push(event));
+  const stopReplay = watchHistory(hass, ['a'], event => replay.push(event), { includeTrack: true });
+  await tick();
+  assert.deepEqual(requests.map(({ message }) => message), [
+    { type: 'ninebot/history/subscribe', device_ids: ['a'] },
+    { type: 'ninebot/history/subscribe', device_ids: ['a'], include_track: true },
+  ]);
+  requests[0].callback({ schema_version: 1, type: 'baseline',
+    vehicles: [{ device_id: 'a', selection_version: 'a'.repeat(32) + ':1' }] });
+  requests[1].callback({ schema_version: 1, type: 'closed', reason: 'denied' });
+  assert.equal(standard[0].type, 'baseline');
+  assert.deepEqual(replay, [{ type: 'denied' }]);
+  stopStandard();
+  stopReplay();
 });
 
 test('old unsupported backend does not poll/retry and malformed scopes fail closed', async () => {

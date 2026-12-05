@@ -35,6 +35,12 @@ class MonthSummary:
     returned_energy_wh: float | None
     warnings: tuple[str, ...]
 
+    @property
+    def has_activity(self) -> bool:
+        return any(
+            (self.ride_count, self.returned_count, self.mileage_km, self.energy_wh, self.duration_s)
+        ) or any(day.distance_km > 0 for day in self.daily_mileage)
+
 
 def sum_rides(rides: tuple[Ride, ...], field: str) -> float | None:
     """Never silently add only the known values of incomplete records."""
@@ -52,6 +58,7 @@ def summarize_month(raw: dict[str, Any], month: str, rides: tuple[Ride, ...]) ->
     mileage = number(raw.get("total_mileages"), 0, 1000000)
     energy = number(raw.get("ec"), 0)
     count = integer(raw.get("times"))
+    list_present = "list" in raw
     duration = number(raw.get("duration"), 0, 2678400)
     warnings: list[str] = []
     daily: tuple[DailyMileage, ...] = ()
@@ -80,7 +87,15 @@ def summarize_month(raw: dict[str, Any], month: str, rides: tuple[Ride, ...]) ->
     identity_complete = len(identities) == len(rides) == unique_count
     complete: bool | None = None
     coverage = None
-    if count is not None:
+    if count == 0 and (
+        rides or mileage or energy or duration or any(day.distance_km > 0 for day in daily)
+    ):
+        count = None
+        warnings.append("reported_count_inconsistent")
+    elif not list_present:
+        # A monthly total can survive a truncated response. Membership cannot.
+        warnings.append("month_list_missing")
+    elif count is not None:
         if count > len(rides):
             complete = False
             warnings.append("month_list_partial")
@@ -108,8 +123,8 @@ def summarize_month(raw: dict[str, Any], month: str, rides: tuple[Ride, ...]) ->
         unique_count,
         complete,
         coverage,
-        sum_rides(rides, "distance_m"),
-        sum_rides(rides, "duration_s"),
-        sum_rides(rides, "energy_raw"),
+        sum_rides(rides, "distance_m") if list_present else None,
+        sum_rides(rides, "duration_s") if list_present else None,
+        sum_rides(rides, "energy_raw") if list_present else None,
         tuple(warnings),
     )

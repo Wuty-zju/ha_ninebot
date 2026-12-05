@@ -107,9 +107,7 @@
           "history_storage_mib": "歷史儲存額度（MiB）（Beta）",
           "retain_history_database": "保留本機歷史行程資料庫（Beta）",
           "manage_archive": "匯出或匯入歷史資料庫（Beta）",
-          "enable_assistant": "啟用 Ninebot Assistant（Beta）",
-          "assistant_vehicles": "Assistant 可存取的車輛",
-          "enable_assistant_tasks": "允許審核歷史同步任務（Beta）",
+          "configure_assistant": "設定 Ninebot 助理",
           "debug_mode": "顯示診斷實體"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "刪除帳號時保留歷史與軌跡；重新新增同一帳號後自動恢復。取消後，下次刪除帳號會刪除受管檔案與復原副本。",
           "manage_archive": "選擇帳號與車輛匯出，或上傳檔案套件進行校驗與合併。檔案包含私人位置與軌跡，請妥善保管。",
           "polling_profile": "目前狀態／電池／行程目標週期：{polling_setting}。依充電和車輛活動自動調整。",
-          "enable_assistant": "允許所選 AI 服務讀取選中車輛的名稱、本機數值、時間與資料品質。不提供帳號、憑證、精確位置或原始回應，不重新整理雲端或控制車輛。",
-          "assistant_vehicles": "此選擇獨立於車輛控制。關閉 Assistant 會保留所選車輛。",
-          "enable_assistant_tasks": "儲存後，在 [Ninebot Assistant](/ninebot-assistant) 核對範圍並批准歷史詳情同步，再開始雲端請求。預設關閉。",
+          "configure_assistant": "選擇助理可以存取的車輛、資料與歷史任務。",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
+        }
+      },
+      "assistant_access": {
+        "title": "助理存取權限",
+        "data": {
+          "assistant_enabled": "為此帳號啟用助理",
+          "assistant_vehicle": "車輛",
+          "review_assistant_tasks": "審查現有任務權限"
+        },
+        "data_description": {
+          "assistant_enabled": "關閉後會撤銷對此帳號的存取權限，並保留已儲存的各車設定。"
+        }
+      },
+      "assistant_vehicle": {
+        "title": "車輛存取權限",
+        "description": "選擇助理可以存取 {vehicle} 的哪些資料與任務。",
+        "data": {
+          "assistant_reads": "允許讀取",
+          "assistant_task_access": "歷史任務",
+          "edit_another_assistant_vehicle": "編輯另一輛車"
+        },
+        "data_description": {
+          "assistant_task_access": "預覽權限包含查看自己的申請。新申請須在 [Ninebot Assistant](/ninebot-assistant) 面板核准後才會開始同步。"
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "確認歷史任務權限",
+        "description": "選擇是否套用所選的任務權限。確認前，現有申請仍按原權限處理。降低任務權限可能使現有申請失效。",
+        "data": {
+          "assistant_confirmation": "任務權限"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "Load the integration and choose a current vehicle before configuring rated parameters.",
       "archive_admin_required": "僅 Home Assistant 管理員可匯入或匯出歷史資料庫。",
-      "archive_busy": "檔案下載數量已達上限，請稍後重試。"
+      "archive_busy": "檔案下載數量已達上限，請稍後重試。",
+      "assistant_access_version": "此版本的 Ninebot 無法編輯已儲存的助理設定。",
+      "assistant_access_changed": "助理設定已在此頁面開啟期間變更。請重新開啟 Ninebot 選項以查看最新設定。",
+      "assistant_vehicle_unavailable": "請選擇此帳號下的車輛。"
     },
     "error": {
       "model_unavailable": "Choose a current vehicle belonging to this integration account.",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "請至少選擇一輛允許控制的車輛。",
       "archive_invalid": "無法完成檔案操作。請核對帳號、檔案格式、完整性、容量與車輛身分。已完成的帳號會保留，可安全重試；原始檔案不會被替換。",
       "archive_busy": "正在備份，請稍後重試。",
-      "assistant_vehicles_required": "請為 Assistant 選擇此帳號的至少一輛車。"
+      "assistant_vehicle_unavailable": "請選擇此帳號下的車輛。"
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "AI 預估續航"
       },
+      "vehicle_type": {
+        "name": "車輛類型",
+        "state": {
+          "ebike": "電動自行車",
+          "motor": "電動機車"
+        }
+      },
+      "saved_trip_count": {
+        "name": "行程數量"
+      },
+      "simplified_trip_count": {
+        "name": "簡化行程數量"
+      },
       "history_sync_state": {
         "name": "歷史同步狀態",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "正在校驗記錄",
           "incremental": "增量同步中",
           "with_gaps": "已完成，有缺口",
+          "tracks_limited": "已同步，部分軌跡受限",
           "synced": "本地同步完成",
           "vehicle_not_present": "帳號車輛清單未包含此車"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "本機行程檔案暫時無法使用，請稍後再試。"
     },
+    "departure_hour_basis": {
+      "message": "按小時統計出發次數時，請按出發日篩選。"
+    },
+    "departure_profile_range": {
+      "message": "依先後順序選擇 1–31 個已結束的上海日期。超出檔案讀取上限時，請縮短日期範圍。"
+    },
     "recorded_range": {
       "message": "依序選擇最多五年的日期；超過讀取預算時請縮小範圍。"
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "解鎖指令已傳送，請檢查座桶狀態。"
+    },
+    "statistics_period": {
+      "message": "請選擇目前或過去的日期或週，留空起訖月份並關閉雲端重新整理。"
+    },
+    "calendar_summary_dates": {
+      "message": "請填寫起訖日期，選擇 1–7 個已結束的上海日期。兩項留空可查上週。"
+    },
+    "household_duplicate_vehicle": {
+      "message": "同一輛車只需選取一個 Home Assistant 裝置。"
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "核對行程續航",
+      "description": "將計畫路程和預留里程與車輛回報的精準續航比較。",
+      "fields": {
+        "device_id": {
+          "name": "車輛"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "預留里程"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "檢查目標電量",
+      "description": "將最近一次主電池電量與目標比較，傳回還差的百分點。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "目標電量"
+        }
+      }
+    },
     "get_trips": {
       "name": "取得行程",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
@@ -1121,11 +1206,21 @@
     },
     "get_statistics": {
       "name": "取得範圍統計",
-      "description": "Return up to six months and their business-day statistics. Reads stored data by default; refresh uses the existing query cache. Missing data is not zero or proof of full history.",
+      "description": "從本機騎乘檔案讀取一天、一週或最多六個月的統計，各項讀數分別標示涵蓋情況。",
       "fields": {
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "日或週",
+          "description": "填 today、yesterday、this_week、last_week、日期（YYYY-MM-DD）或 ISO 週（YYYY-Www）。兩個日期以 / 分隔可查最多七天，起訖月份留空。"
+        },
+        "include_ride_records": {
+          "name": "包括單趟行程最遠距離與最長時間"
+        },
+        "compare_previous_week": {
+          "name": "與前一週比較耗電量和平均能耗"
         },
         "start_month": {
           "name": "Start month",
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "首趟行程日期",
+      "description": "查詢本機檔案中最早的出發日期，並依上海日期確認今天是否為週年日。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "瀏覽已記錄行程",
       "description": "僅讀取本機歷史，不請求雲端。",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "排序",
           "description": "asc：最早優先；desc：最新優先。繼續分頁時保持相同方向。"
+        },
+        "departures_only": {
+          "name": "僅顯示所選日期內出發的行程"
+        },
+        "projection": {
+          "name": "回應格式",
+          "description": "依上海時間統計每小時的出發次數。"
+        },
+        "date_basis": {
+          "name": "依哪個日期篩選"
         }
       }
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "查詢本機資料或追問行程比較，傳回獲准的結果、來源和品質。",
       "fields": {
         "question": {
           "name": "Question",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "選擇支援原生工具呼叫的已設定模型。未提供上一次行程選擇時為必填。"
         },
         "device_id": {
           "name": "Vehicle",
           "description": "Select a vehicle when more than one is allowed for Assistant."
+        },
+        "query_context": {
+          "name": "上一次統計查詢",
+          "description": "傳入上一次單日或月度統計傳回的 query_context，即可繼續提問。"
+        },
+        "selection_ref": {
+          "name": "上一次選取的行程",
+          "description": "傳入上一次行程比較傳回的 selection_ref，即可追問這組行程。"
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "統計日曆時段內的行程",
+      "description": "統計起訖都在同一日曆時段內的已存行程，預設查詢上海時間上個星期一至星期日。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "標有騎乘時段的日曆"
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "家庭行程彙總",
+      "description": "按日或週彙總最多五輛車的本機行程。",
+      "fields": {
+        "device_id": {
+          "name": "車輛"
+        },
+        "period": {
+          "name": "日或週",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "均衡",
         "slower": "更慢",
         "very_slow": "極慢"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "車況",
+        "statistics": "彙總統計",
+        "trips": "個別行程",
+        "sync": "同步狀態"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "關閉",
+        "preview": "僅預覽",
+        "request": "允許申請"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "暫緩確認",
+        "apply": "套用各車的任務權限"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "行程清單",
+        "departure_hours": "按小時統計出發次數",
+        "departure_profile": "出發時段報表",
+        "calendar_events": "日曆事件",
+        "track_availability": "已存軌跡品質"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "與日期範圍重疊",
+        "departure": "在日期範圍內出發",
+        "end": "在日期範圍內結束"
       }
     }
   }

@@ -6,10 +6,10 @@
 
 | Release | Where to start |
 |---|---|
-| **v2.2.0 stable** | [Install the stable package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) · [English handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) |
-| **v2.2.41 preview** | [Release notes and package](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.41) · [Day and week receipts](history.md#shortcut-receipt) · [日／周骑行小票](history_zh.md#shortcut-receipt) |
+| **Latest stable** | [Download the release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · [Version history](../CHANGELOG.md) |
+| **2.3 documentation** | [Account and archive upgrades](migration.md#upgrade-from-22-to-23) · [Household totals](guide.md#household-ride-totals) · [家庭用车合计](guide_zh.md#household-ride-totals) |
 
-Use the guides below for the current handbook. Stable users can open the matching tagged guide above. 正式版用户可查阅[随版中文安装指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)。预览版用户可直接查看下表。
+For an installation on v2.2.0, use the [English handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) or the [Chinese handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md).
 
 | I want to… | English | 简体中文 |
 |---|---|---|

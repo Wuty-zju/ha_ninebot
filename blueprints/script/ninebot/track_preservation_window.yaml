@@ -1,0 +1,51 @@
+blueprint:
+  name: Ninebot rides approaching 180 days
+  description: >-
+    Review one vehicle's saved tracks as their end dates approach 180 days.
+    Reads up to 100 local rides per call. Results separate a missing detail,
+    a server-simplified route and the best geometry already saved.
+  domain: script
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle:
+      name: Vehicle
+      selector:
+        device:
+          integration: ninebot
+    days:
+      name: Days to look ahead, including today
+      default: 7
+      selector:
+        number:
+          min: 1
+          max: 31
+          step: 1
+          mode: box
+    on_report:
+      name: Action when the report is ready
+      description: Optional. Use report.counts_on_page and report.pagination in a local automation.
+      default: []
+      selector:
+        action:
+
+mode: single
+sequence:
+  - variables:
+      days: !input days
+      # Saved rides use Shanghai business dates.
+      shanghai_date: "{{ (utcnow() + timedelta(hours=8)).date().isoformat() }}"
+      start_date: "{{ (as_datetime(shanghai_date) - timedelta(days=180)).date().isoformat() }}"
+      end_date: "{{ (as_datetime(start_date) + timedelta(days=(days | int) - 1)).date().isoformat() }}"
+  - action: ninebot.get_recorded_trips
+    data:
+      device_id: !input vehicle
+      start_date: "{{ start_date }}"
+      end_date: "{{ end_date }}"
+      date_basis: end
+      projection: track_availability
+      limit: 100
+    response_variable: report
+  - sequence: !input on_report
+  - stop: Local track review complete
+    response_variable: report

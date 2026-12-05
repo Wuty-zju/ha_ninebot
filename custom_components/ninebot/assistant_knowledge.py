@@ -3,12 +3,14 @@
 import hashlib
 import json
 import re
+from copy import deepcopy
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 CATALOG = Path(__file__).with_name("assistant_knowledge") / "catalog.json"
-MAX_CATALOG_BYTES = 128 * 1024
+MAX_CATALOG_BYTES = 192 * 1024
 MAX_HELP_BYTES = 4 * 1024
 SOURCE_PREFIX = "https://github.com/Wuty-zju/ha_ninebot/blob/"
 STOP_WORDS = {"a", "an", "the", "is", "are", "why", "how", "my", "of", "to", "for", "and"}
@@ -28,6 +30,8 @@ PROCEDURE_TOOLS = {
     **{f"SK{i:02}": READ_TOOLS for i in range(1, 9)},
     "SK09": {"task_vehicles", "preview_detail_sync", "request_detail_sync_approval", "search_help"},
     "SK10": {"task_vehicles", "get_tasks", "get_task", "search_help"},
+    "SK11": {"get_recorded_trips", "compare_recorded_trips"},
+    "SK12": {"get_recorded_trips", "get_trip_detail", "compare_recorded_trips"},
 }
 
 
@@ -94,7 +98,7 @@ def validate_catalog(catalog: Any) -> dict[str, Any]:
             or type(catalog["schema_version"]) is not int
             or catalog["schema_version"] != 2
             or not isinstance(catalog["entries"], list)
-            or not 1 <= len(catalog["entries"]) <= 32
+            or not 1 <= len(catalog["entries"]) <= 64
         ):
             raise ValueError
         release_tuple(catalog["corpus_version"])
@@ -206,25 +210,50 @@ def validate_catalog(catalog: Any) -> dict[str, Any]:
     return catalog
 
 
-@lru_cache(maxsize=1)
-def load_catalog() -> dict[str, Any]:
-    """Lazy package-only read; callers run it in HA's executor, never at setup."""
-    try:
-        with CATALOG.open("rb") as stream:
-            data = stream.read(MAX_CATALOG_BYTES + 1)
-        if len(data) > MAX_CATALOG_BYTES:
-            raise KnowledgeUnavailable("knowledge_catalog_too_large")
-        return validate_catalog(json.loads(data))
-    except (OSError, UnicodeError, ValueError, RecursionError) as err:
-        raise KnowledgeUnavailable("knowledge_unavailable") from err
-
-
 def terms(text: str) -> set[str]:
     """English/code tokens and Han bigrams; no model or index dependency."""
     result = set(re.findall(r"[a-z0-9_]+", text.casefold())) - STOP_WORDS
     for phrase in re.findall(r"[\u3400-\u9fff]+", text):
         result.update(phrase[index : index + 2] for index in range(len(phrase) - 1))
     return result
+
+
+@dataclass(frozen=True, slots=True)
+class HelpIndex:
+    """Only packaged public text is indexed. Search terms from callers are temporary."""
+
+    catalog: dict[str, Any]
+    digest: str
+    entry_terms: dict[str, tuple[set[str], set[str]]]
+
+
+def index_catalog(catalog: dict[str, Any]) -> HelpIndex:
+    entry_terms = {}
+    for entry in catalog["entries"]:
+        texts = entry["translations"].values()
+        keywords = terms(" ".join(word for text in texts for word in text["keywords"]))
+        prose = terms(" ".join(text["title"] + " " + text["text"] for text in texts))
+        entry_terms[entry["id"]] = (keywords, prose)
+    digest = hashlib.sha256(json.dumps(catalog, ensure_ascii=False, sort_keys=True).encode())
+    return HelpIndex(catalog, digest.hexdigest(), entry_terms)
+
+
+@lru_cache(maxsize=1)
+def load_help_index() -> HelpIndex:
+    """Read and index the packaged edition on the first query in HA's executor."""
+    try:
+        with CATALOG.open("rb") as stream:
+            data = stream.read(MAX_CATALOG_BYTES + 1)
+        if len(data) > MAX_CATALOG_BYTES:
+            raise KnowledgeUnavailable("knowledge_catalog_too_large")
+        return index_catalog(validate_catalog(json.loads(data)))
+    except (OSError, UnicodeError, ValueError, RecursionError) as err:
+        raise KnowledgeUnavailable("knowledge_unavailable") from err
+
+
+def load_catalog() -> dict[str, Any]:
+    """Return the validated edition for release checks and source verification."""
+    return load_help_index().catalog
 
 
 def search_help(
@@ -235,10 +264,12 @@ def search_help(
         raise KnowledgeUnavailable("invalid_help_query")
     if type(include_procedures) is not bool:
         raise KnowledgeUnavailable("invalid_help_options")
-    catalog = load_catalog()
+    index = load_help_index()
+    catalog = index.catalog
     version = release_tuple(installed_version)
     language = "zh-Hans" if language.casefold().startswith("zh") else "en"
     query_terms = terms(query)
+    requested_title = query.strip().casefold()
     applicable = [
         entry
         for entry in catalog["entries"]
@@ -247,28 +278,43 @@ def search_help(
         < release_tuple(entry["applicable_versions"]["max_exclusive"])
     ]
     retired = {old for entry in applicable for old in entry["supersedes"]}
+    exact_titles: list[tuple[int, str, dict[str, Any]]] = []
     ranked: list[tuple[int, str, dict[str, Any]]] = []
     keyword_matches: list[tuple[int, str, dict[str, Any]]] = []
+    matched_terms: dict[str, set[str]] = {}
     for entry in applicable:
         if entry["id"] in retired:
             continue
-        texts = entry["translations"].values()
-        keywords = terms(" ".join(word for text in texts for word in text["keywords"]))
-        prose = terms(" ".join(text["title"] + " " + text["text"] for text in texts))
-        keyword_hits = len(query_terms & keywords)
+        if any(
+            text["title"].casefold() == requested_title for text in entry["translations"].values()
+        ):
+            exact_titles.append((0, entry["id"], entry))
+            continue
+        keywords, prose = index.entry_terms[entry["id"]]
+        hits = query_terms & keywords
+        keyword_hits = len(hits)
+        if hits:
+            matched_terms[entry["id"]] = hits
         score = 3 * keyword_hits + len(query_terms & prose)
         if score:
             target = keyword_matches if keyword_hits else ranked
             target.append((score, entry["id"], entry))
     # Curated topic keywords distinguish intent from incidental prose mentions.
     # Keep prose-only discovery when no applicable topic has a keyword match.
-    ranked = keyword_matches or ranked
+    ranked = exact_titles or keyword_matches or ranked
     ranked.sort(key=lambda row: (-row[0], row[1]))
+    if keyword_matches and not exact_titles:
+        # An incidental word such as “location” adds no second intent when the
+        # leading topic already matches that word and the requested activity.
+        leading = matched_terms[ranked[0][1]]
+        ranked = [
+            row
+            for row in ranked
+            if not (len(matched_terms[row[1]]) == 1 and matched_terms[row[1]] < leading)
+        ]
     result: dict[str, Any] = {
         "corpus_version": catalog["corpus_version"],
-        "corpus_sha256": hashlib.sha256(
-            json.dumps(catalog, ensure_ascii=False, sort_keys=True).encode()
-        ).hexdigest(),
+        "corpus_sha256": index.digest,
         "retrieval_contract": "lexical-v2",
         "procedure_contract": "read-workflows-v1",
         "installed_version": installed_version,
@@ -280,6 +326,7 @@ def search_help(
         else ("no_match" if applicable else "no_applicable_knowledge"),
         "more_available": False,
     }
+    procedure_omitted = False
     for _, _, entry in ranked[:3]:
         text = entry["translations"][language]
         match = {
@@ -313,11 +360,17 @@ def search_help(
                 }
             )
         if len(json.dumps(result, ensure_ascii=False).encode()) > MAX_HELP_BYTES:
-            result["matches"].pop()
             if new_procedure:
                 result["procedures"].pop()
+                if (
+                    len(result["matches"]) == 1
+                    and len(json.dumps(result, ensure_ascii=False).encode()) <= MAX_HELP_BYTES
+                ):
+                    procedure_omitted = True
+                    break
+            result["matches"].pop()
             break
-    result["more_available"] = len(ranked) > len(result["matches"])
+    result["more_available"] = procedure_omitted or len(ranked) > len(result["matches"])
     if ranked and not result["matches"]:
         result["match_status"] = "no_match_within_limit"
-    return result
+    return deepcopy(result)

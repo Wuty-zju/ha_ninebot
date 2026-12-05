@@ -4,21 +4,27 @@ import asyncio
 import hashlib
 import sqlite3
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from threading import Event
 
 import pytest
+from archive_schema_fixture import set_legacy_version
 
 from custom_components.ninebot import history_store
 from custom_components.ninebot.adapters import travel
+from custom_components.ninebot.archive_statistics import ArchiveStatisticsView
 from custom_components.ninebot.history_plan import HistoryPlan, HistoryState
+from custom_components.ninebot.native_history import MOTOR_MONTH_CONTRACT
+from custom_components.ninebot.period_statistics import day_summary
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import (
+    SCHEMA_VERSION,
     ArchiveError,
     ArchiveFailure,
     RideArchive,
     vehicle_key,
 )
+from custom_components.ninebot.statistics_actions import month_ride_records, statistics_response
 
 NOW = datetime(2026, 10, 14, tzinfo=UTC)
 OWNER = hashlib.sha256(b"synthetic-history-account").hexdigest()
@@ -143,6 +149,69 @@ async def test_incomplete_pages_leave_explicit_gap_and_continue_other_months(
         assert {ride.ride_id for ride in selected[0].statistics_rides} == {"ride-one", "ride-two"}
 
 
+@pytest.mark.parametrize(
+    ("second", "pages", "verdict"),
+    [
+        (("b",), "complete", "matched"),
+        (("a",), "repeated_page", "partial"),
+        ((), "missing_pages", "partial"),
+    ],
+)
+async def test_day_mileage_uses_page_receipts_and_distinct_ride_ids(store, second, pages, verdict):
+    day = date(2026, 10, 13)
+
+    def sample(ids, observed):
+        end = int((NOW - timedelta(days=1)).timestamp())
+        return record(
+            total=2,
+            received_at=observed,
+            total_mileages="2.40",
+            detail=["0.0"] * 12 + ["2.40"] + ["0.0"] * 18,
+            list=[
+                {
+                    "travel_id": identity,
+                    "end_time": end,
+                    "mileages": "1.20",
+                    "day_total_mileage": "2.40",
+                }
+                for identity in ids
+            ],
+        )
+
+    first = await store.async_accept_history_page(
+        SN, initial(), sample(("a",), NOW), guard=lambda: True
+    )
+    later = NOW + timedelta(seconds=1)
+    await store.async_accept_history_page(SN, first.root, sample(second, later), guard=lambda: True)
+    result = await store.async_daily_coverage(SN, day, later, guard=lambda: True)
+    assert (result.pages, result.verdict) == (pages, verdict)
+    assert result.chart_km == result.row_total_km == 2.4
+    assert result.recorded_rides == (2 if pages == "complete" else 1)
+    assert result.recorded_km == (2.4 if pages == "complete" else 1.2)
+    with pytest.raises(ArchiveError) as denied:
+        await store.async_daily_coverage(SN, day, later, guard=lambda: False)
+    assert denied.value.kind is ArchiveFailure.OWNER
+
+    newer = later + timedelta(seconds=1)
+    corrected = sample(("a", "b"), newer)
+    await store.async_record_month(
+        SN, travel(corrected.payload(), "202610"), newer, "0.1.7", raw=corrected
+    )
+    clean = await store.async_daily_coverage(SN, day, newer, guard=lambda: True)
+    assert (clean.verdict, clean.pages) == ("matched", "complete")
+    empty = await store.async_daily_coverage(SN, day - timedelta(days=1), newer, guard=lambda: True)
+    assert empty.verdict == "matched" and empty.recorded_rides == empty.chart_km == 0
+    if second == ("b",):
+        # Mileage agreement between two of the three sources cannot hide a conflicting row.
+        frame = corrected.payload()
+        frame["list"][0]["day_total_mileage"] = "0.00"
+        latest = newer + timedelta(seconds=1)
+        raw = build_record(Endpoint.TRAVEL, frame, latest, "202610", backend_version="0.1.7")
+        await store.async_record_month(SN, travel(frame, "202610"), latest, "0.1.7", raw=raw)
+        mismatch = await store.async_daily_coverage(SN, day, latest, guard=lambda: True)
+        assert mismatch.verdict == "mismatch" and mismatch.row_total_km is None
+
+
 async def test_schema2_migration_preserves_original_and_creates_no_fake_baseline(tmp_path):
     path = tmp_path / "legacy.sqlite3"
     archive = RideArchive(path, OWNER)
@@ -177,7 +246,7 @@ async def test_schema2_migration_preserves_original_and_creates_no_fake_baseline
         db.execute("DROP TABLE history_pages")
         db.execute("DROP TABLE history_roots")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=2")
+        set_legacy_version(db, 2)
     before = path.read_bytes()
     migrated = RideArchive(path, OWNER)
     try:
@@ -190,7 +259,7 @@ async def test_schema2_migration_preserves_original_and_creates_no_fake_baseline
             assert backup.execute("SELECT count(*) FROM rides").fetchone()[0] == 1
         assert (await migrated.async_month(SN, "202610")).travel.rides[0].ride_id == "legacy"
         with closing(sqlite3.connect(path)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 7
+            assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         await migrated.async_set_history_plan(SN, initial(), None, guard=lambda: True)
     finally:
         await migrated.async_close()
@@ -240,7 +309,7 @@ async def test_free_space_migration_preflight_does_not_touch_original(tmp_path, 
         db.execute("DROP TABLE history_pages")
         db.execute("DROP TABLE history_roots")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=2")
+        set_legacy_version(db, 2)
     before = path.read_bytes()
     monkeypatch.setattr(ride_archive.shutil, "disk_usage", lambda path: SimpleNamespace(free=0))
     migrated = RideArchive(path, OWNER)
@@ -406,9 +475,13 @@ async def test_best_geometry_retention_and_local_quality_backfill_need_no_cloud(
     await save_track(store, "ride-one", "120,30,0,0", simplified=True)
     health = await store.async_history_health(SN, root.plan_id)
     assert health.latest_degraded == 1 and health.simplified == 0
+    saved_counts = (await store.async_projection(SN, ("202610",), NOW)).counts
+    assert (saved_counts.total, saved_counts.saved_details, saved_counts.simplified) == (2, 2, 0)
     with closing(sqlite3.connect(store.path)) as db, db:
         db.execute("DELETE FROM meta WHERE key LIKE 'detail_health:%'")
     assert (await store.async_history_health(SN, root.plan_id)).quality_pending == 2
+    pending_counts = (await store.async_projection(SN, ("202610",), NOW)).counts
+    assert pending_counts.saved_details == pending_counts.details_pending_classification == 2
     assert (
         await store.async_backfill_detail_health(SN, root.plan_id, guard=lambda: True, limit=1) == 1
     )
@@ -419,6 +492,7 @@ async def test_best_geometry_retention_and_local_quality_backfill_need_no_cloud(
     assert (
         await store.async_backfill_detail_health(SN, root.plan_id, guard=lambda: True, limit=1) == 0
     )
+    assert (await store.async_projection(SN, ("202610",), NOW)).counts == saved_counts
     finished = await store.async_finish_history_baseline(
         SN, root, NOW + timedelta(seconds=10), guard=lambda: True
     )
@@ -525,7 +599,7 @@ async def test_schema3_migration_preserves_baseline_and_saves_recovery_copy(stor
         db.execute("DROP TABLE payload_quarantine")
         db.execute("DROP TABLE history_payloads")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=3")
+        set_legacy_version(db, 3)
     source_hash = hashlib.sha256(path.read_bytes()).hexdigest()
     reopened = RideArchive(path, OWNER)
     try:
@@ -539,7 +613,7 @@ async def test_schema3_migration_preserves_baseline_and_saves_recovery_copy(stor
         with closing(sqlite3.connect(backups[0])) as db:
             assert db.execute("PRAGMA user_version").fetchone()[0] == 3
         with closing(sqlite3.connect(path)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 7
+            assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     finally:
         await reopened.async_close()
 
@@ -756,8 +830,8 @@ async def test_verified_month_reuse_preserves_original_receipts_ids_budget_and_r
             loop = asyncio.get_running_loop()
             reuse = history_reuse.reuse
 
-            def hold_transaction(db, vehicle, now):
-                result = reuse(db, vehicle, now)
+            def hold_transaction(db, vehicle, now, *, provider):
+                result = reuse(db, vehicle, now, provider=provider)
                 loop.call_soon_threadsafe(entered.set)
                 assert release.wait(5)
                 return result
@@ -1233,6 +1307,44 @@ async def enumerated_month(store):
     )
 
 
+async def test_page_membership_proves_separate_records_without_changing_daily_totals(store):
+    observed = datetime(2026, 11, 2, tzinfo=UTC)
+    # A stored older ID must not rejoin the two verified pages.
+    older = record(("superseded",), 1, received_at=observed - timedelta(days=1))
+    await store.async_record_month(
+        SN, travel(older.payload(), "202610"), older.received_at, older.backend_version, raw=older
+    )
+    root = initial()
+    for ride_id, km, seconds in (("long-distance", 8, 900), ("long-duration", 2, 1500)):
+        row = {
+            "travel_id": ride_id,
+            "mileages": km,
+            "duration": seconds,
+            "start_time": 1791300000,
+            "end_time": 1791300000 + seconds,
+        }
+        accepted = await store.async_accept_history_page(
+            SN,
+            root,
+            record(received_at=observed, total_mileages=10, list=[row]),
+            guard=lambda: True,
+        )
+        root = accepted.root
+    months = ("202610",)
+    plain = ArchiveStatisticsView.from_months(SN, await store.async_statistics_months(SN, months))
+    verified = ArchiveStatisticsView.from_months(
+        SN, await store.async_statistics_months(SN, months, verify_month=(months[0], observed))
+    )
+    assert (
+        statistics_response(plain, SN, months, observed, True)["days"]
+        == statistics_response(verified, SN, months, observed, True, True)["days"]
+    )
+    records = month_ride_records(verified, SN, months[0], observed, True)
+    assert records["membership_evidence"] == "verified_pages"
+    assert records["metrics"]["distance_km"]["month_max"] == 8
+    assert records["metrics"]["duration_s"]["month_max"] == 1500
+
+
 @pytest.mark.parametrize("offset_us", [0, 123456])
 async def test_recorded_enumeration_matches_receipt_without_rewriting_partial_source(
     store, offset_us
@@ -1253,6 +1365,18 @@ async def test_recorded_enumeration_matches_receipt_without_rewriting_partial_so
     assert (
         evidence and evidence.pages == evidence.rides == 2 and evidence.received_at == source_time
     )
+    records_view = ArchiveStatisticsView.from_months(
+        SN,
+        await store.async_statistics_months(SN, ("202610",), verify_month=("202610", source_time)),
+    )
+    assert records_view.has_verified_pages(SN, "202610")
+    daily_view = ArchiveStatisticsView.from_months(
+        SN, await store.async_statistics_months(SN, ("202610",))
+    )
+    assert records_view.month_completeness_basis(
+        SN, "202610"
+    ) == daily_view.month_completeness_basis(SN, "202610")
+    assert records_view.month_rides(SN, "202610") == daily_view.month_rides(SN, "202610")
     assert store.path.read_bytes() == before
     assert (await enumeration_page(store, as_of=NOW - timedelta(seconds=1))).months[
         0
@@ -1356,6 +1480,106 @@ async def test_empty_enumerated_month_has_explicit_zero_count(store):
     evidence = page.months[0].enumeration
     assert evidence and evidence.pages == 1 and evidence.rides == 0
 
+    # A complete empty page remains an independent receipt when the month original is absent.
+    def remove_month_original():
+        with store._db() as db:
+            db.execute(
+                "DELETE FROM month_sources WHERE vehicle=? AND month=?", (vehicle_key(SN), "202609")
+            )
+
+    await store._run(remove_month_original)
+    view = ArchiveStatisticsView.from_months(
+        SN, await store.async_statistics_months(SN, ("202609",))
+    )
+    assert view.month_completeness_basis(SN, "202609") == "verified_pages"
+    assert day_summary(view, SN, date(2026, 9, 14), NOW).ride_count == 0
+
+
+async def test_motor_empty_page_keeps_daily_source_and_verified_links(store):
+    raw = build_record(
+        Endpoint.TRAVEL,
+        {"list": None, "times": 0, "total_mileages": "0.0", "detail": ["0"] * 31},
+        NOW,
+        "202610",
+        backend_version="0.1.7",
+        endpoint_version=MOTOR_MONTH_CONTRACT,
+    )
+    result = await store.async_accept_history_page(SN, initial(), raw, guard=lambda: True)
+    assert result.verified and result.root.next_month == "202609"
+    day = await store.async_daily_coverage(SN, date(2026, 10, 12), NOW, guard=lambda: True)
+    assert (day.verdict, day.chart_km, day.recorded_rides) == ("matched", 0, 0)
+    await store.async_start_history_audit(SN, NOW, guard=lambda: True)
+    await store.async_step_history_audit(SN, NOW, guard=lambda: True)
+    refs = (await store.async_history_verification_status(SN))[3].page_references
+    assert refs.complete and refs.captured_links_verified
+
+
+async def test_absent_ride_list_cannot_certify_an_empty_day(store):
+    payload = {"times": 0, "total_mileages": "0.0", "detail": ["0"] * 31}
+    raw = build_record(Endpoint.TRAVEL, payload, NOW, "202610", backend_version="0.1.7")
+    month = travel(payload, "202610")
+    assert month.summary.ride_count == 0 and month.summary.list_complete is None
+    await store.async_record_month(SN, month, NOW, "0.1.7", raw=raw)
+    day = await store.async_daily_coverage(SN, date(2026, 10, 12), NOW, guard=lambda: True)
+    assert (day.verdict, day.pages) == ("unverified", "unverified")
+    assert day.chart_km == 0
+
+
+async def test_month_first_day_closes_only_with_both_months_observed_after_day_end(store):
+    # The previous month's list can receive a ride that ends after midnight in Shanghai.
+    early = datetime(2026, 9, 30, 16, 1, tzinfo=UTC)
+    closed = datetime(2026, 10, 1, 16, 3, tzinfo=UTC)
+
+    async def observe(month, days, stamp):
+        payload = {
+            "month": month,
+            "times": 0,
+            "total_mileages": 0,
+            "list": None,
+            "detail": [0] * days,
+        }
+        raw = build_record(Endpoint.TRAVEL, payload, stamp, month, backend_version="0.1.7")
+        await store.async_record_month(SN, travel(payload, month), stamp, "0.1.7", raw=raw)
+
+    await observe("202609", 30, early)
+    await observe("202610", 31, closed)
+    day = date(2026, 10, 1)
+    before = await store.async_daily_coverage(SN, day, closed, guard=lambda: True)
+    assert (before.verdict, before.page_month) == ("unverified", "202609")
+    await observe("202609", 30, closed)
+    after = await store.async_daily_coverage(SN, day, closed, guard=lambda: True)
+    assert (after.verdict, after.recorded_rides, after.chart_km) == ("matched", 0, 0)
+
+
+@pytest.mark.parametrize("retain_original", [True, False])
+async def test_old_zero_month_needs_membership_evidence_on_upgrade(store, retain_original):
+    previous = {"times": 0, "total_mileages": 0, "detail": [0] * 30}
+    # Before 2.2.23 a missing list key produced the same normalized row as null.
+    previous_projection = travel({**previous, "list": None}, "202609")
+    original = build_record(Endpoint.TRAVEL, previous, NOW, "202609", backend_version="0.1.7")
+    await store.async_record_month(
+        SN, previous_projection, NOW, "0.1.7", raw=original if retain_original else None
+    )
+    current = {"times": 0, "list": [], "total_mileages": 0, "detail": [0] * 31}
+    raw = build_record(Endpoint.TRAVEL, current, NOW, "202610", backend_version="0.1.7")
+    await store.async_record_month(SN, travel(current, "202610"), NOW, "0.1.7", raw=raw)
+    result = await store.async_daily_coverage(SN, date(2026, 10, 1), NOW, guard=lambda: True)
+    assert (result.verdict, result.pages, result.page_month) == (
+        "unverified",
+        "unverified",
+        "202609",
+    )
+    assert result.chart_km == 0
+
+    view = ArchiveStatisticsView.from_months(
+        SN, await store.async_statistics_months(SN, ("202609", "202610"))
+    )
+    first = day_summary(view, SN, date(2026, 10, 1), NOW)
+    assert first.distance_km == 0 and first.ride_count is None
+    assert first.reason("ride_count") == "adjacent_month_not_observed"
+    assert day_summary(view, SN, date(2026, 10, 2), NOW).ride_count == 0
+    assert view.month(SN, "202609").list_complete is None
+
 
 @pytest.mark.parametrize("reported", ["202609", "not-a-month", 202609])
 async def test_contradictory_body_month_is_retained_as_gap_without_indexing(store, reported):
@@ -1423,3 +1647,24 @@ async def test_matching_reported_body_month_keeps_normal_history_projection(stor
     assert receipt.verified and receipt.stop is None
     month = await store.async_month(SN, "202610")
     assert month is not None and month.travel.rides[0].ride_id == "matching-month-ride"
+
+
+async def test_riding_day_from_late_detail_starts_at_its_own_receipt(store):
+    from custom_components.ninebot.archive_statistics import ArchiveStatisticsView
+    from custom_components.ninebot.statistics_actions import observed_ride_dates
+    from custom_components.ninebot.travel import parse_ride
+
+    month = "202610"
+    await store.async_record_month(
+        SN, travel({"times": 2, "list": [{"travel_id": "late"}]}, month), NOW
+    )
+    later = NOW + timedelta(days=1)
+    ride = parse_ride(
+        {"travel_id": "late", "end_time_format": "2026-10-10 05:00:00"},
+        month,
+        source=Endpoint.TRIP_DETAIL,
+    )
+    await store.async_record_detail(SN, ride, later)
+    view = ArchiveStatisticsView.from_months(SN, await store.async_statistics_months(SN, (month,)))
+    assert not observed_ride_dates(view, SN, month, NOW)
+    assert observed_ride_dates(view, SN, month, later) == {date(2026, 10, 10): later}

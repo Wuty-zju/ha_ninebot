@@ -8,11 +8,11 @@ Verification returns reviewed field names only, never raw data or ride IDs.
 import sqlite3
 from dataclasses import dataclass, replace
 
+from . import month_payloads
 from .archive_codec import decoded, encoded, month_data, restored_month, stamp
-from .const import MAX_RESPONSE_BYTES
 from .detail_codec import CorruptPayload, packed, unpacked
 from .exceptions import NinebotError
-from .history_plan import PROVIDERS
+from .native_history import PAGE_CONTRACTS
 from .parsing import previous_month
 from .raw import Endpoint, RawRecord, version_metadata
 
@@ -34,7 +34,7 @@ COLUMNS = {
         "parser",
     )
 }
-MAX_COMPRESSED = MAX_RESPONSE_BYTES + 1024
+MAX_COMPRESSED = month_payloads.MAX_COMPRESSED
 
 
 @dataclass(frozen=True)
@@ -68,36 +68,53 @@ def put(
     ):
         raise ValueError("Invalid current month source binding")
     digest, body, clean = packed(raw, source=Endpoint.TRAVEL)
-    existing = db.execute(
-        "SELECT digest,CASE WHEN length(body)<=? THEN body END FROM month_sources"
-        " WHERE vehicle=? AND month=?",
-        (MAX_COMPRESSED, vehicle, month),
-    ).fetchone()
-    if existing is not None and existing == (digest, body):
-        db.execute(
-            "UPDATE month_sources SET observed=?,backend=?,endpoint=?,parser=1"
-            " WHERE vehicle=? AND month=?",
-            (observed, backend, clean.endpoint_version, vehicle, month),
-        )
-    else:
-        db.execute(
-            "INSERT INTO month_sources VALUES (?,?,?,?,?,?,?,1)"
-            " ON CONFLICT(vehicle,month) DO UPDATE SET digest=excluded.digest,body=excluded.body,"
-            " observed=excluded.observed,backend=excluded.backend,endpoint=excluded.endpoint,"
-            "parser=1",
-            (vehicle, month, digest, body, observed, backend, clean.endpoint_version),
-        )
+    put_original(db, (vehicle, month, digest, body, observed, backend, clean.endpoint_version, 1))
     from .payload_inventory import advance
 
     advance(db, vehicle)
 
 
+def put_original(
+    db: sqlite3.Connection,
+    row: tuple[str, str, str, bytes, str, str | None, str | None, int],
+) -> None:
+    vehicle, month, digest, body, observed, backend, endpoint, parser = row
+    previous = db.execute(
+        "SELECT payload_key FROM month_sources WHERE vehicle=? AND month=?", (vehicle, month)
+    ).fetchone()
+    key = month_payloads.store(db, body)
+    db.execute(
+        "INSERT INTO month_sources VALUES (?,?,?,X'',?,?,?,?,?)"
+        " ON CONFLICT(vehicle,month) DO UPDATE SET digest=excluded.digest,body=excluded.body,"
+        " observed=excluded.observed,backend=excluded.backend,endpoint=excluded.endpoint,"
+        " parser=excluded.parser,payload_key=excluded.payload_key",
+        (vehicle, month, digest, observed, backend, endpoint, parser, key),
+    )
+    if previous and previous[0] != key:
+        month_payloads.release(db, previous[0])
+
+
+def original_row(
+    db: sqlite3.Connection, vehicle: str, month: str
+) -> tuple[str, str, str, bytes, str, str | None, str | None, int] | None:
+    row = db.execute(
+        "SELECT digest,CASE WHEN length(body)<=? THEN body END,observed,backend,endpoint,parser,"
+        f"{month_payloads.column(db)} FROM month_sources WHERE vehicle=? AND month=?",
+        (MAX_COMPRESSED, vehicle, month),
+    ).fetchone()
+    if row is None:
+        return None
+    digest, inline, observed, backend, endpoint, parser, key = row
+    body = month_payloads.resolve(db, inline, key)
+    return vehicle, month, digest, body, observed, backend, endpoint, parser
+
+
 def check(db: sqlite3.Connection) -> None:
     # Structural validation only: bit rot is a per-source result, not a reason
     # to make every retained ride unavailable during startup/backup.
-    for vehicle, month, digest, kind, size, observed, backend, endpoint, parser in db.execute(
-        "SELECT vehicle,month,digest,typeof(body),length(body),observed,backend,endpoint,parser"
-        " FROM month_sources"
+    for vehicle, month, digest, kind, size, observed, backend, endpoint, parser, key in db.execute(
+        "SELECT vehicle,month,digest,typeof(body),length(body),observed,backend,endpoint,parser,"
+        f"{month_payloads.column(db)} FROM month_sources"
     ):
         previous_month(month)
         stamp(observed)
@@ -108,6 +125,7 @@ def check(db: sqlite3.Connection) -> None:
             or any(c not in "0123456789abcdef" for c in digest)
             or kind != "blob"
             or size < 0
+            or not month_payloads.compatible_reference("month", size, key)
             or parser != 1
             or any(
                 value is not None and version_metadata(value) != value
@@ -119,33 +137,42 @@ def check(db: sqlite3.Connection) -> None:
 
 def inspect(db: sqlite3.Connection, vehicle: str, month: str) -> MonthSourceCheck:
     revision = int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
-    return replace(_inspect(db, vehicle, month), revision=revision)
+    check_result, _ = checked_source(db, vehicle, month)
+    return replace(check_result, revision=revision)
 
 
-def _inspect(db: sqlite3.Connection, vehicle: str, month: str) -> MonthSourceCheck:
+def checked_source(
+    db: sqlite3.Connection, vehicle: str, month: str
+) -> tuple[MonthSourceCheck, RawRecord | None]:
+    """Return the local original only when it matches the accepted month and ride IDs."""
     from .adapters import travel
 
     parent = db.execute(
         "SELECT data,observed,backend,ids FROM months WHERE vehicle=? AND month=?", (vehicle, month)
     ).fetchone()
     row = db.execute(
-        "SELECT digest,CASE WHEN length(body)<=? THEN body END,observed,backend,endpoint,parser"
-        " FROM month_sources WHERE vehicle=? AND month=?",
+        "SELECT digest,CASE WHEN length(body)<=? THEN body END,observed,backend,endpoint,parser,"
+        f"{month_payloads.column(db)} FROM month_sources WHERE vehicle=? AND month=?",
         (MAX_COMPRESSED, vehicle, month),
     ).fetchone()
     if parent is None or row is None:
-        return MonthSourceCheck(month, "missing")
-    digest, body, observed, backend, endpoint, parser = row
+        return MonthSourceCheck(month, "missing"), None
+    digest, inline, observed, backend, endpoint, parser, key = row
     if stamp(observed) != stamp(parent[1]) or backend != parent[2]:
-        return MonthSourceCheck(month, "stale", observed)
+        return MonthSourceCheck(month, "stale", observed), None
     try:
+        body = month_payloads.resolve(db, inline, key)
         raw = unpacked(
             body, digest, stamp(observed), month, backend, endpoint, source=Endpoint.TRAVEL
         )
     except CorruptPayload:
-        return MonthSourceCheck(month, "corrupt", observed)
-    if backend != "0.1.7" or endpoint not in (None, *PROVIDERS) or parser != 1:
-        return MonthSourceCheck(month, "unsupported", observed, True)
+        return MonthSourceCheck(month, "corrupt", observed), None
+    if (
+        backend != "0.1.7"
+        or (endpoint is not None and endpoint not in PAGE_CONTRACTS)
+        or parser != 1
+    ):
+        return MonthSourceCheck(month, "unsupported", observed, True), None
     try:
         normalized = travel(raw.payload(), month)
         expected = decoded(encoded(month_data(normalized)))
@@ -166,7 +193,15 @@ def _inspect(db: sqlite3.Connection, vehicle: str, month: str) -> MonthSourceChe
         if decoded(parent[3]) != {"ids": ids}:
             differences += ("ids",)
     except (NinebotError, ValueError, KeyError, TypeError):
-        return MonthSourceCheck(month, "unverifiable", observed, True)
-    return MonthSourceCheck(
-        month, "conflict" if differences else "match", observed, True, not differences, differences
+        return MonthSourceCheck(month, "unverifiable", observed, True), None
+    return (
+        MonthSourceCheck(
+            month,
+            "conflict" if differences else "match",
+            observed,
+            True,
+            not differences,
+            differences,
+        ),
+        None if differences else raw,
     )

@@ -10,8 +10,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from .archive_codec import MAX_ROW_BYTES, decoded, encoded, stamp
-from .history_plan import PROVIDERS
 from .history_store import _shape
+from .native_history import PAGE_CONTRACTS
 from .raw import Endpoint, RawRecord
 from .travel import MAX_RIDES
 
@@ -133,7 +133,7 @@ def assess(db: sqlite3.Connection, obj: "StoredObject", record: RawRecord) -> st
     """Per-page conjunction proves the captured ID index, not monthly parent data."""
     from .object_checks import identity
 
-    if record.backend_version != "0.1.7" or record.endpoint_version not in PROVIDERS:
+    if record.backend_version != "0.1.7" or record.endpoint_version not in PAGE_CONTRACTS:
         return "unverifiable"
     plan, month, page = identity("page", obj.identity)
     if record.endpoint is not Endpoint.TRAVEL or record.query_month != month:

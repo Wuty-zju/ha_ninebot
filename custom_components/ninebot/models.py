@@ -6,7 +6,7 @@ from datetime import datetime
 from .capabilities import VehicleCapabilities
 from .exceptions import ErrorKind
 from .month_summary import MonthSummary
-from .parsing import JsonScalar
+from .parsing import JsonScalar, boolean, integer
 from .ride_models import Ride
 
 
@@ -35,6 +35,15 @@ class VehicleStatus:
     observations: dict[str, JsonScalar] = field(default_factory=dict)
     precision: tuple[tuple[str, int], ...] = ()
 
+    @property
+    def acc_active(self) -> bool | None:
+        return boolean(self.observations.get("loc.acc"))
+
+    @property
+    def seat_latch_locked(self) -> bool | None:
+        code = integer(self.observations.get("barrel_lock_status"), 0, 1)
+        return code == 0 if code is not None else None
+
 
 @dataclass(frozen=True)
 class Battery:
@@ -58,6 +67,12 @@ class BatteryInfo:
     emergency_soc: int | None = None
     battery_type: str | None = None
     precision: tuple[tuple[str, int], ...] = ()
+    pack_list_reported: bool = False
+
+    @property
+    def returned_pack_count(self) -> int | None:
+        """Only an explicit pack list can establish that zero rows were returned."""
+        return len(self.batteries) if self.pack_list_reported or self.batteries else None
 
 
 @dataclass(frozen=True)

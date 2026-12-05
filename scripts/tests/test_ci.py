@@ -9,17 +9,44 @@ from unittest.mock import patch
 from scripts.ci import (
     CONFIG,
     KNOWLEDGE_TESTS,
+    MANIFEST,
     ROOT,
     changed_paths,
     check_coverage,
     install,
     native_requirements,
     pytest_command,
+    query_replay_preview,
     select,
 )
 
 
 class ScopeTests(unittest.TestCase):
+    def test_read_only_preview_uses_the_small_gate(self):
+        files = [MANIFEST, "custom_components/ninebot/assistant_queries.py"]
+        branch = "preview/2.2.16"
+        for previous, requirements, expected in (
+            ("2.2.15", [], True),
+            ("2.2.17", [], False),
+            ("2.1.15", [], False),
+            ("2.2.15", ["new_dependency"], False),
+        ):
+            manifests = [
+                dict(version=previous, requirements=[]),
+                dict(version="2.2.16", requirements=requirements),
+            ]
+            with (
+                self.subTest(previous=previous, requirements=requirements),
+                patch("scripts.ci.subprocess.check_output", side_effect=map(json.dumps, manifests)),
+            ):
+                self.assertEqual(query_replay_preview(files, branch, "base", "head"), expected)
+        self.assertFalse(query_replay_preview(files, "main", "base", "head"))
+        self.assertFalse(
+            query_replay_preview(
+                [*files, "custom_components/ninebot/storage.py"], branch, "base", "head"
+            )
+        )
+
     def test_native_manifest_dependencies_are_deduplicated_and_cycles_terminate(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -57,6 +84,27 @@ class ScopeTests(unittest.TestCase):
         self.assertIn(
             "tests/test_async_utils.py",
             self.plan("custom_components/ninebot/async_utils.py")["tests"],
+        )
+
+    def test_charge_inputs_keep_their_runtime_consumers(self):
+        plan = self.plan("custom_components/ninebot/battery.py")
+        self.assertNotIn("unmapped-runtime", plan["reasons"])
+        self.assertTrue(
+            {
+                "tests/test_battery.py",
+                "tests/test_setup_entities.py",
+                "tests/test_debug_and_model_options.py",
+                "tests/test_assistant_queries.py",
+                "tests/test_services.py",
+                "tests/test_vehicle_events.py",
+            }
+            <= set(plan["tests"])
+        )
+        blueprint = self.plan("blueprints/automation/ninebot/departure_charge.yaml")
+        self.assertIn("tests/test_vehicle_events.py", blueprint["tests"])
+        self.assertIn("services", self.plan("custom_components/ninebot/services.yaml")["reasons"])
+        self.assertIn(
+            "unmapped-runtime", self.plan("custom_components/ninebot/new_backend.py")["reasons"]
         )
 
     def test_documentation_does_not_request_a_runtime_environment(self):
@@ -146,6 +194,22 @@ class ScopeTests(unittest.TestCase):
     def test_frontend_and_shared_test_inputs(self):
         self.assertTrue(self.plan("custom_components/ninebot/frontend/route-map.js")["frontend"])
         self.assertEqual(self.plan("custom_components/ninebot/frontend/route-map.js")["tests"], [])
+        standalone = self.plan("examples/ride-replay/gpx.mjs", "docs/history.md")
+        self.assertTrue(standalone["frontend"] and standalone["standalone_only"])
+        self.assertEqual(standalone["tests"], [])
+        for dependency in ("trip-format.js", "vendor/leaflet/leaflet-src.esm.js"):
+            with self.subTest(dependency=dependency):
+                plan = self.plan(f"custom_components/ninebot/frontend/{dependency}")
+                self.assertTrue(plan["standalone"] and plan["frontend"])
+                self.assertFalse(plan["standalone_only"])
+        self.assertFalse(
+            self.plan("custom_components/ninebot/frontend/assistant-review.js")["standalone"]
+        )
+        for shared in ("custom_components/ninebot/frontend/route-map.js", "scripts/ci.py"):
+            with self.subTest(shared=shared):
+                mixed = self.plan("tests/browser/ride-collections.mjs", shared)
+                self.assertTrue(mixed["standalone"])
+                self.assertFalse(mixed["standalone_only"])
         for path in ("tests/conftest.py", "tests/fixtures/example.json", "pyproject.toml"):
             self.assertEqual(set(self.plan(path)["tests"]), self.available)
 

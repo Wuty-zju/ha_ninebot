@@ -1,0 +1,68 @@
+blueprint:
+  name: Ninebot ride anniversary
+  description: >-
+    Celebrate the first departure saved in one vehicle’s local archive.
+    Choose a separate Text helper for this vehicle to remember the last year
+    celebrated. Your action receives anniversary_years on the anniversary in
+    Home Assistant’s local calendar, along with the original archive receipt.
+  domain: automation
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle:
+      name: Vehicle
+      selector:
+        device:
+          integration: ninebot
+    check_time:
+      name: Daily check time
+      default: "09:00:00"
+      selector:
+        time:
+    last_year:
+      name: Last celebrated year
+      description: Choose a new Text helper with default length and pattern for this vehicle.
+      selector:
+        entity:
+          filter:
+            - domain: input_text
+    celebrate:
+      name: Anniversary action
+      description: Choose a notification, announcement or another Home Assistant action.
+      selector:
+        action:
+
+mode: single
+max_exceeded: silent
+variables:
+  year_helper: !input last_year
+  notice_date: "{{ now().date().isoformat() }}"
+triggers:
+  - trigger: time
+    at: !input check_time
+actions:
+  - action: ninebot.get_first_ride_date
+    data:
+      device_id: !input vehicle
+    response_variable: receipt
+  - variables:
+      anniversary_years: >-
+        {% set first = receipt.first_departure_date %}
+        {{ (notice_date[:4] | int - first[:4] | int)
+           if receipt.status == 'found' and first is string and first[5:] == notice_date[5:] else 0 }}
+  - condition: template
+    value_template: >-
+      {% set previous = states(year_helper) %}
+      {% set lo = state_attr(year_helper, 'min') %}
+      {% set hi = state_attr(year_helper, 'max') %}
+      {{ anniversary_years is integer and anniversary_years > 0
+         and lo is number and hi is number and lo <= 4 <= hi
+         and state_attr(year_helper, 'pattern') in [none, '', '.*']
+         and (previous in ['', 'unknown'] or
+              (previous | regex_match('^[0-9]{4}$') and previous | int < notice_date[:4] | int)) }}
+  - sequence: !input celebrate
+  - action: input_text.set_value
+    target:
+      entity_id: !input last_year
+    data:
+      value: "{{ notice_date[:4] }}"

@@ -107,9 +107,7 @@
           "history_storage_mib": "Лимит хранилища истории (MiB) (Beta)",
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
-          "enable_assistant": "Включить Ninebot Assistant (бета)",
-          "assistant_vehicles": "Транспорт, доступный Assistant",
-          "enable_assistant_tasks": "Разрешить задачи истории поездок с подтверждением (бета)",
+          "configure_assistant": "Настроить Ninebot Assistant",
           "debug_mode": "Показывать диагностические сущности"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Интервалы состояния/батареи/поездок: {polling_setting}. Учитываются зарядка и активность.",
-          "enable_assistant": "Разрешить выбранной системе ИИ читать названия выбранных транспортных средств, локальные значения, время и качество данных. Учётные записи, данные входа, точные координаты и исходные ответы исключены. Без обновления из облака и управления транспортом.",
-          "assistant_vehicles": "Выберите транспорт отдельно от дистанционного управления. Отключение Assistant сохраняет выбор.",
-          "enable_assistant_tasks": "После сохранения проверьте охват и подтвердите предложения синхронизации деталей поездок в [Ninebot Assistant](/ninebot-assistant) до начала запросов к облаку. По умолчанию отключено.",
+          "configure_assistant": "Выберите транспорт, данные и задачи истории, к которым получит доступ помощник.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
+        }
+      },
+      "assistant_access": {
+        "title": "Доступ помощника",
+        "data": {
+          "assistant_enabled": "Включить помощника для этого аккаунта",
+          "assistant_vehicle": "Транспорт",
+          "review_assistant_tasks": "Проверить действующие разрешения на задачи"
+        },
+        "data_description": {
+          "assistant_enabled": "Отключение отзывает доступ к аккаунту и сохраняет настройки транспорта."
+        }
+      },
+      "assistant_vehicle": {
+        "title": "Доступ к транспорту",
+        "description": "Выберите, какие данные и задачи помощник может использовать для {vehicle}.",
+        "data": {
+          "assistant_reads": "Разрешённые данные",
+          "assistant_task_access": "Задачи истории",
+          "edit_another_assistant_vehicle": "Настроить другое транспортное средство"
+        },
+        "data_description": {
+          "assistant_task_access": "В режиме предварительного просмотра видны и ваши заявки. Одобрите новые заявки на панели [Ninebot Assistant](/ninebot-assistant) до начала синхронизации."
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "Подтвердить доступ к задачам истории",
+        "description": "Решите, применять ли выбранные настройки. До подтверждения действующие заявки сохраняют исходные разрешения. Ограничение доступа может сделать действующие заявки недействительными.",
+        "data": {
+          "assistant_confirmation": "Настройки задач"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "Load the integration and choose a current vehicle before configuring rated parameters.",
       "archive_admin_required": "Only Home Assistant administrators can import or export history databases.",
-      "archive_busy": "The archive download limit has been reached. Try again later."
+      "archive_busy": "The archive download limit has been reached. Try again later.",
+      "assistant_access_version": "Эта версия Ninebot не может изменить сохранённые настройки помощника.",
+      "assistant_access_changed": "Настройки помощника изменились, пока эта страница была открыта. Снова откройте параметры Ninebot, чтобы увидеть актуальные настройки.",
+      "assistant_vehicle_unavailable": "Выберите транспортное средство этого аккаунта."
     },
     "error": {
       "model_unavailable": "Choose a current vehicle belonging to this integration account.",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "Выберите хотя бы один автомобиль для дистанционного управления.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicles_required": "Выберите хотя бы одно транспортное средство этой учётной записи для Assistant."
+      "assistant_vehicle_unavailable": "Выберите транспортное средство этого аккаунта."
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "Запас хода по оценке ИИ"
       },
+      "vehicle_type": {
+        "name": "Тип транспортного средства",
+        "state": {
+          "ebike": "Электровелосипед",
+          "motor": "Электромотоцикл"
+        }
+      },
+      "saved_trip_count": {
+        "name": "Количество поездок"
+      },
+      "simplified_trip_count": {
+        "name": "Количество упрощённых поездок"
+      },
       "history_sync_state": {
         "name": "Состояние синхронизации истории",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "Проверка записей",
           "incremental": "Добавочная синхронизация",
           "with_gaps": "Завершена с пропусками",
+          "tracks_limited": "Синхронизировано, некоторые треки ограничены",
           "synced": "Локальная синхронизация завершена",
           "vehicle_not_present": "Транспорт отсутствует в списке аккаунта"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "Локальный архив поездок временно недоступен. Повторите попытку позже."
     },
+    "departure_hour_basis": {
+      "message": "Для почасового подсчёта выберите фильтрацию по дате начала поездки."
+    },
+    "departure_profile_range": {
+      "message": "Выберите от 1 до 31 завершённого дня по времени Шанхая в хронологическом порядке. Сократите период, если превышен лимит чтения архива."
+    },
     "recorded_range": {
       "message": "Выберите до пяти лет в порядке дат. При превышении лимита чтения сократите диапазон."
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "Команда разблокировки отправлена. Проверьте отсек под сиденьем."
+    },
+    "statistics_period": {
+      "message": "Выберите текущий или прошедший день либо неделю. Оставьте оба поля месяца пустыми и отключите обновление из облака."
+    },
+    "calendar_summary_dates": {
+      "message": "Введите обе даты для 1–7 завершённых дней по времени Шанхая или оставьте их пустыми для прошлой недели."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Для каждого транспортного средства выберите только одно устройство Home Assistant."
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Проверить запас хода для поездки",
+      "description": "Сравнивает расстояние поездки и резерв с точным запасом хода, сообщённым транспортным средством.",
+      "fields": {
+        "device_id": {
+          "name": "Транспортное средство"
+        },
+        "distance_km": {
+          "name": "Расстояние поездки"
+        },
+        "reserve_km": {
+          "name": "Резерв расстояния"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "Проверить целевой заряд",
+      "description": "Сравнивает последнее показание основной батареи с целью и возвращает разницу в процентных пунктах.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Целевой заряд"
+        }
+      }
+    },
     "get_trips": {
       "name": "Получить поездки",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
@@ -1127,6 +1212,16 @@
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
         },
+        "period": {
+          "name": "День или неделя",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Выберите текущий или прошедший день либо неделю. Оставьте оба поля месяца пустыми и отключите обновление из облака."
+        },
+        "include_ride_records": {
+          "name": "Включить наибольшее расстояние и длительность поездок"
+        },
+        "compare_previous_week": {
+          "name": "Сравнить расход энергии с предыдущей неделей"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "Дата первой сохранённой поездки",
+      "description": "Показывает самую раннюю дату отправления и проверяет годовщину по шанхайскому времени.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Просмотр сохранённых поездок",
       "description": "Только локальная история, без запросов в облако.",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "Sort order",
           "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "departures_only": {
+          "name": "Только поездки, начавшиеся в выбранный период"
+        },
+        "projection": {
+          "name": "Формат ответа",
+          "description": "Поездки подсчитываются по часу начала в часовом поясе Шанхая."
+        },
+        "date_basis": {
+          "name": "Какие поездки включить"
         }
       }
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "Ask about local data or follow up on a ride comparison. Returns authorized results with their sources and quality.",
       "fields": {
         "question": {
           "name": "Question",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
         },
         "device_id": {
           "name": "Vehicle",
           "description": "Select a vehicle when more than one is allowed for Assistant."
+        },
+        "query_context": {
+          "name": "Предыдущий запрос статистики",
+          "description": "Передайте query_context из предыдущей статистики за день или месяц."
+        },
+        "selection_ref": {
+          "name": "Previous ride selection",
+          "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Сводка поездок за интервалы календаря",
+      "description": "Учитывает сохранённые поездки, которые целиком укладываются в одно событие с указанным временем. По умолчанию берётся прошлая неделя с понедельника по воскресенье по времени Шанхая.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Календарь с интервалами поездок"
+        },
+        "start_date": {
+          "name": "Начальная дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Конечная дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Сводка семейных поездок",
+      "description": "Сводка сохранённых на этом устройстве поездок за день или неделю для пяти транспортных средств или меньше.",
+      "fields": {
+        "device_id": {
+          "name": "Транспортные средства"
+        },
+        "period": {
+          "name": "День или неделя",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "Сбалансированно",
         "slower": "Медленнее",
         "very_slow": "Очень медленно"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "Состояние транспорта",
+        "statistics": "Сводная статистика",
+        "trips": "Отдельные поездки",
+        "sync": "Состояние синхронизации"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "Выключено",
+        "preview": "Только предварительный просмотр",
+        "request": "Разрешить заявки"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "Отложить подтверждение",
+        "apply": "Применить разрешения отдельно для каждого транспорта"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Список поездок",
+        "departure_hours": "Начало поездок по часам",
+        "departure_profile": "Отчёт о начале поездок по часам",
+        "calendar_events": "События календаря",
+        "track_availability": "Качество сохранённых треков"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "Пересекают период",
+        "departure": "Начались в этот период",
+        "end": "Завершились в этот период"
       }
     }
   }

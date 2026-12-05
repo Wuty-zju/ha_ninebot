@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers **v2.2.41 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -10,11 +10,11 @@ Use the bundled dashboard card to replay and compare saved rides, or use native 
 
 ## Compare commutes, receive a receipt and keep your favourites
 
-- **Ask about the selection.** With two to five rides on the map, choose **Ask about these rides**. Follow up with “What if we drop the second ride?” to see the revised Wh/km and its coverage. [Worked example](assistant.md#ask-map-selection)
-- **Replay together.** Open the map link in an [Assistant comparison](assistant.md#compare-saved-rides). The archive displays the selected rides on one map, using the HA map component where available. Select a numbered pin; overlapping pins offer the matching rides with their vehicles and dates. Drag **Saved points** to compare the same ordinal across sampled rides. Switching the active ride keeps that ordinal where available and updates the cursor and whole-ride table. A shorter route has no marker beyond its last observation. Older endpoint-only rides retain their saved metrics and show separate endpoint markers. The slider advances through saved observations; elapsed minutes require recorded per-point times.
+- **Ask about the selection.** With two to five rides on the map, open **⋯ → Ask about these rides**. Follow up with “What if we drop the second ride?” to see the revised Wh/km and its coverage. [Worked example](assistant.md#ask-map-selection)
+- **Compare routes.** Open the map link in an [Assistant comparison](assistant.md#compare-saved-rides). A numbered pin identifies each saved route. Where routes overlap, choose by vehicle and departure time. Selecting a ride updates its distance, duration and energy. A ride with only endpoints still contributes its recorded measurements.
 - **Receive a ride receipt.** [Import the Companion automation blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.18%2Fblueprints%2Fautomation%2Fninebot%2Fride_receipt.yaml), select the vehicle’s Ninebot ride event entity and enter your phone’s `notify.mobile_app_…` action. One fresh completion sends distance, duration and available Wh. Tap the notification to open that ride. A timely correction uses the same notification tag; on platforms that support notification replacement it updates the existing receipt. Late history and startup catch-up do not send new arrival alerts.
-- **Make a monthly postcard.** From the HA sidebar, open **Ninebot Ride Archive**, choose an account and manually select the rides. Save them to **Weekend routes** or **Commute routes** on this browser. Choose the month and create the PNG. Only distance, duration and energy appear by default. Select the route sketch separately to include up to five saved shapes. Open and export check access again. This month's totals cover the selected rides with coverage shown for missing data.
-- **Compare a phone GPX locally.** In the [standalone example](#standalone-replay), choose a GPX file to add a separate dashed overlay. The browser reads the file locally and keeps it out of totals and postcard exports.
+- **Make a monthly postcard.** From the HA sidebar, open **Ninebot Ride Archive**, choose an account, open the date above the map, then expand **Ride collections** to select rides. Save them to **Weekend routes** or **Commute routes** on this browser. Choose the month and create the PNG. Only distance, duration and energy appear by default. Select the route sketch separately to include up to five saved shapes. Open and export check access again. This month's totals cover the selected rides with coverage shown for missing data.
+- **Compare a phone GPX locally.** In the [standalone example](#standalone-replay), choose a file to see its dashed route, GPS distance and recorded duration alongside your rides. The browser sums distances between adjacent points inside each segment and excludes breaks between segments. A duration appears when point times carry explicit UTC offsets, follow the route order and give separate segments non-overlapping time windows. Ninebot ride totals and postcards use the vehicle archive.
 
 <a id="offline-ride-journal"></a>
 
@@ -24,15 +24,63 @@ In **Ride collections**, select the rides in the order you want to read them, th
 
 Choose **Include departure dates** to add each ride’s Shanghai calendar date. The file contains the selected measurements and optional dates. Vehicle names, identifiers, route shapes and exact departure times stay in the archive. At download, the panel checks each selected ride and confirms the current user still has access to every vehicle in the file. A downloaded copy remains readable by its holder. [Try it with sample rides](#standalone-replay)
 
+## Download a ride ledger
+
+In the dashboard map’s date filters, choose one vehicle and up to 31 days, then select **Download rides (CSV)**. Each row represents a saved ride that ended in that range, using Shanghai dates. Open the file in Numbers, Excel or another spreadsheet to compare distance, energy and average Wh/km. A missing measurement leaves its cell empty. A measured zero appears as 0.
+
+The ledger includes exact start and end times, reported ride duration and elapsed clock time in separate columns. Vehicle identifiers and coordinates stay in Home Assistant. The export reads up to 500 rows in five local pages. If the archive changes during the read or a row has inconsistent dates, download again after checking the range. A selection over the limit needs a shorter range.
+
+<a id="departure-hours"></a>
+
+## See when rides depart
+
+Import the script blueprint, create a script for one Ninebot vehicle, and choose 1–31 completed Shanghai dates ending yesterday. The default is seven days. The script reads the local archive and returns the report privately to the caller by default. [Import the blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.68%2Fblueprints%2Fscript%2Fninebot%2Fdeparture_hours.yaml) · [Blueprint source](../blueprints/script/ninebot/departure_hours.yaml)
+
+Call the saved script with a response variable to use the report in another action. The report includes `start_date`, `end_date`, `time_zone` and `status`. A report marked `observed` or `partial` includes `observed_rides` (the total), `departure_hours` (24 counts from 00:00 through 23:00), and `peak_hours` (all hours tied for the most departures). A covered period with no rides returns zero and an empty `peak_hours` array.
+
+Coverage requires a complete local list for each selected month, received after that month’s last selected Shanghai date. A saved ride that might have departed in the range and lacks a usable pair of times also leaves a gap. With a gap, the report shows `partial` if it could count departures and `insufficient_evidence` if it could place none. `range_too_large` means more than 500 rides matched. Both `insufficient_evidence` and `range_too_large` return just the dates, timezone and status.
+
+To see a chart after running the script, enable **Also show the chart in Home Assistant Notifications** and choose English or Simplified Chinese under **Notification language**. Other users of the same Home Assistant instance can see the notification. It highlights all busiest hours and labels partial coverage. Choose fewer days if more than 500 rides match.
+
+For a custom script or a phone shortcut, call `ninebot.get_recorded_trips` with `projection: departure_profile`, one `device_id`, and inclusive `start_date` and `end_date`. One local read gives the same report for completed rides that started on those Shanghai dates and have valid start and end times.
+
+Callers using the paged `projection: departure_hours` format can still add the 24 counts across pages until `next_cursor` is empty. Check each month’s receipt time and the first page’s `coverage.has_unplaced_departures` before interpreting a zero.
+
+<a id="calendar-ride-summary"></a>
+
+### Match rides to calendar times
+
+Choose a calendar where you mark the actual time slots for commuting or another ride activity. In **Developer tools → Actions**, select **Ninebot: Summarize rides in calendar time slots**, then choose one vehicle and that calendar. With both dates blank, the report uses the previous Monday through Sunday in Shanghai. You can also select 1–7 completed dates.
+
+A ride counts when it departs on a selected date and fits fully inside one timed event. Two overlapping events count the same ride once. A ride that departs on a selected date and only partly overlaps the timed events appears in `overlap_only_rides`. All-day events have their own count and do not define ride times. For a ride that runs across Sunday midnight, its departure determines which week to query.
+
+When a timed event spans or starts at the first midnight, `rides_in_progress_at_start` gives a separate lower bound for saved rides already underway then. With insufficient evidence, the count is empty. The ride totals still follow departure dates.
+
+The action returns the matched ride count, km, seconds, Wh and distance-weighted Wh/km. A zero energy reading counts as measured. If one ride lacks energy, the total and its Wh/km stay empty, with the number of measured rides shown alongside. Read `status` before reporting a weekly total. `partial` describes the observed matches, `insufficient_evidence` means the archive cannot establish a count, and `no_timed_windows` means the calendar supplied no usable times. For more than 128 calendar entries or 500 saved departures, request fewer days.
+
+The original HA user needs access to this vehicle’s ride history and permission to read and use the selected calendar. Calendar event titles, places and notes stay out of the response and script variables. The action reads saved Ninebot records; the selected calendar uses its own HA provider. [Home Assistant calendar actions](https://www.home-assistant.io/actions/calendar.get_events/)
+
+```yaml
+action: ninebot.get_calendar_ride_summary
+data:
+  device_id: YOUR_NINEBOT_DEVICE_ID
+  calendar_entity_id: calendar.commute
+response_variable: commutes
+```
+
 <a id="export-ride-calendar"></a>
 
-## Add selected rides to a personal calendar
+## Export rides to a personal calendar
 
-In **Ride collections**, choose **Export format → Calendar with exact ride times → Download calendar (ICS)**. Home Assistant checks the selected vehicles again at download. A ride with conflicting clock readings is omitted from the calendar; its recorded energy can still be compared. Open the file in a calendar app and choose its destination. On a Mac, choose **File → Import** in Calendar. To keep the events on the Mac, choose an **On My Mac** calendar. [Apple Calendar import](https://support.apple.com/guide/calendar/icl1023/mac)
+**A range of dates.** In the dashboard ride card, open **Choose a ride → Date and vehicle filters**. Select one vehicle and up to 31 dates, then choose **Download calendar (ICS)**. The card exports saved rides that ended on those Shanghai dates, up to 500 per file. It needs permission to read the vehicle’s ride history. The file contains times, distance, duration and energy. Each event has an opaque ID derived from the account archive, vehicle and ride. Re-adding the same account, moving its archive to another HA installation or correcting a ride’s time preserves that ID. A calendar app decides how it handles another import with the same IDs.
 
-Each event carries its recorded start and end, distance, duration and energy. Your calendar displays the time in its own timezone. The file carries these readings and an opaque event identifier. Events are marked private and free. The browser rechecks access to the selection and reports how many events have usable intervals. Repeated references to the same ride produce one event. Conflicting times are skipped. Re-exporting the same ride keeps its event identifier when the HA address, signed-in HA user, Ninebot account and vehicle identity are the same. Calendar applications handle repeated imports according to their own rules.
+A partial-coverage notice means some selected dates lack a complete local month receipt observed after those dates, or a ride may fall within the range but has missing, reversed or conflicting timestamps. An empty selection produces no file. Each download rechecks access and the archive revision. Automations can use the same events with `ninebot.get_recorded_trips`, `date_basis: end` and `projection: calendar_events`. [iCalendar event identifiers](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.4.7)
 
-Calendar export uses HTTPS or localhost. The existing **Ride calendar** option adds a calendar entity to the HA sidebar for continuous local browsing. The downloaded file is a snapshot of your selection. [HA calendar](https://www.home-assistant.io/integrations/calendar/)
+**A hand-picked collection.** In **Ride collections**, choose **Export format → Calendar with exact ride times → Download calendar (ICS)**. Home Assistant checks the selected vehicles again at download. A ride with conflicting clock readings is omitted from the calendar; its recorded energy can still be compared. Open the file in a calendar app and choose its destination. On a Mac, choose **File → Import** in Calendar. To keep the events on the Mac, choose an **On My Mac** calendar. [Apple Calendar import](https://support.apple.com/guide/calendar/icl1023/mac)
+
+Each event carries its recorded start and end, distance, duration and energy. When the reported riding time differs from the interval between departure and arrival, the event lists both. Your calendar displays the time in its own timezone. The file carries these readings and an opaque event identifier. Events are marked private and free. The browser rechecks access to the selection and reports how many events have usable intervals. Repeated references to the same ride produce one event. Conflicting times are skipped. Re-exporting the same ride keeps its event identifier when the HA address, signed-in HA user, Ninebot account and vehicle identity are the same. Calendar applications handle repeated imports according to their own rules.
+
+Collection downloads use HTTPS or localhost. The two export methods have separate event IDs. For repeat imports into one destination, keep using the same method. Enable **Ride calendar** to browse the live local archive from the HA calendar sidebar. [HA calendar](https://www.home-assistant.io/integrations/calendar/)
 
 <a id="ride-quiz"></a>
 
@@ -40,15 +88,15 @@ Calendar export uses HTTPS or localhost. The existing **Ride calendar** option a
 
 In **Ride collections**, select two to five rides. Choose **Guess by numbers** for a clue using the recorded distance, duration and energy. **Guess by route shape** adds an unlabeled fragment from the selected ride when it has a continuous set of samples. The browser draws it locally. A ride with only endpoints uses its measurements.
 
-Pick a vehicle and departure time, or press **Reveal ride**. **Replay this ride** opens the corresponding record on the same map. The panel checks access when opening a round, revealing the ride and starting replay. Switching accounts or losing access clears the round. You can also try this with the [standalone sample](#standalone-replay).
+Pick a vehicle and departure time, or press **Reveal ride**. **Show on map** selects the corresponding route and readings. The panel checks current access before each reveal or handoff. [Try the standalone sample](#standalone-replay).
 
 <a id="commute-scatter"></a>
 
 ## Compare the last four weeks of commutes
 
-1. Open **Ninebot Ride Archive** in the HA sidebar and choose an account. Check the rides you want, expand **Ride collections**, choose **Commute routes** and select **Save selection to collection**. On a later visit, choose **Commute routes → Open collection**.
+1. Open **Ninebot Ride Archive** in the HA sidebar and choose an account. Open the date above the map, expand **Ride collections**, check the rides you want, choose **Commute routes** and select **Save selection to collection**. On a later visit, choose **Commute routes → Open collection**.
 2. The chart includes saved commutes that started today or on one of the previous 27 dates in Shanghai. Read duration in minutes from left to right and average consumption in Wh/km from bottom to top. Expand **Shortest ride** or **Lowest Wh/km** to see every ride tied for that value. Ties use the recorded measurements before display rounding. A conflicting duration leaves the ride eligible for a measured Wh/km but excludes it from the time comparison and scatter plot.
-3. Select a point to open the ride on the same map. When points overlap, choose the numbered ride by vehicle and departure time. **Rides on the chart** offers the same choices as a keyboard-accessible list. Sampled routes play in saved order. A ride with only endpoints shows its start and end. A summary without geometry still opens its statistics.
+3. Select a point to open the ride on the same map. For overlapping points, pick the vehicle and departure time. **Rides on the chart** offers the same choices by keyboard. Endpoint-only rides show their two recorded positions. A ride with only a summary still opens its statistics.
 
 Open **Time and energy together** to compare the rides with usable duration, energy and distance. A ride stays in the list when no other eligible ride is as good on both measures and better on at least one. A faster ride and a more efficient ride can both appear. Exact ties keep their original numbers. Conflicting durations are excluded from this comparison. Select any result to replay it on the map.
 
@@ -93,6 +141,21 @@ Repeated requests join active work. `force: true` reschedules selected month lis
 
 Existing `start`/`continue`/`status`/`cancel` range jobs remain supported (up to 360 selected months and three missing months per call). `repair`/`repair_continue`/`repair_status`/`repair_cancel` target sparse months. They share request budgets and do not certify a complete cloud history simply because the requested months were visited. Prefer `synchronize` for current incremental operation; do not repeatedly start overlapping jobs.
 
+<a id="saved-track-review"></a>
+
+### Review rides approaching 180 days
+
+Some older cloud details contain just a start and an end. To see which routes you have already preserved, import the [ride archive review script](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.79%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml), choose one vehicle and run it. The default report covers rides turning 180 days old today or during the next six Shanghai dates. The age is a planning reference; availability depends on the response for that ride.
+
+| What the local archive contains | What the report shows |
+|---|---|
+| The ride is listed and its detail is missing | `missing_detail`. A list reference can help you request its detail separately. |
+| The server marked the saved route as simplified | `server_simplified`. Two samples without an explicit server flag appear as `two_samples`. |
+| Sampled geometry is already saved | `sampled_unverified`, with its valid point count. A later simplified response is shown separately in `latest_simplified`. |
+| A saved detail has one point, an empty or invalid route, an incomplete scan or no classification yet | The report returns the corresponding condition. A saved detail can exist in all of these cases. |
+
+Automations can use `ninebot.get_recorded_trips` with `projection: track_availability` for any supported date range. It defaults to the ride’s end date and returns one local page, without coordinates. `counts_on_page` covers just that page. If `pagination.has_more` is true, repeat the same query with `next_cursor`. Open the coverage section before treating an empty page as evidence for the whole period. If the archive changes between pages and a cursor expires, restart at the first page. The review spends no cloud quota.
+
 ### Read progress correctly
 
 - **Sync state** describes the current acquisition phase. Waiting for request budget is local scheduling, not an application for Ninebot permission. Inspect `next_request_at`, `retry_at`, `sync_phase` and errors before intervening.
@@ -124,7 +187,9 @@ limit: 20
 
 The resource and visual editor are bundled; no additional card repository is required. The integration registers a fixed static path, **not** dashboard resources/cards automatically. For `Custom element not found: ninebot-trip-card`, check that the resource loaded as a module, that the integration is loaded, then hard-reload the browser/app frontend. Find the installed integration version on its integration page.
 
-The card places the ride library next to the shared map on wide cards and below it in narrower columns. Distance, duration and energy follow the focused ride. The player sits over the map; the scale ruler helps put a route in context.
+Open the date above the map to choose a ride. The map opens with its saved route and the ride’s distance, duration and energy. Choose **Recorded time** to explore where the selected vehicles were at a particular time.
+
+![Two synthetic rides on one map, with the selected ride’s distance, duration and energy below.](assets/replay/ride-map-en.png)
 
 Use `device_id: REPLACE_WITH_VEHICLE_DEVICE_ID` instead of `entity` if the calendar feature is off. For multiple vehicles (up to five, including different loaded accounts):
 
@@ -145,11 +210,11 @@ limit: 40
 
 ### Replay saved routes
 
-1. In **Filters**, pick the vehicles and the Shanghai business-date range. Open a row to focus a ride, use **+** to add it to the comparison and **×** to remove it. Select up to five authorized rides across vehicles, accounts or months. Changing dates preserves the selection while the archive connection is healthy. You can revisit the last five list pages locally.
-2. Choose a numbered route marker or its matching button below the map. Since **v2.2.11**, tapping overlapping markers opens a chooser with vehicle and departure time. Changing the current ride moves the cursor to its first saved point and keeps the map view.
-3. In **v2.2.12 preview**, read **Current ride** beside **All selected rides** in the **Saved ride statistics** table. Use **Keep current ride** to clear the other routes and continue from the same replay position, with no repeat archive read.
-4. Press **Play** or drag the slider to a saved point. Touching the slider pauses playback. The slider names the current ride and shows the saved point index and, where available, the source sequence. A jump in source sequence breaks the drawn line. Each summary describes the whole ride throughout playback.
-5. **Follow replay** tracks the point at your current zoom. **Show all routes** fits the selected routes above the controls. When **Local records updated** appears, select **Read latest** to reload the selection.
+1. Open the date above the map and choose **Yesterday** for rides that overlap the previous Shanghai calendar day. This shortcut is available on the dashboard and in the HA archive. Select a ride to return to the map. **Filters** lets you choose another range or vehicle. The dashboard shows departure dates and times in your Home Assistant time zone.
+2. To overlay rides, turn on **Compare rides** in the picker and use **+** or **−** beside a ride. Up to five rides can share the map. Tap overlapping route markers to pick by vehicle and departure time. Switching routes preserves the viewport.
+3. Open **⋯** to compare the current ride with the selected total, focus a route, keep only the current ride or ask about the selection.
+4. Choose **Recorded time** and drag the clock to see each vehicle’s most recent observed position in the active ride’s time window. A gap removes that vehicle’s marker. Dragging stays local and keeps whole-ride totals in view.
+5. **Follow replay** keeps the cursor in view. **Show all routes** fits the selection. When the local archive changes, choose **Read latest** to update it.
 
 The comparison uses the summaries for the selected rides, including those with only a point, endpoints or no coordinates. The selected column includes the current ride. With a single ride, the card shows one value column.
 
@@ -159,9 +224,9 @@ The comparison uses the summaries for the selected rides, including those with o
 | Energy per km | Total Wh ÷ total km. |
 | Average speed | Total km ÷ total recorded hours. The two durations are both counted when rides overlap. |
 
-Each metric needs all applicable source readings. A dash and **2/3 rides usable** mean two of three selected rides have usable inputs for the metric. Confirmed zero contributes to totals and can be a numerator. Energy per km needs positive distance for each ride. Average speed needs positive, non-conflicting recorded duration for each ride. For example, two selected rides totaling 12 km, 45 minutes and 240 Wh show **16 km/h** and **20 Wh/km**. These are averages over whole rides. Playback follows saved point order, with exact point timing and speed units still unverified.
+Each metric needs all applicable source readings. A dash and **2/3 rides usable** mean two of three selected rides have usable inputs for the metric. Confirmed zero contributes to totals and can be a numerator. Energy per km needs positive distance for each ride. Average speed needs positive, non-conflicting recorded duration for each ride. For example, two selected rides totaling 12 km, 45 minutes and 240 Wh show **16 km/h** and **20 Wh/km**. These are averages over whole rides.
 
-In 2.2.13, the route chooser, map, replay slider and statistics use one selection. Scrubbing moves through the current ride’s saved samples. Its distance and energy totals stay fixed while the cursor moves. Trips with the same ride ID on two vehicles remain separate when you switch pages or months.
+The chooser, map and statistics share one ride selection. Each ride belongs to a vehicle and source month, so matching ride IDs on two vehicles stay separate.
 
 With VoiceOver, activate the numbered route button labeled with vehicle and departure time. The current route button has a pressed state. On iPhone, swipe up or down on the replay slider to change position. On Mac, use the slider adjustment commands. [Apple's VoiceOver guide](https://support.apple.com/guide/iphone/iph3e2e2281/ios)
 
@@ -169,11 +234,37 @@ The card reads up to four chunks of 512 source rows at a time and retains up to 
 
 If a saved ride has no detail yet, enable [detail preservation](#enable-preservation-and-synchronization) or fetch it explicitly using [Get trip detail](#query-actions). Check that it was saved, then choose **Read latest**.
 
+On a detailed saved route, **Relative speed · slow → fast** colors the active ride according to its own reported speed samples. Tap the legend to show the vehicle color alone. The map leaves gaps in the source open. A single speed value or an endpoint pair has no speed gradient.
+
+Open the dashboard card or **Ninebot Ride Archive** in the Home Assistant sidebar. Choose a ride to see its saved route. Choose **Recorded time** and drag to a clock time to locate one or more vehicles from HA Recorder. The active ride sets the window, up to six hours. If a vehicle has no positions during that window, its saved route stays visible. Only vehicles with a recorded position get a time cursor. Switching recorded time off and on reuses the observations for the current selection. Choosing a different time window reads that window from Recorder.
+
+Tap a colored archive sample to see the ride’s start time. The tooltip identifies samples whose own timestamp is unknown. In **Recorded time**, a position is timestamped with its actual HA update. When viewing two vehicles with archive access, a disabled tracker on one vehicle leaves the other vehicle’s timeline available.
+
+As you drag, **5 s earlier** means the marker still shows the last observation, five seconds before the cursor. **Between matching readings** means Recorder saw the same coordinates on either side of the selected moment. If the tracker becomes unavailable or the gap exceeds five minutes, its marker disappears. The slider’s accessible value includes each vehicle’s number, name and reading status.
+
+With at least two vehicles selected, **Next time with all positions** appears when a later stretch of the active ride’s window has a usable Recorder position for each one. The button moves to the start of that stretch and can advance to the next separate stretch. It uses the positions already loaded. Each marker still shows its vehicle’s own observed position and reading status at the selected time.
+
+Home Assistant records tracker history under the entity ID. The time slider shows observations since the current tracker’s last registry update. Replacing or renaming the tracker, or editing its registry settings, can shorten the visible window. An open map clears cached locations if the tracker binding changes. Saved ride routes remain available in the archive. On older registries with no creation date, the recorded-time window starts when Ninebot first recognizes that tracker after loading the account.
+
+Home Assistant Recorder supplies these positions with their actual HA update times. Each selection reads local history once. An unavailable tracker or five minutes without an observation breaks the line. A vehicle has no cursor during a gap. Recorder retention, tracker permissions and the account’s location setting determine what appears. The trip archive retains its own route when Recorder has aged out. [Home Assistant History](https://www.home-assistant.io/integrations/history/)
+
+### Where did these rides pass through the same area?
+
+Select at least two saved rides on the card or in **Ninebot Ride Archive**. Open **Shared sampled areas** below the map. Each numbered square marks a fixed map cell with samples from two or more selected rides. Click a square or its matching area button, then choose the ride by vehicle and departure time. Use the same controls with Tab and Enter or Space.
+
+The browser compares the already loaded archive samples. Zooming or dragging the Recorder clock keeps the grid fixed. Multiple samples from one ride count once per cell. Endpoint-only, thinned and incomplete tracks have separate coverage counts. A shared cell shows where both routes have observations. Simultaneous travel requires timestamps from both vehicles.
+
+### Export one ride’s track samples
+
+In the dashboard card or the **Ninebot Ride Archive** sidebar, select a saved ride, open **Details** and choose **Download archived track samples (CSV)**. The file stays on your device and contains precise coordinates. Each row preserves the source sequence, coordinates, speed and auxiliary reading. A sequence gap identifies a missing source sample. The two ends of a simplified ride are labeled separately.
+
+Cloud samples carry no verified point time, coordinate system or speed unit. Their time column is empty. For positions with observed times, use **Recorded time** on the map. A download reads up to 5,000 source samples from the local archive and rechecks location access before saving the file.
+
 ### Map privacy and units
 
 When Home Assistant supplies its Map Tiles integration and compatible map frontend, the card uses the default HA basemap and its light/dark styling. Tile requests follow Home Assistant's normal map service. On older frontends, a bundled [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) view shows and replays the routes without a basemap. [Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
 
-Enable **Show vehicle location** to display saved coordinates. The card plots them in their original coordinate system, which has yet to be verified. The playback cursor shows the fourth trail column as **Auxiliary track sample** when a value is present, including zero. Its physical meaning and unit remain unverified. The detail Action retains the original `distance_delta_raw` key.
+Enable **Show vehicle location** for saved coordinates. The map plots the original coordinates. The coordinate system and the physical meaning of the fourth trail column are unverified. Explicit ride-detail responses preserve that column as `distance_delta_raw`, including zero.
 
 The card clears private tracks on a user, connection or vehicle-filter change, loss of archive access, or removal from the dashboard. A date edit keeps selected routes only while the local archive subscription is active. List pages expire when the archive changes. Track geometry stays in browser memory for the open card. GPS returned by an explicit Action can also appear in automation traces.
 
@@ -183,7 +274,9 @@ Place native calendar or statistics cards next to the replay card for longer-ter
 
 ## Open your saved ride archive
 
-Open **Ninebot Ride Archive** in the Home Assistant sidebar, or go to `/ninebot-archive` on your Home Assistant server. Select a Ninebot account, choose vehicles and dates, then select **Show rides**. Dates follow Asia/Shanghai. Select a ride to replay its saved points. Select additional rides to compare totals. A missing detail stays available for separate synchronization through the integration’s history controls.
+Open **Ninebot Ride Archive** in the Home Assistant sidebar, or visit `/ninebot-archive`. With multiple accounts, choose one first. Open the date above the map, expand **Dates and vehicles**, select vehicles and Shanghai business dates, then choose **Show rides**. Select a ride to return to the map. To overlay a second trip, reopen the date, choose **Compare another ride** and select it. Open **⋯** for the full comparison and Assistant.
+
+If yesterday had just one ride, **Compare another ride** opens the date filters. Choose the second commute's date and select **Show rides**. The first route stays on the map at the same sample, even if its date falls outside the new range. Select the second ride to compare them.
 
 The panel reads local archive pages and saved details through your signed-in Home Assistant session. The account must have **Show vehicle location** enabled. Restricted users need read access to the vehicle’s calendar and tracker. Switching accounts or losing the connection clears the current selection, routes and totals. When Home Assistant reports access withdrawal, the panel clears the view and discards pending results. An active track subscription also rechecks permissions in memory every ten seconds. The panel uses Home Assistant’s map when Map Tiles is available. The configured map service supplies the basemap. Ride geometry is drawn in the browser. The bundled local grid is available on older frontends and when Map Tiles is unavailable.
 
@@ -193,9 +286,9 @@ The panel shows 20 rides per page and keeps the five most recent pages in memory
 
 ## Try replay outside Home Assistant
 
-From a checkout of this preview, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
+From a checkout of this version, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
 
-The [standalone example](https://github.com/Wuty-zju/ha_ninebot/tree/v2.2.41/examples/ride-replay) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
+The [standalone example](../examples/ride-replay/) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
 
 ## Ride summaries and vehicle events
 
@@ -215,11 +308,12 @@ Diagnostic entities can appear in Recorder. Use explicit Recorder filters to exc
 
 ## Query Actions
 
-Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [current preview](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.41/custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
+Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [2.3 action schemas](../custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|
-| `ninebot.get_recorded_trips` | Date-scoped pages, `limit` 1–100, earliest departure first. Set `sort: desc` for newest first. Choose `date_basis: overlap` (default), `departure` or `end`. The end rule matches the weekly report. Existing calls using `departures_only: true` select departures. Continue a page using its original rule and order. | No cloud; returns scalars, receipts, precision, provenance, coverage and `detail_saved`. |
+| `ninebot.get_first_ride_date` | Earliest saved departure and its calendar anniversary. | Local read of one vehicle. Returns Shanghai dates. |
+| `ninebot.get_recorded_trips` | Date-scoped pages, `limit` 1–100, earliest departure first. Set `sort: desc` for newest first. Choose `date_basis: overlap` (default), `departure` or `end`. The end rule matches the weekly report. Existing calls using `departures_only: true` select departures. Continue a page using its original rule and order. Set `projection: departure_profile` for a single [departure hours report](#departure-hours). | Local read. Ride pages return scalars, receipts, precision, provenance, coverage and `detail_saved`. |
 | `ninebot.get_trips` | One month's rides; page/limit and optional details | Local-first; explicit refresh or missing data can query cloud. Returned rows do not prove full pagination. |
 | `ninebot.get_trip_detail` | Ride ID plus verified query month; optional point chunks | Local-first by default; `local_only: true` guarantees no cloud fallback. |
 | `ninebot.get_history` | Bounded month-range continuation | Can fill missing months; not the same as a local date page. |
@@ -264,6 +358,14 @@ Restricted HA readers need read access to the vehicle's Ninebot calendar and, fo
 
 With history-detail synchronization off, enabled daily sensors can still fill a capped current-month list one page per account update. This uses the shared hourly budget, ownership/pause checks and bounded retries, and stores normalized list facts only. Full-history discovery and detail/track downloads remain off. Complete local indexes are reused; missing or conflicting metrics remain explicitly unknown rather than being replaced with zero.
 
+### Find your first saved ride date
+
+Select a vehicle in **Developer tools → Actions → Ninebot: First saved ride date**. The action reads the earliest departure among completed rides with valid times in that vehicle’s local archive. The date follows Shanghai time even when a ride crosses midnight. Restoring older rides can move this date earlier.
+
+Automations can call `ninebot.get_first_ride_date` and read `first_departure_date` from the response. On its calendar anniversary, `anniversary_years_today` gives the number of whole years. A February 29 ride has its anniversary on February 29. An empty archive returns `status: no_valid_record` and a null date. The local result describes saved rides. Purchase, activation and binding dates have separate meanings.
+
+For an annual reminder, create an empty **Text** helper under **Settings → Devices & services → Helpers**. Import the blueprint, select the vehicle and its helper, then choose a phone notification or speaker announcement. The reminder runs on the anniversary in Home Assistant’s local calendar. In that action, `{{ anniversary_years }}` gives the number of years. After delivery, the automation stores the year in the helper to prevent another reminder if older rides are imported. [Import the ride anniversary blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.60%2Fblueprints%2Fautomation%2Fninebot%2Fride_anniversary.yaml)
+
 ## Coverage and statistics
 
 The calendar, trip list and most recent saved ride share the same local selection. Browsing a long archive only checks month completeness where older rides may have dropped off a newer list. A partial list retains them. A verified complete replacement updates the visible list.
@@ -298,6 +400,26 @@ Pass the response to **Get Dictionary from Input**. Read `ride_count`, `distance
 
 Day and week receipts make one local archive read. The signed-in HA user needs read access to that vehicle's history; a restricted user needs access to its enabled Ninebot calendar. Set `include_daily: true` for dates, observations and source details. Mileage may come from the reported day chart; count, duration and Wh follow the day a ride ended. The receipt gives the number of distance days from each source. Use the month fields for server month totals or an explicit refresh.
 
+For average energy use, read `summary.energy_intensity_wh_per_km`. The receipt divides total Wh by total km for the same rides across the selected days. Two commutes of 2 km at 80 Wh and 8 km at 80 Wh give **16 Wh/km**. If a day lacks ride distance or energy, the full-period value is empty. `summary.energy_intensity_coverage` gives the number of covered days, their ride distance, energy and weighted Wh/km. A confirmed day with no rides counts toward coverage. A period with zero distance has no per-kilometre value. These fields are available with `include_daily: false`.
+
+To compare two completed weeks, call `ninebot.get_statistics` for one device with `period: last_week`, `compare_previous_week: true` and `include_daily: false`. A past ISO week such as `2026-W40` selects that week and its predecessor. Read the dates, Wh, Wh/km and coverage in `comparison.periods`. The changes in `comparison.difference` subtract the previous week from the selected week. [Ask the Assistant about two weeks](assistant.md#weekly-energy-comparison)
+
+<a id="weekly-ride-summary"></a>
+
+### A weekly ride summary at home
+
+Import the weekly summary blueprint, choose one vehicle and set a Monday delivery time in Home Assistant’s local timezone. Add a Companion notification or an announcement as the delivery action. Use `{{ weekly_message }}` for its message. English and Simplified Chinese are available.
+
+The summary lists the last closed Shanghai week, with rides, km, Wh and distance-weighted Wh/km. A partial metric gives the number of known days, such as **pending (6/7)**. The change from the preceding week appears when both averages have complete evidence. To build a custom notification, read the structured `weekly` response in the same action. [Import weekly ride summary](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.63%2Fblueprints%2Fautomation%2Fninebot%2Fweekly_rides.yaml)
+
+<a id="ride-yearbook"></a>
+
+### See a riding yearbook on your phone
+
+Import the script blueprint, select one vehicle and choose this year through last month or the previous calendar year in Shanghai time. For phone delivery, add a Companion notification under **Action when the yearbook is ready** and set its message to `{{ yearbook_message }}`. Choose English or Simplified Chinese. For another Home Assistant action, call the script with a response variable. [Import the ride yearbook](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.83%2Fblueprints%2Fscript%2Fninebot%2Fride_yearbook.yaml) · [Blueprint source](../blueprints/script/ninebot/ride_yearbook.yaml)
+
+Up to two local reads use monthly observations received after each month ended. The report gives km, riding time in seconds, Wh and ride count. Each metric has an `observed` value and a `covered_months` count. Coverage below `month_count` gives a subtotal, and a measured zero counts as covered. If all 12 months report distance and at least one has riding distance, `farthest_months` lists every month tied for the most km. In January, the current-year option reports that there are no completed months. The current Home Assistant user needs access to the selected vehicle’s history.
+
 <a id="android-ride-glance"></a>
 
 ### Yesterday’s rides on Android and Wear OS
@@ -318,6 +440,12 @@ The widget follows those three entity states and their displayed units. A missin
 
 <a id="empty-archive-month"></a>
 
+### When the list of rides changes
+
+A complete monthly response or a verified run through every page identifies the rides in that vehicle's month. If a later response lists only part of the month, rides withdrawn by the complete list stay out of maps, calendars and daily totals. An explicit later listing can bring one back. For example, after a complete list of A and a partial page of A and C, the archive shows A and C. A count of three still means one ride is unaccounted for. A saved track for B remains available for backup and recovery.
+
+The account archive carries these observations across restarts and selected-vehicle imports. Upgrading recovers the most recent exact list when its local source is still available. An older partial archive can continue to show previously seen rides until a complete list supplies the missing evidence.
+
 ### A restored month reports zero rides
 
 An older backup can contain three saved trips and a later month summary reading zero. The map, calendar and local Assistant keep those three trips available with their saved details while list coverage is unverified. A matching original empty list or a verified empty page chain confirms the zero and removes those trips from the current list. Their archived records and details remain available for recovery. If this happens while paging, start a fresh query in either sort order.
@@ -336,7 +464,7 @@ response_variable: imported
 
 Import reads existing data and queues up to eight native series: day/month distance (km), energy (Wh), ride count and duration (s). Recorder must run; HA timezone must be `Asia/Shanghai`. Only closed verified periods enter; no spreading monthly Wh across days. `status: queued` means queue acknowledgement, not a durable commit. Repeated imports compare the committed values, cumulative sums and metadata first. Identical series return `status: unchanged` with `unchanged_points` and queue no writes; chart configurations remain available. Changed periods replace previous values, and corrections rebuild later cumulative sums without double counting. Missing updates retain prior verified points with warnings. Incompatible metadata/units or over 12,000 points/series reject the batch.
 
-Native statistics IDs currently include the integration entry identity. Removing and re-adding an account reconnects its ride archive, but a subsequent statistics import can use a new series. Existing Recorder series and dashboard references remain intact. Keep the returned IDs when maintaining charts; account-stable series migration will require an explicit mapping rather than automatic merging.
+New Recorder series use the authenticated account and vehicle. On the same HA installation, removing and re-adding that account keeps the series IDs. Imports continue an existing 2.2.x series when its configuration entry can be traced to this account. If several series exist for a metric, the response names the one updated in `statistic_id` and lists the others in `other_statistic_ids`. Existing charts keep their references and Recorder labels. The returned card uses the current vehicle name and language. Changing the display name alone queues no writes. For an entry removed before this mapping was available, keep its old chart ID for historical viewing. Ride database exports carry rides only. For a move to another installation, restore the local mapping from a Home Assistant backup and include the Recorder database. Back up an externally hosted Recorder database separately.
 
 Use returned `dashboard_cards` or the actual returned `statistic_id`:
 
@@ -392,6 +520,6 @@ Quality-only corrections keep newer scalar observations and selected geometry. E
 
 Use the current `sync_status`, `verify_status` or reconstruction result to distinguish pending/invalid/repaired/with-gaps outcomes. Do not delete private storage or manually replace a live database to improve a percentage. Keep unresolved Repairs and evidence for supported recovery. Detailed boundaries live in [architecture](architecture.md#storage-and-integrity); original version-specific behavior remains in [release history](../CHANGELOG.md).
 
-History belongs to the authenticated account, not the configuration entry. Removing/re-adding an account retains and reconnects its archive by default. Use the [archive export/import tools](guide.md#export-and-import-history-databases) for selected vehicles or multiple accounts; imports merge facts and better tracks without starting cloud queries. Distinct historical page evidence from merged sources remains inside the canonical schema 7 database; an absent discovery baseline can resume validated committed page coverage with in-flight request claims reset; an existing local baseline is never replaced.
+History belongs to the authenticated account, not the configuration entry. Removing/re-adding an account retains and reconnects its archive by default. Use the [archive export/import tools](guide.md#export-and-import-history-databases) for selected vehicles or multiple accounts; imports merge facts and better tracks without starting cloud queries. Distinct historical page evidence from merged sources remains inside the canonical account database; an absent discovery baseline can resume validated committed page coverage with in-flight request claims reset; an existing local baseline is never replaced.
 
 Some backups index one ride under adjacent source months. Merge accepts the overlap when one validated archive proves both memberships for the same account, vehicle and ride, and the detail identifiers agree. Importing either backup first retains the newest measurements and best verified route. A conflicting identity or unproven membership stops the import and leaves the original archive available.

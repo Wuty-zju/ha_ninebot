@@ -12,10 +12,10 @@ from scripts.check_assistant_knowledge import knowledge as k
 
 class KnowledgeTests(unittest.TestCase):
     def setUp(self):
-        k.load_catalog.cache_clear()
+        k.load_help_index.cache_clear()
 
     def tearDown(self):
-        k.load_catalog.cache_clear()
+        k.load_help_index.cache_clear()
 
     def test_midnight_queries_keep_per_metric_attribution_and_browsing_separate(self):
         for query in ("跨零点那趟算哪天？", "跨午夜", "cross midnight attribution"):
@@ -31,6 +31,15 @@ class KnowledgeTests(unittest.TestCase):
                         self.assertIn(basis, match["text"])
                     self.assertIn("overlapping" if language == "en" else "重叠", match["text"])
                     self.assertIn("end date" if language == "en" else "结束日", match["text"])
+
+    def test_first_departure_help_matches_the_installed_filters(self):
+        for query, language in (("上个月第一趟骑行", "zh-Hans"), ("earliest departure", "en")):
+            result = k.search_help(query, language, "2.2.30", include_procedures=True)
+            match = result["matches"][0]
+            self.assertEqual(match["source_id"], "first_recorded_departure")
+            self.assertIn("departures_only=true", match["text"])
+            earlier = k.search_help(query, language, "2.2.29")
+            self.assertNotIn(match["source_id"], [row["source_id"] for row in earlier["matches"]])
 
     def test_zero_score_help_states_the_display_rule_without_battery_diagnosis(self):
         for query in ("健康评分=0，是电池坏了吗？", "battery score zero damaged"):
@@ -68,16 +77,160 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 19)
-        self.assertEqual(catalog["corpus_version"], "1.2.10")
-        self.assertEqual(catalog["source_version"], "2.1.26")
+        self.assertEqual(len(catalog["entries"]), 49)
+        self.assertEqual(catalog["corpus_version"], "1.3.0")
+        self.assertEqual(catalog["source_version"], "2.2.80")
         self.assertEqual(
-            {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 11)}
+            {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
         for entry in [*catalog["entries"], *catalog["procedures"]]:
             self.assertEqual(set(entry["translations"]), {"en", "zh-Hans"})
             self.assertEqual(k.content_hash(entry), entry["content_sha256"])
             self.assertIn(entry["source"]["commit"], entry["source"]["url"])
+
+    def test_current_guides_describe_the_clock_export_and_departure_check(self):
+        for query, language, version, topic, phrase in (
+            ("How do I replay a ride on the map?", "en", "2.2.55", "recorded_time_map", "Recorder"),
+            ("轨迹回放怎么拖动时间轴？", "zh-Hans", "2.2.55", "recorded_time_map", "五分钟"),
+            (
+                "compare weighted selection",
+                "en",
+                "2.2.55",
+                "recorded_time_comparison",
+                "whole ride",
+            ),
+            ("平时几点出发", "zh-Hans", "2.2.63", "hourly_departures_script", "并列高峰"),
+            (
+                "send a ride summary every Monday",
+                "en",
+                "2.2.63",
+                "weekly_summary_automation",
+                "known-day",
+            ),
+            ("下载行程电子表格", "zh-Hans", "2.2.57", "ride_spreadsheet", "缺失值留空"),
+            (
+                "departure battery target reminder",
+                "en",
+                "2.2.56",
+                "departure_charge_check",
+                "stale",
+            ),
+        ):
+            with self.subTest(query=query):
+                matches = k.search_help(query, language, version)["matches"]
+                self.assertEqual(matches[0]["source_id"], topic)
+                self.assertIn(phrase, matches[0]["text"])
+                self.assertNotIn("ride_map_replay", {row["source_id"] for row in matches})
+        old = k.search_help("How do I replay a ride on the map?", "en", "2.2.7")["matches"]
+        self.assertEqual(old[0]["source_id"], "ride_map_replay")
+
+    def test_mobile_receipt_help_matches_shortcuts_and_the_installed_version(self):
+        for language, query in (
+            ("en", "How can I show yesterday's ride receipt in Apple Shortcuts?"),
+            ("zh-Hans", "怎么让手机快捷指令朗读昨天的骑行小票"),
+        ):
+            with self.subTest(language=language):
+                match = k.search_help(query, language, "2.2.41")["matches"][0]
+                self.assertEqual(match["source_id"], "mobile_ride_receipt")
+                self.assertIn("ninebot.get_statistics", match["text"])
+                self.assertTrue(match["source"]["url"].endswith("#shortcut-receipt"))
+                older = k.search_help(query, language, "2.2.40")["matches"]
+                self.assertNotIn("mobile_ride_receipt", [row["source_id"] for row in older])
+
+    def test_weekly_day_map_uses_the_end_date_and_requires_a_bounded_selection(self):
+        for locale, query in (("en", "weekly report map"), ("zh-Hans", "从周回顾打开地图")):
+            with self.subTest(locale=locale):
+                result = k.search_help(query, locale, "2.2.37", include_procedures=True)
+                self.assertEqual(result["matches"][0]["source_id"], "weekly_day_map")
+                self.assertIn("#day-map", result["matches"][0]["citation"])
+                procedure = result["procedures"][0]
+                self.assertEqual((procedure["id"], procedure["max_calls"]), ("SK12", 2))
+                self.assertIn("date_basis=end", procedure["steps"][0])
+                previous = k.search_help(query, locale, "2.2.36", include_procedures=True)
+                self.assertNotIn("SK12", [item["id"] for item in previous["procedures"]])
+
+    def test_commute_tradeoff_procedure_uses_local_selection_and_its_coverage(self):
+        for language, query in (
+            ("en", "Which commutes were both quick and efficient?"),
+            ("zh-Hans", "哪些通勤既快又省电"),
+        ):
+            with self.subTest(language=language):
+                result = k.search_help(query, language, "2.2.27", include_procedures=True)
+                match = result["matches"][0]
+                self.assertEqual(match["source_id"], "commute_time_and_consumption")
+                self.assertIn("#compare-saved-rides", match["citation"])
+                procedure = result["procedures"][0]
+                self.assertEqual(procedure["id"], "SK11")
+                self.assertEqual(
+                    procedure["allowed_tools"],
+                    ["ninebot__get_recorded_trips", "ninebot__compare_recorded_trips"],
+                )
+                self.assertIn("exclude_position", " ".join(procedure["steps"]))
+                self.assertIn("time_energy_tradeoffs.choices", " ".join(procedure["steps"]))
+                old = k.search_help(query, language, "2.2.21", include_procedures=True)
+                self.assertNotIn("SK11", [row["id"] for row in old["procedures"]])
+                with patch.object(k, "MAX_HELP_BYTES", 2200):
+                    brief = k.search_help(query, language, "2.2.27", include_procedures=True)
+                self.assertEqual(brief["matches"][0]["citation"], match["citation"])
+                self.assertEqual(brief["procedures"], [])
+                self.assertTrue(brief["more_available"])
+                self.assertLessEqual(len(json.dumps(brief, ensure_ascii=False).encode()), 2200)
+
+    def test_monthly_followup_guidance_matches_the_installed_version(self):
+        for query, language in (
+            ("and energy use", "en"),
+            ("那上个月呢", "zh-Hans"),
+            ("耗电量呢", "zh-Hans"),
+        ):
+            match = k.search_help(query, language, "2.2.14")["matches"][0]
+            self.assertEqual(match["source_id"], "monthly_metric_followups")
+            self.assertIn("#statistics-follow-ups", match["citation"])
+            older = k.search_help(query, language, "2.2.13")["matches"]
+            self.assertNotIn("monthly_metric_followups", [row["source_id"] for row in older])
+
+    def test_combined_followup_guidance(self):
+        for query, language in (
+            ("how much energy did the other vehicle use last month", "en"),
+            ("那另一辆车上个月耗电多少", "zh-Hans"),
+        ):
+            numbered = k.search_help(query, language, "2.2.17")["matches"][0]
+            self.assertEqual(numbered["source_id"], "numbered_vehicle_choice")
+            choice = k.search_help(query, language, "2.2.16")["matches"][0]
+            self.assertEqual(choice["source_id"], "confirmed_vehicle_choice")
+            self.assertIn("#vehicle-choice-follow-up", choice["citation"])
+            match = k.search_help(query, language, "2.2.15")["matches"][0]
+            self.assertEqual(match["source_id"], "combined_vehicle_statistics")
+            self.assertIn("#compound-statistics", match["citation"])
+            older = k.search_help(query, language, "2.2.14")["matches"]
+            self.assertNotIn("combined_vehicle_statistics", [row["source_id"] for row in older])
+
+    def test_daily_followups_require_the_new_query_contract(self):
+        for query, language in (("daily follow-up", "en"), ("另一辆呢", "zh-Hans")):
+            with self.subTest(language=language):
+                match = k.search_help(query, language, "2.2.13")["matches"][0]
+                self.assertEqual(match["source_id"], "daily_query_followups")
+                self.assertIn("#daily-follow-ups", match["citation"])
+                older = k.search_help(query, language, "2.2.12")["matches"]
+                self.assertNotIn("daily_query_followups", [row["source_id"] for row in older])
+
+    def test_comparison_and_metric_check_use_help_for_the_installed_version(self):
+        for query, lang, source, anchor in (
+            ("compare weighted selection", "en", "map_selection_statistics", "replay-saved-routes"),
+            ("比较所选行程", "zh-Hans", "map_selection_statistics", "replay-saved-routes"),
+            (
+                "explain_statistics metric_verified",
+                "en",
+                "metric_check_evidence",
+                "statistics-check",
+            ),
+            ("单项排查", "zh-Hans", "metric_check_evidence", "statistics-check"),
+        ):
+            with self.subTest(query=query):
+                current = k.search_help(query, lang, "2.2.12")["matches"][0]
+                self.assertEqual(current["source_id"], source)
+                self.assertIn("#" + anchor, current["citation"])
+                older = k.search_help(query, lang, "2.2.11")["matches"]
+                self.assertNotIn(source, [row["source_id"] for row in older])
 
     def test_shipped_version_finds_reviewed_help_and_its_checklist(self):
         manifest = k.CATALOG.parents[1] / "manifest.json"
@@ -87,6 +240,40 @@ class KnowledgeTests(unittest.TestCase):
                 result = k.search_help(query, language, version, include_procedures=True)
                 self.assertEqual(result["matches"][0]["source_id"], "sync_budget")
                 self.assertIn("SK06", {step["id"] for step in result["procedures"]})
+
+    def test_map_replay_help_points_to_the_dashboard(self):
+        for language, query in (
+            ("en", "How do I replay a ride on the map?"),
+            ("zh-Hans", "地图上如何进行轨迹回放？"),
+        ):
+            match = k.search_help(query, language, "2.2.7")["matches"][0]
+            self.assertEqual(match["source_id"], "ride_map_replay")
+            self.assertIn("#replay-saved-routes", match["citation"])
+            self.assertIn("preview pace" if language == "en" else "预览节奏", match["text"])
+
+    def test_replay_and_live_location_do_not_add_an_unrequested_permission_checklist(self):
+        matches = k.search_help("仪表盘回放的标记是实时位置吗？按什么推进？", "zh-Hans", "2.2.8")[
+            "matches"
+        ]
+        self.assertEqual([match["source_id"] for match in matches], ["ride_map_replay"])
+
+    def test_archive_count_help_is_cited_and_versioned(self):
+        for language, query in (
+            ("en", "ninebot__get_sync_health"),
+            ("en", "Why does history only show start and end points?"),
+            ("zh-Hans", "行程数量和简化行程数量有什么区别"),
+        ):
+            with self.subTest(query=query):
+                current = k.search_help(query, language, "2.2.6")
+                first = current["matches"][0]
+                self.assertEqual(first["source_id"], "history_archive_counts")
+                self.assertEqual(first["procedure_id"], "SK06")
+                self.assertIn("docs/history.md#read-progress-correctly", first["citation"])
+                for version in ("2.2.4", "2.4.0"):
+                    older = k.search_help(query, language, version)
+                    self.assertNotIn(
+                        "history_archive_counts", [m["source_id"] for m in older["matches"]]
+                    )
 
     def test_support_topics_retrieve_natural_questions_in_both_languages(self):
         cases = (
@@ -133,7 +320,7 @@ class KnowledgeTests(unittest.TestCase):
         for entry in entries:
             self.assertEqual(
                 entry["applicable_versions"],
-                {"min_inclusive": "2.1.24", "max_exclusive": "2.3.0"},
+                {"min_inclusive": "2.1.24", "max_exclusive": "2.4.0"},
             )
             self.assertEqual(
                 entry["source"],
@@ -150,9 +337,10 @@ class KnowledgeTests(unittest.TestCase):
                 result = k.search_help(query, language, "2.1.24")
                 match = next(row for row in result["matches"] if row["source_id"] == entry["id"])
                 self.assertEqual(
-                    match["citation"], f"[Source]({entry['source']['url']}) (KB 1.2.10)"
+                    match["citation"],
+                    f"[Source]({entry['source']['url']}) (KB {result['corpus_version']})",
                 )
-                for version in ("2.1.0", "2.1.22", "2.1.23", "2.3.0"):
+                for version in ("2.1.0", "2.1.22", "2.1.23", "2.4.0"):
                     old = k.search_help(query, language, version, include_procedures=True)
                     self.assertFalse(identifiers & {row["source_id"] for row in old["matches"]})
 
@@ -163,6 +351,16 @@ class KnowledgeTests(unittest.TestCase):
             )
             self.assertEqual(result["matches"][0]["source_id"], "statistics_missing")
             self.assertIn("SK05", {row["id"] for row in result["procedures"]})
+
+    def test_saved_detail_title_selects_its_topic_even_when_answering_in_another_language(self):
+        catalog = k.load_catalog()
+        topic = next(entry for entry in catalog["entries"] if entry["procedure_id"] == "SK04")
+        query = "  " + topic["translations"]["en"]["title"].upper() + "  "
+        result = k.search_help(query, "zh-Hans", "2.2.78", include_procedures=True)
+        self.assertEqual([row["source_id"] for row in result["matches"]], [topic["id"]])
+        self.assertEqual(result["matches"][0]["title"], topic["translations"]["zh-Hans"]["title"])
+        self.assertEqual([row["id"] for row in result["procedures"]], ["SK04"])
+        self.assertEqual(k.search_help(query, "en", "2.4.0")["matches"], [])
 
     def test_support_topics_keep_existing_empty_history_and_login_help(self):
         for language in ("en", "zh-Hans"):
@@ -212,7 +410,7 @@ class KnowledgeTests(unittest.TestCase):
             match = result["matches"][0]
             self.assertEqual(
                 match["applicable_versions"],
-                {"min_inclusive": "2.1.26", "max_exclusive": "2.3.0"},
+                {"min_inclusive": "2.1.26", "max_exclusive": "2.4.0"},
             )
             self.assertEqual(
                 match["source"],
@@ -223,8 +421,8 @@ class KnowledgeTests(unittest.TestCase):
                     "url": url,
                 },
             )
-            self.assertEqual(match["citation"], f"[Source]({url}) (KB 1.2.10)")
-            for version in ("2.1.25", "2.3.0"):
+            self.assertEqual(match["citation"], f"[Source]({url}) (KB {result['corpus_version']})")
+            for version in ("2.1.25", "2.4.0"):
                 with self.subTest(version=version, language=language):
                     self.assertEqual(
                         k.search_help("control_routing", language, version)["matches"], []
@@ -339,7 +537,7 @@ class KnowledgeTests(unittest.TestCase):
                     self.assertTrue(match["source"]["url"].endswith("#check-mcp-api-selection"))
                     self.assertLessEqual(len(json.dumps(result, ensure_ascii=False).encode()), 4096)
 
-        for version in ("2.0.0", "2.1.0", "2.1.21", "2.3.0"):
+        for version in ("2.0.0", "2.1.0", "2.1.21", "2.4.0"):
             with self.subTest(version=version):
                 result = k.search_help("all_llm_apis", "en", version)
                 self.assertEqual(result["matches"], [])
@@ -352,6 +550,40 @@ class KnowledgeTests(unittest.TestCase):
             with self.subTest(query=query):
                 result = k.search_help(query, "zh-Hans", "2.1.22", include_procedures=True)
                 self.assertEqual(result["matches"][0]["source_id"], expected)
+
+    def test_mcp_cutover_help_preserves_legacy_settings_and_explains_the_new_url(self):
+        for language, migration_query in (
+            ("en", "old ninebot_tasks endpoint returns 404"),
+            ("zh-Hans", "旧 ninebot_tasks 入口返回 404 怎么办"),
+        ):
+            with self.subTest(language=language):
+                previous = k.search_help("all_llm_apis", language, "2.2.8")["matches"][0]
+                self.assertEqual(previous["source_id"], "mcp_configuration")
+                self.assertNotIn("404", previous["text"])
+                for query in ("all_llm_apis", migration_query):
+                    current = k.search_help(query, language, "2.2.9")["matches"][0]
+                    self.assertEqual(current["source_id"], "mcp_single_api")
+                    for text in ("/api/mcp/ninebot", "404", "Ninebot tasks", "read_only"):
+                        self.assertIn(text, current["text"])
+                    self.assertIn(
+                        "per-vehicle permissions" if language == "en" else "逐车验权",
+                        current["text"],
+                    )
+                    self.assertIn("#check-mcp-api-selection", current["citation"])
+                    self.assertNotEqual(previous["source"]["commit"], current["source"]["commit"])
+
+    def test_current_access_help_explains_per_vehicle_reads_and_task_levels(self):
+        cases = (
+            ("en", "per-vehicle access", ("summary statistics", "Preview only", "Allow requests")),
+            ("zh-Hans", "怎么配置逐车权限", ("汇总统计", "仅预览", "允许申请")),
+        )
+        for language, query, terms in cases:
+            with self.subTest(language=language):
+                match = k.search_help(query, language, "2.2.9")["matches"][0]
+                self.assertEqual(match["source_id"], "assistant_vehicle_access")
+                for term in terms:
+                    self.assertIn(term, match["text"])
+                self.assertIn("#enable-it", match["citation"])
 
     def test_exact_error_terms_and_chinese_bigrams(self):
         for query, target in (
@@ -366,9 +598,31 @@ class KnowledgeTests(unittest.TestCase):
                 self.assertEqual(result["language"], "zh-Hans")
                 self.assertEqual(result["matches"][0]["source_id"], target)
 
+    def test_recorded_trip_tool_names_retrieve_existing_saved_detail_help(self):
+        commit = "6de97c42d062fe6e1df23fcacd4be05d49d5eb99"
+        url = f"{k.SOURCE_PREFIX}{commit}/docs/assistant.md#ask-about-local-data"
+        for name in ("get_recorded_trips", "get_trip_detail"):
+            for prefix in ("", "ninebot__"):
+                for language in ("en", "zh-Hans"):
+                    with self.subTest(name=name, prefix=prefix, language=language):
+                        result = k.search_help(
+                            prefix + name, language, "2.2.2", include_procedures=True
+                        )
+                        self.assertEqual(
+                            [m["source_id"] for m in result["matches"]], ["saved_detail"]
+                        )
+                        self.assertEqual([p["id"] for p in result["procedures"]], ["SK04"])
+                        self.assertEqual(
+                            result["matches"][0]["citation"],
+                            f"[Source]({url}) (KB {result['corpus_version']})",
+                        )
+                        self.assertEqual(
+                            k.search_help(prefix + name, language, "2.4.0")["matches"], []
+                        )
+
     def test_unrelated_query_and_unsupported_version_do_not_guess(self):
         self.assertEqual(k.search_help("zzzz_unrelated", "en", "2.1.1")["matches"], [])
-        for version in ("2.0.0", "2.3.0", "3.0.0"):
+        for version in ("2.0.0", "2.4.0", "3.0.0"):
             self.assertEqual(k.search_help("unknown", "en", version)["matches"], [])
         with self.assertRaises(k.KnowledgeUnavailable):
             k.search_help("unknown", "en", "not-a-version")
@@ -405,6 +659,24 @@ class KnowledgeTests(unittest.TestCase):
                         result["matches"][0]["text"],
                     )
                     self.assertEqual(k.search_help(query, language, "2.1.1")["matches"], [])
+                    current = k.search_help(query, language, "2.2.9", include_procedures=True)
+                    self.assertEqual(
+                        [m["source_id"] for m in current["matches"]],
+                        ["task_application_per_vehicle"],
+                    )
+                    match = current["matches"][0]
+                    self.assertIn(
+                        "Allow requests" if language == "en" else "允许申请", match["text"]
+                    )
+                    self.assertNotIn("/api/mcp/ninebot_tasks", match["text"])
+                    self.assertEqual([p["id"] for p in current["procedures"]], ["SK09"])
+                    self.assertIn(
+                        "if allowed to preview only" if language == "en" else "若只有预览权限",
+                        current["procedures"][0]["steps"][0].lower(),
+                    )
+                    self.assertLessEqual(
+                        len(json.dumps(current, ensure_ascii=False).encode()), k.MAX_HELP_BYTES
+                    )
 
     def test_login_keywords_do_not_return_incidental_log_privacy_prose(self):
         for query, language in (
@@ -457,7 +729,7 @@ class KnowledgeTests(unittest.TestCase):
         for value in (0, 1, "true", "false", None, [], {}):
             with (
                 self.subTest(value=value),
-                patch.object(k, "load_catalog") as load,
+                patch.object(k, "load_help_index") as load,
                 self.assertRaises(k.KnowledgeUnavailable),
             ):
                 k.search_help("budget", "en", "2.1.2", include_procedures=value)
@@ -466,7 +738,7 @@ class KnowledgeTests(unittest.TestCase):
     def test_both_modes_bound_deduplicate_and_respect_versions(self):
         for enabled in (False, True):
             for language in ("en", "zh-Hans"):
-                for version in ("2.1.1", "2.1.2", "2.2.0", "2.3.0"):
+                for version in ("2.1.1", "2.1.2", "2.2.0", "2.3.0", "2.4.0"):
                     with self.subTest(enabled=enabled, language=language, version=version):
                         result = k.search_help(
                             "waiting budget sync gaps details",
@@ -480,11 +752,11 @@ class KnowledgeTests(unittest.TestCase):
                         )
                         ids = [row["id"] for row in result["procedures"]]
                         self.assertEqual(len(ids), len(set(ids)))
-                        if not enabled or version == "2.3.0":
+                        if not enabled or version == "2.4.0":
                             self.assertEqual(ids, [])
-                        if version == "2.3.0":
+                        if version == "2.4.0":
                             self.assertEqual(result["matches"], [])
-                        if enabled and version != "2.3.0":
+                        if enabled and version != "2.4.0":
                             self.assertEqual(ids.count("SK06"), 1)
                         if version == "2.1.1":
                             self.assertFalse(set(ids) & {"SK09", "SK10"})
@@ -538,6 +810,108 @@ class KnowledgeTests(unittest.TestCase):
         self.assertIn("Battery score", units["translations"]["en"]["text"])
         self.assertIn("最高速度", units["translations"]["zh-Hans"]["text"])
 
+    def test_versioned_household_guide_topics(self):
+        for language, query, release, previous, topic, required in (
+            (
+                "en",
+                "export rides to my calendar",
+                "2.2.65",
+                "2.2.64",
+                "ride_calendar_download",
+                "500",
+            ),
+            (
+                "zh-Hans",
+                "把行程导入自己的日历",
+                "2.2.65",
+                "2.2.64",
+                "ride_calendar_download",
+                "下载行程日历",
+            ),
+            (
+                "en",
+                "Home charging cost last month",
+                "2.2.66",
+                "2.2.65",
+                "home_charging_cost",
+                "Recorder",
+            ),
+            ("zh-Hans", "上个月充电花了多少钱", "2.2.66", "2.2.65", "home_charging_cost", "插座"),
+            (
+                "en",
+                "weighted household Wh/km",
+                "2.2.75",
+                "2.2.74",
+                "household_energy_basis",
+                "25 Wh/km",
+            ),
+            (
+                "zh-Hans",
+                "为什么家庭平均能耗和日图里程算出来不一样",
+                "2.2.75",
+                "2.2.74",
+                "household_energy_basis",
+                "25 Wh/km",
+            ),
+            (
+                "en",
+                "Which rides are approaching 180 days with no saved track?",
+                "2.2.79",
+                "2.2.78",
+                "track_preservation_window",
+                "Two saved points",
+            ),
+            (
+                "zh-Hans",
+                "180天后只剩起终点，如何查看哪些行程已经保住轨迹？",
+                "2.2.79",
+                "2.2.78",
+                "track_preservation_window",
+                "明确标记",
+            ),
+            (
+                "en",
+                "How do I use recorded charging costs and credits for last month?",
+                "2.2.80",
+                "2.2.79",
+                "recorded_home_charging_cost",
+                "0.04",
+            ),
+            (
+                "zh-Hans",
+                "分时电价和抵扣怎么计入上月家充账单？",
+                "2.2.80",
+                "2.2.79",
+                "recorded_home_charging_cost",
+                "0.04",
+            ),
+            ("en", "shared sampled areas", "2.2.74", "2.2.73", "shared_sampled_areas", "Recorder"),
+            (
+                "zh-Hans",
+                "哪些行程经过了同一区域",
+                "2.2.74",
+                "2.2.73",
+                "shared_sampled_areas",
+                "同一格",
+            ),
+        ):
+            with self.subTest(query=query):
+                match = k.search_help(query, language, release)["matches"][0]
+                self.assertEqual(match["source_id"], topic)
+                self.assertIn(required, match["text"])
+                earlier = k.search_help(query, language, previous)["matches"]
+                self.assertNotIn(topic, [item["source_id"] for item in earlier])
+
+    def test_repeated_queries_index_only_public_text_and_keep_citations_independent(self):
+        with patch.object(k, "index_catalog", wraps=k.index_catalog) as build:
+            first = k.search_help("waiting budget", "en", "2.2.64", include_procedures=True)
+            original = first["matches"][0]["source"]["url"]
+            first["matches"][0]["source"]["url"] = "https://invalid.example"
+            second = k.search_help("waiting budget", "en", "2.2.64", include_procedures=True)
+            self.assertEqual(second["matches"][0]["source"]["url"], original)
+            self.assertEqual(second["corpus_sha256"], first["corpus_sha256"])
+            self.assertEqual(build.call_count, 1)
+
     def test_citation_matches_the_verified_source_and_actual_corpus_in_both_languages(self):
         catalog = k.load_catalog()
         entries = {row["id"]: row for row in catalog["entries"]}
@@ -568,7 +942,7 @@ class KnowledgeTests(unittest.TestCase):
             translation["title"] = "] (https://invalid.example) [Injected]"
         entry["content_sha256"] = k.content_hash(entry)
         k.validate_catalog(catalog)
-        with patch.object(k, "load_catalog", return_value=catalog):
+        with patch.object(k, "load_help_index", return_value=k.index_catalog(catalog)):
             match = k.search_help("fourth column", "en", "2.1.4")["matches"][0]
         self.assertEqual(match["source_id"], "sample_units")
         self.assertEqual(
@@ -718,7 +1092,7 @@ class KnowledgeTests(unittest.TestCase):
                 self.assertEqual(result["matches"][0]["source_id"], expected)
 
     def test_task_application_cannot_be_added_to_read_or_result_procedures(self):
-        for identity in ("SK01", "SK08", "SK10"):
+        for identity in ("SK01", "SK08", "SK10", "SK11"):
             catalog = copy.deepcopy(k.load_catalog())
             row = next(p for p in catalog["procedures"] if p["id"] == identity)
             row["allowed_tools"] = ["request_detail_sync_approval"]
@@ -743,7 +1117,7 @@ class KnowledgeTests(unittest.TestCase):
             ("allowed_tools", ["engine_start"]),
             ("max_calls", True),
             ("max_calls", 100),
-            ("applicable_versions", {"min_inclusive": "2.2.0", "max_exclusive": "2.3.0"}),
+            ("applicable_versions", {"min_inclusive": "2.2.0", "max_exclusive": "2.4.0"}),
         ):
             catalog = copy.deepcopy(k.load_catalog())
             procedure = catalog["procedures"][0]
@@ -763,13 +1137,14 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_superseded_applicable_topic_is_not_returned(self):
         catalog = copy.deepcopy(k.load_catalog())
+        catalog["entries"] = catalog["entries"][:1]
         replacement = copy.deepcopy(catalog["entries"][0])
         replacement["id"] = "statistics_new"
         replacement["supersedes"] = [catalog["entries"][0]["id"]]
         replacement["content_sha256"] = k.content_hash(replacement)
         catalog["entries"].append(replacement)
         k.validate_catalog(catalog)
-        with patch.object(k, "load_catalog", return_value=catalog):
+        with patch.object(k, "load_help_index", return_value=k.index_catalog(catalog)):
             ids = [row["source_id"] for row in k.search_help("unknown", "en", "2.1.1")["matches"]]
         self.assertIn("statistics_new", ids)
         self.assertNotIn("statistics_missing", ids)

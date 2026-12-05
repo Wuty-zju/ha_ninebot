@@ -285,7 +285,7 @@ def test_conditional_field_keeps_plain_schema_on_older_core(required):
 @pytest.mark.parametrize(
     "raw,state,count,returned,unique,coverage,warnings",
     [
-        ({"times": 0}, "missing", 0, 0, 0, 1.0, []),
+        ({"times": 0}, "missing", 0, 0, 0, None, ["month_list_missing"]),
         ({"times": 0, "list": None}, "null", 0, 0, 0, 1.0, []),
         ({"times": 0, "list": []}, "empty", 0, 0, 0, 1.0, []),
         ({"times": 2, "list": []}, "empty", 2, 0, 0, 0.0, ["month_list_partial"]),

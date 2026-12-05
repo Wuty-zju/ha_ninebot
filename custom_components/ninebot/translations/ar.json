@@ -107,9 +107,7 @@
           "history_storage_mib": "حد تخزين السجل (MiB) (Beta)",
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
-          "enable_assistant": "تفعيل Ninebot Assistant (تجريبي)",
-          "assistant_vehicles": "المركبات المتاحة للمساعد",
-          "enable_assistant_tasks": "السماح بمهام سجل الرحلات التي تتطلب الموافقة (تجريبي)",
+          "configure_assistant": "إعداد Ninebot Assistant",
           "debug_mode": "عرض كيانات التشخيص"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "فترات الحالة/البطارية/الرحلات: {polling_setting}. تتكيف مع الشحن والنشاط.",
-          "enable_assistant": "السماح لمضيف الذكاء الاصطناعي المحدد بقراءة أسماء المركبات المحددة وقيمها المحلية وأوقاتها وجودة بياناتها. لا يشمل الحسابات أو بيانات الاعتماد أو المواقع الدقيقة أو الاستجابات الأصلية. لا تحديث سحابي ولا تحكم بالمركبات.",
-          "assistant_vehicles": "اختر المركبات بشكل مستقل عن التحكم عن بُعد. يبقى الاختيار محفوظًا عند تعطيل المساعد.",
-          "enable_assistant_tasks": "بعد الحفظ، راجع النطاق ووافق على مقترحات مزامنة تفاصيل الرحلات في [Ninebot Assistant](/ninebot-assistant) قبل بدء طلبات السحابة. معطّل افتراضيًا.",
+          "configure_assistant": "اختر المركبات والبيانات ومهام السجل التي يمكن للمساعد الوصول إليها.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
+        }
+      },
+      "assistant_access": {
+        "title": "وصول المساعد",
+        "data": {
+          "assistant_enabled": "تفعيل المساعد لهذا الحساب",
+          "assistant_vehicle": "المركبة",
+          "review_assistant_tasks": "مراجعة أذونات المهام الحالية"
+        },
+        "data_description": {
+          "assistant_enabled": "يؤدي إيقاف المساعد إلى إلغاء الوصول إلى الحساب مع الاحتفاظ بإعدادات المركبات المحفوظة."
+        }
+      },
+      "assistant_vehicle": {
+        "title": "الوصول إلى المركبة",
+        "description": "اختر ما يمكن للمساعد الوصول إليه في {vehicle}.",
+        "data": {
+          "assistant_reads": "البيانات المسموح بقراءتها",
+          "assistant_task_access": "مهام السجل",
+          "edit_another_assistant_vehicle": "تعديل مركبة أخرى"
+        },
+        "data_description": {
+          "assistant_task_access": "تتيح المعاينة الاطلاع على طلباتك. وافق على الطلبات الجديدة في لوحة [Ninebot Assistant](/ninebot-assistant) قبل بدء المزامنة."
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "تأكيد الوصول إلى مهام السجل",
+        "description": "اختر ما إذا كنت تريد تطبيق إعدادات المهام المحددة. تحتفظ الطلبات الحالية بأذوناتها الأصلية حتى التأكيد. قد يؤدي تقليل الأذونات إلى إبطال بعض الطلبات الحالية.",
+        "data": {
+          "assistant_confirmation": "إعدادات المهام"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "Load the integration and choose a current vehicle before configuring rated parameters.",
       "archive_admin_required": "Only Home Assistant administrators can import or export history databases.",
-      "archive_busy": "The archive download limit has been reached. Try again later."
+      "archive_busy": "The archive download limit has been reached. Try again later.",
+      "assistant_access_version": "لا يمكن لهذا الإصدار من Ninebot تعديل إعدادات المساعد المحفوظة.",
+      "assistant_access_changed": "تغيّرت إعدادات المساعد أثناء فتح هذه الصفحة. أعد فتح خيارات Ninebot للاطلاع على الإعدادات الحالية.",
+      "assistant_vehicle_unavailable": "اختر مركبة من هذا الحساب."
     },
     "error": {
       "model_unavailable": "Choose a current vehicle belonging to this integration account.",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "اختر مركبة واحدة على الأقل للتحكم عن بُعد.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicles_required": "اختر مركبة واحدة على الأقل من هذا الحساب للمساعد."
+      "assistant_vehicle_unavailable": "اختر مركبة من هذا الحساب."
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "مدى السير المقدر بالذكاء الاصطناعي"
       },
+      "vehicle_type": {
+        "name": "نوع المركبة",
+        "state": {
+          "ebike": "دراجة كهربائية",
+          "motor": "دراجة نارية كهربائية"
+        }
+      },
+      "saved_trip_count": {
+        "name": "عدد الرحلات"
+      },
+      "simplified_trip_count": {
+        "name": "عدد الرحلات المبسطة"
+      },
       "history_sync_state": {
         "name": "حالة مزامنة السجل",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "التحقق من السجلات",
           "incremental": "مزامنة تزايدية",
           "with_gaps": "اكتملت مع فجوات",
+          "tracks_limited": "تمت المزامنة، بعض المسارات محدودة",
           "synced": "تمت المزامنة محليًا",
           "vehicle_not_present": "المركبة غير موجودة في قائمة الحساب"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "أرشيف الرحلات المحلي غير متاح مؤقتًا. حاول مرة أخرى بعد قليل."
     },
+    "departure_hour_basis": {
+      "message": "يتطلب العد حسب الساعة اختيار تاريخ الانطلاق."
+    },
+    "departure_profile_range": {
+      "message": "اختر فترة مرتبة من يوم واحد إلى 31 يومًا مكتملًا بتوقيت شنغهاي. قلّل الفترة إذا تجاوزت حد قراءة الأرشيف."
+    },
     "recorded_range": {
       "message": "اختر حتى خمس سنوات بترتيب التاريخ. ضيّق النطاق إذا تم تجاوز حد القراءة."
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "تم إرسال أمر فتح القفل. تحقق من الحجرة أسفل المقعد."
+    },
+    "statistics_period": {
+      "message": "اختر يوماً أو أسبوعاً حالياً أو سابقاً. اترك شهري البداية والنهاية فارغين وأوقف التحديث السحابي."
+    },
+    "calendar_summary_dates": {
+      "message": "أدخل التاريخين لاختيار يوم إلى سبعة أيام مكتملة بتوقيت شنغهاي أو اتركهما فارغين للأسبوع الماضي."
+    },
+    "household_duplicate_vehicle": {
+      "message": "اختر جهاز Home Assistant واحدًا فقط لكل مركبة."
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "فحص مدى الرحلة",
+      "description": "قارن مسافة الرحلة والاحتياطي بالمدى الدقيق الذي أبلغت عنه المركبة.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة"
+        },
+        "distance_km": {
+          "name": "مسافة الرحلة"
+        },
+        "reserve_km": {
+          "name": "المسافة الاحتياطية"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "التحقق من مستوى الشحن المستهدف",
+      "description": "يقارن أحدث قراءة للبطارية الرئيسية بالهدف ويعيد الفرق بالنقاط المئوية.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "الشحن المستهدف"
+        }
+      }
+    },
     "get_trips": {
       "name": "جلب الرحلات",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
@@ -1127,6 +1212,16 @@
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
         },
+        "period": {
+          "name": "اليوم أو الأسبوع",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). اختر يوماً أو أسبوعاً حالياً أو سابقاً. اترك شهري البداية والنهاية فارغين وأوقف التحديث السحابي."
+        },
+        "include_ride_records": {
+          "name": "تضمين أطول مسافة وأطول مدة للرحلات"
+        },
+        "compare_previous_week": {
+          "name": "مقارنة استهلاك الطاقة بالأسبوع السابق"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "تاريخ أول رحلة محفوظة",
+      "description": "اقرأ أقدم تاريخ انطلاق محفوظ وتحقق من ذكراه السنوية بتوقيت شنغهاي.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "عرض الرحلات المحفوظة",
       "description": "قراءة السجل المحلي فقط دون طلبات إلى السحابة.",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "Sort order",
           "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "departures_only": {
+          "name": "الرحلات التي بدأت خلال الفترة فقط"
+        },
+        "projection": {
+          "name": "تنسيق الاستجابة",
+          "description": "تُحسب الرحلات حسب ساعة الانطلاق بتوقيت شنغهاي."
+        },
+        "date_basis": {
+          "name": "الرحلات المراد تضمينها"
         }
       }
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "Ask about local data or follow up on a ride comparison. Returns authorized results with their sources and quality.",
       "fields": {
         "question": {
           "name": "Question",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
         },
         "device_id": {
           "name": "Vehicle",
           "description": "Select a vehicle when more than one is allowed for Assistant."
+        },
+        "query_context": {
+          "name": "الاستعلام الإحصائي السابق",
+          "description": "مرّر query_context من الإحصاء اليومي أو الشهري السابق."
+        },
+        "selection_ref": {
+          "name": "Previous ride selection",
+          "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "تلخيص الرحلات ضمن فترات التقويم",
+      "description": "يحسب الرحلات المحفوظة التي تقع بالكامل ضمن حدث له وقت بداية ونهاية. الفترة الافتراضية هي الأسبوع الماضي من الاثنين إلى الأحد بتوقيت شنغهاي.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "التقويم الذي يحدد أوقات الرحلات"
+        },
+        "start_date": {
+          "name": "تاريخ البداية",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "تاريخ النهاية",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "ملخص رحلات الأسرة",
+      "description": "يعرض ملخص الرحلات المحفوظة محليًا لما يصل إلى خمس مركبات خلال يوم أو أسبوع.",
+      "fields": {
+        "device_id": {
+          "name": "المركبات"
+        },
+        "period": {
+          "name": "اليوم أو الأسبوع",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "متوازنة",
         "slower": "أبطأ",
         "very_slow": "بطيئة جدًا"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "حالة المركبة",
+        "statistics": "إحصاءات موجزة",
+        "trips": "الرحلات الفردية",
+        "sync": "حالة المزامنة"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "إيقاف",
+        "preview": "معاينة فقط",
+        "request": "السماح بالطلبات"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "تأجيل التأكيد",
+        "apply": "تطبيق أذونات المهام لكل مركبة"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "قائمة الرحلات",
+        "departure_hours": "عدد الرحلات حسب ساعة الانطلاق",
+        "departure_profile": "تقرير ساعات الانطلاق",
+        "calendar_events": "أحداث التقويم",
+        "track_availability": "جودة المسارات المحفوظة"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "خلال الفترة",
+        "departure": "بدأت خلال الفترة",
+        "end": "انتهت خلال الفترة"
       }
     }
   }

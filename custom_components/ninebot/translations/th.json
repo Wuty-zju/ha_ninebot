@@ -107,9 +107,7 @@
           "history_storage_mib": "ขีดจำกัดพื้นที่เก็บประวัติ (MiB) (Beta)",
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
-          "enable_assistant": "เปิดใช้ Ninebot Assistant (เบต้า)",
-          "assistant_vehicles": "ยานพาหนะที่ Assistant เข้าถึงได้",
-          "enable_assistant_tasks": "อนุญาตงานประวัติการเดินทางที่ต้องตรวจสอบ (เบต้า)",
+          "configure_assistant": "ตั้งค่า Ninebot Assistant",
           "debug_mode": "แสดงเอนทิตีการวินิจฉัย"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "ช่วงสถานะ/แบตเตอรี่/การเดินทาง: {polling_setting} ปรับตามการชาร์จและกิจกรรม",
-          "enable_assistant": "อนุญาตให้โฮสต์ AI ที่เลือกอ่านชื่อยานพาหนะที่เลือก ค่าในเครื่อง เวลา และคุณภาพข้อมูล ไม่รวมบัญชี ข้อมูลรับรอง ตำแหน่งที่แม่นยำ และการตอบกลับดิบ ไม่มีการรีเฟรชคลาวด์หรือควบคุมยานพาหนะ",
-          "assistant_vehicles": "เลือกยานพาหนะแยกจากการควบคุมระยะไกล การปิด Assistant จะคงตัวเลือกไว้",
-          "enable_assistant_tasks": "หลังบันทึก ให้ตรวจสอบขอบเขตและอนุมัติข้อเสนอการซิงค์รายละเอียดการเดินทางใน [Ninebot Assistant](/ninebot-assistant) ก่อนเริ่มส่งคำขอไปยังคลาวด์ ปิดใช้งานตามค่าเริ่มต้น",
+          "configure_assistant": "เลือกยานพาหนะ ข้อมูล และงานเกี่ยวกับประวัติที่ผู้ช่วยเข้าถึงได้",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
+        }
+      },
+      "assistant_access": {
+        "title": "สิทธิ์การเข้าถึงของผู้ช่วย",
+        "data": {
+          "assistant_enabled": "เปิดใช้ผู้ช่วยสำหรับบัญชีนี้",
+          "assistant_vehicle": "รถ",
+          "review_assistant_tasks": "ตรวจสอบสิทธิ์สำหรับงานที่มีอยู่"
+        },
+        "data_description": {
+          "assistant_enabled": "การปิดจะเพิกถอนสิทธิ์เข้าถึงบัญชีนี้และเก็บการตั้งค่ายานพาหนะที่บันทึกไว้"
+        }
+      },
+      "assistant_vehicle": {
+        "title": "สิทธิ์เข้าถึงยานพาหนะ",
+        "description": "เลือกสิ่งที่ผู้ช่วยสามารถเข้าถึงสำหรับ {vehicle}",
+        "data": {
+          "assistant_reads": "ข้อมูลที่อนุญาตให้อ่าน",
+          "assistant_task_access": "งานเกี่ยวกับประวัติ",
+          "edit_another_assistant_vehicle": "แก้ไขยานพาหนะคันอื่น"
+        },
+        "data_description": {
+          "assistant_task_access": "การดูตัวอย่างรวมถึงคำขอของคุณเอง อนุมัติคำขอใหม่ในแผง [Ninebot Assistant](/ninebot-assistant) ก่อนเริ่มซิงค์"
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "ยืนยันสิทธิ์สำหรับงานเกี่ยวกับประวัติ",
+        "description": "เลือกว่าจะใช้การตั้งค่างานที่เลือกหรือไม่ คำขอเดิมจะยังใช้สิทธิ์เดิมระหว่างรอยืนยัน การลดสิทธิ์อาจทำให้คำขอเดิมใช้ไม่ได้",
+        "data": {
+          "assistant_confirmation": "การตั้งค่างาน"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "Load the integration and choose a current vehicle before configuring rated parameters.",
       "archive_admin_required": "Only Home Assistant administrators can import or export history databases.",
-      "archive_busy": "The archive download limit has been reached. Try again later."
+      "archive_busy": "The archive download limit has been reached. Try again later.",
+      "assistant_access_version": "Ninebot รุ่นนี้ไม่สามารถแก้ไขการตั้งค่าผู้ช่วยที่บันทึกไว้ได้",
+      "assistant_access_changed": "การตั้งค่าผู้ช่วยเปลี่ยนแปลงขณะที่เปิดหน้านี้อยู่ ให้เปิดตัวเลือก Ninebot อีกครั้งเพื่อดูการตั้งค่าปัจจุบัน",
+      "assistant_vehicle_unavailable": "เลือกยานพาหนะจากบัญชีนี้"
     },
     "error": {
       "model_unavailable": "Choose a current vehicle belonging to this integration account.",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "เลือกยานพาหนะอย่างน้อยหนึ่งคันสำหรับการควบคุมระยะไกล",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicles_required": "เลือกยานพาหนะอย่างน้อยหนึ่งคันจากบัญชีนี้สำหรับ Assistant"
+      "assistant_vehicle_unavailable": "เลือกยานพาหนะจากบัญชีนี้"
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "ระยะทางคงเหลือที่ AI ประเมิน"
       },
+      "vehicle_type": {
+        "name": "ประเภทยานพาหนะ",
+        "state": {
+          "ebike": "จักรยานไฟฟ้า",
+          "motor": "รถจักรยานยนต์ไฟฟ้า"
+        }
+      },
+      "saved_trip_count": {
+        "name": "จำนวนการเดินทาง"
+      },
+      "simplified_trip_count": {
+        "name": "จำนวนการเดินทางแบบย่อ"
+      },
       "history_sync_state": {
         "name": "สถานะการซิงค์ประวัติ",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "กำลังตรวจสอบบันทึก",
           "incremental": "กำลังซิงค์ข้อมูลเพิ่ม",
           "with_gaps": "เสร็จพร้อมข้อมูลบางส่วนขาดหาย",
+          "tracks_limited": "ซิงค์แล้ว เส้นทางบางส่วนมีข้อมูลจำกัด",
           "synced": "ซิงค์ในเครื่องเสร็จแล้ว",
           "vehicle_not_present": "ไม่พบรถในรายการบัญชี"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "คลังการเดินทางในเครื่องไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งในภายหลัง"
     },
+    "departure_hour_basis": {
+      "message": "หากต้องการนับรายชั่วโมง ให้เลือกวันที่ออกเดินทางเป็นเกณฑ์"
+    },
+    "departure_profile_range": {
+      "message": "เลือกวันที่สิ้นสุดแล้ว 1–31 วันตามเวลาเซี่ยงไฮ้โดยเรียงตามวันที่ หากเกินขีดจำกัดการอ่านคลังข้อมูล ให้ลดช่วงวันที่"
+    },
     "recorded_range": {
       "message": "เลือกวันที่ตามลำดับไม่เกินห้าปี หากเกินขีดจำกัดการอ่านให้ลดช่วงเวลา"
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "ส่งคำสั่งปลดล็อกแล้ว โปรดตรวจสอบช่องเก็บของใต้เบาะ"
+    },
+    "statistics_period": {
+      "message": "เลือกวันหรือสัปดาห์ปัจจุบันหรือในอดีต เว้นช่องเดือนทั้งสองช่องว่างไว้และปิดการรีเฟรชจากคลาวด์"
+    },
+    "calendar_summary_dates": {
+      "message": "กรอกทั้งสองวันที่เพื่อเลือกช่วง 1–7 วันที่สิ้นสุดแล้วตามเวลาเซี่ยงไฮ้ หรือเว้นว่างทั้งคู่เพื่อดูสัปดาห์ก่อน"
+    },
+    "household_duplicate_vehicle": {
+      "message": "เลือกรถแต่ละคันเป็นอุปกรณ์ Home Assistant เพียงหนึ่งรายการ"
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "ตรวจสอบระยะทางสำหรับการเดินทาง",
+      "description": "เปรียบเทียบระยะทางที่วางแผนไว้และระยะสำรองกับระยะทางวิ่งแบบละเอียดที่รถรายงาน",
+      "fields": {
+        "device_id": {
+          "name": "ยานพาหนะ"
+        },
+        "distance_km": {
+          "name": "ระยะทางการเดินทาง"
+        },
+        "reserve_km": {
+          "name": "ระยะสำรอง"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "ตรวจสอบระดับประจุเป้าหมาย",
+      "description": "เปรียบเทียบระดับประจุล่าสุดของแบตเตอรี่หลักกับเป้าหมายและแสดงส่วนต่างเป็นจุดเปอร์เซ็นต์",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "ระดับประจุเป้าหมาย"
+        }
+      }
+    },
     "get_trips": {
       "name": "รับรายการเดินทาง",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
@@ -1127,6 +1212,16 @@
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
         },
+        "period": {
+          "name": "วันหรือสัปดาห์",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). เลือกวันหรือสัปดาห์ปัจจุบันหรือในอดีต เว้นช่องเดือนทั้งสองช่องว่างไว้และปิดการรีเฟรชจากคลาวด์"
+        },
+        "include_ride_records": {
+          "name": "รวมระยะทางและระยะเวลาสูงสุดของการเดินทาง"
+        },
+        "compare_previous_week": {
+          "name": "เปรียบเทียบพลังงานที่ใช้กับสัปดาห์ก่อนหน้า"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "วันที่ของการเดินทางครั้งแรกที่บันทึกไว้",
+      "description": "อ่านวันที่ออกเดินทางที่เก่าที่สุดและตรวจสอบวันครบรอบตามเวลาเซี่ยงไฮ้",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "ดูการเดินทางที่บันทึกไว้",
       "description": "อ่านเฉพาะประวัติในเครื่อง ไม่ส่งคำขอไปคลาวด์",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "Sort order",
           "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "departures_only": {
+          "name": "เฉพาะการเดินทางที่เริ่มในช่วงวันที่ที่เลือก"
+        },
+        "projection": {
+          "name": "รูปแบบการตอบกลับ",
+          "description": "นับจำนวนเที่ยวตามชั่วโมงที่ออกเดินทางในเขตเวลาเซี่ยงไฮ้"
+        },
+        "date_basis": {
+          "name": "การเดินทางที่จะรวม"
         }
       }
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "Ask about local data or follow up on a ride comparison. Returns authorized results with their sources and quality.",
       "fields": {
         "question": {
           "name": "Question",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
         },
         "device_id": {
           "name": "Vehicle",
           "description": "Select a vehicle when more than one is allowed for Assistant."
+        },
+        "query_context": {
+          "name": "คำถามสถิติก่อนหน้า",
+          "description": "ส่งค่า query_context จากสถิติรายวันหรือรายเดือนก่อนหน้า"
+        },
+        "selection_ref": {
+          "name": "Previous ride selection",
+          "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "สรุปการเดินทางในช่วงเวลาของปฏิทิน",
+      "description": "นับการเดินทางที่บันทึกไว้ซึ่งเริ่มต้นและสิ้นสุดภายในกิจกรรมเดียวที่ระบุเวลา โดยปกติจะใช้วันจันทร์ถึงวันอาทิตย์ของสัปดาห์ก่อนตามเวลาเซี่ยงไฮ้",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "ปฏิทินที่ระบุช่วงเวลาเดินทาง"
+        },
+        "start_date": {
+          "name": "วันที่เริ่มต้น",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "วันที่สิ้นสุด",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "สรุปการเดินทางของครอบครัว",
+      "description": "สรุปการเดินทางที่บันทึกไว้ในเครื่องของรถสูงสุดห้าคันต่อวันหรือต่อสัปดาห์",
+      "fields": {
+        "device_id": {
+          "name": "รถ"
+        },
+        "period": {
+          "name": "วันหรือสัปดาห์",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "สมดุล",
         "slower": "ช้าลง",
         "very_slow": "ช้ามาก"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "สถานะยานพาหนะ",
+        "statistics": "สถิติสรุป",
+        "trips": "การเดินทางแต่ละครั้ง",
+        "sync": "สถานะการซิงค์"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "ปิด",
+        "preview": "ดูตัวอย่างเท่านั้น",
+        "request": "อนุญาตให้ส่งคำขอ"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "ยืนยันภายหลัง",
+        "apply": "ใช้สิทธิ์สำหรับงานแยกตามยานพาหนะ"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "รายการการเดินทาง",
+        "departure_hours": "จำนวนเที่ยวที่ออกเดินทางในแต่ละชั่วโมง",
+        "departure_profile": "รายงานเวลาออกเดินทางรายชั่วโมง",
+        "calendar_events": "กิจกรรมในปฏิทิน",
+        "track_availability": "คุณภาพเส้นทางที่บันทึกไว้"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "เกิดขึ้นในช่วงที่เลือก",
+        "departure": "เริ่มต้นในช่วงที่เลือก",
+        "end": "สิ้นสุดในช่วงที่เลือก"
       }
     }
   }

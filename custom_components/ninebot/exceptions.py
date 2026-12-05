@@ -47,12 +47,14 @@ class FailurePhase(StrEnum):
     UNKNOWN = "unknown"
     BACKEND_START = "backend_start"
     LOOPBACK_AUTH = "loopback_auth"
+    LOOPBACK_CONNECT = "loopback_connect"
     SESSION_PREPARE = "session_prepare"
     AUTH_LOGIN = "auth_login"
     ACCOUNT_IDENTITY = "account_identity"
     VEHICLES = "vehicles"
     SESSION_COMMIT = "session_commit"
     NATIVE_CONTROL = "native_control"
+    MONTH_RECONCILIATION = "month_reconciliation"
 
 
 class Endpoint(StrEnum):

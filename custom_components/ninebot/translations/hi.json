@@ -107,9 +107,7 @@
           "history_storage_mib": "इतिहास भंडारण सीमा (MiB) (Beta)",
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
-          "enable_assistant": "Ninebot Assistant सक्षम करें (बीटा)",
-          "assistant_vehicles": "Assistant के लिए उपलब्ध वाहन",
-          "enable_assistant_tasks": "समीक्षा योग्य यात्रा इतिहास कार्यों की अनुमति दें (बीटा)",
+          "configure_assistant": "Ninebot Assistant कॉन्फ़िगर करें",
           "debug_mode": "निदान एंटिटी दिखाएँ"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "स्थिति/बैटरी/यात्रा अंतराल: {polling_setting}। चार्जिंग और गतिविधि के अनुसार बदलते हैं।",
-          "enable_assistant": "चुने गए AI होस्ट को चयनित वाहनों के नाम, स्थानीय मान, समय और डेटा की गुणवत्ता पढ़ने दें। खाते, लॉगिन जानकारी, सटीक स्थान और मूल प्रतिक्रियाएँ शामिल नहीं हैं। क्लाउड रीफ़्रेश या वाहन नियंत्रण नहीं।",
-          "assistant_vehicles": "रिमोट नियंत्रण से अलग वाहन चुनें। Assistant बंद करने पर चयन सुरक्षित रहता है।",
-          "enable_assistant_tasks": "सहेजने के बाद, क्लाउड अनुरोध शुरू होने से पहले [Ninebot Assistant](/ninebot-assistant) में दायरा जाँचें और यात्रा विवरण सिंक करने के प्रस्तावों को स्वीकृति दें। डिफ़ॉल्ट रूप से बंद है।",
+          "configure_assistant": "चुनें कि असिस्टेंट किन वाहनों, डेटा और इतिहास के कार्यों तक पहुँच सकता है।",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
+        }
+      },
+      "assistant_access": {
+        "title": "असिस्टेंट की पहुँच",
+        "data": {
+          "assistant_enabled": "इस खाते के लिए असिस्टेंट चालू करें",
+          "assistant_vehicle": "वाहन",
+          "review_assistant_tasks": "कार्य की मौजूदा अनुमतियों की समीक्षा करें"
+        },
+        "data_description": {
+          "assistant_enabled": "इसे बंद करने से इस खाते की पहुँच वापस ले ली जाएगी और वाहनों की सहेजी गई सेटिंग बनी रहेंगी।"
+        }
+      },
+      "assistant_vehicle": {
+        "title": "वाहन की पहुँच",
+        "description": "चुनें कि असिस्टेंट {vehicle} की कौन-सी जानकारी पढ़ सकता है और कौन-से कार्य कर सकता है।",
+        "data": {
+          "assistant_reads": "पढ़ने के लिए अनुमत डेटा",
+          "assistant_task_access": "इतिहास के कार्य",
+          "edit_another_assistant_vehicle": "दूसरे वाहन की सेटिंग बदलें"
+        },
+        "data_description": {
+          "assistant_task_access": "पूर्वावलोकन में आप अपने अनुरोध भी देख सकते हैं। सिंक शुरू होने से पहले [Ninebot Assistant](/ninebot-assistant) पैनल में नए अनुरोधों को मंज़ूरी दें।"
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "इतिहास के कार्यों की पहुँच की पुष्टि करें",
+        "description": "चुनें कि कार्यों की चुनी गई सेटिंग लागू करनी हैं या नहीं। पुष्टि लंबित रहने तक मौजूदा अनुरोधों की मूल अनुमतियाँ बनी रहती हैं। अनुमतियाँ घटाने से मौजूदा अनुरोध अमान्य हो सकते हैं।",
+        "data": {
+          "assistant_confirmation": "कार्य सेटिंग"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "Load the integration and choose a current vehicle before configuring rated parameters.",
       "archive_admin_required": "Only Home Assistant administrators can import or export history databases.",
-      "archive_busy": "The archive download limit has been reached. Try again later."
+      "archive_busy": "The archive download limit has been reached. Try again later.",
+      "assistant_access_version": "Ninebot का यह संस्करण असिस्टेंट की सहेजी गई सेटिंग नहीं बदल सकता।",
+      "assistant_access_changed": "यह पेज खुला होने के दौरान असिस्टेंट की सेटिंग बदल गईं। मौजूदा सेटिंग देखने के लिए Ninebot के विकल्प फिर से खोलें।",
+      "assistant_vehicle_unavailable": "इस खाते का कोई वाहन चुनें।"
     },
     "error": {
       "model_unavailable": "Choose a current vehicle belonging to this integration account.",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "रिमोट नियंत्रण के लिए कम से कम एक वाहन चुनें।",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicles_required": "Assistant के लिए इस खाते का कम से कम एक वाहन चुनें।"
+      "assistant_vehicle_unavailable": "इस खाते का कोई वाहन चुनें।"
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "AI अनुमानित शेष दूरी"
       },
+      "vehicle_type": {
+        "name": "वाहन का प्रकार",
+        "state": {
+          "ebike": "इलेक्ट्रिक साइकिल",
+          "motor": "इलेक्ट्रिक मोटरसाइकिल"
+        }
+      },
+      "saved_trip_count": {
+        "name": "यात्राओं की संख्या"
+      },
+      "simplified_trip_count": {
+        "name": "सरलीकृत यात्राओं की संख्या"
+      },
       "history_sync_state": {
         "name": "इतिहास सिंक स्थिति",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "रिकॉर्ड जाँच रहे हैं",
           "incremental": "नई जानकारी सिंक हो रही है",
           "with_gaps": "कुछ रिकॉर्ड अधूरे हैं",
+          "tracks_limited": "सिंक पूरा, कुछ मार्ग सीमित हैं",
           "synced": "स्थानीय सिंक पूरा",
           "vehicle_not_present": "खाते की सूची में वाहन नहीं है"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "स्थानीय यात्रा संग्रह अभी उपलब्ध नहीं है। थोड़ी देर बाद फिर प्रयास करें।"
     },
+    "departure_hour_basis": {
+      "message": "घंटे के अनुसार गिनती के लिए प्रस्थान की तारीख चुनें।"
+    },
+    "departure_profile_range": {
+      "message": "शंघाई समय के अनुसार 1 से 31 पूरे हो चुके दिन क्रम से चुनें। संग्रह पढ़ने की सीमा पार होने पर अवधि कम करें।"
+    },
     "recorded_range": {
       "message": "तिथि क्रम में अधिकतम पाँच वर्ष चुनें। पढ़ने की सीमा पार होने पर अवधि घटाएँ।"
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "अनलॉक का निर्देश भेज दिया गया है। सीट के नीचे का डिब्बा जाँचें।"
+    },
+    "statistics_period": {
+      "message": "आज या पहले का दिन या सप्ताह चुनें। दोनों महीनों को खाली रखें और क्लाउड रिफ़्रेश बंद करें।"
+    },
+    "calendar_summary_dates": {
+      "message": "शंघाई के समय के अनुसार पूरे हो चुके 1–7 दिनों के लिए दोनों तारीखें दें या पिछले सप्ताह के लिए दोनों खाली छोड़ें।"
+    },
+    "household_duplicate_vehicle": {
+      "message": "हर वाहन के लिए केवल एक Home Assistant डिवाइस चुनें।"
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "यात्रा की रेंज जाँचें",
+      "description": "यात्रा की दूरी और आरक्षित दूरी की तुलना वाहन की बताई गई सटीक रेंज से करें।",
+      "fields": {
+        "device_id": {
+          "name": "वाहन"
+        },
+        "distance_km": {
+          "name": "यात्रा की दूरी"
+        },
+        "reserve_km": {
+          "name": "आरक्षित दूरी"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "बैटरी चार्ज का लक्ष्य जाँचें",
+      "description": "मुख्य बैटरी की नवीनतम रीडिंग की लक्ष्य से तुलना करके अंतर प्रतिशत अंकों में दिखाता है।",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "लक्षित चार्ज"
+        }
+      }
+    },
     "get_trips": {
       "name": "यात्राएँ प्राप्त करें",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
@@ -1127,6 +1212,16 @@
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
         },
+        "period": {
+          "name": "दिन या सप्ताह",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). आज या पहले का दिन या सप्ताह चुनें। दोनों महीनों को खाली रखें और क्लाउड रिफ़्रेश बंद करें।"
+        },
+        "include_ride_records": {
+          "name": "यात्राओं की सबसे लंबी दूरी और अवधि शामिल करें"
+        },
+        "compare_previous_week": {
+          "name": "पिछले सप्ताह से ऊर्जा खपत की तुलना करें"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "पहली सहेजी गई यात्रा की तारीख",
+      "description": "सबसे पुरानी दर्ज प्रस्थान तिथि देखें और शंघाई की तारीख के अनुसार वर्षगांठ जाँचें।",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "सहेजी गई यात्राएँ देखें",
       "description": "केवल स्थानीय इतिहास पढ़ें; क्लाउड अनुरोध नहीं।",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "Sort order",
           "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "departures_only": {
+          "name": "केवल इस अवधि में शुरू हुई यात्राएँ"
+        },
+        "projection": {
+          "name": "जवाब का प्रारूप",
+          "description": "हर घंटे की गिनती शंघाई के प्रस्थान समय पर आधारित है।"
+        },
+        "date_basis": {
+          "name": "किन यात्राओं को शामिल करें"
         }
       }
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "Ask about local data or follow up on a ride comparison. Returns authorized results with their sources and quality.",
       "fields": {
         "question": {
           "name": "Question",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
         },
         "device_id": {
           "name": "Vehicle",
           "description": "Select a vehicle when more than one is allowed for Assistant."
+        },
+        "query_context": {
+          "name": "पिछली सांख्यिकीय क्वेरी",
+          "description": "पिछले दैनिक या मासिक आँकड़े का query_context दें।"
+        },
+        "selection_ref": {
+          "name": "Previous ride selection",
+          "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "कैलेंडर के समय में हुई यात्राओं का सारांश",
+      "description": "उन सहेजी गई यात्राओं को गिनता है जो पूरी तरह किसी एक तय समय वाले कार्यक्रम में हुईं। डिफ़ॉल्ट अवधि शंघाई के समय के अनुसार पिछले सोमवार से रविवार तक है।",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "यात्रा के समय वाला कैलेंडर"
+        },
+        "start_date": {
+          "name": "आरंभ तिथि",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "अंतिम तिथि",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "घर के वाहनों की यात्रा का सारांश",
+      "description": "अधिकतम पाँच वाहनों की स्थानीय यात्राओं का दैनिक या साप्ताहिक सारांश देखें।",
+      "fields": {
+        "device_id": {
+          "name": "वाहन"
+        },
+        "period": {
+          "name": "दिन या सप्ताह",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "संतुलित",
         "slower": "धीमी",
         "very_slow": "बहुत धीमी"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "वाहन की स्थिति",
+        "statistics": "सारांश आँकड़े",
+        "trips": "अलग-अलग यात्राएँ",
+        "sync": "सिंक की स्थिति"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "बंद",
+        "preview": "केवल पूर्वावलोकन",
+        "request": "अनुरोधों की अनुमति दें"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "पुष्टि बाद में करें",
+        "apply": "हर वाहन के लिए कार्य अनुमतियाँ लागू करें"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "यात्राओं की सूची",
+        "departure_hours": "घंटे के अनुसार प्रस्थान",
+        "departure_profile": "प्रस्थान समय की रिपोर्ट",
+        "calendar_events": "कैलेंडर इवेंट",
+        "track_availability": "सहेजे गए मार्गों की गुणवत्ता"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "इस अवधि में जारी",
+        "departure": "इस अवधि में शुरू हुईं",
+        "end": "इस अवधि में समाप्त हुईं"
       }
     }
   }

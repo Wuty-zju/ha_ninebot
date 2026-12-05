@@ -18,6 +18,11 @@ export function recentDates(days, now = new Date()) {
   return [start.toISOString().slice(0, 10), end];
 }
 
+export function yesterdayDates(now = new Date()) {
+  const [yesterday] = recentDates(2, now);
+  return [yesterday, yesterday];
+}
+
 export function monthDates(start, offset) {
   const month = new Date(`${start.slice(0, 7)}-01T00:00:00Z`);
   month.setUTCMonth(month.getUTCMonth() + offset);
@@ -35,6 +40,8 @@ const SCALARS = ['ride_id', 'detail_id', 'query_month', 'source', 'start_time', 
 export function safeRide(ride) {
   const result = Object.fromEntries(SCALARS.map(key => [key, ride[key] ?? null]));
   result.detail_saved = typeof ride.detail_saved === 'boolean' ? ride.detail_saved : null;
+  result.warnings = ['duration_time_difference', 'conflicting_time_representations'].filter(
+    issue => Array.isArray(ride.warnings) && ride.warnings.includes(issue));
   result.precision = Object.fromEntries(['mileages', 'duration', 'speed', 'ec'].map(
     key => [key, digits(ride.precision?.[key], key === 'mileages' ? 2 : 0)]));
   result.field_provenance = Object.fromEntries(['started_at', 'ended_at', 'distance_m',
@@ -82,9 +89,13 @@ export class TripBrowser {
   constructor(changed = () => {}) {
     this.changed = changed; this.epoch = 0; this.active = false; this.details = new Map();
   }
-  reset() {
+  clearPage() {
     this.epoch++; this.busy = false; this.page = null; this.details.clear(); this.error = null;
-    this.device = null; this.pageNumber = 0; this.awaitApply = false; this.cleared?.(); this.changed();
+    this.pageNumber = 0;
+  }
+  reset() {
+    this.clearPage();
+    this.device = null; this.awaitApply = false; this.cleared?.(); this.changed();
   }
   configure(config) {
     if (!config || (!!config.entity === !!config.device_id) ||

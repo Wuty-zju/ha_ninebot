@@ -66,7 +66,7 @@ def debug_view(
         },
         "battery": {
             "charging_power_w": battery.charging_power_raw,
-            "returned_pack_count": len(battery.batteries),
+            "returned_pack_count": battery.returned_pack_count,
             "packs": [
                 {
                     "voltage_v": pack.voltage,

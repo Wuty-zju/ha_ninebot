@@ -2,7 +2,7 @@
 
 import math
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -10,7 +10,7 @@ from .archive_statistics import StatisticsReader
 from .const import BUSINESS_TIMEZONE
 from .parsing import previous_month
 from .polling_policy import DAY_OBSERVATION_MAX_AGE
-from .statistics_store import timestamp
+from .statistics_store import StoredRide, timestamp
 
 type DayMetric = Literal[
     "distance_km", "ride_count", "duration_s", "energy_wh", "energy_intensity_wh_per_km"
@@ -22,6 +22,12 @@ DAY_METRICS: tuple[DayMetric, ...] = (
     "energy_wh",
     "energy_intensity_wh_per_km",
 )
+
+
+def business_week(anchor: date, today: date) -> tuple[date, date]:
+    """A Monday-based business week, through the last day that has started."""
+    monday = anchor - timedelta(days=anchor.weekday())
+    return monday, min(monday + timedelta(days=6), today)
 
 
 @dataclass(frozen=True)
@@ -41,6 +47,7 @@ class DaySummary:
     completeness_basis: str = "not_verified"
     energy_intensity_wh_per_km: float | None = None
     observation_state: str = "unavailable"
+    ride_distance_km: float | None = None
 
     def reason(self, metric: DayMetric) -> str:
         return dict(self.availability).get(metric, "available")
@@ -91,8 +98,60 @@ class DaySummaryCache:
         return self._values[key]
 
 
+@dataclass(frozen=True)
+class MonthRideDays:
+    by_day: dict[date, list[StoredRide]]
+    complete: bool
+    completeness_basis: str
+
+
+def measured_duration(row: StoredRide) -> float | None:
+    """Check a recorded duration against the same ride's measured time interval."""
+    seconds = row.duration_s
+    if (
+        seconds is None
+        or seconds < 0
+        or not all(name in row.current_fields for name in ("started_at", "ended_at", "duration_s"))
+    ):
+        return None
+    try:
+        elapsed = (timestamp(row.ended_at) - timestamp(row.started_at)).total_seconds()
+    except ValueError:
+        return None
+    return seconds if elapsed >= 0 and abs(elapsed - seconds) <= 1 else None
+
+
+def _group_ride_days(
+    rows: tuple[StoredRide, ...],
+    complete: bool,
+    basis: str,
+    sampled: datetime,
+    wanted: date | None,
+) -> MonthRideDays:
+    by_day: dict[date, list[StoredRide]] = {}
+    zone = ZoneInfo(BUSINESS_TIMEZONE)
+    for row in rows:
+        if row.ended_at is None or "ended_at" not in row.current_fields:
+            complete = False
+            continue
+        ended = timestamp(row.ended_at)
+        if ended > sampled:
+            complete = False
+            continue
+        end_day = ended.astimezone(zone).date()
+        if wanted is None or end_day == wanted:
+            by_day.setdefault(end_day, []).append(row)
+    return MonthRideDays(by_day, complete, basis)
+
+
 def day_summary(
-    store: StatisticsReader, sn: str, day: date, now: datetime, *, allow_cached: bool = False
+    store: StatisticsReader,
+    sn: str,
+    day: date,
+    now: datetime,
+    *,
+    allow_cached: bool = False,
+    month_windows: dict[tuple[str, str, str], MonthRideDays] | None = None,
 ) -> DaySummary:
     """Missing dates/rows are gaps; only a proven empty window means zero."""
     record = store.month(sn, day.strftime("%Y%m"))
@@ -136,38 +195,45 @@ def day_summary(
     reasons: dict[str, str] = {
         "distance_km": "available" if distance is not None else "missing_daily_chart"
     }
-    rows, complete = store.month_rides(sn, record.month)
-    completeness_basis = store.month_completeness_basis(sn, record.month)
     previous_record = None
     adjacent_missing = False
-    if day.day == 1:
-        # The chosen end-date policy needs the adjacent month at rollover;
-        # don't assume upstream month filtering uses an end date too.
-        previous_rows, previous_complete = store.month_rides(sn, previous_month(record.month))
-        previous_record = store.month(sn, previous_month(record.month))
-        if store.month_completeness_basis(sn, previous_month(record.month)) == "local_reconciled":
-            completeness_basis = "local_reconciled"
-        previous_observed = bool(
-            previous_complete
-            and previous_record
-            and timestamp(previous_record.received_at) <= now
-            and timestamp(previous_record.received_at).astimezone(zone).date() >= day
+    # Only ordinary days share an index. The first day merges two memberships before grouping.
+    key = (sn, record.month, record.received_at)
+    cache = month_windows if day.day != 1 else None
+    window = cache.get(key) if cache is not None else None
+    if window is None:
+        rows, complete = store.month_rides(sn, record.month)
+        completeness_basis = store.month_completeness_basis(sn, record.month)
+        if day.day == 1:
+            # The chosen end-date policy needs the adjacent month at rollover;
+            # don't assume upstream month filtering uses an end date too.
+            previous_rows, previous_complete = store.month_rides(sn, previous_month(record.month))
+            previous_record = store.month(sn, previous_month(record.month))
+            if (
+                store.month_completeness_basis(sn, previous_month(record.month))
+                == "local_reconciled"
+            ):
+                completeness_basis = "local_reconciled"
+            adjacent_at = timestamp(previous_record.received_at) if previous_record else None
+            previous_observed = False
+            if previous_complete and adjacent_at is not None and adjacent_at <= now:
+                adjacent_day = adjacent_at.astimezone(zone).date()
+                previous_observed = adjacent_day >= day
+                if adjacent_day == day and day < business_today:
+                    previous_observed = allow_cached
+                    if allow_cached:
+                        observation_state = "awaiting_day_close"
+            adjacent_missing = complete and not previous_observed
+            complete = complete and previous_observed
+            unique = {row.ride_id: row for row in (*previous_rows, *rows)}
+            rows = tuple(unique.values())
+        window = _group_ride_days(
+            rows, complete, completeness_basis, sampled, None if cache is not None else day
         )
-        adjacent_missing = complete and not previous_observed
-        complete = complete and previous_observed
-        unique = {row.ride_id: row for row in (*previous_rows, *rows)}
-        rows = tuple(unique.values())
-    selected = []
-    for row in rows:
-        if row.ended_at is None or "ended_at" not in row.current_fields:
-            complete = False
-            continue
-        ended = timestamp(row.ended_at)
-        if ended > sampled:
-            complete = False
-            continue
-        if ended.astimezone(zone).date() == day:
-            selected.append(row)
+        if cache is not None:
+            cache[key] = window
+    selected = window.by_day.get(day, [])
+    complete, completeness_basis = window.complete, window.completeness_basis
     count = len(selected) if complete else None
     totals: dict[str, float | None] = {}
     for field in ("distance_m", "duration_s", "energy_wh"):
@@ -182,23 +248,14 @@ def day_summary(
             and all(value is not None for value in values)
         )
         if field == "duration_s":
-            valid = valid and all(
-                row.started_at is not None
-                and row.ended_at is not None
-                and "started_at" in row.current_fields
-                and row.duration_s is not None
-                and abs(
-                    (timestamp(row.ended_at) - timestamp(row.started_at)).total_seconds()
-                    - row.duration_s
-                )
-                <= 1
-                for row in selected
-            )
+            valid = valid and all(measured_duration(row) is not None for row in selected)
         total = sum(value for value in values if value is not None) if valid else None
         totals[field] = total if total is None or math.isfinite(total) else None
+    ride_distance_m = totals["distance_m"]
+    ride_distance_km = ride_distance_m / 1000 if ride_distance_m is not None else None
     basis = "server_daily_chart"
-    if distance is None and totals["distance_m"] is not None:
-        distance = totals["distance_m"] / 1000
+    if distance is None and ride_distance_km is not None:
+        distance = ride_distance_km
         reasons["distance_km"] = "available"
         basis = "returned_unique_rides"
     for field, value in (
@@ -218,11 +275,10 @@ def day_summary(
             )
         )
     # Never divide a server chart distance by an unrelated partial-list energy.
-    ride_distance = totals["distance_m"]
     energy = totals["energy_wh"]
     intensity = (
-        energy / (ride_distance / 1000)
-        if ride_distance is not None and ride_distance > 0 and energy is not None
+        energy / ride_distance_km
+        if ride_distance_km is not None and ride_distance_km > 0 and energy is not None
         else None
     )
     if intensity is not None and not math.isfinite(intensity):
@@ -231,7 +287,7 @@ def day_summary(
         "available"
         if intensity is not None
         else "zero_distance"
-        if complete and ride_distance == 0
+        if complete and ride_distance_km == 0
         else "missing_metric"
         if complete
         else "incomplete_month_list"
@@ -246,10 +302,11 @@ def day_summary(
         record.revision,
         tuple(reasons.items()),
         basis,
-        complete,
+        complete and observation_state != "awaiting_day_close",
         previous_record.received_at if previous_record else None,
         previous_record.revision if previous_record else None,
         completeness_basis,
         intensity,
         observation_state,
+        ride_distance_km,
     )

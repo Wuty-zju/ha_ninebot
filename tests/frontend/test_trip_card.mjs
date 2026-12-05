@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TripBrowser, safeRide, digits, businessDates, samplePolyline, NinebotTripCard }
   from '../../custom_components/ninebot/frontend/ninebot-trip-card.js';
-import { LABELS } from '../../custom_components/ninebot/frontend/labels.js';
+import { LABELS, rideLocale } from '../../custom_components/ninebot/frontend/labels.js';
+import { TripCardView } from '../../custom_components/ninebot/frontend/trip-card-view.js';
+import { HistorySelection } from '../../custom_components/ninebot/frontend/history-selection.js';
+import { trackKey } from '../../custom_components/ninebot/frontend/local-tracks.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const row = (id = 'synthetic-ride') => ({ ride_id: id, detail_id: id, query_month: '202609',
@@ -122,9 +125,11 @@ test('disconnection clears data and reconnect reads locally once; devices isolat
 
 test('raw/sample bounds and units stay separate; source precision survives', () => {
   const value = safeRide({ ...row(), trail: 'private', password: 'private',
+    warnings: ['duration_time_difference', 'conflicting_time_representations', 'unknown private warning'],
     speed_samples: Array.from({ length: 600 }, (_, sequence) => ({ sequence, speed_raw: 78.9 })) });
   assert.equal(value.speed_samples.length, 500); assert.equal(value.precision.mileages, 2);
   assert.ok(!('trail' in value)); assert.ok(!('password' in value));
+  assert.deepEqual(safeRide(value).warnings, ['duration_time_difference', 'conflicting_time_representations']);
   assert.equal(digits(99), 6); assert.equal(digits(-1), 0); assert.equal(digits(null, 2), 2);
   assert.equal(samplePolyline([]), null);
   assert.ok(!samplePolyline([{ sequence: 0, speed_raw: 5 }, { sequence: 1, speed_raw: 5 }]).includes('NaN'));
@@ -134,17 +139,27 @@ test('raw/sample bounds and units stay separate; source precision survives', () 
 
 test('all 21 locale labels populated, date/time and metric precision valid', () => {
   assert.equal(Object.keys(LABELS).length, 21);
+  for (const [input, expected] of [
+    ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-Hans-HK', 'zh-Hans'],
+    ['zh-CN', 'zh-Hans'], ['de-AT', 'de'], ['pt-br', 'pt-BR'], ['invalid!', 'en'],
+  ]) {
+    assert.equal(rideLocale(input), expected);
+    assert.strictEqual(NinebotTripCard.prototype.labels.call({ browser: { hass: { language: input } } }), LABELS[expected]);
+  }
   for (const labels of Object.values(LABELS)) {
     assert.deepEqual(Object.keys(labels).sort(), Object.keys(LABELS.en).sort());
     assert.ok(Object.values(labels).every(value => typeof value === 'string' && value));
   }
-  const format = NinebotTripCard.prototype;
-  const fake = { browser: { hass: { language: 'en', config: { time_zone: 'Asia/Shanghai' } } } };
-  assert.equal(format.timestamp.call(fake, 'invalid'), '—');
-  assert.equal(format.timestamp.call(fake, null), '—');
-  assert.equal(format.number.call(fake, null, 2, 'km'), '—');
-  assert.equal(format.number.call(fake, 1.2, 2, 'km'), '1.20 km');
-  assert.equal(format.number.call(fake, 0, 0, 'Wh'), '0 Wh');
+  const view = Object.create(TripCardView.prototype);
+  view.card = { browser: { hass: { language: 'en', config: { time_zone: 'Asia/Shanghai' } } } };
+  assert.equal(view.timestamp('invalid'), '');
+  assert.equal(view.timestamp(null), '');
+  assert.equal(view.number(null, 2, 'km'), '—');
+  assert.equal(view.number(1.2, 2, 'km'), '1.20 km');
+  assert.equal(view.number(0, 0, 'Wh'), '0 Wh');
+  assert.equal(view.reading('duration', { value: 600 }), '10 min');
+  assert.equal(view.reading('energy_intensity', { value: 53.333, precision: 1 }), '53.3 Wh/km');
+  assert.equal(view.reading('average_speed', { value: null }), '—');
 });
 
 test('configuration does not silently choose an account or ignore bad page bounds', () => {
@@ -166,7 +181,8 @@ test('editing dates does not reread on ordinary HA updates until explicitly appl
 
 
 test('recent windows and month navigation cross year/month and leap-day boundaries', async () => {
-  const { recentDates, monthDates } = await import('../../custom_components/ninebot/frontend/trip-browser.js');
+  const { recentDates, monthDates, yesterdayDates } = await import('../../custom_components/ninebot/frontend/trip-browser.js');
+  assert.deepEqual(yesterdayDates(new Date('2026-12-31T16:01:00Z')), ['2026-12-31', '2026-12-31']);
   assert.deepEqual(recentDates(7, new Date('2026-01-02T16:00:00Z')), ['2025-12-28', '2026-01-03']);
   assert.deepEqual(monthDates('2024-03-31', -1), ['2024-02-01', '2024-02-29']);
   assert.deepEqual(monthDates('2026-12-01', 1), ['2027-01-01', '2027-01-31']);
@@ -181,15 +197,21 @@ test('recent windows and month navigation cross year/month and leap-day boundari
 
 
 test('loading a new comparison keeps active cached routes and evicts an inactive one first', async () => {
-  const { trackKey } = await import('../../custom_components/ninebot/frontend/local-tracks.js');
   const fresh = { ...row('new'), device_id: 'vehicle' }, key = trackKey('vehicle', fresh);
-  const selected = new Map([['active', {}], [key, fresh]]);
-  const cache = new Map([['active', {}], ['old-a', {}], ['old-b', {}], ['old-c', {}], ['old-d', {}]]);
+  const active = { ...fresh, ride_id: 'active' }, activeKey = trackKey('vehicle', active);
+  const selection = new HistorySelection();
+  selection.select(active);
+  selection.select(fresh, true);
+  const cache = new Map([[activeKey, {}], ['old-a', {}], ['old-b', {}], ['old-c', {}], ['old-d', {}]]);
   const removed = [];
-  const fake = { browser: { active: true, busy: false, page: { rides: [fresh] } },
-    selection: { selected, activate() {} }, mapError: false,
+  const fake = { browser: { active: true, epoch: 1, current: () => true },
+    selection, mapError: false,
     tracks: { tracks: cache, busy: false, remove(key) { removed.push(key); cache.delete(key); },
-      async read() { assert.equal(cache.size, 4); assert.ok(cache.has('active')); } } };
-  await NinebotTripCard.prototype.readRoute.call(fake, fresh);
+      async read(device, ride) {
+        assert.equal(trackKey(device, ride), key);
+        assert.equal(cache.size, 4);
+        assert.ok(cache.has(activeKey));
+      } } };
+  await NinebotTripCard.prototype.readPermittedRoute.call(fake, fresh, key, () => true);
   assert.deepEqual(removed, ['old-a']);
 });

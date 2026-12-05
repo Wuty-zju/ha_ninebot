@@ -2,7 +2,7 @@
 
 [简体中文](guide_zh.md) · [Documentation](README.md) · [History and maps](history.md)
 
-This guide covers **v2.2.41 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide.md).
+This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide.md).
 
 ## Requirements
 
@@ -11,7 +11,7 @@ This guide covers **v2.2.41 preview**. For **v2.2.0 stable**, use the [documenta
 | Home Assistant | **2026.1.0 or newer** on a compatible 64-bit host/container. Use Marketplace on HA 2026.11+ or HACS on earlier supported versions. |
 | Vehicle and account | Verify the vehicle appears in the official Ninebot App and you can sign in with a password. |
 | Network | The HA host needs internet access to Ninebot's cloud. The verified service is for the mainland China App. |
-| Release | Start with **v2.2.0 stable**. Select **v2.2.41** explicitly to try the [local archive panel](history.md#local-archive-replay) or [combined statistics follow-ups](assistant.md#compound-statistics). |
+| Release | Install the [latest stable package](https://github.com/Wuty-zju/ha_ninebot/releases/latest). The [change history](../CHANGELOG.md) lists the features in each version. |
 
 Before updating an existing installation, back up HA configuration and private storage. [Upgrade checklist](migration.md#before-upgrading)
 
@@ -47,7 +47,7 @@ An update to HA 2026.11 transfers installed projects, custom repositories and up
 
 ## Install manually
 
-Download `ninebot.zip` from [the stable release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0). Extract it so the manifest is at `<config>/custom_components/ninebot/manifest.json`. Restart Home Assistant and add Ninebot from **Devices & services**. The ZIP already includes dashboard assets and translations.
+Download [`ninebot.zip` from the latest stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest/download/ninebot.zip). Extract it so the manifest is at `<config>/custom_components/ninebot/manifest.json`. Restart Home Assistant and add Ninebot from **Devices & services**. The ZIP includes the dashboard assets and translations. [Release notes and checksum](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 ## Update an installed integration
 
@@ -180,6 +180,110 @@ Choose a target and an action, such as a Companion notification. Select the main
 
 For a notification, use `Current charge: {{ current_pct | round(1) }}%` in its message. When charge crosses the target, the automation allows up to 30 seconds for the charging sensor to turn on and checks the battery level again. One observed charging session sends one alert. A confirmed 30 seconds off arms the next session. Startup or a return from an unknown battery level waits for a new crossing. The automation uses local entity updates.
 
+### Charging receipts
+
+Turn on vehicle events in the account options to receive a receipt when Home Assistant observes a complete charging session. Import the blueprint, select the **Vehicle state event** for your vehicle, then choose your notification action. Automations can also listen for `ninebot_charge_receipt` and filter on the event entity ID. [Import the charging receipt blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.51%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_receipt.yaml)
+
+For example, two charging transitions observed 48 minutes apart, from 42% to 80%, produce a 48-minute receipt with a change of +38 percentage points. Use `receipt.observed_duration_s`, `receipt.start_percent`, `receipt.end_percent` and `receipt.change_percentage_points` in your notification template. A missing level leaves the change empty. Connecting or unplugging can precede the next poll. Following a restart, ownership change or interrupted status stream, receipts resume with the next fully observed session.
+
+<a id="ride-activity-log"></a>
+
+### Keep a ride and charging log in Activity
+
+Enable **Vehicle events** in the Ninebot account options, then import the automation blueprint and choose one vehicle and a message language. After you enable the automation, **Activity** shows a receipt for each new confirmed ride and each charging session observed from start to finish. Use **Sources → Add target** to select the vehicle or its ride and vehicle-state event entities. [Import the ride and charging log](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.85%2Fblueprints%2Fautomation%2Fninebot%2Fride_activity_log.yaml) · [Home Assistant Activity](https://www.home-assistant.io/integrations/logbook/#custom-entries)
+
+Each receipt shows the available measurements, including any measured zero. Activity dates it when Home Assistant adds it and applies the configured Recorder retention period. Open the Ninebot archive for ride times or corrected details.
+
+### Battery check before departure
+
+Choose a vehicle, a departure time, weekdays and a main battery target. The blueprint runs your chosen action when the latest reading is below the target. At 60% with a target of 80%, the shortfall is 20 percentage points. Set a Companion notification as the action to receive a reminder. [Import the departure check](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+
+To check on your way out, add a **Tag** under **Additional triggers** and choose the NFC tag by the door. Scanning it with the Companion app runs the same check on your selected weekdays. Leave the extra triggers empty for a schedule-only reminder. [Set up a Home Assistant tag](https://www.home-assistant.io/integrations/tag/)
+
+Automations can also call `ninebot.check_charge_target` with a vehicle device ID and `target_percent`. It reads the existing status in Home Assistant. The response distinguishes a missed target, a reached target, missing main battery data and an unavailable reading. `received_at` is when Home Assistant received the status. A missed or expired reading leaves the reminder silent.
+
+<a id="trip-range-check"></a>
+
+### Compare a route with the reported range
+
+Before a 24 km journey, you might want 8 km of range left at the end. In **Developer tools → Actions**, select **Ninebot: Check trip range**, choose the vehicle and enter those distances. With a fresh precise range of 40 km, the result is `within_reported_range` and `margin_km: 8`. A negative margin returns `exceeds_reported_range`. The comparison uses the vehicle’s latest precise range and receipt time. Riding conditions can change the actual range.
+
+```yaml
+action: ninebot.check_trip_range
+data:
+  device_id: YOUR_NINEBOT_DEVICE_ID
+  distance_km: 24
+  reserve_km: 8
+response_variable: trip_range
+```
+
+Use `state` before displaying a margin. A missing precise reading (`not_reported`), an expired status (`stale`) or an unavailable vehicle reading (`unavailable`) leaves the margin empty. Home Assistant reads its local status once. The caller needs read access to the vehicle’s precise range sensor.
+
+<a id="charging-history"></a>
+
+### View a charge at home
+
+In **History**, select the vehicle’s charging state, main battery level and reported charging power. Set the date and zoom into one session. The graphs share a time window so you can see when the battery reading rose and when the power reading changed. To keep that view, add a **History graph** card and select the same entities. [Home Assistant History](https://www.home-assistant.io/integrations/history/) · [History graph card](https://www.home-assistant.io/dashboards/history-graph/)
+
+If the charger has a dedicated energy-monitoring plug, add its cumulative kWh reading. For example, a rise from 1.84 to 2.12 kWh means the socket supplied 0.28 kWh between those two observations. Check for meter resets and other loads before attributing that difference to a charge. A monthly Utility Meter can track the socket from its first full billing period. The vehicle’s ride energy in Wh measures a separate part of the journey. [Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
+
+<a id="home-charging-cost"></a>
+
+### Last month’s charging cost
+
+Select the cumulative Wh or kWh sensor of the plug dedicated to your charger. If the plug also has a cumulative monetary sensor, select it and enter the currency used throughout the month. It can record time-of-use rates and credits. With a single tariff you can leave the cost sensor empty and enter the price per kWh. Import the blueprint, save the script and run it as a Home Assistant administrator. The reporting month follows your Home Assistant time zone. [Import the charging cost blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.80%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
+
+| Cost source | Example for 0.28 kWh at the socket | Result |
+|---|---|---|
+| Recorded cost for this plug | A charge of 0.10 CNY and a credit of 0.06 CNY | `recorded_charging_cost` = 0.04 CNY |
+| Fixed price for the month | 0.28 kWh × 0.62 CNY/kWh | `estimated_energy_cost` = 0.1736 CNY |
+
+Recorder needs an opening reading and an unbroken sequence of hourly totals. Energy and cost have separate coverage. A gap in the cost history leaves that amount unknown and preserves any complete energy reading. The recorded amount can be zero or negative. A plug that reconnects after midnight may report some use in the next month. A month boundary between Recorder’s hourly buckets returns `unavailable_hour_alignment`.
+
+To receive a monthly receipt, run your saved script after the first hour of the new month. Under **Action when the report is ready**, choose a phone notification and use this message. The plug reports electricity drawn from the wall. The vehicle records ride energy separately in Wh.
+
+```jinja
+{% if report.status == 'recorded' %}
+  Recorded charging cost · {{ report.recorded_charging_cost | round(2) }} {{ report.currency }}
+{% elif report.status == 'estimate' %}
+  {{ report.recorded_wall_energy_kwh }} kWh · {{ report.estimated_energy_cost | round(2) }} {{ report.currency }}
+{% else %}
+  Charging cost unavailable ({{ report.status }}).
+{% endif %}
+```
+
+<a id="monthly-distance-goal"></a>
+
+## Check a monthly distance goal
+
+Set a kilometre goal for one vehicle. The script compares it with the latest monthly distance in the local archive and returns the kilometres remaining at the time of that reading. Choose this or last month in Shanghai time. An old reading retains its date, and a closed month with no later observation is marked as awaiting confirmation. [Import the monthly distance goal blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.75%2Fblueprints%2Fscript%2Fninebot%2Fmonthly_distance_goal.yaml)
+
+You can run the saved script from an automation or from **Perform action** in iOS Shortcuts. To display the current month on a dashboard, add a native Gauge card, choose the vehicle’s **Current month distance** sensor in kilometres and set the gauge maximum to your goal. [Gauge card](https://www.home-assistant.io/dashboards/gauge/) · [Companion Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/#perform-action)
+
+<a id="household-ride-totals"></a>
+
+## Add up a household’s rides
+
+In **Developer tools → Actions**, choose **Ninebot: Household ride totals**. Select up to five vehicles and a day or week. The default is last Monday through Sunday in Shanghai. The action reads each distinct vehicle’s local archive once. It also works when the selected vehicles belong to different Ninebot accounts that you can access.
+
+```yaml
+action: ninebot.get_household_statistics
+data:
+  device_id:
+    - <first HA vehicle device ID>
+    - <second HA vehicle device ID>
+  period: yesterday
+response_variable: riding
+```
+
+Use `riding.totals` in a notification or shortcut. If one vehicle lacks energy data, its distance can still contribute to the total distance. Total energy then stays unknown, and `known_vehicles.energy_wh` shows how many vehicles have energy readings across the full period. Each vehicle row includes its last observed time and the number of dates with each measurement. Average energy divides the total Wh by the distance of the same rides. Two vehicles with 200 Wh over 10 km and 100 Wh over 2 km give **25 Wh/km**. The dashboard mileage chart can assign distance to a different date for a ride crossing midnight.
+
+## Run an action after arriving in a zone
+
+To turn on the entryway light when your Ninebot arrives home, enable the vehicle's location display and select its **location tracker**, the **Home** zone and the light action. You can choose any Home Assistant zone and set the required stay. The default is 30 seconds. You can also choose your own Companion notification. [Import the zone arrival blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)
+
+Home Assistant starts timing when the tracker enters the zone from a known outside position updated within the previous five minutes. Leaving the zone or losing the location cancels the wait. After a restart or a return from an unavailable location, the automation waits for a new observed crossing. The check uses existing tracker updates locally in Home Assistant.
+
 ## Troubleshooting
 
 | Symptom | Check first |
@@ -263,6 +367,10 @@ In the account’s **Configure** form, select **Export or import history databas
 - Each account merges all selected source databases in one transaction. Temporary recovery snapshots are removed after a validated commit; failed merges retain a recovery point. Accounts completed before a later account fails remain committed; retrying the package is safe. Existing options, live authorization and active sync jobs are not replaced.
 
 Packages are private GPS records, not diagnostics. Transfer them securely; they are not encrypted by the integration. Uploads are limited to 100 MiB compressed and 512 MiB expanded, at most 16 accounts. Earlier packages may include up to 16 source snapshots per account; these are consolidated rather than kept as separate databases. New exports contain one SQLite per account. Distinct historical originals live inside the main database and count toward its capacity. Verified old migration/import copies are automatically removed; failed or unrecognized files are retained for review. Back up the full HA configuration before upgrading; keep external exports for migration or rollback.
+
+The archive stores identical monthly responses once while keeping the date, vehicle and page of every observation. On the first upgrade from archive format 8, existing data stays readable and Ninebot prepares a recovery copy. An account at its configured capacity can still open and export its trips when sufficient disk space is available. A filtered export keeps just the originals needed by the selected vehicles.
+
+If an earlier import still shows only the start and end of a ride, import the original backup that contains its detailed route once more. The archive can use the older path, including repeated observations at a stop, while keeping the latest ride detail. Rides for which every available copy contains only endpoints keep those endpoints.
 
 ## Connection interruptions
 

@@ -2,6 +2,245 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.0
+
+Changes since [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) bring the 2.2.x preview series together.
+
+- **Ride history.** Motorcycles and e-bikes follow their respective travel data paths. The local archive resumes interrupted scans, reuses verified pages and keeps the best saved track when an older ride comes back with only its endpoints. Review coverage per vehicle. [Ride history](docs/history.md)
+- **Maps.** Compare up to five saved rides, including overlapping routes. Scrub across actual Home Assistant tracker observations for multiple vehicles. Recorded positions carry their observation times. The standalone example can overlay a GPX file in the browser. [Map and replay](docs/history.md#add-the-history-map)
+- **Assistant.** Assist and MCP share the Ninebot tool catalog and per-vehicle grants. Follow-up questions can keep the selected date, vehicle and metric. Household day and week totals identify which vehicles contributed data. Cloud tasks require review. [Assistant guide](docs/assistant.md)
+- **Home automations.** Use native actions and blueprints for a ride yearbook, Activity receipts and charging reports. The local archive supplies the ride figures and coverage. [Home automation guide](docs/guide.md)
+- **Recorder continuity.** Removing and re-adding the same account keeps new ride statistics together. Existing 2.2.x series with a verified local owner retain their chart IDs. If two histories already exist, the import receipt identifies both and updates one. [Native trend charts](docs/history.md#native-charts)
+
+中文说明见[使用指南](docs/guide_zh.md)、[行程档案和原生趋势图](docs/history_zh.md#原生趋势图)及[车辆助手](docs/assistant_zh.md)。
+
+## 2.2.85
+
+- Add ride and charging receipts to **Home Assistant Activity** with an optional automation blueprint. Select a vehicle and a message language. Completed rides show their reported duration, distance and energy. Observed charging sessions show the start and end percentages when present.
+- Compare a phone or bike computer GPX in the standalone replay example. Its dashed route now shows the distance between recorded points within each segment. File timestamps give segment duration when coverage is complete. The file stays in the browser and keeps its own measurements.
+
+## 2.2.84
+
+- In **Recorded time**, choose **Next time with all positions** to jump across gaps and find the next part of the timeline with a usable reading for every selected vehicle. Each marker keeps its own observation time. The dashboard and sidebar reuse the loaded history.
+- Open a Ninebot help topic by its English or Chinese title. The external MCP example reader now displays the commute comparison and weekly ride replay checklists with their sources.
+- Ask which older trips still have detailed tracks or how to read a plug’s recorded charging credits. Answers link to the guide for the installed version.
+
+## 2.2.83
+
+- Generate a **ride yearbook** with a native Home Assistant script. Select a vehicle and choose last year or the completed months of this Shanghai calendar year. The report includes distance, riding time, energy and trip count.
+- Each metric shows how many months support it. Months with missing readings stay out of its subtotal. When all twelve months have mileage, the report lists every month tied for the highest positive distance. Use the structured response in an automation or send the short report to your phone.
+
+## 2.2.82
+
+- On the shared map’s **Recorded time** slider, see whether each vehicle was observed at the cursor, was reported at the same position before and after it, or was last seen a few seconds earlier. An unavailable tracker or expired observation removes its marker.
+- The slider announces each vehicle’s number, name and observation status, including when two vehicles share a name. Dragging continues to use the loaded Recorder window.
+
+## 2.2.81
+
+- When repeated connection failures affect one vehicle and the cause is uncertain, another vehicle may make one due status request. A successful reply restores that vehicle’s normal status updates during the cooldown.
+- Explicit rate limits and local service failures still apply to the whole account. Active history requests finish in their existing slot and vehicle commands retain their original admission rules.
+
+## 2.2.80
+
+- A monthly home-charging receipt can now use the cumulative cost sensor of the charger’s dedicated plug, including time-of-use prices and credits. The fixed-price estimate remains available for homes using a single tariff.
+- Energy and cost are checked separately against local Recorder history. A missing cost leaves the measured kWh visible, and a recorded zero stays zero.
+
+## 2.2.79
+
+- Review saved track quality by ride and date with `ninebot.get_recorded_trips`. The local result separates a missing detail, an explicitly simplified response, two unlabelled samples, and a longer track already preserved. Other vehicles can keep syncing while you page through this vehicle’s saved tracks.
+- Import the 180-day review script to see which rides reach that age this week. Choose a vehicle and a date window, then use the result in an automation or notification. It reads indexed metadata and returns no coordinates.
+- Ask Assist which rides reach 180 days this week. The existing local trip tool uses the selected vehicle’s trip-records permission, keeps the dates fixed when paging, and rechecks access before returning the result.
+
+## 2.2.78
+
+- In Assist or MCP, choose two to five vehicles and ask how much energy they used together yesterday or last week. The local receipt separates the daily mileage chart from the rides used for weighted Wh/km and includes coverage and the observation time for each vehicle.
+- The tool appears when two different vehicles grant statistics access. It checks every selected vehicle again before returning the local result. Public help now explains weighted household energy and shared sampled map areas with release-specific sources.
+
+## 2.2.77
+
+- Save identical monthly business responses once per account. Each receipt keeps its own observation time, vehicle, source month and page. Vehicle exports include only the originals their records use.
+- An archive at its configured limit can finish the format upgrade and remain readable when disk space permits. The original format-8 recovery copy stays available. Subsequent startups recognize an unchanged copy without rereading the file.
+
+## 2.2.76
+
+- Monthly totals and distance goals can read a saved month without decoding each individual ride. The answer keeps the original coverage, observation time and reported zero values.
+- For a selected calendar window that includes midnight at the beginning of the report, the action separately reports a ride already under way when there is local evidence. Its distance, time and energy still count once, on the departure date.
+
+## 2.2.75
+
+- Add up distance, time, rides and energy for up to five selected vehicles in a single local Home Assistant action. Each metric reports how many vehicles have full coverage. Average energy consumption uses the distance and energy of the same rides.
+- Set your own monthly distance goal with an optional script blueprint. It returns the recorded kilometres, observation time and kilometres remaining, and works with a dashboard gauge, an automation or an iOS shortcut.
+
+## 2.2.74
+
+- Select two or more saved routes on the same Home Assistant map to see where their recorded positions fall in the same area. Open a highlighted area to choose a trip, even when routes overlap.
+- The overlay uses the samples already on screen. Endpoint-only trips stay available for comparison, and the native location-history timeline remains available alongside the routes.
+
+## 2.2.73
+
+- Ask how much reported range would remain after a known route and reserve. The answer includes the vehicle’s precise range and its observation time. A missing or stale reading leaves the margin unknown.
+- Departure-hour answers now give the total number of saved rides and the count in each busiest hour separately. Tied hours appear together with the original dates.
+- The status tool respects access to the precise-range sensor in individual readings, overviews and final answers.
+
+## 2.2.72
+
+- Ask how to export saved rides to a personal calendar or calculate home charging costs from a dedicated plug. Ninebot returns a guide link for the installed version in English or Chinese.
+- Repeated help requests reuse an index of the bundled public guides. Each reply receives its own copy of the citations.
+
+## 2.2.71
+
+- Use **Check trip range** in an automation to compare a planned distance and reserve with the vehicle’s latest precise range. The response includes the margin in kilometres, the source field and when Home Assistant received the status.
+- A stale or missing reading leaves the margin empty. Each vehicle keeps its own sensor permission and cached status.
+- Select a vehicle and a Home Assistant calendar to summarize rides inside the calendar’s timed events. The report covers the last completed Shanghai week by default, with ride count, distance, duration, energy and weighted Wh/km.
+- Overlapping events count a ride once. The receipt identifies partial overlaps, missing archive coverage and unmeasured values. Event titles, locations and notes stay out of the report.
+
+## 2.2.70
+
+- Keep comparing saved routes when one vehicle has no active location tracker. The map marks that vehicle’s missing Recorder observations and follows the others along the shared timeline.
+- Route and relative-speed overlays identify the ride’s departure time when individual samples have no timestamp. Recorder paths display their actual observation times.
+- Download a selected ride’s archived track samples from **Details** as a local CSV. It preserves source order, gaps and simplified endpoints. Each download checks location access.
+
+## 2.2.69
+
+- Ask when a vehicle usually sets off. Ninebot can summarize the preceding 28 completed Shanghai dates or a chosen range and show each busiest hour, the ride count and archive coverage.
+- Asking about another vehicle retains the dates on the preceding receipt, including across midnight. Each answer checks the selected vehicle’s current statistics permission.
+
+## 2.2.68
+
+- Get a complete local departure-hours report in one Home Assistant action. Choose a vehicle and 1–31 completed Shanghai dates to see all 24 hourly counts and every hour tied for the most departures.
+- The departures blueprint uses the same action. Its receipt distinguishes a covered zero, partial dates, missing evidence, and more than 500 matching rides.
+
+## 2.2.67
+
+- Maps, calendars and daily totals remember when a complete month or a verified page sequence withdraws a ride. A later partial page keeps the gap visible. The original ride and its saved track remain in the account archive.
+- Account archives now carry the exact list and its source across upgrades, selected-vehicle exports and merges. A later listing can restore a ride. Dates and IDs from older backups are used only where the saved source supports them.
+
+## 2.2.66
+
+- Estimate last month’s home charging cost from the charger’s dedicated energy meter, a fixed price per kWh and a currency of your choice. The optional script blueprint returns the result locally and can pass it to a Home Assistant action such as a phone notification.
+- The report follows the Home Assistant calendar month. Missing hourly readings, an unavailable opening measurement or a calendar boundary between hourly samples leave the cost unreported. A measured zero is preserved.
+
+## 2.2.65
+
+- Download a personal calendar for one vehicle and up to 31 dates from the dashboard ride card. Events include saved times, distance, duration and energy in the selected language. The date export works with ride-history permission alone.
+- Date exports keep the same event ID when an account is re-added, its archive moves to another Home Assistant installation, or a ride time is corrected. The download checks the current permission and archive revision, and reports incomplete local coverage.
+
+## 2.2.64
+
+- Ask how to move the recorded-time clock on a multi-vehicle map, export rides to Numbers or Excel, set a departure battery reminder, or use the weekly and hourly ride reports. Guide answers cite the instructions for the installed release in English and Chinese.
+- Map comparison help distinguishes whole-ride totals from the location marker at a chosen time. Earlier previews keep their original replay instructions.
+- The map card and its editor choose the same language for regional settings. Traditional Chinese in Taiwan and Hong Kong, German in Austria and Brazilian Portuguese now resolve to the matching existing translations.
+- The dashboard shares English fallback strings across its 21 languages. The label module is about 39 kB smaller before compression.
+- Battery and charging changes now run their affected integration checks without selecting the entire runtime suite. Public metadata still passes HACS and Hassfest.
+- Compare a charging session with a dedicated household meter in native Home Assistant History. The guide shows how to read the energy used across one session.
+- An Assistant request for the earliest departure now flags saved rides with missing times. If a page omits a ride with conflicting clocks, the receipt includes that count.
+- Run a chosen Home Assistant action after a vehicle enters a zone and stays there. The optional arrival blueprint defaults to 30 seconds and cancels when the vehicle leaves or loses location.
+- The departure battery check also accepts native Home Assistant triggers. Scan a tag by the door on a selected weekday to check the vehicle’s latest main battery reading.
+
+## 2.2.63
+
+- Import the Monday ride summary to send last week’s ride count, distance, energy and weighted Wh/km to a phone or speaker. Partial weeks show the number of known days.
+- Find when you usually set off. A native script groups one vehicle’s archived departures by hour for 1–31 completed Shanghai dates. It returns all 24 counts and any tied peaks. You can enable an English or Chinese shared notification.
+- The hourly report distinguishes confirmed idle periods from gaps. If more than 500 rides match, it asks for a shorter range. Conflicting ride times are counted once across successive archive pages.
+
+## 2.2.62
+
+- The history map now binds a Recorder window to the registered Ninebot tracker for each vehicle. Replacing or renaming a tracker retires loaded positions and pending reads in the dashboard and sidebar. The time slider includes actual observations since each current tracker’s last registry update.
+- Monthly distance and duration records use measurements received by the time of the query. A known ride can have a confirmed place in the month before its measurements arrive.
+- A later detail correction carries its own observation time in the Action and the optional Assistant's answer. The Action also returns the original month receipt time.
+
+## 2.2.61
+
+- Ask Assist or MCP whether selected rides overlapped in time. Each pair reports its shared interval on the Shanghai clock, including across midnight. Rides that just touch have zero overlap, and incomplete timestamps stay unknown. The comparison uses the existing local archive and each vehicle’s current permission.
+
+## 2.2.60
+
+- Find a vehicle’s first saved departure date across the local ride archive. The native action returns a Shanghai date and the number of years on its calendar anniversary. It performs one scoped archive query without coordinates or cloud requests.
+- Restored earlier rides and corrected month lists are reflected on the next read. Cross-midnight rides use their departure date and leap-day anniversaries fall on February 29.
+- A ride anniversary automation can send a phone notification or announcement. A per-vehicle Home Assistant Text helper remembers the year after the chosen action completes.
+
+## 2.2.59
+
+- Ask how many days you rode this month and which dates form your longest streak. Assist and MCP use the same local statistics as a Home Assistant action. A confirmed ride counts even when another page is missing.
+- A closed day with a verified zero breaks the streak. Mileage-only days, unresolved dates and an open date without a ride stay visible, with an upper bound when the archive could support a longer run.
+
+## 2.2.58
+
+- Restore a detailed route with stationary observations when a vehicle first saved a simplified version with only endpoints. Backup import order no longer changes which of those two routes appears.
+- Reimporting the original detailed backup can recover an affected earlier import. The latest detail receipt stays independent of the saved route, and repeated imports use the same completed receipt.
+- Import local ride statistics to Recorder with one shared metadata read and one shared history read across active series. The importer checks control permission again immediately before writing, and includes the first local month for archives starting in January 2000.
+
+## 2.2.57
+
+- Download one vehicle’s saved ride summaries as a CSV spreadsheet from the dashboard date filters. Choose up to 31 days. Overnight rides belong to their Shanghai end date.
+- The ledger distinguishes missing energy, measured zero, reported duration and elapsed time. It reads local summaries with current access on every page and includes no coordinates, account or vehicle identifiers.
+- Personal calendar exports also show reported riding duration and elapsed clock time separately when they differ.
+
+## 2.2.56
+
+- Check the main battery before departure with a native automation blueprint. Pick a vehicle, time, weekdays, percentage target and action to run when the battery is low.
+- The response action `ninebot.check_charge_target` reports the latest permitted reading, time and gap in percentage points. Missing or stale readings have distinct outcomes.
+
+## 2.2.55
+
+- Scrub the actual Home Assistant Recorder clock on the dashboard or in the ride archive. Select several vehicles to see their last observed positions at the same instant. Gaps hide individual markers.
+- Saved cloud routes open as static geometry with optional relative-speed colors. Switching views shares an in-flight local read while preserving each viewer's access checks.
+
+## 2.2.54
+
+- Ask for a month's longest ride distance and duration in Assist, or select ride records in the local statistics action. The two records are calculated independently and each reports ties and coverage. Older or incomplete lists show the greatest measured value among the saved rides.
+
+## 2.2.53
+
+- Dashboard maps now follow each selected vehicle's current location permission. Withdrawing one vehicle's permission removes its saved route while leaving the other routes and permitted trip totals visible. Returning from the background checks access again.
+
+## 2.2.52
+
+- The Home Assistant archive opens a ride or commute directly on the map. **Recorded time** follows observed positions across vehicles. The current time and readings stay in place when the same window is reopened, and a ride with no Recorder history keeps its saved route.
+
+## 2.2.51
+
+- A charging session that Home Assistant observes from start to finish can send a receipt with the elapsed time and the change in main battery percentage. The **Ninebot charging receipt** automation blueprint lets you choose a vehicle event and a notification action.
+
+## 2.2.50
+
+- Choose **Relative speed · slow → fast** on a detailed saved ride to see where its speed samples were relatively slower or faster. The map keeps route numbers and overlap selection when comparing vehicles. Endpoint-only rides retain their two recorded positions.
+
+## 2.2.49
+
+- Compare two completed weeks in Home Assistant, Assist or an MCP client. A single local query reports total energy, weighted Wh/km and the change in each. Where records are partial, the answer gives the measured days for each figure.
+
+## 2.2.48
+
+- The Home Assistant ride archive can replay one or more vehicles at the same observed time. Select a ride, choose **Recorded time**, and drag across its duration. Positions come from local Recorder history. Gaps remain visible, and scrubbing uses the observations already loaded.
+
+## 2.2.47
+
+- Day and week receipts report average energy use in Wh/km from the distance and energy of the same recorded rides. When a day lacks either measure, the receipt gives the covered days and their average separately. Home Assistant automations and phone shortcuts can read both from the compact response.
+
+## 2.2.46
+
+- The playback slider distinguishes the current ride's source point from each compared ride's point. In the Home Assistant archive and standalone viewer, the current ride description also includes its date and time.
+- Tapping the close icon returns to the map even when mobile Safari delivers the touch without a click.
+
+## 2.2.45
+
+- In the Home Assistant ride archive, **Compare another ride** opens the date filters when the current list has no other ride to add. Search another day and select a commute without losing the first route or its playback position.
+
+## 2.2.44
+
+- In the dashboard or the Home Assistant ride archive, open the date above the map and choose **Yesterday** to see saved rides for the previous Shanghai calendar day.
+- Each ride button includes its departure date in its accessible name. When routes overlap, the archive and standalone viewer focus the current ride in the chooser. Closing it returns focus to the ride selector above the map.
+
+## 2.2.43
+
+- The Home Assistant archive and standalone replay page now open on the same map layout as the dashboard. Use the date to choose or compare rides, open Collections to save rides and export them, and open details to inspect whole-ride statistics. The standalone example also supports a local GPX overlay.
+- The interface returns keyboard focus to the ride picker after a route choice and uses the dashboard language for its main controls. Account changes and withdrawn access clear the previous map, readings and selection.
+
+## 2.2.42
+
+- The trip card opens on the current route with its distance, duration and energy. Select the date to browse rides by day or compare up to five on the same map. The details sheet holds whole-ride comparisons and questions about the selection. Existing card configurations continue to work.
+
 ## 2.2.41
 
 - Use the existing Get period statistics action with `period: yesterday` or `last_week` to return a compact ride receipt. It gives distance, ride count, duration and energy, with measured days for each total. An iOS Companion shortcut can show the result directly. Ask Ninebot help for the setup steps in English or Chinese.

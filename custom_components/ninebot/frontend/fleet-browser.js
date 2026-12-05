@@ -40,17 +40,33 @@ export function nativeCards(targets, statistics = []) {
   ] };
 }
 
-/** Same direction as the server keyset; device is a deterministic cross-stream tie. */
+const subMilliseconds = time => Number((/\.\d{3}(\d{1,3})/.exec(time)?.[1] ?? '').padEnd(3, '0'));
+
+function compareRideIds(a, b) {
+  if (a === b) return 0;
+  // SQLite's binary text order follows Unicode code points, including supplementary characters.
+  const left = [...a], right = [...b];
+  const index = left.findIndex((char, offset) => char !== right[offset]);
+  if (index < 0) return -1;
+  return right[index] === undefined ? 1 : left[index].codePointAt(0) - right[index].codePointAt(0);
+}
+
+/** Same direction and precision as the server keyset; device is the cross-stream tie. */
 export function compareRides(a, b) {
   const time = Date.parse(b.start_time) - Date.parse(a.start_time);
   if (time) return time;
-  const order = (a, b) => a === b ? 0 : a < b ? -1 : 1;
-  return order(a.device_id, b.device_id) || -order(a.ride_id ?? '', b.ride_id ?? '');
+  const fraction = subMilliseconds(b.start_time) - subMilliseconds(a.start_time);
+  if (fraction) return fraction;
+  if (a.device_id !== b.device_id) return a.device_id < b.device_id ? -1 : 1;
+  return -compareRideIds(a.ride_id ?? '', b.ride_id ?? '');
 }
 
 export class FleetBrowser extends TripBrowser {
-  constructor(changed = () => {}, cleared = () => {}) {
-    super(changed); this.cleared = cleared;
+  constructor(changed = () => {}, cleared = () => {}, keepDateSelection = () => false) {
+    super(changed);
+    this.cleared = cleared;
+    this.keepDateSelection = keepDateSelection;
+    this.pages = new Map();
   }
   configure(config) {
     this.targets = vehicleTargets(config);
@@ -58,7 +74,49 @@ export class FleetBrowser extends TripBrowser {
     this.selected = new Set(this.targets.map((_, index) => index));
     super.configure({ ...config, ...this.targets[0] });
   }
-  reset() { this.resolved = new Map(); this.streams = []; super.reset(); }
+  clearPage() {
+    this.pages.clear();
+    this.streams = [];
+    super.clearPage();
+  }
+  dates(start, end) {
+    if (!this.keepDateSelection()) return super.dates(start, end);
+    this.start = start;
+    this.end = end;
+    this.clearPage();
+    this.awaitApply = true;
+    this.changed();
+  }
+  async readRange(start, end) {
+    if (!this.active || this.busy) return;
+    if (this.start === start && this.end === end && !this.error && this.pages.has(1)) {
+      if (this.pageNumber !== 1) this.showPage(1);
+      return;
+    }
+    this.dates(start, end);
+    await this.read();
+  }
+  forgetPages(retireRead = false) {
+    if (retireRead && this.busy) {
+      this.epoch++;
+      this.busy = false;
+    }
+    this.pages.clear();
+    this.streams = [];
+    if (this.page) this.page.next_cursor = null;
+  }
+  showPage(number) {
+    const page = this.pages.get(number);
+    if (this.busy || !this.active || !page) return;
+    this.page = page;
+    this.pageNumber = number;
+    this.changed();
+  }
+  suspend() {
+    this.active = false;
+    this.epoch++;
+  }
+  reset() { this.resolved = new Map(); super.reset(); }
   select(index, enabled) {
     if (this.busy || !Number.isInteger(index) || !this.targets[index]) return;
     if (enabled) this.selected.add(index); else this.selected.delete(index);
@@ -68,8 +126,13 @@ export class FleetBrowser extends TripBrowser {
     if (!this.active || this.busy || !this.config || !this.hass?.user?.id ||
         this.hass.connected === false || !this.selected?.size ||
         (cursor && cursor !== this.page?.next_cursor)) return;
+    if (cursor && this.pages.has(this.pageNumber + 1)) {
+      this.showPage(this.pageNumber + 1);
+      return;
+    }
     const epoch = this.epoch;
     let failed = false;
+    let headReads = [];
     // Stage buffers atomically: failure must not consume half of a fleet page.
     const streams = cursor ? this.streams.map(stream => ({ ...stream, rows: [...stream.rows] })) : [];
     this.busy = true; this.error = null; this.awaitApply = false; this.changed();
@@ -115,12 +178,13 @@ export class FleetBrowser extends TripBrowser {
       };
       // At most two local reads in flight. Each stream retains <= one 100-row page.
       let index = 0;
-      await Promise.all(Array.from({ length: Math.min(2, streams.length) }, async () => {
+      headReads = Array.from({ length: Math.min(2, streams.length) }, async () => {
         while (index < streams.length) {
           if (failed || !this.current(epoch)) return;
           await fill(streams[index++]);
         }
-      }));
+      });
+      await Promise.all(headReads);
       if (!this.current(epoch)) return;
       const rides = [];
       while (rides.length < this.config.limit) {
@@ -144,17 +208,27 @@ export class FleetBrowser extends TripBrowser {
         .map(stream => [stream.device, stream.cursor ?? true]));
       this.streams = streams;
       this.page = { rides, coverage, next_cursor: Object.keys(continuation).length ? continuation : null };
-      this.details.clear(); this.pageNumber = cursor ? this.pageNumber + 1 : 1;
+      this.details.clear();
+      this.pageNumber = cursor ? this.pageNumber + 1 : 1;
+      if (!cursor) this.pages.clear();
+      this.pages.set(this.pageNumber, this.page);
+      // Only the frontier owns live stream buffers and consumable cursors.
+      if (this.pages.size > 5) this.pages.delete(this.pages.keys().next().value);
     } catch (error) {
       failed = true;
       if (this.current(epoch)) {
-        this.cleared?.(); this.details.clear(); this.streams = [];
+        this.cleared?.(); this.details.clear(); this.forgetPages();
         this.error = error?.code === 'unauthorized' ? 'denied' :
           error?.translation_key === 'history_cursor' ? 'cursor_error' : 'read_error';
         if (cursor && this.page && this.error === 'cursor_error') this.page.next_cursor = null;
         else this.page = null;
+        this.changed();
       }
-    } finally { if (this.current(epoch)) { this.busy = false; this.changed(); } }
+    } finally {
+      // A sibling may still be consuming its cursor. Publish the error immediately, but hold the read gate.
+      if (failed) await Promise.allSettled(headReads);
+      if (this.current(epoch)) { this.busy = false; this.changed(); }
+    }
   }
   async detail(ride) {
     if (!this.active || this.busy || !this.page?.rides.includes(ride) || !ride.ride_id || !ride.detail_id) return;
@@ -177,7 +251,7 @@ export class FleetBrowser extends TripBrowser {
       if (this.current(epoch)) {
         this.cleared?.(); this.details.clear();
         this.error = error?.code === 'unauthorized' ? 'denied' : 'detail_error';
-        if (this.error === 'denied') { this.page = null; this.streams = []; }
+        if (this.error === 'denied') { this.forgetPages(); this.page = null; }
       }
     } finally { if (this.current(epoch)) { this.busy = false; this.changed(); } }
   }

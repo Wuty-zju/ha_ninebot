@@ -107,9 +107,7 @@
           "history_storage_mib": "Geçmiş depolama sınırı (MiB) (Beta)",
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
-          "enable_assistant": "Ninebot Assistant’ı etkinleştir (Beta)",
-          "assistant_vehicles": "Assistant’ın erişebileceği araçlar",
-          "enable_assistant_tasks": "Onay gerektiren geçmiş görevlerine izin ver (Beta)",
+          "configure_assistant": "Ninebot Assistant’ı yapılandır",
           "debug_mode": "Tanılama varlıklarını göster"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Durum/batarya/yolculuk aralıkları: {polling_setting}. Şarj ve etkinliğe göre ayarlanır.",
-          "enable_assistant": "Seçilen yapay zekâ sisteminin seçili araç adlarını, yerel değerleri, zamanları ve veri kalitesini okumasına izin verin. Hesaplar, kimlik bilgileri, kesin konumlar ve ham yanıtlar hariçtir. Bulut yenilemesi veya araç kontrolü yapılmaz.",
-          "assistant_vehicles": "Araçları uzaktan kontrolden ayrı seçin. Assistant’ı kapatmak seçimi korur.",
-          "enable_assistant_tasks": "Kaydettikten sonra bulut istekleri başlamadan önce [Ninebot Assistant](/ninebot-assistant) üzerinden kapsamı inceleyin ve yolculuk ayrıntılarını eşitleme önerilerini onaylayın. Varsayılan olarak kapalıdır.",
+          "configure_assistant": "Asistanın erişebileceği araçları, verileri ve geçmiş görevlerini seçin.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
+        }
+      },
+      "assistant_access": {
+        "title": "Asistan erişimi",
+        "data": {
+          "assistant_enabled": "Bu hesap için asistanı etkinleştir",
+          "assistant_vehicle": "Araç",
+          "review_assistant_tasks": "Mevcut görev izinlerini gözden geçir"
+        },
+        "data_description": {
+          "assistant_enabled": "Kapatıldığında bu hesaba erişim iptal edilir ve kayıtlı araç ayarları korunur."
+        }
+      },
+      "assistant_vehicle": {
+        "title": "Araç erişimi",
+        "description": "Asistanın {vehicle} için hangi verilere ve görevlere erişebileceğini seçin.",
+        "data": {
+          "assistant_reads": "Okunabilecek veriler",
+          "assistant_task_access": "Geçmiş görevleri",
+          "edit_another_assistant_vehicle": "Başka bir aracı düzenle"
+        },
+        "data_description": {
+          "assistant_task_access": "Önizlemede kendi taleplerinizi de görebilirsiniz. Eşitleme başlamadan önce yeni talepleri [Ninebot Assistant](/ninebot-assistant) panelinde onaylayın."
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "Geçmiş görevlerine erişimi onayla",
+        "description": "Seçilen görev ayarlarının uygulanıp uygulanmayacağını belirleyin. Onay beklerken mevcut talepler önceki izinlerini korur. Görev erişimini azaltmak mevcut talepleri geçersiz kılabilir.",
+        "data": {
+          "assistant_confirmation": "Görev ayarları"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "Load the integration and choose a current vehicle before configuring rated parameters.",
       "archive_admin_required": "Only Home Assistant administrators can import or export history databases.",
-      "archive_busy": "The archive download limit has been reached. Try again later."
+      "archive_busy": "The archive download limit has been reached. Try again later.",
+      "assistant_access_version": "Bu Ninebot sürümü kayıtlı asistan ayarlarını düzenleyemez.",
+      "assistant_access_changed": "Bu sayfa açıkken asistan ayarları değişti. Güncel ayarları görmek için Ninebot seçeneklerini yeniden açın.",
+      "assistant_vehicle_unavailable": "Bu hesaptan bir araç seçin."
     },
     "error": {
       "model_unavailable": "Choose a current vehicle belonging to this integration account.",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "Uzaktan kontrol için en az bir araç seçin.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicles_required": "Assistant için bu hesaptan en az bir araç seçin."
+      "assistant_vehicle_unavailable": "Bu hesaptan bir araç seçin."
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "Yapay zekâ tahmini menzil"
       },
+      "vehicle_type": {
+        "name": "Araç türü",
+        "state": {
+          "ebike": "Elektrikli bisiklet",
+          "motor": "Elektrikli motosiklet"
+        }
+      },
+      "saved_trip_count": {
+        "name": "Sürüş sayısı"
+      },
+      "simplified_trip_count": {
+        "name": "Basitleştirilmiş sürüş sayısı"
+      },
       "history_sync_state": {
         "name": "Geçmiş eşitleme durumu",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "Kayıtlar doğrulanıyor",
           "incremental": "Artımlı eşitleme",
           "with_gaps": "Eksiklerle tamamlandı",
+          "tracks_limited": "Eşitlendi, bazı rotalar sınırlı",
           "synced": "Yerel eşitleme tamamlandı",
           "vehicle_not_present": "Araç hesap listesinde yok"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "Yerel sürüş arşivi geçici olarak kullanılamıyor. Kısa süre sonra tekrar deneyin."
     },
+    "departure_hour_basis": {
+      "message": "Saatlik sayım için kalkış tarihini seçin."
+    },
+    "departure_profile_range": {
+      "message": "Şanghay saatine göre tamamlanmış 1–31 günü tarih sırasıyla seçin. Arşiv okuma sınırı aşılırsa tarih aralığını kısaltın."
+    },
     "recorded_range": {
       "message": "Tarih sırasıyla en fazla beş yıl seçin. Okuma sınırı aşılırsa aralığı daraltın."
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "Kilit açma komutu gönderildi. Sele altı bölmesini kontrol edin."
+    },
+    "statistics_period": {
+      "message": "Bugünü, bu haftayı veya geçmiş bir günü ya da haftayı seçin. İki ay alanını da boş bırakın ve buluttan yenilemeyi kapatın."
+    },
+    "calendar_summary_dates": {
+      "message": "Şanghay saatine göre tamamlanmış 1–7 gün için iki tarihi de girin veya geçen hafta için ikisini de boş bırakın."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Her araç için yalnızca bir Home Assistant cihazı seçin."
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Yolculuk menzilini kontrol et",
+      "description": "Yolculuk mesafesini ve yedek mesafeyi aracın bildirdiği hassas menzille karşılaştırır.",
+      "fields": {
+        "device_id": {
+          "name": "Araç"
+        },
+        "distance_km": {
+          "name": "Yolculuk mesafesi"
+        },
+        "reserve_km": {
+          "name": "Yedek mesafe"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "Pil şarj hedefini kontrol et",
+      "description": "Ana pilin son şarj düzeyini hedefle karşılaştırır ve farkı yüzde puan olarak verir.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Hedef şarj"
+        }
+      }
+    },
     "get_trips": {
       "name": "Sürüşleri al",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
@@ -1127,6 +1212,16 @@
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
         },
+        "period": {
+          "name": "Gün veya hafta",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD (≤7). Bugünü, bu haftayı veya geçmiş bir günü ya da haftayı seçin. İki ay alanını da boş bırakın ve buluttan yenilemeyi kapatın."
+        },
+        "include_ride_records": {
+          "name": "En uzun sürüş mesafesini ve süresini dahil et"
+        },
+        "compare_previous_week": {
+          "name": "Enerji tüketimini önceki haftayla karşılaştır"
+        },
         "start_month": {
           "name": "Start month",
           "description": "YYYYMM; at most six months per response."
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "İlk kayıtlı sürüşün tarihi",
+      "description": "En eski kayıtlı kalkış tarihini okur ve Şanghay saatine göre yıl dönümünü denetler.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Kayıtlı sürüşleri görüntüle",
       "description": "Yalnızca yerel geçmişi okur; buluta istek göndermez.",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "Sort order",
           "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "departures_only": {
+          "name": "Yalnızca tarih aralığında başlayan sürüşler"
+        },
+        "projection": {
+          "name": "Yanıt biçimi",
+          "description": "Yolculuklar Şanghay saat dilimindeki kalkış saatine göre sayılır."
+        },
+        "date_basis": {
+          "name": "Dahil edilecek sürüşler"
         }
       }
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "Ask about local data or follow up on a ride comparison. Returns authorized results with their sources and quality.",
       "fields": {
         "question": {
           "name": "Question",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
         },
         "device_id": {
           "name": "Vehicle",
           "description": "Select a vehicle when more than one is allowed for Assistant."
+        },
+        "query_context": {
+          "name": "Önceki istatistik sorgusu",
+          "description": "Önceki günlük veya aylık istatistikten dönen query_context değerini iletin."
+        },
+        "selection_ref": {
+          "name": "Previous ride selection",
+          "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Takvim zaman aralıklarındaki sürüşleri özetle",
+      "description": "Başlangıcı ve bitişi saatli bir etkinliğin içinde kalan kayıtlı sürüşleri sayar. Varsayılan dönem Şanghay saatine göre geçen pazartesiden pazara kadardır.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Sürüş saatlerinin bulunduğu takvim"
+        },
+        "start_date": {
+          "name": "Başlangıç tarihi",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Bitiş tarihi",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Aile araçlarının sürüş toplamları",
+      "description": "En fazla beş aracın yerel sürüş kayıtlarını bir gün veya hafta için özetler.",
+      "fields": {
+        "device_id": {
+          "name": "Araçlar"
+        },
+        "period": {
+          "name": "Gün veya hafta",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "Dengeli",
         "slower": "Daha yavaş",
         "very_slow": "Çok yavaş"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "Araç durumu",
+        "statistics": "Özet istatistikler",
+        "trips": "Tek tek sürüşler",
+        "sync": "Eşitleme durumu"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "Kapalı",
+        "preview": "Yalnızca önizleme",
+        "request": "Taleplere izin ver"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "Onayı ertele",
+        "apply": "Görev izinlerini araç bazında uygula"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Yolculuk listesi",
+        "departure_hours": "Saate göre kalkış sayısı",
+        "departure_profile": "Saatlik kalkış raporu",
+        "calendar_events": "Takvim etkinlikleri",
+        "track_availability": "Kaydedilen rotaların kalitesi"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "Bu dönemle kesişenler",
+        "departure": "Bu dönemde başlayanlar",
+        "end": "Bu dönemde bitenler"
       }
     }
   }

@@ -97,6 +97,7 @@ async def context(hass, tmp_path, monkeypatch):
     calls = []
     fail = [False]
     co = SimpleNamespace(
+        client=SimpleNamespace(),
         hass=hass,
         config_entry=SimpleNamespace(
             options={
@@ -118,7 +119,7 @@ async def context(hass, tmp_path, monkeypatch):
         async_query_month=AsyncMock(side_effect=AssertionError("Unexpected serve refresh")),
     )
 
-    async def query(sn, month, number):
+    async def query(sn, month, number, *, provider=None):
         calls.append(("page", sn, month, number))
         assert month == "202608"  # Stable Sept/Oct must not be scanned again.
         rows = [item(sn + "-gap-a", month), item(sn + "-gap-b", month)]
@@ -332,7 +333,7 @@ async def test_fully_enumerated_recovery_keeps_server_degradation_visible(contex
     value = co.preservation.progress[SN]
     assert value.resolved_gap_months == 1 and value.gap_months == 0
     assert value.scan_percent == value.detail_percent == 100
-    assert value.state == "with_gaps" and value.simplified == 2
+    assert value.state == "tracks_limited" and value.simplified == 2
 
 
 async def test_multiple_gap_months_rotate_and_keep_retry_schedule_after_restart(context):

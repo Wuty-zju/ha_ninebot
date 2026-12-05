@@ -14,7 +14,12 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .account import ACCOUNT_METADATA, AUTOMATIC_TITLE, AccountDisplay, account_update
-from .account_archive import CONF_RETAIN_ARCHIVE, async_prepare_account, async_remove_account
+from .account_archive import (
+    CONF_RETAIN_ARCHIVE,
+    async_prepare_account,
+    async_recorder_entries,
+    async_remove_account,
+)
 from .archive_lifecycle import async_remove_archive
 from .archive_options import register_download
 from .assistant import (
@@ -25,12 +30,14 @@ from .assistant import (
     async_sync_task_policy,
     async_update_assistant_api,
 )
+from .assistant_access import normalize_assistant_options
 from .async_utils import async_drain
 from .backup import backup_active, defer_removal
 from .client import NinecliClient
 from .const import (
     CONF_ACCOUNT,
     CONF_BUSINESS_UID,
+    CONF_COORDINATES,
     CONF_SESSION_KEY,
     DOMAIN,
     PLATFORMS,
@@ -40,9 +47,9 @@ from .coordinator import NinebotCoordinator
 from .entity import async_audit_device_identities
 from .event_store import RideEventPipeline
 from .exceptions import NinebotError
-from .frontend import async_register_frontend
+from .frontend import async_register_frontend, async_update_archive_panel
 from .history_capacity import history_capacity_mib
-from .history_websocket import async_register_history_websocket
+from .history_websocket import async_register_history_websocket, async_revoke_coordinate_access
 from .identity import IdentityStore
 from .migration import async_migrate
 from .models import VehicleSnapshot
@@ -94,9 +101,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> b
     if backup_active(hass):
         raise ConfigEntryNotReady("Ninebot archive backup is in progress")
     profile = PollingPolicy.from_options(entry.options).name
-    if entry.options.get(CONF_POLLING_PROFILE) != profile:
-        options = {**entry.options, CONF_POLLING_PROFILE: profile}
+    options = dict(entry.options)
+    if ASSISTANT_OPTIONS.intersection(options):
+        options = normalize_assistant_options(options)
+    if options.get(CONF_POLLING_PROFILE) != profile:
+        options[CONF_POLLING_PROFILE] = profile
         options.pop("poll_interval", None)
+    if options != entry.options:
         hass.config_entries.async_update_entry(entry, options=options)
     manager = manager_for(hass)
     key = entry.data[CONF_SESSION_KEY]
@@ -188,7 +199,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> b
         async_sync_task_policy(hass, entry)
         await async_update_assistant_api(hass)
         await async_resume_task_execution(hass, entry)
+        await async_update_archive_panel(hass, entry.entry_id, loaded=True)
     except BaseException:
+        await async_update_archive_panel(hass, entry.entry_id, loaded=False)
         await async_close_task_owner(hass, entry, permanent=True)
         if entry.runtime_data.events:
             await entry.runtime_data.events.async_close()
@@ -210,6 +223,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> 
         if entry.runtime_data.events:
             await entry.runtime_data.events.async_close()
         await entry.runtime_data.coordinator.async_close()
+        await async_update_archive_panel(hass, entry.entry_id, loaded=False)
         await async_update_assistant_api(hass)
         await entry.runtime_data.models.async_save()
         return True
@@ -221,6 +235,8 @@ def _async_options_listener(
 ) -> Coroutine[Any, Any, None]:
     # ConfigEntries evaluates this callback before scheduling its returned coroutine/save.
     async_sync_task_policy(hass, entry)
+    if entry.options.get(CONF_COORDINATES) is False:
+        async_revoke_coordinate_access(hass, entry.entry_id)
     return async_update_options(hass, entry)
 
 
@@ -253,8 +269,9 @@ async def async_update_options(hass: HomeAssistant, entry: NinebotConfigEntry) -
         if same_data and changed <= POLLING_OPTIONS | ASSISTANT_OPTIONS:
             if changed & POLLING_OPTIONS:
                 await runtime.coordinator.async_reconfigure_polling(options)
-            if changed & ASSISTANT_OPTIONS or policy_changed:
+            if policy_changed:
                 await async_close_task_owner(hass, entry, remove=True, revoke_policy=False)
+            if changed & ASSISTANT_OPTIONS or policy_changed:
                 await async_update_assistant_api(hass)
                 await async_resume_task_execution(hass, entry)
             runtime.applied_options = options
@@ -276,6 +293,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: NinebotConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> None:
+    await async_update_archive_panel(hass, entry.entry_id, loaded=False)
     await async_close_task_owner(hass, entry, remove=True, permanent=True)
     if isinstance(runtime := getattr(entry, "runtime_data", None), RuntimeData):
         # HA still calls remove when platform unload failed. No SQL actor may
@@ -314,6 +332,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> 
             except (OSError, ValueError):
                 failed = True
 
+        uid = entry.data.get(CONF_BUSINESS_UID)
+        if isinstance(uid, str) and uid and uid == entry.unique_id:
+            try:
+                await async_recorder_entries(hass, uid, entry.entry_id)
+            except (OSError, ValueError):
+                failed = True
         if not defer_removal(hass, remove):
             await remove()
         await remove_store(TravelStatisticsStore(hass, entry.entry_id).async_remove)

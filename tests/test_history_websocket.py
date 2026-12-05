@@ -5,15 +5,174 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+import attr
 import pytest
+from homeassistant.core import State
 from homeassistant.helpers import device_registry as dr
 
 from custom_components.ninebot import history_websocket as ws
 from custom_components.ninebot.adapters import travel
+from custom_components.ninebot.const import CONF_COORDINATES
+from custom_components.ninebot.recorder_positions import read_positions, timeline
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 NOW = datetime(2026, 10, 8, 10, tzinfo=UTC)
+
+
+def test_position_history_preserves_stationary_observations_and_breaks():
+    def state(seconds, value, attributes):
+        at = NOW + timedelta(seconds=seconds)
+        return State(
+            "device_tracker.synthetic", value, attributes, last_changed=at, last_updated=at
+        )
+
+    here = {"latitude": 0, "longitude": 1}
+    rows = [
+        state(0, "home", here),
+        state(12, "home", here),
+        state(18, "unknown", here),
+        state(35, "home", here),
+        state(500, "home", here),
+    ]
+    stamp = NOW.timestamp()
+    assert timeline(rows) == [
+        [stamp, stamp + 12, 0, 1],
+        [stamp + 18, stamp + 18, None, None],
+        [stamp + 35, stamp + 35, 0, 1],
+        [stamp + 500, stamp + 500, 0, 1],
+    ]
+
+
+def test_recorder_reads_only_observations_since_each_binding(hass):
+    left, right = "device_tracker.left", "device_tracker.right"
+    recent = NOW + timedelta(seconds=20)
+    past = NOW - timedelta(minutes=20)
+    end = NOW + timedelta(minutes=1)
+
+    def states(entity):
+        return [
+            State(entity, "home", {"latitude": 0, "longitude": 1}, last_updated=t, last_changed=t)
+            for t in (NOW, recent)
+        ]
+
+    with patch(
+        "custom_components.ninebot.recorder_positions.history.get_significant_states",
+        return_value={left: states(left), right: states(right)},
+    ) as read:
+        result = read_positions(hass, past, end, {left: NOW, right: recent})
+        assert read.call_args.args == (hass, NOW, end, [left, right])
+        assert result[left][0][:2] == [NOW.timestamp(), recent.timestamp()]
+        assert result[right][0][:2] == [recent.timestamp(), recent.timestamp()]
+        assert read_positions(hass, past, NOW, {left: recent}) == {left: []}
+        assert read.call_count == 1
+
+
+async def test_position_history_checks_access_again_after_recorder_read(hass, replay_local):
+    device, client, _ = replay_local
+    hass.config.components.add("recorder")
+    user = SimpleNamespace(is_active=True, permissions=Mock())
+    user.permissions.access_all_entities.return_value = True
+    user.permissions.check_entity.return_value = True
+    mutation = None
+    rebound = False
+    current_entries = ws.er.async_entries_for_device
+
+    def entries(*args):
+        return [
+            attr.evolve(row, id="1" * 32) if rebound and row.domain == "device_tracker" else row
+            for row in current_entries(*args)
+        ]
+
+    async def read(_func, _hass, _start, _end, trackers):
+        nonlocal rebound
+        if mutation == "rebind":
+            rebound = True
+        if mutation == "revoke":
+            user.is_active = False
+        return {next(iter(trackers)): [[NOW.timestamp(), NOW.timestamp(), 0, 1]]}
+
+    request = {
+        "type": "ninebot/history/positions",
+        "device_ids": [device],
+        "start_time": NOW.isoformat(),
+        "end_time": (NOW + timedelta(minutes=5)).isoformat(),
+    }
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)),
+        patch.object(ws, "get_instance", return_value=SimpleNamespace(async_add_executor_job=read)),
+        patch.object(ws.er, "async_entries_for_device", side_effect=entries),
+    ):
+        await client.send_json({**request, "id": 1})
+        result = (await client.receive_json())["result"]
+        assert result["source"] == "recorder"
+        assert result["vehicles"][device] == [[NOW.timestamp(), NOW.timestamp(), 0, 1]]
+        for mid, change in enumerate(("rebind", "revoke"), 2):
+            mutation = change
+            await client.send_json({**request, "id": mid})
+            denied = await client.receive_json()
+            assert denied["error"]["code"] == "unauthorized"
+            assert "result" not in denied
+
+
+async def test_position_history_keeps_other_vehicle_when_tracker_is_disabled(
+    hass, entry, app_client, hass_ws_client
+):
+    app_client.async_list_vehicles.return_value.append(
+        {"wnumber": "SecondSyntheticSN", "device_name": "Scooter", "vehicle_name": "Second"}
+    )
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_COORDINATES: True})
+    first, client, _ = await setup_local(hass, entry, app_client, hass_ws_client)
+    second = next(
+        device.id
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        if ("ninebot", "SecondSyntheticSN") in device.identifiers
+    )
+    hass.config.components.add("recorder")
+    registry = ws.er.async_get(hass)
+    tracker = next(
+        row
+        for row in ws.er.async_entries_for_device(registry, first)
+        if row.domain == "device_tracker"
+    )
+    current_entries = ws.er.async_entries_for_device
+
+    def entries(registry, device):
+        return [
+            attr.evolve(row, disabled_by=ws.er.RegistryEntryDisabler.USER)
+            if device == second and row.domain == "device_tracker"
+            else row
+            for row in current_entries(registry, device)
+        ]
+
+    user = SimpleNamespace(is_active=True, permissions=Mock())
+    user.permissions.access_all_entities.return_value = True
+    user.permissions.check_entity.return_value = True
+    positions = [[NOW.timestamp(), NOW.timestamp(), 0, 1]]
+    read = AsyncMock(return_value={tracker.entity_id: positions})
+    request = {
+        "type": "ninebot/history/positions",
+        "start_time": NOW.isoformat(),
+        "end_time": (NOW + timedelta(minutes=5)).isoformat(),
+    }
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)),
+        patch.object(ws, "get_instance", return_value=SimpleNamespace(async_add_executor_job=read)),
+        patch.object(ws.er, "async_entries_for_device", side_effect=entries),
+    ):
+        await client.send_json({**request, "id": 1, "device_ids": [first, second]})
+        assert (await client.receive_json())["result"]["vehicles"] == {first: positions, second: []}
+        assert set(read.await_args.args[-1]) == {tracker.entity_id}
+
+        await client.send_json({**request, "id": 2, "device_ids": [second]})
+        assert (await client.receive_json())["result"]["vehicles"] == {second: []}
+
+        user.permissions.access_all_entities.return_value = False
+        await client.send_json({**request, "id": 3, "device_ids": [first, second]})
+        denied = await client.receive_json()
+        assert denied["error"]["code"] == "unauthorized"
+        assert "result" not in denied
+        read.assert_awaited_once()
 
 
 @pytest.fixture(autouse=True)
@@ -25,6 +184,16 @@ def clock(freezer, monkeypatch):
 
 @pytest.fixture
 async def local(hass, entry, app_client, hass_ws_client):
+    return await setup_local(hass, entry, app_client, hass_ws_client)
+
+
+@pytest.fixture
+async def replay_local(hass, entry, app_client, hass_ws_client):
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_COORDINATES: True})
+    return await setup_local(hass, entry, app_client, hass_ws_client)
+
+
+async def setup_local(hass, entry, app_client, hass_ws_client):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     app_client.reset_mock()
@@ -40,9 +209,9 @@ async def local(hass, entry, app_client, hass_ws_client):
     return device, client, entry.runtime_data.coordinator
 
 
-async def subscribe(client, device, identity=1):
+async def subscribe(client, device, identity=1, **options):
     await client.send_json(
-        {"id": identity, "type": "ninebot/history/subscribe", "device_ids": [device]}
+        {"id": identity, "type": "ninebot/history/subscribe", "device_ids": [device], **options}
     )
     return await asyncio.wait_for(client.receive_json(), 5)
 
@@ -144,6 +313,27 @@ async def test_unload_closes_and_releases_entry_and_connection_callbacks(hass, e
     assert not ws.feeds(hass)
 
 
+async def test_narrowed_map_closes_on_removed_accounts_permission_change(hass, entry, replay_local):
+    device, client, _ = replay_local
+    with patch.object(
+        ws, "async_validate_ride_view", return_value=frozenset({entry.entry_id, "other-account"})
+    ):
+        await client.send_json(
+            {
+                "id": 1,
+                "type": "ninebot/history/subscribe",
+                "device_ids": [device],
+                "include_track": True,
+                "view": "a" * 32,
+            }
+        )
+        assert (await client.receive_json())["success"]
+        assert (await client.receive_json())["event"]["type"] == "baseline"
+        ws.async_revoke_coordinate_access(hass, "other-account")
+        assert (await asyncio.wait_for(client.receive_json(), 5))["event"]["reason"] == "denied"
+        assert not ws.feeds(hass)
+
+
 async def test_socket_close_cancels_pending_authorization_read(hass, local, monkeypatch):
     device, client, co = local
     started = asyncio.Event()
@@ -188,3 +378,156 @@ async def test_distinct_devices_and_subscription_capacity_are_bounded(hass, loca
     await client.receive_json()
     assert (await subscribe(client, device, 3))["error"]["code"] == "invalid_format"
     assert len(ws.feeds(hass)) == 1
+
+
+async def test_legacy_registry_starts_a_window_when_the_tracker_is_first_observed(
+    hass, entry, replay_local
+):
+    device, _, coordinator = replay_local
+    registry = ws.er.async_get(hass)
+    source_rows = ws.er.async_entries_for_device(registry, device)
+    epoch = datetime(1970, 1, 1, tzinfo=UTC)
+    rows = [
+        attr.evolve(row, created_at=epoch, modified_at=epoch)
+        if row.domain == "device_tracker"
+        else row
+        for row in source_rows
+    ]
+    later = NOW + timedelta(minutes=5)
+    with patch.object(ws.er, "async_entries_for_device", return_value=rows):
+        with patch.object(ws.dt_util, "utcnow", return_value=NOW):
+            first = ws.tracker_binding(hass, device, entry.entry_id, "SyntheticSN")
+        with patch.object(ws.dt_util, "utcnow", return_value=later):
+            assert first is not None and first.since == NOW
+            assert ws.tracker_binding(hass, device, entry.entry_id, "SyntheticSN") == first
+            coordinator._ownership["SyntheticSN"] = coordinator._ownership.get("SyntheticSN", 0) + 1
+            replacement = ws.tracker_binding(hass, device, entry.entry_id, "SyntheticSN")
+            assert replacement is not None and replacement.since == later
+
+
+async def test_replay_subscription_drops_cached_positions_when_tracker_is_replaced(
+    hass, replay_local
+):
+    device, client, _ = replay_local
+    assert (await subscribe(client, device, include_track=True))["success"]
+    assert (await client.receive_json())["event"]["type"] == "baseline"
+    feed = next(iter(ws.feeds(hass)))
+    bound = feed.scopes[0].tracker
+    assert bound is not None
+    with patch.object(
+        ws,
+        "tracker_binding",
+        return_value=ws.TrackerBinding(
+            bound.entity_id, "new-registry-id", bound.unique_id, bound.since
+        ),
+    ):
+        await feed.recheck_access()
+    event = (await client.receive_json())["event"]
+    assert feed.closed and event == {"schema_version": 1, "type": "closed", "reason": "denied"}
+
+
+@pytest.mark.parametrize("notify", [True, False])
+async def test_replay_access_revocation_checks_quiet_archive_without_reading_it(
+    hass, replay_local, monkeypatch, freezer, notify
+):
+    device, client, co = replay_local
+    user = SimpleNamespace(is_active=True, permissions=Mock())
+    user.permissions.access_all_entities.return_value = False
+    tracker_allowed = True
+    user.permissions.check_entity.side_effect = lambda entity, _: (
+        entity.startswith("calendar.") or (tracker_allowed and entity.startswith("device_tracker."))
+    )
+    catalog = AsyncMock(wraps=co.statistics.archive.async_catalog_version)
+    monkeypatch.setattr(co.statistics.archive, "async_catalog_version", catalog)
+    with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)):
+        assert (await subscribe(client, device, include_track=True))["success"]
+        assert (await client.receive_json())["event"]["type"] == "baseline"
+        feed = next(iter(ws.feeds(hass)))
+        if not notify:
+            freezer.tick(timedelta(seconds=ws.ACCESS_INTERVAL + 0.1))
+            await hass.async_block_till_done()
+            assert not feed.closed and feed.access_timer is not None and feed.access_task is None
+        tracker_allowed = False
+        if notify:
+            hass.bus.async_fire(ws.EVENT_USER_UPDATED, {"user_id": feed.context.user_id})
+            await hass.async_block_till_done()
+        else:
+            freezer.tick(timedelta(seconds=ws.ACCESS_INTERVAL + 0.1))
+            await hass.async_block_till_done()
+        closed = (await asyncio.wait_for(client.receive_json(), 5))["event"]
+        assert closed == {"schema_version": 1, "type": "closed", "reason": "denied"}
+        assert feed.closed and feed.access_timer is None and feed.access_task is None
+        catalog.assert_awaited_once_with("SyntheticSN")
+        assert (await subscribe(client, device, 2, include_track=True))["error"][
+            "code"
+        ] == "unauthorized"
+        assert (await subscribe(client, device, 3))["success"]
+
+
+async def test_coordinate_option_change_retires_replay_and_hides_vehicle(hass, entry, replay_local):
+    device, client, _ = replay_local
+    await client.send_json({"id": 1, "type": "ninebot/history/vehicles"})
+    result = (await client.receive_json())["result"]
+    assert result["more_available"] is False
+    (row,) = result["vehicles"]
+    assert row == {"account_id": entry.entry_id, "device_id": device, "label": row["label"]}
+    assert not {"fake-account", "SyntheticSN", "synthetic-business"}.intersection(
+        row["label"].split()
+    )
+    assert (await subscribe(client, device, 2, include_track=True))["success"]
+    await client.receive_json()
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_COORDINATES: False}
+    )
+    closed = (await asyncio.wait_for(client.receive_json(), 5))["event"]
+    assert closed == {"schema_version": 1, "type": "closed", "reason": "denied"}
+    await hass.async_block_till_done()
+    await client.send_json({"id": 3, "type": "ninebot/history/vehicles"})
+    assert (await client.receive_json())["result"] == {"vehicles": [], "more_available": False}
+
+
+async def test_favorite_reopens_exact_local_ride_with_current_access(
+    hass, entry, replay_local, app_client
+):
+    device, client, co = replay_local
+    at = int((NOW - timedelta(minutes=10)).timestamp())
+    await co.statistics.async_record(
+        "SyntheticSN",
+        travel(
+            {
+                "times": 1,
+                "list": [
+                    {
+                        "travel_id": "saved-favorite",
+                        "start_time": at,
+                        "end_time": at + 300,
+                        "mileages": 1,
+                        "duration": 300,
+                        "ec": 0,
+                    }
+                ],
+            },
+            "202610",
+        ),
+        NOW + timedelta(seconds=1),
+    )
+    request = {
+        "type": "ninebot/history/ride_summary",
+        "account_id": entry.entry_id,
+        "device_id": device,
+        "query_month": "202610",
+        "ride_id": "saved-favorite",
+    }
+
+    async def read(identity, **overrides):
+        await client.send_json({**request, **overrides, "id": identity})
+        return await asyncio.wait_for(client.receive_json(), 5)
+
+    row = (await read(1))["result"]["ride"]
+    assert row["device_id"] == device and row["energy_wh"] == 0
+    assert row["detail_saved"] is False and "track" not in row
+    assert (await read(2, query_month="202609"))["result"]["ride"] is None
+    assert (await read(3, account_id="other-account"))["error"]["code"] == "unauthorized"
+    with patch.object(ws, "async_check_history_access", side_effect=ws.Unauthorized):
+        assert (await read(4))["error"]["code"] == "unauthorized"
+    assert not app_client.mock_calls

@@ -107,9 +107,7 @@
           "history_storage_mib": "历史存储额度（MiB）（Beta）",
           "retain_history_database": "保留本地历史行程信息数据库（Beta）",
           "manage_archive": "导出或导入历史数据库（Beta）",
-          "enable_assistant": "启用 Ninebot Assistant（Beta）",
-          "assistant_vehicles": "Assistant 可访问的车辆",
-          "enable_assistant_tasks": "允许审核历史同步任务（Beta）",
+          "configure_assistant": "配置 Ninebot 助手",
           "debug_mode": "显示诊断实体"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "删除账号时保留历史及轨迹；重新添加同一账号后自动恢复。取消后，下次删除账号会删除受管归档及恢复副本。",
           "manage_archive": "选择账号和车辆导出，或上传归档包校验并合并。文件包含私密位置与轨迹，请妥善保管。",
           "polling_profile": "当前状态／电池／行程目标周期：{polling_setting}。根据充电和车辆活跃状态自动调整。",
-          "enable_assistant": "允许所选 AI 服务读取选中车辆的名称、本地数值、时间及数据质量。不提供账号、凭据、精确位置或原始响应，不刷新云端或控制车辆。",
-          "assistant_vehicles": "此选择独立于车辆控制。关闭 Assistant 会保留所选车辆。",
-          "enable_assistant_tasks": "保存后，在 [Ninebot Assistant](/ninebot-assistant) 中核对范围并批准历史详情同步，之后才请求云端。默认关闭。",
+          "configure_assistant": "选择助手可访问的车辆、数据和历史任务。",
           "debug_mode": "显示有界的当前数据解析视图。可从集成菜单启用调试日志、下载日志和诊断信息。"
+        }
+      },
+      "assistant_access": {
+        "title": "助手访问权限",
+        "data": {
+          "assistant_enabled": "为此账号启用助手",
+          "assistant_vehicle": "车辆",
+          "review_assistant_tasks": "审核现有任务权限"
+        },
+        "data_description": {
+          "assistant_enabled": "关闭后会撤销对本账号的访问权限，并保留已保存的逐车设置。"
+        }
+      },
+      "assistant_vehicle": {
+        "title": "车辆访问权限",
+        "description": "选择助手可以访问 {vehicle} 的哪些数据和任务。",
+        "data": {
+          "assistant_reads": "允许读取",
+          "assistant_task_access": "历史任务",
+          "edit_another_assistant_vehicle": "编辑另一辆车"
+        },
+        "data_description": {
+          "assistant_task_access": "预览权限包括查看本人申请。新申请需要在 [Ninebot Assistant](/ninebot-assistant) 面板批准后才会开始同步。"
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "确认历史任务权限",
+        "description": "选择是否应用所选任务权限。确认前，现有申请仍按原权限处理。降低任务权限可能使现有申请失效。",
+        "data": {
+          "assistant_confirmation": "任务权限"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "请先加载集成，再选择当前账户的车辆配置额定参数。",
       "archive_admin_required": "仅Home Assistant管理员可导入或导出历史数据库。",
-      "archive_busy": "归档下载数量已达上限，请稍后重试。"
+      "archive_busy": "归档下载数量已达上限，请稍后重试。",
+      "assistant_access_version": "此 Ninebot 版本无法编辑已保存的助手设置。",
+      "assistant_access_changed": "助手设置已在此页面打开期间变更。请重新打开 Ninebot 选项以查看最新设置。",
+      "assistant_vehicle_unavailable": "请选择此账号下的车辆。"
     },
     "error": {
       "model_unavailable": "请选择当前集成账户下可用的车辆设备。",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "请选择至少一辆允许控制的车辆。",
       "archive_invalid": "无法完成归档操作。请核对账号、文件格式、完整性、容量与车辆身份。已完成的账号会保留，可安全重试；原始文件不被替换。",
       "archive_busy": "正在备份，请稍后重试。",
-      "assistant_vehicles_required": "请为 Assistant 选择本账号的至少一辆车。"
+      "assistant_vehicle_unavailable": "请选择此账号下的车辆。"
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "AI 预估续航"
       },
+      "vehicle_type": {
+        "name": "车辆类型",
+        "state": {
+          "ebike": "电动自行车",
+          "motor": "电动摩托车"
+        }
+      },
+      "saved_trip_count": {
+        "name": "行程数量"
+      },
+      "simplified_trip_count": {
+        "name": "简化行程数量"
+      },
       "history_sync_state": {
         "name": "历史同步状态",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "正在校验记录",
           "incremental": "增量同步中",
           "with_gaps": "已完成，有缺口",
+          "tracks_limited": "已同步，部分轨迹受限",
           "synced": "本地同步完成",
           "vehicle_not_present": "账号车辆列表未包含此车"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "本地行程档案暂时不可用，请稍后重试。"
     },
+    "departure_hour_basis": {
+      "message": "按小时统计出发次数时，请按出发日筛选。"
+    },
+    "departure_profile_range": {
+      "message": "按先后顺序选择 1–31 个已经结束的上海日期。超出档案读取上限时，请缩短日期范围。"
+    },
     "recorded_range": {
       "message": "按先后顺序选择最多五年的日期；超出读取预算时请缩小范围。"
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "解锁指令已发送，请检查座桶状态。"
+    },
+    "statistics_period": {
+      "message": "请选择当前或过去的日期或周，留空起止月份并关闭云端刷新。"
+    },
+    "calendar_summary_dates": {
+      "message": "请填写起止日期，选择 1–7 个已结束的上海日期。两项留空可查上周。"
+    },
+    "household_duplicate_vehicle": {
+      "message": "同一辆车只需选择一个 Home Assistant 设备。"
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "核对行程续航",
+      "description": "把计划路程和预留里程与车辆上报的精准续航比较。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "预留里程"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "检查目标电量",
+      "description": "将最近一次主电池电量与目标比较，返回还差的百分点。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "target_percent": {
+          "name": "目标电量"
+        }
+      }
+    },
     "get_trips": {
       "name": "查询行程",
       "description": "查询指定车辆月份并本地分页；云端完整性未知。包含详情时每页不得超过五条。",
@@ -1121,11 +1206,21 @@
     },
     "get_statistics": {
       "name": "获取范围统计",
-      "description": "返回最多6个月及对应业务日的已存统计。默认不查询云；刷新受原有缓存限制。缺报不是零，不代表全量历史。",
+      "description": "从本地骑行档案读取一天、一周或最多六个月的统计，各项读数分别标明覆盖情况。",
       "fields": {
         "device_id": {
           "name": "车辆",
           "description": "当前账户的车辆设备。"
+        },
+        "period": {
+          "name": "日或周",
+          "description": "填 today、yesterday、this_week、last_week、日期（YYYY-MM-DD）或 ISO 周（YYYY-Www）。两个日期以 / 分隔可查最多七天，起止月份留空。"
+        },
+        "include_ride_records": {
+          "name": "包括单次行程最远距离和最长时长"
+        },
+        "compare_previous_week": {
+          "name": "与前一周比较耗电量和平均能耗"
         },
         "start_month": {
           "name": "开始月份",
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "首趟行程日期",
+      "description": "查询本地档案中最早的出发日期，并按上海日期核对今天是否为周年日。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "浏览已记录行程",
       "description": "仅读取本地历史，不请求云端。",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "排序",
           "description": "asc：最早优先；desc：最新优先。继续分页时保持相同方向。"
+        },
+        "departures_only": {
+          "name": "仅显示所选日期内出发的行程"
+        },
+        "projection": {
+          "name": "响应格式",
+          "description": "按上海时间统计每个小时的出发次数。"
+        },
+        "date_basis": {
+          "name": "按哪个日期筛选"
         }
       }
     },
     "ask": {
       "name": "询问 Ninebot Assistant",
-      "description": "通过已配置的 AI 任务查询本地资料，返回获准工具结果及其来源和质量。",
+      "description": "查询本地资料或追问行程比较，返回获准的结果、来源和质量。",
       "fields": {
         "question": {
           "name": "问题",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI 任务",
-          "description": "选择支持原生工具调用的已配置模型。"
+          "description": "选择支持原生工具调用的已配置模型。没有上一次行程选择时必填。"
         },
         "device_id": {
           "name": "车辆",
           "description": "允许多辆车使用 Assistant 时，请选择车辆。"
+        },
+        "query_context": {
+          "name": "上一次统计查询",
+          "description": "传入上一次单日或月度统计返回的 query_context，即可继续追问。"
+        },
+        "selection_ref": {
+          "name": "上一次选择的行程",
+          "description": "传入上一次行程比较返回的 selection_ref，即可追问这组行程。"
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "统计日历时段内的行程",
+      "description": "统计起止都在同一日程时段内的已存行程，默认查询上海时间上一个周一至周日。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "calendar_entity_id": {
+          "name": "标有骑行时段的日历"
+        },
+        "start_date": {
+          "name": "开始日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "结束日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "家庭行程汇总",
+      "description": "按天或周汇总最多五辆车的本地行程。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "period": {
+          "name": "日或周",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "均衡",
         "slower": "更慢",
         "very_slow": "极慢"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "车况",
+        "statistics": "汇总统计",
+        "trips": "逐次行程",
+        "sync": "同步健康"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "关闭",
+        "preview": "仅预览",
+        "request": "允许申请"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "暂缓确认",
+        "apply": "应用逐车任务权限"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "行程列表",
+        "departure_hours": "按小时统计出发次数",
+        "departure_profile": "出发时段报表",
+        "calendar_events": "日历事件",
+        "track_availability": "已存轨迹质量"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "与日期范围重叠",
+        "departure": "在日期范围内出发",
+        "end": "在日期范围内结束"
       }
     }
   }

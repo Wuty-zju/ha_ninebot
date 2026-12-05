@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
+from archive_schema_fixture import set_legacy_version
 
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.raw import Endpoint, build_record
@@ -138,7 +139,7 @@ async def test_v1_migration_preserves_legacy_and_recovery_copy(tmp_path):
         db.execute("DROP TABLE details")
         db.execute("DROP TABLE detail_payloads")
         db.execute("DROP TABLE IF EXISTS archive_evidence")
-        db.execute("PRAGMA user_version=1")
+        set_legacy_version(db, 1)
     original = path.read_bytes()
     migrated = RideArchive(path, OWNER)
     try:

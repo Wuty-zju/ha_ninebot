@@ -2,9 +2,9 @@
 
 [简体中文](migration_zh.md) · [Documentation](README.md)
 
-This guide covers **v2.2.41 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/migration.md).
+This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/migration.md).
 
-For a normal 2.2 update, keep the installed account and archive. If you are restoring an older release, confirm the archive compatibility before restarting. Check the historical sections only for a version that crosses those changes.
+Keep the account entry when upgrading. For a downgrade, check which archive schema the target version reads before restarting.
 
 ## Before upgrading
 
@@ -12,9 +12,17 @@ For a normal 2.2 update, keep the installed account and archive. If you are rest
 2. To move saved rides or keep a separate copy of new data before restoring an older HA backup, use [archive export/import](guide.md#export-and-import-history-databases). Treat exports as private GPS records.
 3. Keep the account entry installed. After changing code, follow the restart prompt and refresh the dashboard browser. If moving to an older archive schema or identity store, use [storage rollback](#archive-schema-and-rollback).
 
+## Upgrade from 2.2 to 2.3
+
+1. Back up Home Assistant and update the existing account in place. The v2.2.0 archive moves from schema 7 to 9. Previews v2.2.67–v2.2.76 move from 8 to 9, and v2.2.77 and later previews already use schema 9. Account options carry forward.
+2. If a conversation host previously selected **Ninebot tasks**, select **Ninebot** and start a new conversation. Review per-vehicle task grants in account options. [Assistant migration](assistant.md#upgrade-to-the-single-ninebot-api)
+3. Open a saved ride. If you already imported native statistics, repeat one previous date range and compare the returned series IDs with your charts. [Native charts](history.md#native-charts)
+
+If an older archive reaches its storage allowance during migration, you can still read and export it once the migration succeeds. Free disk space is needed for the migration and its rollback copy. Increase the account’s allowance if you want to resume automatic acquisition.
+
 ## Move between 2.2 releases
 
-Use the existing account entry for **v2.2.0 stable** and the **v2.2.41 preview**. The preview uses the existing archive format, vehicle IDs, card type and module URL.
+Keep the existing account entry when updating. Vehicle IDs, the map card type and its module URL carry forward. v2.2.67 added archive schema 8 for verified month memberships. v2.2.77 adds schema 9 so repeated observations can share the same monthly source data. If a downgrade crosses one of these changes, restore the full Home Assistant backup made for the older version. [Archive rollback](#archive-schema-and-rollback)
 
 1. Install the complete package for the version you chose and follow Home Assistant's restart prompt. Verify the running version in **Devices & services → Ninebot**.
 2. Reload the dashboard and open a known saved ride. In the preview, select two rides and check that **Keep current ride** preserves the active playback position.
@@ -79,7 +87,7 @@ Historical manual-job entities were retired separately from the current automati
 
 ## Archive schema and rollback
 
-Archive migrations validate the source, check space and create an exclusive consistent `rides.schema<old>-<digest>.sqlite3` recovery copy before transactional schema changes. Source evidence and checkpoints are retained inside the account archive. After validated consolidation, inactive legacy files and schema safety copies are removed. Keep an external/full HA backup for rollback.
+Archive migrations validate the source, check space and create an exclusive consistent `rides.schema<old>-<digest>.sqlite3` recovery copy before transactional schema changes. Source evidence and checkpoints are retained inside the account archive. Consolidation retires validated legacy sources. The schema 8 to 9 upgrade retains its verified schema 8 recovery copy beside the account database. A full HA backup also covers the account settings, entity registry and integration version.
 
 Older versions may not read the upgraded schema or identity journal. Restore the matching full pre-upgrade backup in a deliberate recovery environment with the integration stopped. Keep the only recovery original intact; an older copy lacks data acquired after it was created. Do not overwrite a live archive, lower its schema marker manually or delete it to force setup.
 

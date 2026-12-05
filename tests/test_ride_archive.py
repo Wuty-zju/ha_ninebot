@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from time import perf_counter
 
 import pytest
+from archive_schema_fixture import set_legacy_version
 
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.archive_codec import (
@@ -155,6 +156,38 @@ async def archive(tmp_path):
     await store.async_close()
 
 
+async def test_schema7_at_capacity_migrates_without_reopening_acquisition(archive):
+    ride_ids = tuple(f"saved-ride-{index:03d}" for index in range(72))
+    await archive.async_record_month(SN, sample(ids=ride_ids), NOW)
+    path = archive.path
+    await archive.async_close()
+    with closing(sqlite3.connect(path)) as db:
+        with db:
+            set_legacy_version(db, 7)
+        db.execute("VACUUM")
+        assert db.execute("PRAGMA freelist_count").fetchone() == (0,)
+
+    quota = path.stat().st_size
+    migrated = RideArchive(path, OWNER, max_bytes=quota)
+    try:
+        await migrated.async_open()
+        assert migrated.max_bytes == quota and migrated.write_paused
+        assert len((await migrated.async_page(SN)).rides) == len(ride_ids)
+        with closing(sqlite3.connect(path)) as db:
+            assert db.execute("SELECT count(*) FROM membership_witnesses").fetchone() == (
+                len(ride_ids),
+            )
+        [backup] = path.parent.glob("rides.schema7-*.sqlite3")
+        with closing(sqlite3.connect(backup)) as db:
+            assert db.execute("PRAGMA user_version").fetchone() == (7,)
+            assert db.execute("SELECT count(*) FROM rides").fetchone() == (len(ride_ids),)
+        with pytest.raises(ArchiveError) as error:
+            await migrated.async_record_month(SN, sample(), NOW + timedelta(minutes=1))
+        assert error.value.kind is ArchiveFailure.CAPACITY
+    finally:
+        await migrated.async_close()
+
+
 def test_codec_preserves_precision_sources_but_excludes_track_and_naive_time():
     detail = parse_ride(
         {
@@ -191,8 +224,8 @@ def test_codec_rejects_invalid_calendar_metadata_and_completeness(fault):
     raw = {
         "month": "202609",
         "total_mileages": 1.2,
-        "times": 0,
-        "list": [],
+        "times": 1,
+        "list": [{"travel_id": "archived-ride"}],
         "detail": [1.2] + [0] * 29,
     }
     data = decoded(encoded(month_data(travel(raw, "202609"))))
@@ -207,7 +240,7 @@ def test_codec_rejects_invalid_calendar_metadata_and_completeness(fault):
     elif fault == "precision_shape":
         data["precision"] = [["x"]]
     else:
-        data["summary"]["ride_count"] = 1
+        data["summary"]["ride_count"] = 2
     with pytest.raises(ValueError):
         restored_month(data)
 
@@ -223,6 +256,30 @@ def test_patch_retains_old_valid_values_and_marks_current_missing_and_conflict()
     conflict = merged_ride(old, replace(incoming, detail_id="other"))
     assert conflict.detail_id is None
     assert merged_ride(conflict, old).detail_id is None
+
+
+async def test_recorded_pages_count_a_disputed_ride_once(archive):
+    base = {
+        "start_time_format": "2026-09-22 09:00:00",
+        "end_time_format": "2026-09-22 09:12:00",
+    }
+    rows = [dict(base, travel_id=key) for key in ("A", "B", "C")]
+    await archive.async_record_month(SN, travel({"times": 3, "list": rows}, "202609"), NOW)
+    # The archive retains B's earlier scalar values when a later report reverses its clocks.
+    rows[1] = {**rows[1], "end_time_format": "2026-09-22 08:59:00"}
+    await archive.async_record_month(
+        SN, travel({"times": 3, "list": rows}, "202609"), NOW + timedelta(minutes=1)
+    )
+    bounds = (SN, NOW - timedelta(days=7), NOW, NOW + timedelta(minutes=2))
+    for sort, expected in (("asc", ["A", "C"]), ("desc", ["C", "A"])):
+        first = await archive.async_recorded_page(*bounds, limit=1, sort=sort)
+        assert first.next_cursor is not None
+        second = await archive.async_recorded_page(
+            *bounds, limit=1, sort=sort, cursor=first.next_cursor
+        )
+        assert [page.records[0].ride.ride_id for page in (first, second)] == expected
+        assert [page.skipped_conflicting_times for page in (first, second)] == [1, 0]
+        assert second.next_cursor is None
 
 
 async def test_month_revision_restart_partial_dedup_and_old_reply(archive):

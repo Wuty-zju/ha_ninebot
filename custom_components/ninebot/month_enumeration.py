@@ -6,7 +6,9 @@ from datetime import datetime
 
 from .archive_codec import decoded, stamp
 from .history_plan import MAX_PAGES, PROVIDERS
-from .history_store import resolve
+from .history_store import page_contract, resolve
+from .native_history import PAGE_CONTRACTS
+from .raw import RawRecord
 from .travel import opaque_id
 
 MAX_IDS = 5000
@@ -18,6 +20,9 @@ class RecordedEnumeration:
     pages: int
     rides: int
     received_at: datetime
+    first_received_at: datetime | None = None
+    identities: frozenset[str] | None = None
+    plan_id: str | None = None
 
 
 def _ids(value: str | None) -> tuple[str, ...] | None:
@@ -42,6 +47,8 @@ def recorded_enumeration(
     observed: str,
     reported: int | None,
     as_of: str,
+    *,
+    include_members: bool = False,
 ) -> RecordedEnumeration | None:
     """Only the current month's exact receipt can match one completed page chain.
 
@@ -83,6 +90,9 @@ def recorded_enumeration(
     ):
         return None
     scope = (vehicle, plan_id, month)
+    provider = page_contract(db, *scope)
+    if provider not in PAGE_CONTRACTS:
+        return None
     count, size = db.execute(
         "SELECT count(*),coalesce(sum(length(CAST(ids AS BLOB))),0) FROM history_pages"
         " WHERE vehicle=? AND plan=? AND month=?",
@@ -101,6 +111,7 @@ def recorded_enumeration(
     parent_set = set(parent_ids)
     seen: dict[str, int] = {}
     last_ids: tuple[str, ...] = ()
+    first_observed: datetime | None = None
     last_observed: datetime | None = None
     for expected, row in enumerate(
         db.execute(
@@ -118,7 +129,7 @@ def recorded_enumeration(
             page != expected
             or total != known
             or backend != "0.1.7"
-            or endpoint != plan.provider
+            or endpoint != provider
             or stop is not None
             or not payload_exists
             or ids is None
@@ -130,6 +141,8 @@ def recorded_enumeration(
             return None
         if at > observed_at or (last_observed is not None and at < last_observed):
             return None
+        if expected == 1:
+            first_observed = at
         before = len(seen)
         for identity in ids:
             seen.setdefault(identity, page)
@@ -152,4 +165,37 @@ def recorded_enumeration(
         for identity, first, ride, latest in indexed
     ):
         return None
-    return RecordedEnumeration(pages, known, observed_at)
+    return RecordedEnumeration(
+        pages,
+        known,
+        observed_at,
+        first_observed,
+        frozenset(seen) if include_members else None,
+        plan_id if include_members else None,
+    )
+
+
+def empty_list_basis(
+    db: sqlite3.Connection,
+    vehicle: str,
+    month: str,
+    observed: str,
+    *,
+    pages_verified: bool | None = None,
+    originals: dict[str, RawRecord | None] | None = None,
+) -> str:
+    """Evidence for an empty list in this exact local observation."""
+    from .month_source import checked_source
+
+    _, raw = checked_source(db, vehicle, month)
+    if raw is not None and raw.received_at != stamp(observed):
+        raw = None
+    if originals is not None:
+        originals[month] = raw
+    if raw is not None:
+        value = raw.payload().get("list", False)
+        if value is None or value == []:
+            return "upstream_complete"
+    if pages_verified is None:
+        pages_verified = recorded_enumeration(db, vehicle, month, observed, 0, observed) is not None
+    return "verified_pages" if pages_verified else "unverified"

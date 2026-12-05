@@ -107,9 +107,7 @@
           "history_storage_mib": "History storage limit (MiB) (Beta)",
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
-          "enable_assistant": "Enable Ninebot Assistant (Beta)",
-          "assistant_vehicles": "Vehicles available to the Assistant",
-          "enable_assistant_tasks": "Allow reviewable history tasks (Beta)",
+          "configure_assistant": "Configure Ninebot Assistant",
           "debug_mode": "Show diagnostic entities"
         },
         "data_description": {
@@ -125,10 +123,38 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Current status/battery/travel targets: {polling_setting}. Vehicles adjust to charging and activity.",
-          "enable_assistant": "Allow the selected AI host to read selected vehicle labels, local values, times and data quality. Accounts, credentials, precise locations and raw responses are excluded. No cloud refresh or vehicle controls.",
-          "assistant_vehicles": "Choose vehicles separately from remote controls. Disabling the Assistant keeps this selection.",
-          "enable_assistant_tasks": "After saving, review the scope and approve history-detail proposals in [Ninebot Assistant](/ninebot-assistant) before cloud requests begin. Off by default.",
+          "configure_assistant": "Choose which vehicles, data and history tasks the Assistant can access.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
+        }
+      },
+      "assistant_access": {
+        "title": "Assistant access",
+        "data": {
+          "assistant_enabled": "Enable Assistant for this account",
+          "assistant_vehicle": "Vehicle",
+          "review_assistant_tasks": "Review existing task access"
+        },
+        "data_description": {
+          "assistant_enabled": "Turning this off withdraws access to this account and keeps your saved vehicle settings."
+        }
+      },
+      "assistant_vehicle": {
+        "title": "Vehicle access",
+        "description": "Choose what the Assistant can access for {vehicle}.",
+        "data": {
+          "assistant_reads": "Allowed reads",
+          "assistant_task_access": "History tasks",
+          "edit_another_assistant_vehicle": "Edit another vehicle"
+        },
+        "data_description": {
+          "assistant_task_access": "Preview includes viewing your own requests. Approve new requests in the [Ninebot Assistant](/ninebot-assistant) panel before synchronization starts."
+        }
+      },
+      "assistant_confirm_tasks": {
+        "title": "Confirm history task access",
+        "description": "Choose whether to apply the task settings you selected. Existing requests keep their original permissions while confirmation is pending. Applying reduced task access can invalidate existing requests.",
+        "data": {
+          "assistant_confirmation": "Task settings"
         }
       },
       "model_vehicle": {
@@ -186,7 +212,10 @@
     "abort": {
       "model_unavailable": "Load the integration and choose a current vehicle before configuring rated parameters.",
       "archive_admin_required": "Only Home Assistant administrators can import or export history databases.",
-      "archive_busy": "The archive download limit has been reached. Try again later."
+      "archive_busy": "The archive download limit has been reached. Try again later.",
+      "assistant_access_version": "This version of Ninebot cannot edit the saved Assistant settings.",
+      "assistant_access_changed": "Assistant settings changed while this page was open. Reopen Ninebot options to see the latest settings.",
+      "assistant_vehicle_unavailable": "Choose a vehicle from this account."
     },
     "error": {
       "model_unavailable": "Choose a current vehicle belonging to this integration account.",
@@ -194,7 +223,7 @@
       "control_vehicles_required": "Select at least one vehicle for remote control.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicles_required": "Select at least one vehicle from this account for the Assistant."
+      "assistant_vehicle_unavailable": "Choose a vehicle from this account."
     }
   },
   "entity": {
@@ -537,6 +566,19 @@
       "range_ai": {
         "name": "AI estimated range"
       },
+      "vehicle_type": {
+        "name": "Vehicle type",
+        "state": {
+          "ebike": "Electric bicycle",
+          "motor": "Electric motorcycle"
+        }
+      },
+      "saved_trip_count": {
+        "name": "Trip count"
+      },
+      "simplified_trip_count": {
+        "name": "Simplified trip count"
+      },
       "history_sync_state": {
         "name": "History sync status",
         "state": {
@@ -554,6 +596,7 @@
           "verifying": "Verifying records",
           "incremental": "Incremental sync",
           "with_gaps": "Completed with gaps",
+          "tracks_limited": "Synced with limited tracks",
           "synced": "Synced locally",
           "vehicle_not_present": "Vehicle missing from account list"
         }
@@ -929,6 +972,12 @@
     "calendar_unavailable": {
       "message": "The local ride archive is temporarily unavailable. Try again shortly."
     },
+    "departure_hour_basis": {
+      "message": "Hourly counts require the departure date rule."
+    },
+    "departure_profile_range": {
+      "message": "Choose 1–31 completed Shanghai dates in order. Narrow the range if the archive read limit is exceeded."
+    },
     "recorded_range": {
       "message": "Choose up to five years, in date order. If a read budget is exceeded, narrow the range."
     },
@@ -943,6 +992,15 @@
     },
     "seat_unlock_sent": {
       "message": "Unlock command sent. Check the seat compartment."
+    },
+    "statistics_period": {
+      "message": "Choose a current or past day or week. Leave the month fields empty and turn off cloud refresh."
+    },
+    "calendar_summary_dates": {
+      "message": "Enter both dates for 1–7 completed Shanghai days, or leave both empty for last week."
+    },
+    "household_duplicate_vehicle": {
+      "message": "Choose one Home Assistant device for each physical vehicle."
     }
   },
   "issues": {
@@ -1020,6 +1078,33 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "name": "Check trip range",
+      "description": "Compare the trip distance and reserve with the vehicle's reported precise range.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "distance_km": {
+          "name": "Trip distance"
+        },
+        "reserve_km": {
+          "name": "Reserve distance"
+        }
+      }
+    },
+    "check_charge_target": {
+      "name": "Check battery target",
+      "description": "Compare the latest main battery reading with a target and return the difference in percentage points.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "target_percent": {
+          "name": "Target charge"
+        }
+      }
+    },
     "get_trips": {
       "name": "Get trips",
       "description": "Query a vehicle month with local pagination. Cloud completeness is unknown. Detail requests require a limit of five or less.",
@@ -1121,11 +1206,21 @@
     },
     "get_statistics": {
       "name": "Get period statistics",
-      "description": "Return up to six months and their business-day statistics. Reads stored data by default; refresh uses the existing query cache. Missing data is not zero or proof of full history.",
+      "description": "Read one day, one week or up to six months of local ride statistics. Each metric reports its coverage.",
       "fields": {
         "device_id": {
           "name": "Vehicle",
           "description": "Vehicle device belonging to a loaded account."
+        },
+        "period": {
+          "name": "Day or week",
+          "description": "Use today, yesterday, this_week, last_week, YYYY-MM-DD or YYYY-Www. Enter two dates separated by / for up to seven days. Leave both months empty."
+        },
+        "include_ride_records": {
+          "name": "Include the longest ride distance and duration"
+        },
+        "compare_previous_week": {
+          "name": "Compare energy use with the previous week"
         },
         "start_month": {
           "name": "Start month",
@@ -1205,6 +1300,15 @@
         }
       }
     },
+    "get_first_ride_date": {
+      "name": "First saved ride date",
+      "description": "Read the earliest recorded departure date and check its anniversary in Shanghai time.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Browse recorded trips",
       "description": "Read local history only; no cloud requests.",
@@ -1230,12 +1334,22 @@
         "sort": {
           "name": "Sort order",
           "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "departures_only": {
+          "name": "Only rides that started in the date range"
+        },
+        "projection": {
+          "name": "Response format",
+          "description": "Hourly counts use Shanghai departure times."
+        },
+        "date_basis": {
+          "name": "Which rides to include"
         }
       }
     },
     "ask": {
       "name": "Ask Ninebot Assistant",
-      "description": "Ask a local-data question using an existing AI task entity. Returns authorized tool results with their sources and quality.",
+      "description": "Ask about local data or follow up on a ride comparison. Returns authorized results with their sources and quality.",
       "fields": {
         "question": {
           "name": "Question",
@@ -1243,11 +1357,52 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "An existing model provider with native tool calling."
+          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
         },
         "device_id": {
           "name": "Vehicle",
           "description": "Select a vehicle when more than one is allowed for Assistant."
+        },
+        "query_context": {
+          "name": "Previous statistics query",
+          "description": "Pass query_context from the previous daily or monthly statistic."
+        },
+        "selection_ref": {
+          "name": "Previous ride selection",
+          "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        }
+      }
+    },
+    "get_calendar_ride_summary": {
+      "name": "Summarize rides in calendar time slots",
+      "description": "Count saved rides fully inside one timed event. The default is the previous Monday through Sunday in Shanghai.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "calendar_entity_id": {
+          "name": "Calendar with ride times"
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        }
+      }
+    },
+    "get_household_statistics": {
+      "name": "Household ride totals",
+      "description": "Summarize local rides for up to five vehicles over a day or week.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicles"
+        },
+        "period": {
+          "name": "Day or week",
+          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1266,6 +1421,43 @@
         "balanced": "Balanced",
         "slower": "Slower",
         "very_slow": "Very slow"
+      }
+    },
+    "assistant_reads": {
+      "options": {
+        "status": "Vehicle status",
+        "statistics": "Summary statistics",
+        "trips": "Individual trips",
+        "sync": "Sync health"
+      }
+    },
+    "assistant_task_access": {
+      "options": {
+        "off": "Off",
+        "preview": "Preview only",
+        "request": "Allow requests"
+      }
+    },
+    "assistant_confirmation": {
+      "options": {
+        "later": "Keep confirmation pending",
+        "apply": "Apply per-vehicle task access"
+      }
+    },
+    "recorded_projection": {
+      "options": {
+        "rides": "Ride list",
+        "departure_hours": "Departures by hour",
+        "departure_profile": "Departure hours report",
+        "calendar_events": "Calendar events",
+        "track_availability": "Saved track quality"
+      }
+    },
+    "recorded_date_basis": {
+      "options": {
+        "overlap": "Active during the range",
+        "departure": "Started in the range",
+        "end": "Ended in the range"
       }
     }
   }

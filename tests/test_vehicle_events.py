@@ -2,15 +2,23 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.const import EVENT_STATE_CHANGED
+from homeassistant.core import Context, SupportsResponse
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ninebot.demand import Need, entity_context
 from custom_components.ninebot.exceptions import ErrorKind, NinebotError
-from custom_components.ninebot.vehicle_events import StatusEventCursor, StatusObservation
+from custom_components.ninebot.services import TRIP_RANGE_SCHEMA
+from custom_components.ninebot.vehicle_events import (
+    EVENT_CHARGE_RECEIPT,
+    StatusEventCursor,
+    StatusObservation,
+)
 
 NOW = datetime(2026, 10, 8, 10, tzinfo=UTC)
 SN = "SyntheticSN"
@@ -69,6 +77,35 @@ def test_missing_values_are_not_coerced_to_false_or_replayed_when_known_again():
     assert entity_context(SN, "event", "vehicle_event", "status").need is Need.STATUS
 
 
+def test_charge_session_requires_continuous_ownership_freshness_and_known_edges():
+    off, on = (False, False, True, True), (False, True, True, True)
+    for interruption in (
+        None,
+        observation(3, (False, None, True, True), seconds=2),
+        observation(3, on, seconds=2, epoch=(1, 2)),
+        observation(3, on, seconds=900),
+    ):
+        cursor = StatusEventCursor()
+        cursor.observe(observation(1, off), max_gap_s=360)
+        cursor.observe(observation(2, on, seconds=1), max_gap_s=360)
+        cursor.observe(interruption, max_gap_s=360)
+        cursor.observe(observation(4, off, seconds=3), max_gap_s=360)
+        assert cursor.completed_charge is None
+
+    cursor = StatusEventCursor()
+    cursor.observe(observation(1, on), max_gap_s=360)
+    cursor.observe(observation(2, off, seconds=1), max_gap_s=360)
+    assert cursor.completed_charge is None
+    start = observation(3, on, seconds=2)
+    stop = replace(observation(4, off, seconds=5), battery_percent=83)
+    cursor.observe(start, max_gap_s=360)
+    cursor.observe(stop, max_gap_s=360)
+    assert cursor.completed_charge == (start, stop)
+    assert cursor.completed_charge[0].battery_percent is None
+    cursor.observe(stop, max_gap_s=360)
+    assert cursor.completed_charge is None
+
+
 @pytest.fixture
 async def vehicle(hass, entry, app_client, freezer):
     freezer.move_to(NOW)
@@ -95,14 +132,157 @@ async def report(hass, entry, app_client, payload):
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
+async def test_departure_check_uses_authorized_fresh_main_battery(hass, entry, app_client, vehicle):
+    registry = er.async_get(hass)
+    device_id = registry.async_get(vehicle).device_id
+
+    async def check(context=None):
+        return await hass.services.async_call(
+            "ninebot",
+            "check_charge_target",
+            {"device_id": device_id, "target_percent": 80},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+
+    for percent, expected, gap in (
+        (0, "below_target", 80),
+        (60.5, "below_target", 19.5),
+        (80, "target_reached", 0),
+    ):
+        await report(
+            hass, entry, app_client, {"dump_energy": percent, "battery_main": {"electricity": 98}}
+        )
+        app_client.async_get_status.reset_mock()
+        response = await check()
+        assert response["state"] == expected and response["remaining_to_target_pp"] == gap
+        assert response["battery_soc_percent"] == percent and response["received_at"]
+        app_client.async_get_status.assert_not_awaited()
+
+    main = next(
+        row.entity_id
+        for row in er.async_entries_for_device(registry, device_id)
+        if row.platform == "ninebot" and row.translation_key == "battery"
+    )
+    user = Mock(is_active=True)
+    user.permissions.access_all_entities.return_value = False
+    context = Context(user_id="read-limited")
+    with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)):
+        user.permissions.check_entity.side_effect = lambda entity, _: entity != main
+        with pytest.raises(Unauthorized):
+            await check(context)
+        user.permissions.check_entity.side_effect = lambda entity, _: entity == main
+        assert (await check(context))["state"] == "target_reached"
+    await report(hass, entry, app_client, {"battery_main": {"electricity": 98}})
+    assert (await check())["state"] == "not_reported"
+    app_client.async_get_status.side_effect = NinebotError(ErrorKind.CONNECTION)
+    await entry.runtime_data.coordinator._group(SN, "status", force=True)
+    unavailable = await check()
+    assert unavailable["state"] == "unavailable" and unavailable["received_at"] is None
+
+
+def test_trip_range_rejects_invalid_distances():
+    data = {"device_id": "synthetic-vehicle", "distance_km": 24.5}
+    assert TRIP_RANGE_SCHEMA(data)["reserve_km"] == 0
+    for field in ("distance_km", "reserve_km"):
+        for value in (True, -0.01, float("nan"), float("inf"), 5001, "broken", None):
+            with pytest.raises(vol.Invalid):
+                TRIP_RANGE_SCHEMA({**data, field: value})
+    with pytest.raises(vol.Invalid):
+        TRIP_RANGE_SCHEMA({"device_id": "synthetic-vehicle"})
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_trip_range_uses_only_authorized_precise_status(
+    hass, entry, app_client, vehicle, freezer
+):
+    registry = er.async_get(hass)
+    device_id = registry.async_get(vehicle).device_id
+    precise_sensor = next(
+        row.entity_id
+        for row in er.async_entries_for_device(registry, device_id)
+        if row.platform == "ninebot" and row.translation_key == "endurance"
+    )
+    assert hass.services.supports_response("ninebot", "check_trip_range") is SupportsResponse.ONLY
+
+    async def check(distance=24, reserve=8, context=None):
+        return await hass.services.async_call(
+            "ninebot",
+            "check_trip_range",
+            {"device_id": device_id, "distance_km": distance, "reserve_km": reserve},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+
+    other_ranges = {"estimate_mileage": 70, "ai_estimate_mileage": 85}
+    await report(hass, entry, app_client, {**other_ranges, "precise_estimate_mileage": 40})
+    app_client.reset_mock()
+    received = (await check())["received_at"]
+    assert received == NOW.isoformat()
+    assert await check() == {
+        "state": "within_reported_range",
+        "distance_km": 24,
+        "reserve_km": 8,
+        "precise_range_km": 40,
+        "margin_km": 8,
+        "received_at": received,
+        "source": "local_status",
+        "source_field": "precise_estimate_mileage",
+    }
+
+    user = Mock(is_active=True)
+    user.permissions.access_all_entities.return_value = False
+    context = Context(user_id="read-limited")
+    with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)):
+        user.permissions.check_entity.side_effect = lambda entity, _: entity != precise_sensor
+        with pytest.raises(Unauthorized):
+            await check(context=context)
+        user.permissions.check_entity.side_effect = lambda entity, _: entity == precise_sensor
+        assert (await check(context=context))["margin_km"] == 8
+        user.is_active = False
+        with pytest.raises(Unauthorized):
+            await check(context=context)
+    assert not app_client.mock_calls
+
+    for value, distance, reserve, state, margin in (
+        (0.3, 0.1, 0.2, "within_reported_range", 0),
+        (0, 24, 8, "exceeds_reported_range", -32),
+        (None, 24, 8, "not_reported", None),
+    ):
+        await report(hass, entry, app_client, {**other_ranges, "precise_estimate_mileage": value})
+        app_client.reset_mock()
+        response = await check(distance, reserve)
+        assert response["state"] == state
+        assert response["precise_range_km"] == value and response["margin_km"] == margin
+        assert not app_client.mock_calls
+
+    await report(hass, entry, app_client, {"precise_estimate_mileage": 40})
+    coordinator = entry.runtime_data.coordinator
+    app_client.async_get_status.side_effect = NinebotError(ErrorKind.CONNECTION)
+    await coordinator._group(SN, "status", force=True)
+    app_client.reset_mock()
+    unavailable = await check()
+    assert unavailable["state"] == "unavailable" and unavailable["margin_km"] is None
+    freezer.tick(timedelta(seconds=coordinator.polling.max_age("status") + 1))
+    stale = await check()
+    assert stale["state"] == "stale" and stale["received_at"] == received
+    assert stale["precise_range_km"] is None and stale["margin_km"] is None
+    assert not app_client.mock_calls
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
 async def test_real_entity_batches_same_millisecond_transitions_without_extra_queries(
-    hass, entry, app_client, vehicle
+    hass, entry, app_client, vehicle, freezer
 ):
     identity = vehicle
     initial = hass.states.get(identity)
     assert initial.state == "unknown"
     assert initial.attributes["observation_status"] == "waiting_for_transition"
     events = []
+    receipts = []
+    remove_receipts = hass.bus.async_listen(EVENT_CHARGE_RECEIPT, receipts.append)
     remove = hass.bus.async_listen(
         EVENT_STATE_CHANGED,
         lambda event: events.append(event) if event.data["entity_id"] == identity else None,
@@ -113,7 +293,13 @@ async def test_real_entity_batches_same_millisecond_transitions_without_extra_qu
             hass,
             entry,
             app_client,
-            {"pwr": 1, "charging": 1, "loc": {"lock": 0}, "barrel_lock_status": 1},
+            {
+                "pwr": 1,
+                "charging": 1,
+                "dump_energy": 0,
+                "loc": {"lock": 0},
+                "barrel_lock_status": 1,
+            },
         )
         first = hass.states.get(identity)
         assert first.attributes["event_type"] == "seat_unlocked"
@@ -131,11 +317,18 @@ async def test_real_entity_batches_same_millisecond_transitions_without_extra_qu
         co.async_set_updated_data(dict(co.data))
         await hass.async_block_till_done()
         assert len(events) == count
+        freezer.tick(timedelta(seconds=1))
         await report(
             hass,
             entry,
             app_client,
-            {"pwr": 0, "charging": 0, "loc": {"lock": 1}, "barrel_lock_status": 0},
+            {
+                "pwr": 0,
+                "charging": 0,
+                "dump_energy": 1.5,
+                "loc": {"lock": 1},
+                "barrel_lock_status": 0,
+            },
         )
         second = hass.states.get(identity)
         assert second.attributes["observation_revision"] > first.attributes["observation_revision"]
@@ -146,6 +339,17 @@ async def test_real_entity_batches_same_millisecond_transitions_without_extra_qu
             "seat_locked",
         ]
         assert len(events) == count + 4  # Also true on old Core with an unchanged millisecond.
+        assert [receipt.data for receipt in receipts] == [
+            {
+                "entity_id": identity,
+                "started_at": NOW.isoformat(),
+                "ended_at": (NOW + timedelta(seconds=1)).isoformat(),
+                "observed_duration_s": 1,
+                "start_percent": 0,
+                "end_percent": 1.5,
+                "change_percentage_points": 1.5,
+            }
+        ]
         assert app_client.async_get_status.await_count == calls + 2
         for forbidden in ("raw", "latitude", "longitude", "track", "account", "token"):
             assert forbidden not in second.attributes
@@ -153,6 +357,7 @@ async def test_real_entity_batches_same_millisecond_transitions_without_extra_qu
         app_client.async_get_trip_detail.assert_not_awaited()
     finally:
         remove()
+        remove_receipts()
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")

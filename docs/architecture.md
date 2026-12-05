@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Development](development.md) · [History behavior](history.md)
 
-This guide covers **v2.2.41 preview**. For **v2.2.0 stable**, use the [documentation shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/architecture.md).
+This guide covers the 2.3 series. For v2.2.0, use the [architecture guide shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/architecture.md).
 
 The runtime lives in `custom_components/ninebot`. Trace a reported value from the account's cloud session through normalization to a current entity or the private archive. Trace a query in the opposite direction, starting with the HA user's context and selected vehicle.
 
@@ -44,6 +44,8 @@ The pinned 0.1.7 REST proxy sends controls to the ebike gateway even for a cache
 `coordinator.py`, `demand.py` and `query_broker.py` track per-vehicle/per-group demand, freshness, partial failures and backoff. Identical in-flight reads share their result/error without renewing source receipt times. A discovery result retains the completeness flag captured with its own payload, including during metadata lookup. A closed broker rejects a receipt that is still waiting for final consumer authorization. Status has bounded priority; background work and other vehicles receive turns. An account has one wire transaction; the shared gate allows two across accounts. Admission is bounded (12 reads + 4 commands, 64 readers overall, 32 on one shared read).
 
 Transient GET transport failures can retry once within the same deadline. Authentication/schema errors and controls do not replay. Actual Retry-After metadata and existing group backoff apply. One cancelled reader does not cancel other consumers; abandoned work is reclaimed. Ownership/generation/request barriers prevent late/pre-command responses overwriting current state or confirming a command.
+
+After repeated connection failures on one vehicle with an unknown cause, the broker can spend one due status read on another vehicle. The probe makes a single attempt under the existing account lock. A success restores that vehicle’s regular status cadence during the original cooldown. A failed or cancelled probe consumes the opportunity. Rate limits, explicit local service failures and failures across vehicles apply to the whole account. An in-flight history read releases its slot on completion or timeout.
 
 Controls require enablement, a vehicle allowlist and fresh ownership/status. New accounts enable controls for their sign-in-verified vehicles; existing choices and later vehicle additions are not overwritten. Known denials/ambiguity block dispatch; unknown permission remains unknown and cloud authorization decides. Vehicle/cloud enforces motion/P policy; HA does not infer it from ACC/power. Locks/buttons serialize command transmission for the same physical vehicle across accounts; newer commands can replace older confirmation observers. Accepted command, observed cloud target and physical success remain distinct. See [confirmation behavior](guide.md#controls-and-confirmation). The seat Lock presentation holds a verified unlock for five seconds; raw latch observations, confirmation and status events remain independent. Lid position is not inferred from the latch.
 
@@ -108,7 +110,7 @@ Timeline, calendar, recorded pages and the latest local ride share a membership 
 | Client state | The card owns selection, focus and the sample index. Numbered markers and list controls share that state. In-flight detail reads can share one promise. Session or permission loss clears GPS and invalidates late results. |
 | Renderer | On newer HA frontends, one native map stays mounted while `ha-map.paths` changes and the location interface moves the replay cursor. Older frontends use the bundled Leaflet display without tiles. Check the Canvas redraw hook in `route-renderer.js` when upgrading Leaflet. |
 
-The bundled replay card shares HA's map component. The stock HA **Map** card displays tracker observations from Recorder. The replay card reads archive geometry through local-only detail chunks and moves along saved sample order.
+The card and sidebar share HA’s map component. Saved route chunks provide geometry and relative sample colors. The map’s clock reads actual tracker updates from Recorder for each authorized vehicle. It distinguishes an observed moment, a cursor between repeated reports of the same location, a recent earlier observation and a gap. Dragging the clock uses the already loaded window.
 
 In **v2.2.12**, both the focused ride and the selected total use the selected summaries. Keep distance, recorded duration and Wh separate, compute weighted ratios from matching sums and preserve valid zero inputs. Incomplete inputs carry per-metric coverage and no aggregate value. **Keep current ride** drops other selections while keeping the current sample position, playback and map view. [Replay and comparison behavior](history.md#replay-saved-routes)
 
@@ -157,7 +159,7 @@ Diagnostics include uncertain-discovery counts, next retry, configured status in
 
 Read-only source setup owns its SQLite connection until validation succeeds. Setup failures close it before propagating the error; successful callers close the returned connection after use.
 
-Imports replay reviewed vehicle/month/ride/membership/detail facts in a single account transaction. Newer month receipts win, historical membership is retained, and latest raw detail versus best geometry are selected independently. Imported profiles do not grant live ownership. Distinct page/month/detail originals are content-deduplicated in schema 7 `archive_evidence` inside the canonical account database and included in subset exports; existing account checkpoints survive, and audit receipts, connection sessions and hourly budgets are not copied. If no local discovery baseline exists, verified committed page coverage is restored with in-flight query claims reset; an existing baseline is never replaced. Import receipts make retries idempotent; SQLite transactions provide rollback; a temporary pre-merge recovery image is removed after a checked commit and retained on failure. Multi-account packages commit per account, not as a distributed transaction.
+Imports replay reviewed vehicle/month/ride/membership/detail facts in a single account transaction. Newer month receipts win, historical membership is retained, and latest raw detail versus best geometry are selected independently. Imported profiles do not grant live ownership. Distinct page/month/detail originals are content-deduplicated in `archive_evidence` inside the canonical account database and included in subset exports; existing account checkpoints survive, and audit receipts, connection sessions and hourly budgets are not copied. If no local discovery baseline exists, verified committed page coverage is restored with in-flight query claims reset; an existing baseline is never replaced. Import receipts make retries idempotent; SQLite transactions provide rollback; a temporary pre-merge recovery image is removed after a checked commit and retained on failure. Multi-account packages commit per account, not as a distributed transaction.
 
 Archive imports refresh local profiles and projections through a single coordinator entry point before notifying statistics, calendar and history subscribers. Live ownership remains a discovery decision. Entity platforms delegate concurrency to the account broker, allowing a new control command to replace its previous confirmation observer.
 
@@ -184,7 +186,7 @@ Owned file work, session commits, process shutdown and archive closure use a sha
 
 Rated battery settings acknowledge actual native Store writes, including delayed/final writes. Failed writes retain dirty state and raise a storage Repair; interactive saves report the failure and can be retried. A successful older write cannot mark newer settings as saved.
 
-Today mileage declares the DAY dependency used by daily-index repair. History progress reads audit and evidence counters in one SQL-actor snapshot per vehicle. Single-vehicle archive updates reuse other vehicles’ immutable month/ride views and day-summary caches. Archive schema 7, entity identities and source/freshness semantics remain stable.
+Today mileage declares the DAY dependency used by daily-index repair. History progress reads audit and evidence counters in one SQL-actor snapshot per vehicle. Single-vehicle archive updates reuse other vehicles’ immutable month/ride views and day-summary caches. Schema 8 keeps the last exact vehicle/month identity set and per-ride listing times in the same transaction. Current reads use an indexed eligibility check. Import compares original observation times, and the recovery archive retains superseded ride and detail rows.
 
 简体中文：统一资源取消排空，账号独立设置清理互不阻断；额定参数以真实落盘结果确认保存，失败保留重试状态。今日里程声明日索引依赖；历史进度合并为一次数据库快照，单车更新复用其他车辆投影及日统计缓存。
 

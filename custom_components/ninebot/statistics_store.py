@@ -17,6 +17,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .models import TravelMonth
+from .month_summary import MonthSummary
 from .parsing import number, previous_month
 from .raw import version_metadata
 from .travel import opaque_id
@@ -59,6 +60,34 @@ class StoredMonth:
     list_complete: bool | None
     returned_ids: tuple[str, ...]
     backend_version: str | None = None
+
+    @classmethod
+    def from_summary(
+        cls,
+        summary: MonthSummary,
+        received_at: str,
+        revision: int,
+        returned_ids: tuple[str, ...],
+        *,
+        list_complete: bool | None,
+        backend_version: str | None,
+    ) -> "StoredMonth":
+        return cls(
+            summary.month,
+            received_at,
+            revision,
+            summary.mileage_km,
+            summary.energy_wh,
+            summary.ride_count,
+            summary.duration_s,
+            tuple(day.distance_km for day in summary.daily_mileage)
+            if summary.chart_status == "valid"
+            else (),
+            summary.chart_status,
+            list_complete,
+            returned_ids,
+            backend_version,
+        )
 
 
 @dataclass(frozen=True)
@@ -332,21 +361,13 @@ class TravelStatisticsStore:
             for ride in travel.rides
             if ride.ride_id is not None and opaque_id(ride.ride_id) == ride.ride_id
         }
-        record = StoredMonth(
-            travel.month,
+        record = StoredMonth.from_summary(
+            summary,
             received.astimezone(UTC).isoformat(),
             (old.revision + 1) if old else 1,
-            summary.mileage_km,
-            summary.energy_wh,
-            summary.ride_count,
-            summary.duration_s,
-            tuple(row.distance_km for row in summary.daily_mileage)
-            if summary.chart_status == "valid"
-            else (),
-            summary.chart_status,
-            summary.list_complete,
             tuple(selected)[:MAX_RIDES],
-            version_metadata(backend_version),
+            list_complete=summary.list_complete,
+            backend_version=version_metadata(backend_version),
         )
         rows = self.rides.setdefault(key, {})
         ride_changed = False

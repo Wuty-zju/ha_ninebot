@@ -2,12 +2,12 @@
 
 [Documentation](README.md) · [Development and validation](development.md) · [Release history](../CHANGELOG.md)
 
-| Channel | Delivered scope |
+| Version | Scope |
 |---|---|
-| **v2.2.0 stable** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.2.41 preview** | Read [a day or week of ride statistics](history.md#shortcut-receipt) with one local Action. Calendar days, measurement coverage and the source of mileage travel with the result. |
+| **v2.2.0** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
+| **v2.3.0** | Consolidates the 85 public 2.2.x previews. The recorded map, household reports and account-scoped native statistics are documented in the [version history](../CHANGELOG.md#230). |
 
-正式版 **v2.2.0** 包含原生实体、车控、账号档案和可选 Assistant。**v2.2.41 预览版**支持[日／周骑行小票](history_zh.md#shortcut-receipt)，一次本地动作返回日期、各项覆盖天数和里程依据。
+**v2.2.0** 包含原生实体、车辆控制、账号档案和可选 Assistant。**v2.3.0** 整合 85 个开发预览版，支持同图比较、[家庭日／周汇总](guide_zh.md#household-ride-totals)和[同账号原生统计连续性](history_zh.md#原生趋势图)。
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>
@@ -24,17 +24,19 @@ The 2.0 cycle established isolated account sessions, stable vehicle and entity i
 
 ## Ninebot Assistant in 2.2
 
-- **v2.2.0 stable** ships optional read tools, versioned bilingual help, and separately enabled, human-reviewed history tasks.
+- **v2.2.0** ships optional read tools, versioned bilingual help, and separately enabled, human-reviewed history tasks.
 - **v2.2.9–v2.2.11 previews** unify the native catalog at `/api/mcp/ninebot`, configure reads and task access per vehicle, distinguish same-name vehicles, and preserve the business date across a turn.
 - **v2.2.12 preview** checks only the requested statistic under the selected vehicle's statistics grant. A verified result, including zero, ends the plan. An unresolved result can use the SK05 public checklist and may inspect synchronization health when the same vehicle grants that read. [Assistant guide](assistant.md)
 
 2.2 正式版提供可选读取工具、双语版本化帮助及独立开关控制的人工审核任务。近期预览版统一 MCP 入口并逐车授权，支持区分同名车辆及固定单轮上海业务日期。v2.2.12 只核对所请求的统计项，已核验的零值也能直接结束排查。缺口可查 SK05 公开帮助，读取同步健康前须核对此车的对应权限。[助手指南](assistant_zh.md)
 
-## Early alpha: visualization and cards
+<a id="early-alpha-visualization-and-cards"></a>
 
-The stock HA **Map** card displays a tracker and its Recorder observations. The **Ninebot trip card** uses the shared HA native map component to display archive polylines and saved-point playback, with a bundled fallback on older frontends. The preview compares up to five authorized rides on one map. In **v2.2.12**, the table compares the current ride and selected totals, with per-metric coverage. Keeping only the current ride preserves playback. [Map setup and replay](history.md#add-the-history-map)
+## Ride map and replay preview
 
-HA 自带的**地图**卡片读取定位实体与 Recorder 中的观察记录。随包的 **Ninebot 行程卡片**使用同一套 HA 原生地图组件绘制档案路线及采样点，旧前端保留随包绘图能力。v2.2.12 在一张地图上对比最多五趟已授权行程，展示当前行程、所选合计和缺失指标的覆盖数。仅保留当前行程会保留已播放位置。[地图设置与回放](history_zh.md#添加历史地图)
+The **Ninebot trip card** can display up to five authorized rides on the HA map, with a bundled fallback on older frontends. Archive playback follows sample order. Recorded time uses actual HA tracker observations and shows their gaps. The card and panel are available as a preview. The standalone example ships in the source checkout. [Map setup and replay](history.md#add-the-history-map)
+
+**Ninebot 行程卡片**使用 HA 地图组件展示最多五趟已授权行程，较旧的前端可使用随包地图。档案路线按采样顺序回看，记录时间则使用 HA 定位实体的观测时间并标出缺口。卡片及面板作为预览提供，独立网页示例随仓库源码分发。[地图设置与回放](history_zh.md#添加历史地图)
 
 ## Next candidates
 
@@ -56,6 +58,6 @@ Each change integrates through a short branch from `dev`. Publish a numeric prev
 
 ## Research, not committed features
 
-Point timestamps, speed units and coordinate systems require reviewed source samples before a clock-accurate replay or calibrated legend. Evaluate archive indexing against representative workloads, and require an explicit migration with duplicate-series and rollback checks for account-stable Recorder statistics IDs. New vehicle fields need verified units and stable entity semantics. A replacement protocol backend needs comparable behavior, auditable sources and a maintenance case.
+Reliable point timestamps, speed units and coordinate evidence are prerequisites for a clock-accurate archive replay and calibrated speed legend. Evaluate archive indexes against representative workloads. New vehicle fields need verified units and stable entity semantics. A replacement protocol backend needs comparable behavior, auditable sources and a maintenance case.
 
 真实时钟回放、轨迹速度图例以及更多车辆字段需补充可核验的源数据。归档索引以代表性负载评估，统计序列身份迁移须核对历史连续性、重复序列和回退。替代协议实现须具备可审核来源、等价行为验证和维护依据。

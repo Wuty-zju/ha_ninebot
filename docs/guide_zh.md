@@ -2,7 +2,7 @@
 
 [English](guide.md) · [文档入口](README.md) · [历史与地图](history_zh.md)
 
-本文说明至 **v2.2.41 预览版**。使用 **v2.2.0 正式版**时，请以[随版文档](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)为准。
+本页对应 2.3 系列。使用 v2.2.0 时，可查阅[随该版本发布的指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)。
 
 ## 环境要求
 
@@ -11,7 +11,7 @@
 | Home Assistant | **2026.1.0 及以上**，使用兼容的 64 位主机或容器。HA 2026.11+ 使用 Marketplace，较早的受支持版本可使用 HACS。 |
 | 车辆与账号 | 官方九号 App 中能看到车辆，且能用密码登录。 |
 | 网络 | HA 主机需能连接九号云服务。已验证中国大陆 App 服务。 |
-| 版本 | 首次使用可选 **v2.2.0 正式版**。要试用[本地行程档案面板](history_zh.md#local-archive-replay)或[同时换车、月份和指标的追问](assistant_zh.md#compound-statistics)，请明确选用 **v2.2.41 预览版**。 |
+| 版本 | 安装[最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。各版本可用的功能见[变更记录](../CHANGELOG.md)。 |
 
 已安装的用户请先备份 HA 配置和私有存储。[升级前检查](migration_zh.md#升级前)
 
@@ -47,7 +47,7 @@
 
 ## 手动安装
 
-下载[正式发行包](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0)中的 `ninebot.zip`，解压后确认清单位于 `<config>/custom_components/ninebot/manifest.json`。重启 Home Assistant，在**设备与服务**中添加 Ninebot。翻译和仪表盘资源已随包提供。
+下载[最新正式安装包 `ninebot.zip`](https://github.com/Wuty-zju/ha_ninebot/releases/latest/download/ninebot.zip)，解压后确认清单位于 `<config>/custom_components/ninebot/manifest.json`。重启 Home Assistant，在**设备与服务**中添加 Ninebot。翻译和仪表盘资源已随包提供。[发行说明与校验值](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 ## 更新已安装的集成
 
@@ -180,6 +180,110 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 通知正文可写「当前电量 {{ current_pct | round(1) }}%」。电量越线后，如果充电状态稍后才上报，自动化最多等 30 秒，并在提醒前复核电量。自动化持续运行时，同一轮充电只提醒一次。充电状态连续 30 秒为关闭后可再次提醒。重启或从未知电量恢复时，等待下一次实际越线。提醒使用本地实体更新。
 
+### 充电结束小票
+
+开启账号的车辆事件后，可以在每次观察到一轮充电结束时，把观测时长和主电池起止电量发到手机。导入蓝图，选这辆车的**车辆状态事件**及自己的通知动作。也可以在自动化中直接订阅 `ninebot_charge_receipt`，用事件实体 ID 选车。[导入充电小票](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.51%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_receipt.yaml)
+
+例如，两次充电状态转折相隔 48 分钟，电量从 42% 到 80%，小票记录 48 分钟和 +38 个百分点。通知模板可使用 `receipt.observed_duration_s`、`receipt.start_percent`、`receipt.end_percent`、`receipt.change_percentage_points`。缺少任一端的电量时，变化量留空。轮询只能确定观察到转折的时间，实际插拔时刻可能略早。重启、换车或状态采集中断后，从下一段完整观测重新计数。
+
+<a id="ride-activity-log"></a>
+
+### 在活动里看骑行与充电手账
+
+在 Ninebot 账号选项中开启**车辆事件**，导入自动化蓝图，选择一辆车和小票语言。启用自动化后，每次确认一趟新行程，或完整观察到一次充电的起止，都会在 Home Assistant 的**活动**里留一条小票。在**来源 → 添加目标**选择这辆车，或选择它的行程事件和车辆状态事件实体。[导入骑行与充电手账](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.85%2Fblueprints%2Fautomation%2Fninebot%2Fride_activity_log.yaml) · [Home Assistant 活动说明](https://www.home-assistant.io/integrations/logbook/#custom-entries)
+
+小票显示已经观测到的读数，真实的 0 也会显示。活动时间以 Home Assistant 写入小票的时刻为准，保留时间沿用 Recorder 设置。行程起止时间和修订后的数据可在九号档案里查看。
+
+### 出门前检查电量
+
+选择车辆、出门时间、星期和主电池目标电量，低于目标时运行你指定的动作。例如，目标 80%、当前 60%，相差 20 个百分点。选择手机通知动作，就能在出门前收到提醒。[导入出门前电量检查](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fdeparture_charge.yaml)
+
+想在出门时再查一次，可在 **Additional triggers（附加触发条件）** 中选择 **标签** 并选中门边的 NFC 标签。用 Companion 扫描时，会在已选星期运行同一次电量检查。只用定时提醒时留空即可。[配置 HA 标签](https://www.home-assistant.io/integrations/tag/)
+
+自动化也可直接调用 `ninebot.check_charge_target`，传入车辆设备 ID 和 `target_percent`。它读取 HA 最近收到的状态，分别返回低于目标、已达目标、未上报主电池电量或读数不可用。`received_at` 是 HA 收到状态的时间。读数过期或缺失时，蓝图保持安静。
+
+<a id="trip-range-check"></a>
+
+### 出发前核对路程与精准续航
+
+例如准备骑 24 公里，希望到达时还留 8 公里。在 **开发者工具 → 动作** 中选择 Ninebot 的**核对行程续航**，选车并填写这两个距离。如果车辆最近上报的精准续航为 40 公里，结果为 `within_reported_range`，扣除路程和预留后还余 8 公里。余量为负时返回 `exceeds_reported_range`。回执附带车辆状态的接收时刻，实际能骑多远还取决于骑行条件。
+
+```yaml
+action: ninebot.check_trip_range
+data:
+  device_id: YOUR_NINEBOT_DEVICE_ID
+  distance_km: 24
+  reserve_km: 8
+response_variable: trip_range
+```
+
+在自动化中先读 `state`。精准续航缺报（`not_reported`）、状态过期（`stale`）或读数不可用（`unavailable`）时，余量 `margin_km` 留空。动作读取 HA 已有的状态，调用者需要这辆车精准续航实体的读取权限。
+
+<a id="charging-history"></a>
+
+### 在家回看一次充电
+
+打开 **历史记录**，选择同一辆车的充电状态、主电池电量和充电功率，再选日期并放大到一次充电时段。几张图共享时间范围，可以对照电量上升和功率变化的时刻。在仪表盘添加 **历史图表** 卡片、选入相同实体，就能保留这个视图。[HA 历史记录](https://www.home-assistant.io/integrations/history/) · [历史图表卡片](https://www.home-assistant.io/dashboards/history-graph/)
+
+充电器配有独立计量插座时，还可以选入插座的累计电能。例如读数从 1.84 增至 2.12 kWh，表示两个观测时刻之间插座供电 0.28 kWh。将差值计入一次充电前，先核对期间有无电表清零或其他电器用电。按月结算可用 Utility Meter 从首个完整周期开始计量。行程中的 Wh 则记录车辆骑行耗电。[Utility Meter](https://www.home-assistant.io/integrations/utility_meter/)
+
+<a id="home-charging-cost"></a>
+
+### 上月在家充电花了多少钱
+
+选择充电器独用插座的累计 Wh 或 kWh 传感器。使用峰谷电价时，可以再选同一插座的累计电费传感器，填写整月使用的币种。使用固定电价时，留空电费传感器并填写每度电的价格。导入蓝图、保存脚本后，用 HA 管理员账号运行。结算月份按 Home Assistant 时区计算。[导入充电费用蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.80%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder 统计](https://www.home-assistant.io/actions/recorder.get_statistics/)
+
+| 费用来源 | 同样是插座供电 0.28 度 | 回执 |
+|---|---|---|
+| 插座累计电费 | 计费 0.10 元，抵扣 0.06 元 | `recorded_charging_cost` 为 0.04 元 |
+| 整月固定电价 | 0.28 度 × 每度 0.62 元 | `estimated_energy_cost` 为 0.1736 元 |
+
+Recorder 需要月初基线及其后连续的小时累计值。用电量和费用分别核对，电费缺报时仍可看到记录完整的用电量。实记费用可以为零，也可以因抵扣而为负。插座跨午夜离线，恢复时上报的用电量可能归入次月。当地月界落在两条整点记录之间时，回执标明 `unavailable_hour_alignment`。
+
+要收到月度小票，可在每月一日凌晨一点以后运行脚本，在 **Action when the report is ready** 选择手机通知并填写以下消息。插座记录从电网取用的电量，车辆行程耗电另按 Wh 统计。
+
+```jinja
+{% if report.status == 'recorded' %}
+  实记充电费用 {{ report.recorded_charging_cost | round(2) }} {{ report.currency }}
+{% elif report.status == 'estimate' %}
+  充电 {{ report.recorded_wall_energy_kwh }} 度，估算 {{ report.estimated_energy_cost | round(2) }} {{ report.currency }}
+{% else %}
+  充电费用暂缺（{{ report.status }}）。
+{% endif %}
+```
+
+<a id="monthly-distance-goal"></a>
+
+## 查看月里程目标
+
+为一辆车设定公里数，选择上海时间的本月或上月。脚本读取本地档案，返回已上报里程、观测时刻，以及当时距离目标还差多少公里。过期读数带有原日期，上月尚无闭月后的观测时会标明待确认。[导入月里程目标蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.75%2Fblueprints%2Fscript%2Fninebot%2Fmonthly_distance_goal.yaml)
+
+保存的脚本可供自动化及 iOS 快捷指令的 **Perform action** 调用。想在仪表板常看进度，可添加原生仪表卡，选择单位为公里的「本月里程」实体，将最大值填为目标公里数。[仪表卡](https://www.home-assistant.io/dashboards/gauge/) · [Companion 快捷指令](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/#perform-action)
+
+<a id="household-ride-totals"></a>
+
+## 家里的几辆车一共骑了多少？
+
+在**开发者工具 → 动作**选择 **Ninebot：家庭行程汇总**，选一至五辆车，再选日期或周。默认统计上海时间上周一至周日。每辆不同的车只读一次本地档案，也可以选分属不同九号账号且当前有权限读取的车辆。
+
+```yaml
+action: ninebot.get_household_statistics
+data:
+  device_id:
+    - <第一辆车的 HA 设备 ID>
+    - <第二辆车的 HA 设备 ID>
+  period: yesterday
+response_variable: riding
+```
+
+通知或快捷指令可读取 `riding.totals`。如果一辆车缺耗电数据，仍可汇总已完整上报的里程；总耗电保持未知，`known_vehicles.energy_wh` 给出整个时段耗电数据齐全的车辆数。每辆车另有最近观测时间和逐项有读数的天数。平均能耗按同一批行程的总 Wh 除以总公里数。两辆车分别骑 10 km 用 200 Wh、骑 2 km 用 100 Wh，合计为 **25 Wh/km**。跨午夜时，仪表盘的日里程图和按结束日归集的行程里程可能不同。
+
+## 到达区域后执行动作
+
+例如骑车到家后打开玄关灯，先启用车辆位置显示，再选择这辆车的**定位实体**、**家**区域和开灯动作。也可以选择其他 Home Assistant 区域，调整停留时间，或改用自己的 Companion 通知。默认停留 30 秒。[导入区域到达蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.64%2Fblueprints%2Fautomation%2Fninebot%2Fzone_arrival.yaml)
+
+从五分钟内更新的有效区域外位置进入后，Home Assistant 才开始计时。离开区域或定位失效会取消等待。重启后或从定位不可用恢复时，自动化会等到下一次观测到从外面进入。区域判断在 Home Assistant 内使用已有的定位更新。
+
 ## 常见问题
 
 | 问题 | 先检查 |
@@ -264,6 +368,10 @@ data:
 - 每个账号的全部选中来源在同一事务内合并。校验提交成功后删除临时恢复快照；失败时保留恢复点。后续账号失败时，已完成账号仍保留，可安全重试同一包。现有选项、实时授权与正在运行的同步任务不被替换。
 
 归档包是私密 GPS 记录，不是诊断文件；请安全传输，集成不对包加密。上传限制为压缩后100 MiB、解压后512 MiB，最多16个账号。旧包每账号最多16个来源快照会实际合并，不再长期保留为多个数据库；新导出每账号只有一个 SQLite。独立历史原始响应纳入主库并计入容量，校验合并成功的旧迁移／导入副本会自动清理；失败或无法识别的文件保留待检查。升级前备份完整 HA 配置，迁移或回退另保留外部导出包。
+
+内容完全相同的月度响应只保存一份，每次观测仍保留自己的时间、车辆和分页依据。首次从档案格式 8 升级时，已有行程可以继续读取，集成会保留恢复副本。账号达到配置额度后，只要磁盘空间充足，仍可打开和导出档案。按车导出时只携带所选车辆需要的原件。
+
+如果之前导入后地图仍只有起终点，可重新导入一次含完整路线的原备份。即使等红灯时连续记录了同一位置，档案也可以恢复较早的详细路线，同时保留最近收到的行程详情。如果所有副本都只剩起终点，地图继续显示这两个点。
 
 ## 连接中断
 

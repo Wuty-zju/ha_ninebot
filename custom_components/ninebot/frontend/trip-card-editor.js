@@ -1,7 +1,7 @@
 /** Dashboard config editor using the documented config-changed custom-card API. */
 import { vehicleTargets, nativeCards } from './fleet-browser.js';
 import { TripBrowser } from './trip-browser.js';
-import { LABELS } from './labels.js';
+import { LABELS, rideLocale } from './labels.js';
 import { formatEntityLabel } from './trip-format.js';
 
 export function checkedConfig(config) {
@@ -18,7 +18,7 @@ export class NinebotTripCardEditor extends (globalThis.HTMLElement ?? class {}) 
   render() {
     if (!this.config) return;
     const locale = this._hass?.language ?? 'en';
-    const labels = LABELS[locale] ?? (locale.startsWith('zh') ? LABELS['zh-Hans'] : LABELS.en);
+    const labels = LABELS[rideLocale(locale)];
     const root = document.createElement('div');
     const style = document.createElement('style');
     style.textContent = ':host{display:block}label{display:flex;flex-direction:column;gap:6px;margin:12px 0}input,select,button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:8px;padding:10px}fieldset{border:1px solid var(--divider-color);margin:12px 0;border-radius:10px}button{margin:4px}p{color:var(--error-color)}';

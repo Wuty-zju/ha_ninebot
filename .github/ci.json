@@ -34,6 +34,7 @@
         "tests/test_control_polling.py",
         "custom_components/ninebot/account.py",
         "custom_components/ninebot/event.py",
+        "custom_components/ninebot/event_store.py",
         "custom_components/ninebot/ride_reports.py",
         "tests/test_ride_reports.py",
         "tests/test_registry.py",
@@ -59,7 +60,10 @@
         "custom_components/ninebot/button.py",
         "custom_components/ninebot/async_utils.py",
         "tests/test_async_utils.py",
-        "custom_components/ninebot/exceptions.py"
+        "custom_components/ninebot/exceptions.py",
+        "custom_components/ninebot/ride_receipt.py",
+        "blueprints/automation/ninebot/ride_receipt.yaml",
+        "tests/test_ride_receipt.py"
       ],
       "tests": [
         "tests/test_account_archive.py",
@@ -88,7 +92,8 @@
         "tests/test_statistics_continuity.py",
         "tests/test_translations.py",
         "tests/test_vehicle_events.py",
-        "tests/test_async_utils.py"
+        "tests/test_async_utils.py",
+        "tests/test_ride_receipt.py"
       ]
     },
     "history": {
@@ -210,6 +215,7 @@
         "custom_components/ninebot/month_enumeration.py",
         "custom_components/ninebot/archive_browse.py",
         "custom_components/ninebot/membership_recovery.py",
+        "custom_components/ninebot/commute_calendar.py",
         "custom_components/ninebot/recorded_actions.py",
         "custom_components/ninebot/ride_models.py",
         "custom_components/ninebot/detail_codec.py",
@@ -221,9 +227,15 @@
         "tests/test_month_tasks.py",
         "custom_components/ninebot/backup.py",
         "tests/test_private_detail_archive.py",
+        "tests/test_commute_calendar.py",
+        "tests/test_household_statistics.py",
+        "blueprints/script/ninebot/monthly_distance_goal.yaml",
+        "tests/test_monthly_distance_goal_blueprint.py",
         "tests/test_recorded_trips.py",
         "tests/test_archive_versions.py",
         "custom_components/ninebot/archive_versions.py",
+        "custom_components/ninebot/archive_membership.py",
+        "tests/archive_schema_fixture.py",
         "custom_components/ninebot/travel.py",
         "tests/test_travel.py",
         "custom_components/ninebot/archive_runtime.py",
@@ -245,6 +257,9 @@
         "tests/test_preservation.py",
         "tests/test_private_detail_archive.py",
         "tests/test_query_broker.py",
+        "tests/test_commute_calendar.py",
+        "tests/test_household_statistics.py",
+        "tests/test_monthly_distance_goal_blueprint.py",
         "tests/test_recorded_trips.py",
         "tests/test_ride_archive.py",
         "tests/test_services.py",
@@ -283,6 +298,7 @@
     "websocket": {
       "paths": [
         "custom_components/ninebot/history_websocket.py",
+        "custom_components/ninebot/recorder_positions.py",
         "custom_components/ninebot/__init__.py"
       ],
       "tests": [
@@ -292,7 +308,9 @@
     },
     "services": {
       "paths": [
-        "custom_components/ninebot/services.py"
+        "custom_components/ninebot/services.py",
+        "custom_components/ninebot/battery.py",
+        "custom_components/ninebot/services.yaml"
       ],
       "tests": [
         "tests/test_services.py",
@@ -317,7 +335,8 @@
         "custom_components/ninebot/binary_sensor.py",
         "custom_components/ninebot/device_tracker.py",
         "custom_components/ninebot/image.py",
-        "custom_components/ninebot/number.py"
+        "custom_components/ninebot/number.py",
+        "custom_components/ninebot/battery.py"
       ],
       "tests": [
         "tests/test_setup_entities.py",
@@ -339,10 +358,13 @@
         "scripts/evaluate_assistant.py",
         "scripts/tests/test_assistant_ollama.py",
         "scripts/tests/test_assistant_evaluation.py",
-        "custom_components/ninebot/assistant_knowledge/**"
+        "custom_components/ninebot/assistant_knowledge/**",
+        "custom_components/ninebot/ride_comparison.py",
+        "custom_components/ninebot/battery.py"
       ],
       "tests": [
         "tests/test_archive_lifecycle.py",
+        "tests/test_assistant_access.py",
         "tests/test_assistant_lifecycle.py",
         "tests/test_assistant_policy.py",
         "tests/test_assistant_queries.py",
@@ -352,6 +374,21 @@
         "tests/test_assistant_preview.py",
         "tests/test_assistant_panel.py",
         "tests/test_assistant_ask.py"
+      ]
+    },
+    "charging": {
+      "paths": [
+        "custom_components/ninebot/battery.py",
+        "blueprints/automation/ninebot/charge_target.yaml",
+        "blueprints/automation/ninebot/charge_receipt.yaml",
+        "blueprints/automation/ninebot/departure_charge.yaml",
+        "blueprints/script/ninebot/home_charging_estimate.yaml"
+      ],
+      "tests": [
+        "tests/test_battery.py",
+        "tests/test_home_charging_blueprint.py",
+        "tests/test_vehicle_events.py",
+        "tests/test_debug_and_model_options.py"
       ]
     }
   },

@@ -1,0 +1,20 @@
+{
+  "rides": [
+    {"duration_s": 360, "distance_m": 1200, "energy_wh": 90},
+    {"duration_s": 600, "distance_m": 2400, "energy_wh": 120},
+    {"duration_s": 600, "distance_m": 1200, "energy_wh": 60},
+    {"duration_s": 620, "distance_m": 1200, "energy_wh": 60},
+    {"duration_s": 300, "distance_m": 1200, "energy_wh": null},
+    {"duration_s": 630, "distance_m": 1000, "energy_wh": 0},
+    {"duration_s": 200, "distance_m": 0, "energy_wh": 0},
+    {"duration_s": 100, "distance_m": 1000, "energy_wh": 0, "warnings": ["duration_time_difference"]},
+    {"duration_s": 610, "distance_m": 800, "energy_wh": 16},
+    {"duration_s": 610, "distance_m": 2040, "energy_wh": 40.8},
+    {"duration_s": 602, "distance_m": 425, "energy_wh": 14.2},
+    {"duration_s": 602, "distance_m": 1275, "energy_wh": 42.6},
+    {"duration_s": 610, "distance_m": 2009.9999999999998, "energy_wh": 40.2, "precision": {"mileages": 2}},
+    {"duration_s": 610, "distance_m": 6030, "energy_wh": 120.6, "precision": {"mileages": 2}},
+    {"duration_s": 610, "distance_m": 2009, "energy_wh": 40.2, "precision": {"mileages": 2}}
+  ],
+  "expected": {"eligible": [1, 2, 3, 4, 6, 9, 10, 11, 12, 13, 14, 15], "choices": [1, 2, 3, 6, 9, 10, 11, 12, 13, 14]}
+}

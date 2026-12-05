@@ -14,7 +14,9 @@ def database():
         "CREATE TABLE rides(vehicle,id,data,started,ended,observed);"
         "CREATE TABLE months(vehicle,month,data,ids,backend,observed);"
         "CREATE TABLE membership(vehicle,month,ride,latest);"
-        "CREATE TABLE details(vehicle,ride,latest_hash);"
+        "CREATE TABLE membership_witnesses(vehicle,month,ride,seen,eligible);"
+        "CREATE TABLE details(vehicle,ride,latest_hash,geometry_hash);"
+        "CREATE TABLE meta(key,value);"
         "CREATE TABLE progress(vehicle,value);"
     )
     install(db)
@@ -48,7 +50,7 @@ def test_membership_changes_details_presence_and_rollbacks_are_fenced(database):
     for sql in (
         "INSERT INTO membership VALUES ('a','month','ride',1)",
         "UPDATE membership SET latest=0 WHERE vehicle='a'",
-        "INSERT INTO details VALUES ('a','ride','hash')",
+        "INSERT INTO details VALUES ('a','ride','hash','geometry')",
         "DELETE FROM details WHERE vehicle='a'",
         "DELETE FROM membership WHERE vehicle='a'",
     ):
@@ -66,7 +68,9 @@ def test_epochs_are_connection_local_and_do_not_change_saved_schema(tmp_path):
         "CREATE TABLE rides(vehicle,id,data,started,ended,observed)",
         "CREATE TABLE months(vehicle,month,data,ids,backend,observed)",
         "CREATE TABLE membership(vehicle,month,ride,latest)",
-        "CREATE TABLE details(vehicle,ride,latest_hash)",
+        "CREATE TABLE membership_witnesses(vehicle,month,ride,seen,eligible)",
+        "CREATE TABLE details(vehicle,ride,latest_hash,geometry_hash)",
+        "CREATE TABLE meta(key,value)",
     ):
         db.execute(statement)
     db.commit()

@@ -1,8 +1,9 @@
 """Typed per-entry runtime, separate from durable configuration."""
 
 from asyncio import Lock
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -15,6 +16,7 @@ from .session import SessionManager
 from .storage import ModelStorage
 
 if TYPE_CHECKING:
+    from .assistant_access import AssistantAccess
     from .assistant_task_store import ApprovalStore
 
 
@@ -36,9 +38,15 @@ class RuntimeData:
     assistant_tasks: "ApprovalStore | None" = None
     assistant_task_blocks: int = 0
     assistant_task_stop: Callable[[], None] | None = None
-    assistant_policy_options: dict[str, Any] | None = None
+    assistant_policy_options: "AssistantAccess | None" = None
+    assistant_policy_revision: int = 0
+    assistant_options_source: Mapping[str, Any] | None = None
     applied_options: dict[str, Any] | None = None
     applied_data: dict[str, Any] | None = None
+    # Old HA registries can lack timestamps. Keep each observed binding until entry unload.
+    legacy_tracker_windows: dict[str, tuple[tuple[str, str, str, int, int], datetime]] = field(
+        default_factory=dict
+    )
 
 
 type NinebotConfigEntry = ConfigEntry[RuntimeData]

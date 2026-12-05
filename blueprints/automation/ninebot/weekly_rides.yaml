@@ -1,0 +1,74 @@
+blueprint:
+  name: Ninebot weekly ride summary
+  description: >-
+    Send a weekly summary for one vehicle to a phone, speaker or dashboard.
+    Your action receives the formatted message in weekly_message and the local
+    statistics in weekly. Dates follow the Shanghai riding week, Monday to Sunday.
+  domain: automation
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle:
+      name: Vehicle
+      selector:
+        device:
+          integration: ninebot
+    delivery_time:
+      name: Monday delivery time
+      default: "09:00:00"
+      selector:
+        time:
+    language:
+      name: Summary language
+      default: en
+      selector:
+        select:
+          options:
+            - {value: en, label: English}
+            - {value: zh-Hans, label: 简体中文}
+    on_summary:
+      name: Delivery
+      description: Choose a notification or announcement and use {{ weekly_message }} as its message.
+      selector:
+        action:
+
+mode: single
+triggers:
+  - trigger: time
+    at: !input delivery_time
+conditions:
+  - condition: time
+    weekday: [mon]
+actions:
+  - action: ninebot.get_statistics
+    data:
+      device_id: !input vehicle
+      period: last_week
+      compare_previous_week: true
+      include_daily: false
+      refresh: false
+    response_variable: weekly
+  - variables:
+      report_language: !input language
+  - variables:
+      weekly_message: |-
+        {%- set zh = report_language == 'zh-Hans' -%}
+        {%- set s = weekly.summary -%}
+        {%- set c = weekly.comparison.periods.selected -%}
+        {%- set delta = weekly.comparison.difference.energy_intensity_wh_per_km.selected_minus_previous -%}
+        {%- macro reading(value, unit, digits, days) -%}
+          {%- if value is number -%}
+            {{ '%.*f' | format(digits, value) }}{{ ' ' ~ unit if unit else '' }}
+          {%- else -%}
+            {{ ('待补全' if zh else 'pending') ~ ' (' ~ days ~ '/' ~ c.day_count ~ ')' }}
+          {%- endif -%}
+        {%- endmacro -%}
+        {{ c.start_date }} – {{ c.end_date }}
+        {{ '行程' if zh else 'Rides' }} · {{ reading(s.ride_count, '', 0, s.known_days.ride_count) }}
+        {{ '里程' if zh else 'Distance' }} · {{ reading(s.distance_km, 'km', 1, s.known_days.distance_km) }}
+        {{ '耗电' if zh else 'Energy' }} · {{ reading(c.energy_wh, 'Wh', 0, c.energy_known_days) }}
+        {{ '平均能耗' if zh else 'Average energy' }} · {{ ('无骑行里程' if zh else 'no riding distance') if c.paired_days == c.day_count and c.paired_distance_km == 0 else reading(c.energy_intensity_wh_per_km, 'Wh/km', 1, c.paired_days) }}
+        {%- if delta is number %}
+        {{ '较前一周' if zh else 'Change from previous week' }} · {{ '%+.1f' | format(delta) }} Wh/km
+        {%- endif %}
+  - sequence: !input on_summary

@@ -1,9 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LocalTracks, trackKey, trackSegments }
+import { hasEndpoints, LocalTracks, relativeSpeedPaths, trackKey, trackSegments }
   from '../../custom_components/ninebot/frontend/local-tracks.js';
 
 const ride = { ride_id: 'synthetic-ride', query_month: '202609' };
+
+test('relative speed respects measured neighbours, missing samples, simplified routes and the layer budget', () => {
+  const speeds = [0, 0, 9, 9, null, 1, 9, 9, 9];
+  const points = speeds.map((speed_raw, i) => ({
+    sequence: i < 7 ? i : i + 2, latitude: 30, longitude: i, speed_raw,
+  }));
+  const track = { kind: 'sampled_unverified', points };
+  const paths = relativeSpeedPaths(track);
+  assert.deepEqual(new Set(paths.map(p => p.band)), new Set([0, 1, 2]));
+  for (const { points } of paths) {
+    for (let i = 1; i < points.length; i++) {
+      assert.equal(points[i].sequence, points[i - 1].sequence + 1);
+      assert.ok(Number.isFinite(points[i - 1].speed_raw) && Number.isFinite(points[i].speed_raw));
+    }
+  }
+  assert.strictEqual(relativeSpeedPaths(track), paths);
+  for (const kind of ['server_simplified', 'recorder_observations']) {
+    assert.deepEqual(relativeSpeedPaths({ ...track, kind }), []);
+  }
+  assert.deepEqual(relativeSpeedPaths({ ...track, points: points.map(p => ({ ...p, speed_raw: 7 })) }), []);
+  const fragmented = Array.from({ length: 260 }, (_, sequence) => ({
+    sequence, latitude: 30, longitude: sequence / 100, speed_raw: sequence % 4 === 0 ? null : sequence % 13,
+  }));
+  const dense = relativeSpeedPaths({ ...track, points: fragmented });
+  assert.ok(dense.length > 0 && dense.length <= 48);
+});
 function chunk(offset, total = 1025, revision = 1, points = undefined) {
   return { source_mode: 'ride_archive', query_month: ride.query_month,
     detail_context: { source_mode: 'ride_archive', archive_revision: revision,
@@ -61,6 +87,25 @@ test('invalid-only source chunks advance and gaps/simplified points never connec
   assert.deepEqual(trackSegments(points, 'server_simplified').map(s => s.length), [1, 1, 1, 1]);
 });
 
+test('endpoint display requires two usable server-simplified source points', async () => {
+  for (const [kind, drop, endpoints] of [
+    ['server_simplified', false, true], ['server_simplified', true, false],
+    ['sampled_unverified', false, false],
+  ]) {
+    const reader = new LocalTracks(async () => {
+      const response = chunk(0, 2);
+      response.ride.track_summary.geometry_kind = kind;
+      response.ride.track_summary.server_window_days = 180;
+      if (drop) response.ride.track.pop();
+      return response;
+    });
+    await reader.read('device-a', ride);
+    const track = reader.tracks.get(trackKey('device-a', ride));
+    assert.equal(track.windowDays, 180);
+    assert.equal(hasEndpoints(track), endpoints);
+  }
+});
+
 test('mixed revision, malformed scope and invalid geometry discard the selected track', async () => {
   for (const mutate of [
     response => { response.detail_context.archive_revision++; },
@@ -84,6 +129,24 @@ test('late GPS responses are ignored after reset and duplicate reads do not queu
   await reader.read('device-b', ride); assert.equal(calls, 1);
   reader.clear(); resolve(chunk(0)); await pending;
   assert.equal(reader.tracks.size, 0); assert.equal(reader.busy, false);
+});
+
+test('a superseded replay cannot publish geometry or clear the next round on a late error', async () => {
+  for (const fail of [false, true]) {
+    let settle, current = true;
+    const reader = new LocalTracks(async (_, data) => data.device_id === 'first'
+      ? chunk(0, 1) : new Promise((resolve, reject) => {
+        settle = () => fail ? reject(new Error('timeout')) : resolve(chunk(0, 1));
+      }));
+    await reader.read('first', ride);
+    const pending = reader.read('old-round', ride, { current: () => current });
+    current = false;
+    settle();
+    await pending;
+    assert.deepEqual([...reader.tracks.keys()], [trackKey('first', ride)]);
+    assert.equal(reader.error, null);
+    assert.equal(reader.busy, false);
+  }
 });
 
 test('devices isolate identical ride IDs; permission failure clears every private track', async () => {

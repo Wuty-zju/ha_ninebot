@@ -18,21 +18,25 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as WorkerTimeout
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 from zoneinfo import ZoneInfo
 
+from . import archive_membership, month_payloads
 from .archive_audit import AuditPlan
 from .archive_browse import (
-    CURRENT_DETAIL_MAPPING,
     RecordedCursor,
     RecordedCursorMismatch,
     RecordedPage,
+    current_detail_mapping_sql,
     current_detail_mappings,
+    first_observation_day,
+    recorded_date_basis,
     recorded_page,
+    retained_month_parameter,
 )
 from .archive_codec import (
     decoded,
@@ -52,8 +56,10 @@ from .archive_timeline import (
     MAX_TIMELINE_DAYS,
     MAX_TIMELINE_RIDES,
     ArchivedRide,
+    ArchiveReadConnection,
     ArchiveTimeline,
     TimelineLimitError,
+    boundary_ride,
     latest_query,
     timeline_query,
 )
@@ -67,7 +73,7 @@ from .detail_codec import (
     scoped_ride,
     unpacked,
 )
-from .detail_health import HistoryHealth
+from .detail_health import ArchiveRideCounts, HistoryHealth, archive_ride_counts
 from .exceptions import NinebotError
 from .history_budget import request_interval, valid_budget
 from .history_plan import HistoryPlan
@@ -75,7 +81,7 @@ from .history_progress import HistoryEvidence
 from .history_store import PageReceipt
 from .local_reconstruction import Reconstruction
 from .models import TravelMonth, VehicleProfile
-from .month_enumeration import RecordedEnumeration, recorded_enumeration
+from .month_enumeration import RecordedEnumeration, empty_list_basis, recorded_enumeration
 from .object_checks import ObjectSummary
 from .parsing import previous_month
 from .raw import Endpoint, RawRecord, version_metadata
@@ -87,16 +93,20 @@ from .travel import MAX_RIDES, opaque_id, parse_ride, select_geometry
 
 if TYPE_CHECKING:
     from .assistant_preview import DetailPreview
+    from .daily_coverage import DailyCoverage
     from .month_source import MonthSourceCheck
     from .month_tasks import MonthTask
     from .preservation import DetailBudget, DetailScope, DetailScopeState, PreservationTask
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = month_payloads.VERSION
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MIN_FREE_BYTES = 32 * 1024 * 1024
+V8_SCHEMA_HEADROOM_PAGES = 16
+V8_ROLLBACK_RECEIPT = "schema8_rollback"
 MAX_PENDING = 16
 MAX_PAGE = 100
+MAX_DEPARTURE_PROFILE_RIDES = 500
 MAX_PROFILES = 128
 T = TypeVar("T")
 
@@ -111,6 +121,7 @@ class ArchiveFailure(StrEnum):
     CURSOR = "cursor"
     BUDGET = "budget"
     OBJECT = "corrupt_object"
+    MONTH_CONFLICT = "month_conflict"
 
 
 class ArchiveError(Exception):
@@ -131,6 +142,9 @@ class ArchiveMonth:
     missing_ids: tuple[str, ...]
     known_ride_count: int
     statistics_rides: tuple[Ride, ...] | None = None
+    empty_list_basis: str | None = None
+    verified_page_rides: int | None = None
+    ride_observations: tuple[tuple[str, str], ...] = ()
 
     @property
     def complete(self) -> bool:
@@ -163,11 +177,12 @@ class ArchivePage:
 
 @dataclass(frozen=True)
 class ArchiveProjection:
-    """One vehicle's month facts and latest ride from a single actor read."""
+    """One vehicle's month facts, latest ride and counts from a single actor read."""
 
     months: tuple[ArchiveMonth, ...]
     latest: ArchivedRide | None
     revision: int
+    counts: ArchiveRideCounts
     latest_limited: bool = False
     enumerations: tuple[tuple[str, RecordedEnumeration], ...] = ()
 
@@ -184,6 +199,21 @@ def utc_string(value: datetime) -> str:
     result = value.astimezone(UTC).isoformat(timespec="microseconds")
     stamp(result)
     return result
+
+
+type ArchiveFileIdentity = tuple[int, int, int, int, int]
+
+
+def archive_file_identity(info: os.stat_result) -> ArchiveFileIdentity:
+    changed_ns = getattr(info, "st_ctime_ns", 0) or 0
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, changed_ns
+
+
+def rollback_file_identity(identity: ArchiveFileIdentity) -> str:
+    # Windows ctime is creation time. A whole-second change time can also miss edits.
+    if os.name != "posix" or min(identity) <= 0 or identity[-1] % 1_000_000_000 == 0:
+        return ""
+    return ",".join(map(str, identity))
 
 
 SCHEMA = (
@@ -354,7 +384,7 @@ class RideArchive:
         """Consistent private snapshot on the account's existing SQL actor."""
         from .archive_transfer import snapshot
 
-        await self._run(lambda: snapshot(self._db(), target, vehicles))
+        await self._run(lambda: snapshot(self._db(), target, vehicles, compact_months=True))
 
     async def async_merge_archive(
         self,
@@ -428,6 +458,7 @@ class RideArchive:
         *,
         allow_time_index_drift: bool = False,
         allow_missing_detail_payloads: bool = False,
+        verify_membership_sources: bool = False,
     ) -> None:
         if db.execute("PRAGMA user_version").fetchone()[0] != version:
             raise ArchiveError(ArchiveFailure.SCHEMA)
@@ -445,7 +476,12 @@ class RideArchive:
             | (CHECK_COLUMNS if version >= 5 else {})
             | (SOURCE_COLUMNS if version >= 6 else {})
             | (EVIDENCE_COLUMNS if version >= 7 else {})
+            | (archive_membership.COLUMNS if version >= 8 else {})
         )
+        if version >= month_payloads.VERSION:
+            columns_by_table |= month_payloads.COLUMNS
+            columns_by_table["month_sources"] += ("payload_key",)
+            columns_by_table["archive_evidence"] += ("payload_key", "receipt_scope")
         if tables != columns_by_table.keys():
             raise ArchiveError(ArchiveFailure.SCHEMA)
         for table, columns in columns_by_table.items():
@@ -657,6 +693,8 @@ class RideArchive:
                 raise ValueError("Invalid archived ride index")
             stamp(observed)
 
+        if version >= 8:
+            archive_membership.check(db, originals=verify_membership_sources)
         if version >= 7:
             from .archive_evidence import check as check_evidence
 
@@ -665,6 +703,8 @@ class RideArchive:
             from .month_source import check as check_month_sources
 
             check_month_sources(db)
+        if version >= month_payloads.VERSION:
+            month_payloads.check(db)
 
         if version >= 5:
             from .object_checks import check as check_objects
@@ -728,7 +768,7 @@ class RideArchive:
             probe = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
             try:
                 version = probe.execute("PRAGMA user_version").fetchone()[0]
-                if version not in (1, 2, 3, 4, 5, 6, SCHEMA_VERSION):
+                if not 1 <= version <= SCHEMA_VERSION:
                     raise ArchiveError(ArchiveFailure.SCHEMA)
                 missing_details = False
                 try:
@@ -774,6 +814,8 @@ class RideArchive:
                         *CHECK_SCHEMA,
                         *SOURCE_SCHEMA,
                         *EVIDENCE_SCHEMA,
+                        *archive_membership.SCHEMA,
+                        *month_payloads.SCHEMA,
                     ):
                         db.execute(sql)
                     db.executemany(
@@ -782,7 +824,7 @@ class RideArchive:
                     db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
             finally:
                 db.close()
-        db = sqlite3.connect(self.path, timeout=5)
+        db = sqlite3.connect(self.path, timeout=5, factory=ArchiveReadConnection)
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA journal_mode=DELETE")
@@ -803,13 +845,29 @@ class RideArchive:
 
     def _migrate(self, version: int) -> None:
         """Validate first, save an exclusive consistent backup, then atomic DDL."""
-        if shutil.disk_usage(self.path.parent).free < self.path.stat().st_size * 2 + MIN_FREE_BYTES:
+        free = shutil.disk_usage(self.path.parent).free
+        reserve = self.path.stat().st_size * 2 + MIN_FREE_BYTES
+        if free < reserve:
             raise ArchiveError(ArchiveFailure.CAPACITY)
         with self.path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         destination = self.path.with_name(f"rides.schema{version}-{digest}.sqlite3")
         db = sqlite3.connect(self.path)
+        backup_receipt = None
         try:
+            pages = db.execute("PRAGMA page_count").fetchone()[0]
+            size = db.execute("PRAGMA page_size").fetchone()[0]
+            growth = (free - reserve) // size
+            if version == 8:
+                # Empty tables and partial indexes need a few pages even at quota.
+                if growth < V8_SCHEMA_HEADROOM_PAGES:
+                    raise ArchiveError(ArchiveFailure.CAPACITY)
+                growth = V8_SCHEMA_HEADROOM_PAGES
+            else:
+                # Backfilling membership scales with stored rides and may fill
+                # an archive already at quota. Bound growth by disk space and
+                # the archive size limit; the regular quota applies after open.
+                growth = min(growth, max(0, MAX_ARCHIVE_BYTES // size - pages))
             if not destination.exists():
                 descriptor, filename = tempfile.mkstemp(
                     prefix=".ninebot-migration-", dir=self.path.parent
@@ -825,7 +883,16 @@ class RideArchive:
                         target.close()
                     with temporary.open("rb") as stream:
                         os.fsync(stream.fileno())
-                    os.link(temporary, destination)
+                        os.link(temporary, destination)
+                        if version == 8:
+                            # Removing the staging link changes ctime. Seal the final inode.
+                            temporary.unlink()
+                            identity = archive_file_identity(os.fstat(stream.fileno()))
+                            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+                            if archive_file_identity(destination.lstat()) != identity:
+                                raise ArchiveError(ArchiveFailure.BUSY)
+                            fingerprint = rollback_file_identity(identity)
+                            backup_receipt = f"{digest}:{checksum}:{fingerprint}"
                 finally:
                     temporary.unlink(missing_ok=True)
             elif destination.is_symlink():
@@ -836,9 +903,7 @@ class RideArchive:
                     self._check(target, version)
                 finally:
                     target.close()
-            pages = db.execute("PRAGMA page_count").fetchone()[0]
-            size = db.execute("PRAGMA page_size").fetchone()[0]
-            db.execute(f"PRAGMA max_page_count={max(pages, self.max_bytes // size)}")
+            db.execute(f"PRAGMA max_page_count={pages + growth}")
             db.execute("BEGIN IMMEDIATE")
             try:
                 from .archive_evidence import SCHEMA as EVIDENCE_SCHEMA
@@ -852,21 +917,32 @@ class RideArchive:
                     *(HISTORY_SCHEMA if version < 3 else PAYLOAD_SCHEMA if version == 3 else ()),
                     *(CHECK_SCHEMA if version < 5 else ()),
                     *(SOURCE_SCHEMA if version < 6 else ()),
-                    *EVIDENCE_SCHEMA,
+                    *(EVIDENCE_SCHEMA if version < 7 else ()),
+                    *(archive_membership.SCHEMA if version < 8 else ()),
+                    *month_payloads.SCHEMA,
                 ):
                     db.execute(sql)
-                # Preserve cursors/counts, but don't promote a pre-schema5 scan
-                # into a certificate for the new stable-identity receipt store.
-                from .archive_audit import put as put_audit
-                from .archive_audit import restored as restored_audit
+                if version < 8:
+                    archive_membership.seed_legacy(db)
+                    # Keep the legacy invalidation policy. The v8 upgrade adds
+                    # storage only, so its existing audit receipts stay valid.
+                    from .archive_audit import put as put_audit
+                    from .archive_audit import restored as restored_audit
 
-                for key, value in db.execute(
-                    "SELECT key,value FROM meta WHERE key LIKE 'history_audit:%'"
-                ).fetchall():
-                    put_audit(
-                        db,
-                        key.removeprefix("history_audit:"),
-                        replace(restored_audit(value), changed=True),
+                    for key, value in db.execute(
+                        "SELECT key,value FROM meta WHERE key LIKE 'history_audit:%'"
+                    ).fetchall():
+                        put_audit(
+                            db,
+                            key.removeprefix("history_audit:"),
+                            replace(restored_audit(value), changed=True),
+                        )
+                if backup_receipt is not None:
+                    # Commit the provenance with the migration so reopening can
+                    # distinguish this exact rollback copy from independent sources.
+                    db.execute(
+                        "INSERT OR REPLACE INTO meta VALUES (?,?)",
+                        (V8_ROLLBACK_RECEIPT, backup_receipt),
                     )
                 db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._check(db)
@@ -1075,7 +1151,31 @@ class RideArchive:
             ).fetchone()
             if before and (before[1] > observed or (before[1] == observed and not ordered)):
                 return False
+            if ordered and before and not travel.summary.has_activity:
+                old = restored_month(decoded(before[0])).summary
+                if old is not None and old.has_activity:
+                    # An ordered cloud receipt cannot withdraw known activity
+                    # from an empty snapshot. Explicit local corrections can.
+                    raise ArchiveError(ArchiveFailure.MONTH_CONFLICT)
+            exact = archive_membership.current(db, vehicle, travel.month)
+            if before and exact is None and before[1] != observed:
+                prior = archive_membership.existing(
+                    db,
+                    vehicle,
+                    travel.month,
+                    before[1],
+                    decoded(before[0])["summary"],
+                    self._ids(before[4]),
+                )
+                if prior is not None:
+                    exact = archive_membership.apply(db, vehicle, travel.month, prior, exact)
             changed = not before or (before[0], before[3], before[4]) != (data, backend, ids_data)
+            # Old backups can gain or lose proof of zero without changing the summary rows.
+            old_empty = (
+                empty_list_basis(db, vehicle, travel.month, before[1])
+                if before and not changed and travel.summary.ride_count == 0 and not ids
+                else None
+            )
             db.execute("INSERT OR IGNORE INTO vehicles VALUES (?,NULL,?,0)", (vehicle, observed))
             revision = (before[2] if before else 0) + int(changed)
             db.execute(
@@ -1086,6 +1186,10 @@ class RideArchive:
             )
             from .month_source import put as put_month_source
 
+            listed, complete = archive_membership.listed_ids(raw, travel.month, ids)
+            exact_response = travel.summary.list_complete is True and complete
+            if raw is not None and exact is not None and not exact_response:
+                archive_membership.preserve_source(db, vehicle, travel.month, exact)
             put_month_source(db, vehicle, travel.month, observed, backend, raw)
             db.execute(
                 "UPDATE membership SET latest=0 WHERE vehicle=? AND month=?"
@@ -1099,6 +1203,16 @@ class RideArchive:
                     "CONFLICT(vehicle,month,ride) DO UPDATE SET latest=1",
                     (vehicle, travel.month, identity),
                 )
+            archive_membership.observe(
+                db,
+                vehicle,
+                travel.month,
+                ((ride_id, observed if listed else None) for ride_id in ids),
+                exact,
+            )
+            if exact_response:
+                authoritative = archive_membership.monthly(db, vehicle, travel.month, observed, ids)
+                archive_membership.apply(db, vehicle, travel.month, authoritative, exact)
             if changed:
                 self._revision(bump=True)
             # Facts and the job checkpoint commit or roll back together.
@@ -1118,6 +1232,8 @@ class RideArchive:
                         complete=travel.summary.list_complete,
                     )
                 )
+            if old_empty is not None:
+                changed |= old_empty != empty_list_basis(db, vehicle, travel.month, observed)
         return changed
 
     async def async_record_detail(
@@ -1367,6 +1483,15 @@ class RideArchive:
             "INSERT INTO membership VALUES (?,?,?,?)",
             ((vehicle, month, ride_id, latest) for month, latest in memberships),
         )
+        for month, _ in memberships:
+            db = self._db()
+            archive_membership.observe(
+                db,
+                vehicle,
+                month,
+                ((ride_id, None),),
+                archive_membership.current(db, vehicle, month),
+            )
 
     def _worker_owned(self, loop: asyncio.AbstractEventLoop, guard: Callable[[], bool]) -> bool:
         permitted: Future[bool] = Future()
@@ -1425,7 +1550,7 @@ class RideArchive:
             # Crash between backup publication and recording its hash: reuse
             # only a structurally checked copy carrying this exact job/scope.
             source_version = target.execute("PRAGMA user_version").fetchone()[0]
-            if source_version not in (5, 6, SCHEMA_VERSION):
+            if not 5 <= source_version <= SCHEMA_VERSION:
                 raise RecoveryPointError("Unverified local recovery schema")
             self._check(target, source_version, allow_time_index_drift=True)
             captured = get(target, vehicle)
@@ -1953,11 +2078,17 @@ class RideArchive:
             vehicle = vehicle_key(sn)
             db = self._db()
             rows = db.execute(
-                "SELECT r.id,r.data,d.ride," + CURRENT_DETAIL_MAPPING + ",p.value FROM rides r "
+                "SELECT r.id,r.data,d.ride,"
+                + current_detail_mapping_sql()
+                + ",p.value FROM rides r "
                 "LEFT JOIN details d ON d.vehicle=r.vehicle AND d.ride=r.id "
                 "LEFT JOIN meta p ON p.key='preservation:'||r.vehicle||':'||r.id "
                 "WHERE r.vehicle=? AND r.id IN (" + ",".join("?" for _ in scope.rides) + ")",
-                (vehicle, *(identity for identity, _ in scope.rides)),
+                (
+                    retained_month_parameter(db, vehicle),
+                    vehicle,
+                    *(identity for identity, _ in scope.rides),
+                ),
             ).fetchall()
             indexed = {row[0]: row for row in rows}
             saved: set[str] = set()
@@ -2045,7 +2176,7 @@ class RideArchive:
             "AND r.id IN ("
             + ",".join(f":approved_{i}" for i in range(len(scoped)))
             + ") "
-            + f"AND {CURRENT_DETAIL_MAPPING} "
+            + f"AND {current_detail_mapping_sql(named=True)} "
             if scoped is not None
             else ""
         )
@@ -2105,6 +2236,9 @@ class RideArchive:
                     "recent": utc_string(now - timedelta(days=1)),
                     "risk_start": utc_string(now - timedelta(days=180)),
                     "risk_end": utc_string(now - timedelta(days=150)),
+                    "retained_months": retained_month_parameter(db, vehicle)
+                    if scoped is not None
+                    else "[]",
                     **{f"approved_{i}": key for i, key in enumerate(scoped or {})},
                 },
             ).fetchall()
@@ -2273,28 +2407,91 @@ class RideArchive:
             task_state(encoded(state))
             db.execute("UPDATE meta SET value=? WHERE key=?", (encoded(state), key))
 
-    async def async_months(self, sn: str, months: tuple[str, ...]) -> tuple[ArchiveMonth, ...]:
-        """One serialized read for at most six selected months plus the boundary."""
+    @staticmethod
+    def _validate_month_range(months: tuple[str, ...]) -> None:
         if not 1 <= len(months) <= 7 or len(set(months)) != len(months):
             raise ValueError("Invalid archive month range")
         for month in months:
             previous_month(month)
+
+    async def async_month_summaries(
+        self, sn: str, months: tuple[str, ...]
+    ) -> tuple[StoredMonth, ...]:
+        """Read only the monthly receipts needed by a scalar statistics response."""
+        self._validate_month_range(months)
+        vehicle = vehicle_key(sn)
+
+        def read() -> tuple[StoredMonth, ...]:
+            db = self._db()
+            placeholders = ",".join("?" for _ in months)
+            rows = db.execute(
+                "SELECT month,data,observed,revision,backend,ids FROM months "
+                f"WHERE vehicle=? AND month IN ({placeholders}) ORDER BY month",
+                (vehicle, *months),
+            )
+            result = []
+            for month, data, observed, revision, backend, ids_data in rows:
+                summary = restored_month(decoded(data)).summary
+                assert summary is not None
+                ids = self._ids(ids_data)
+                complete = summary.list_complete
+                if summary.ride_count == 0 and not ids:
+                    if empty_list_basis(db, vehicle, month, observed) == "unverified":
+                        complete = None
+                result.append(
+                    StoredMonth.from_summary(
+                        summary,
+                        stamp(observed).isoformat(),
+                        revision,
+                        ids,
+                        list_complete=complete,
+                        backend_version=backend,
+                    )
+                )
+            return tuple(result)
+
+        return await self._run(read)
+
+    async def async_months(self, sn: str, months: tuple[str, ...]) -> tuple[ArchiveMonth, ...]:
+        """One serialized read for at most six selected months plus the boundary."""
+        self._validate_month_range(months)
         key = vehicle_key(sn)
         return await self._run(
             lambda: tuple(found for month in months if (found := self._month(key, month)))
         )
 
     async def async_statistics_months(
-        self, sn: str, months: tuple[str, ...]
+        self, sn: str, months: tuple[str, ...], *, verify_month: tuple[str, datetime] | None = None
     ) -> tuple[ArchiveMonth, ...]:
         """Read retained partial memberships without changing upstream response semantics."""
-        if not 1 <= len(months) <= 7 or len(set(months)) != len(months):
-            raise ValueError("Invalid archive month range")
-        for month in months:
-            previous_month(month)
-        return await self._run(partial(self._statistics_months, vehicle_key(sn), months))
+        self._validate_month_range(months)
+        return await self._run(
+            partial(self._statistics_months, vehicle_key(sn), months, verify_month=verify_month)
+        )
 
-    def _statistics_months(self, vehicle: str, months: tuple[str, ...]) -> tuple[ArchiveMonth, ...]:
+    async def async_daily_coverage(
+        self, sn: str, day: date, now: datetime, *, guard: Callable[[], bool]
+    ) -> "DailyCoverage":
+        from .daily_coverage import check_day
+
+        vehicle, month = vehicle_key(sn), day.strftime("%Y%m")
+        window = (previous_month(month), month) if day.day == 1 else (month,)
+
+        def read() -> "DailyCoverage":
+            originals: dict[str, RawRecord | None] = {}
+            records = self._statistics_months(vehicle, window, originals=originals)
+            return check_day(self._db(), vehicle, records, day, now, originals)
+
+        return await self._run(read, guard=guard)
+
+    def _statistics_months(
+        self,
+        vehicle: str,
+        months: tuple[str, ...],
+        *,
+        originals: dict[str, RawRecord | None] | None = None,
+        verify_month: tuple[str, datetime] | None = None,
+    ) -> tuple[ArchiveMonth, ...]:
         result = []
         count = size = 0
         for month in months:
@@ -2303,21 +2500,65 @@ class RideArchive:
                 continue
             # A complete response supersedes omitted IDs. A partial omission
             # is not deletion; historical memberships remain eligible facts.
-            assert archived.travel.summary is not None
-            latest = " AND m.latest=1" if archived.travel.summary.list_complete is True else ""
+            summary = archived.travel.summary
+            assert summary is not None
+            # Older normalized empty months can have lost the list altogether.
+            # A chart or a count of zero alone does not establish which rides were returned.
+            basis = (
+                empty_list_basis(
+                    self._db(),
+                    vehicle,
+                    month,
+                    utc_string(archived.received_at),
+                    originals=originals,
+                )
+                if summary.ride_count == 0 and not archived.returned_ids
+                else None
+            )
+            latest = (
+                " AND m.latest=1" if summary.list_complete is True and basis != "unverified" else ""
+            )
             rides = []
-            for data in self._db().execute(
-                "SELECT r.data FROM rides r JOIN membership m "
+            observations = []
+            for ride_id, body, observed in self._db().execute(
+                "SELECT r.id,r.data,r.observed FROM rides r JOIN membership m "
                 "ON m.vehicle=r.vehicle AND m.ride=r.id "
-                f"WHERE m.vehicle=? AND m.month=?{latest}",
+                f"WHERE m.vehicle=? AND m.month=?{latest} "
+                f"AND {archive_membership.visible_sql('m')}",
                 (vehicle, month),
             ):
                 count += 1
-                size += len(data[0].encode())
+                size += len(body.encode())
                 if count > MAX_TIMELINE_RIDES or size > MAX_TIMELINE_BYTES:
                     raise ArchiveError(ArchiveFailure.BUDGET)
-                rides.append(replace(restored_ride(decoded(data[0])), query_month=month))
-            result.append(replace(archived, statistics_rides=tuple(rides)))
+                rides.append(replace(restored_ride(decoded(body)), query_month=month))
+                observations.append((ride_id, observed))
+            verified = None
+            if (
+                verify_month
+                and verify_month[0] == month
+                and summary.list_complete is not True
+                and rides
+            ):
+                pages = recorded_enumeration(
+                    self._db(),
+                    vehicle,
+                    month,
+                    utc_string(archived.received_at),
+                    summary.ride_count,
+                    utc_string(verify_month[1]),
+                )
+                if pages is not None:
+                    verified = pages.rides
+            result.append(
+                replace(
+                    archived,
+                    statistics_rides=tuple(rides),
+                    empty_list_basis=basis,
+                    verified_page_rides=verified,
+                    ride_observations=tuple(observations),
+                )
+            )
         return tuple(result)
 
     async def async_projection(
@@ -2350,7 +2591,12 @@ class RideArchive:
             except TimelineLimitError:
                 latest, limited = None, True  # Never substitute an arbitrary older ride.
             return ArchiveProjection(
-                records, latest, self._revision(), limited, tuple(enumerations)
+                records,
+                latest,
+                self._revision(),
+                archive_ride_counts(db, vehicle),
+                limited,
+                tuple(enumerations),
             )
 
         return await self._run(read)
@@ -2364,19 +2610,34 @@ class RideArchive:
             raise ValueError("Invalid ride identity")
 
         def read() -> Ride | None:
-            row = (
-                self._db()
-                .execute(
-                    "SELECT r.data FROM rides r JOIN membership m "
-                    "ON m.vehicle=r.vehicle AND m.ride=r.id JOIN months mo "
-                    "ON mo.vehicle=m.vehicle AND mo.month=m.month "
-                    "WHERE r.vehicle=? AND r.id=? AND m.month=? "
-                    "AND (m.latest=1 OR json_extract(mo.data,'$.summary.list_complete') IS NOT 1)",
-                    (vehicle_key(sn), ride_id, month),
-                )
-                .fetchone()
-            )
+            db, vehicle = self._db(), vehicle_key(sn)
+            row = db.execute(
+                "SELECT r.data FROM rides r JOIN membership m "
+                "ON m.vehicle=r.vehicle AND m.ride=r.id "
+                "WHERE r.vehicle=? AND r.id=? AND m.month=? "
+                "AND (m.latest=1 OR m.month IN (SELECT value FROM json_each(?))) "
+                f"AND {archive_membership.visible_sql('m')}",
+                (vehicle, ride_id, month, retained_month_parameter(db, vehicle)),
+            ).fetchone()
             return replace(restored_ride(decoded(row[0])), query_month=month) if row else None
+
+        return await self._run(read, guard=guard)
+
+    async def async_current_detail_summary(
+        self, sn: str, ride_id: str, *, guard: Callable[[], bool]
+    ) -> Ride | None:
+        """Resolve an exact ride using its current, replayable source month."""
+        if not isinstance(ride_id, str) or opaque_id(ride_id) != ride_id:
+            raise ValueError("Invalid ride identity")
+
+        def read() -> Ride | None:
+            db, vehicle = self._db(), vehicle_key(sn)
+            row = db.execute(
+                "SELECT r.data FROM rides r WHERE r.vehicle=? AND r.id=? "
+                f"AND {current_detail_mapping_sql()}",
+                (vehicle, ride_id, retained_month_parameter(db, vehicle)),
+            ).fetchone()
+            return restored_ride(decoded(row[0])) if row else None
 
         return await self._run(read, guard=guard)
 
@@ -2509,6 +2770,26 @@ class RideArchive:
 
         return await self._run(query)
 
+    async def async_first_departure_date(
+        self, sn: str, clock: Callable[[], datetime]
+    ) -> tuple[date | None, date]:
+        """Read the first departure and its calendar cutoff in one archive turn."""
+        key = vehicle_key(sn)
+        zone = ZoneInfo(BUSINESS_TIMEZONE)
+
+        def query() -> tuple[date | None, date]:
+            now = clock()
+            today = now.astimezone(zone).date()
+            try:
+                record = boundary_ride(self._db(), key, utc_string(now), first_departure=True)
+            except TimelineLimitError:
+                raise ArchiveError(ArchiveFailure.BUDGET) from None
+            if record is None or record.ride.started_at is None:
+                return None, today
+            return record.ride.started_at.astimezone(zone).date(), today
+
+        return await self._run(query)
+
     async def async_catalog_version(self, sn: str) -> str:
         from .archive_versions import catalog_version
 
@@ -2525,27 +2806,42 @@ class RideArchive:
         limit: int = MAX_PAGE,
         cursor: RecordedCursor | None = None,
         sort: str = "asc",
+        departures_only: bool = False,
+        date_basis: str | None = None,
+        check_departure_coverage: bool = False,
+        check_end_coverage: bool = False,
+        departure_profile: bool = False,
+        include_track_status: bool = False,
     ) -> RecordedPage:
-        """Calendar selection as revision-fenced pages, without cloud or writes."""
+        """Read a date page or the larger, unpaged departure report in one archive turn."""
         vehicle, start_key, end_key = vehicle_key(sn), utc_string(start), utc_string(end)
         as_of = cursor.as_of if cursor else utc_string(now)
+        basis = recorded_date_basis(date_basis, departures_only)
+        max_limit = MAX_DEPARTURE_PROFILE_RIDES if departure_profile else MAX_PAGE
         if (
             sort not in ("asc", "desc")
             or start_key >= end_key
             or (end.astimezone(UTC) - start.astimezone(UTC)).total_seconds()
             > MAX_TIMELINE_DAYS * 86400
             or type(limit) is not int
-            or not 1 <= limit <= MAX_PAGE
+            or not 1 <= limit <= max_limit
+            or (
+                departure_profile
+                and (basis != "departure" or cursor is not None or include_track_status)
+            )
         ):
             raise ValueError("Invalid recorded range")
         zone = ZoneInfo(BUSINESS_TIMEZONE)
-        first_month = start.astimezone(zone).strftime("%Y%m")
+        first_month = first_observation_day(start.astimezone(zone).date(), basis).strftime("%Y%m")
         last_month = (end - timedelta(microseconds=1)).astimezone(zone).strftime("%Y%m")
 
         def query() -> RecordedPage:
+            db = self._db()
+            if include_track_status:
+                db.execute("BEGIN")
             try:
                 return recorded_page(
-                    self._db(),
+                    db,
                     self.owner,
                     vehicle,
                     start_key,
@@ -2556,11 +2852,19 @@ class RideArchive:
                     last_month,
                     cursor,
                     sort,
+                    basis,
+                    check_departure_coverage or departure_profile,
+                    check_end_coverage,
+                    include_saved_details=not departure_profile,
+                    include_track_status=include_track_status,
                 )
             except TimelineLimitError:
                 raise ArchiveError(ArchiveFailure.BUDGET) from None
             except RecordedCursorMismatch:
                 raise ArchiveError(ArchiveFailure.CURSOR) from None
+            finally:
+                if include_track_status:
+                    db.rollback()
 
         return await self._run(query)
 
@@ -2714,6 +3018,19 @@ class RideArchive:
                             "INSERT OR IGNORE INTO membership VALUES (?,?,?,1)",
                             (vehicle, row.month, identity),
                         )
+                exact = archive_membership.current(db, vehicle, row.month)
+                if exact is not None:
+                    archive_membership.observe(
+                        db,
+                        vehicle,
+                        row.month,
+                        (
+                            (identity, None)
+                            for identity in row.returned_ids
+                            if self._ride(vehicle, identity) is not None
+                        ),
+                        exact,
+                    )
             db.execute("INSERT INTO meta VALUES ('legacy_import_sha',?)", (fingerprint,))
             if prepared or ride_rows:
                 self._revision(bump=True)
@@ -3321,9 +3638,10 @@ class RideArchive:
         await self._run(commit, guard=guard)
 
     async def async_reuse_history_month(
-        self, sn: str, now: datetime, *, guard: Callable[[], bool]
+        self, sn: str, now: datetime, *, guard: Callable[[], bool], provider: str | None = None
     ) -> bool:
         from .history_reuse import reuse
+        from .native_history import CONTRACT
 
         utc_string(now)
 
@@ -3332,9 +3650,23 @@ class RideArchive:
             with db:
                 if self._history_paused(vehicle_key(sn)):
                     return False
-                return reuse(db, vehicle_key(sn), now)
+                return reuse(db, vehicle_key(sn), now, provider=provider or CONTRACT)
 
         return await self._run(commit, guard=guard)
+
+    async def async_history_page_contract(self, sn: str, expected: HistoryPlan) -> str:
+        from .history_store import page_contract
+        from .native_history import PAGE_CONTRACTS
+
+        if expected.vehicle != vehicle_key(sn) or expected.next_month is None:
+            raise ValueError("Invalid history page scope")
+        month = expected.next_month
+        result = await self._run(
+            lambda: page_contract(self._db(), expected.vehicle, expected.plan_id, month)
+        )
+        if result is None or result not in PAGE_CONTRACTS:
+            raise ArchiveError(ArchiveFailure.OBJECT)
+        return result
 
     async def async_claim_history_page(
         self,
@@ -3440,6 +3772,14 @@ class RideArchive:
 
                         assert raw.query_month is not None
                         normalized = parse_month(raw.payload(), raw.query_month)
+                        if (
+                            receipt.stop
+                            and normalized.summary
+                            and not normalized.summary.has_activity
+                        ):
+                            return (
+                                receipt  # Keep the gap and its page evidence, not empty statistics.
+                            )
                         observed = utc_string(raw.received_at)
                         latest = db.execute(
                             "SELECT observed FROM months WHERE vehicle=? AND month=?",
@@ -3461,6 +3801,18 @@ class RideArchive:
                                     "INSERT OR IGNORE INTO membership VALUES (?,?,?,0)",
                                     (expected.vehicle, raw.query_month, ride.ride_id),
                                 )
+                            # A stopped or older page stays available as source evidence. It
+                            # cannot advance a later confirmed membership.
+                            exact = archive_membership.current(
+                                db, expected.vehicle, raw.query_month
+                            )
+                            archive_membership.observe(
+                                db,
+                                expected.vehicle,
+                                raw.query_month,
+                                ((ride.ride_id, None) for ride in normalized.rides if ride.ride_id),
+                                exact,
+                            )
                             if changed:
                                 self._revision(bump=True)
                         else:
@@ -3477,6 +3829,15 @@ class RideArchive:
                         from .gap_recovery import link_completed
 
                         assert raw.query_month is not None
+                        observed = utc_string(raw.received_at)
+                        exact = archive_membership.current(db, expected.vehicle, raw.query_month)
+                        proof = archive_membership.from_pages(
+                            db, expected.vehicle, raw.query_month, observed, receipt.total, exact
+                        )
+                        if proof is not None:
+                            archive_membership.apply(
+                                db, expected.vehicle, raw.query_month, proof, exact
+                            )
                         link_completed(db, receipt.root, raw.query_month, raw.received_at)
                 return receipt
             except HistoryConflict:

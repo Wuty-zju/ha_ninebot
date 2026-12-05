@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatRideDuration, formatRideInterval, formatEntityLabel } from '../../custom_components/ninebot/frontend/trip-format.js';
+import { formatRideDuration, formatRideInterval, formatEntityLabel, formatTrackAuxiliary } from '../../custom_components/ninebot/frontend/trip-format.js';
 
 const unit = (value, name, locale = 'en') => new Intl.NumberFormat(locale, {
   style: 'unit', unit: name, unitDisplay: 'short', maximumFractionDigits: 0,
@@ -46,4 +46,12 @@ test('entity labels use native registry context and retain old frontend names', 
   assert.equal(formatEntityLabel(hass, state), 'Scooter · Trips');
   assert.equal(formatEntityLabel({}, state), 'Legacy trips');
   assert.equal(formatEntityLabel(hass, null, 'Device'), 'Device');
+});
+
+test('the auxiliary track value keeps zero and has no inferred unit', () => {
+  const labels = { track_auxiliary: '轨迹辅助采样' };
+  assert.equal(formatTrackAuxiliary({ distance_delta_raw: 0 }, labels), '轨迹辅助采样 0');
+  assert.equal(formatTrackAuxiliary({ distance_delta_raw: -2.4 }, labels), '轨迹辅助采样 -2.4');
+  assert.equal(formatTrackAuxiliary({ distance_delta_raw: null }, labels), '');
+  assert.equal(formatTrackAuxiliary(null, labels), '');
 });

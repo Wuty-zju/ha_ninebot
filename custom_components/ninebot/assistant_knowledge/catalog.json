@@ -1,16 +1,16 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.2.10",
-  "source_version": "2.1.26",
+  "corpus_version": "1.3.0",
+  "source_version": "2.2.80",
   "entries": [
     {
       "id": "statistics_missing",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -44,17 +44,17 @@
           ]
         }
       },
-      "content_sha256": "986c80ac0209958baf88892e416be8447ba04b64f5a8874df62aac6328c621d5",
+      "content_sha256": "70f17e2ade4ef00f6733557bcd6017357de769d381d63144e45f79df6f8ea7c8",
       "procedure_id": "SK05"
     },
     {
       "id": "business_dates",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -91,17 +91,17 @@
           ]
         }
       },
-      "content_sha256": "36a4204f2d840a235cbeadfec3b7f3c242f10e39bd2db1da54d1c537f8591f6e",
+      "content_sha256": "49d0872f9596d74a10fcf6bf65729345c16167d08513b44f717d69b600e7d088",
       "procedure_id": "SK03"
     },
     {
       "id": "sync_budget",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -134,17 +134,17 @@
           ]
         }
       },
-      "content_sha256": "0e3d052d069d8471a43521ad57f7677bd5e641280ce1381a3665e43d9e549af1",
+      "content_sha256": "f88519475caf260ad068f9548952c608a92ddde85d1419714be188060b090e4c",
       "procedure_id": "SK06"
     },
     {
       "id": "history_coverage",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -178,17 +178,66 @@
           ]
         }
       },
-      "content_sha256": "253cf3300c1b26d6af245b8aef341a5ce7ae447553c6b3bfd952caae271a9cc1",
+      "content_sha256": "d785478b44ada840ba397a891c86e85e1a703c5a9445e2a1d3cd49b98e65fdeb",
+      "procedure_id": "SK06"
+    },
+    {
+      "id": "history_archive_counts",
+      "applicable_versions": {
+        "min_inclusive": "2.2.5",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/history.md",
+        "commit": "62fa97047987f3138f22f54d3327567c5085f6e0",
+        "sha256": "c798c04fd71cabd03c7d82ed97b63f25f620029f90e1ba3312846ce20747071e",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/62fa97047987f3138f22f54d3327567c5085f6e0/docs/history.md#read-progress-correctly"
+      },
+      "translations": {
+        "en": {
+          "title": "Saved trips and limited routes",
+          "text": "Trip count covers distinct trips saved locally across all months, including summary-only trips. Simplified trip count covers saved trips whose best kept route is marked as simplified by the server. The saved detail can contain only start and end points. An earlier, fuller route remains usable when retained locally. Check verified months and unsaved details separately from route quality in sync health.",
+          "keywords": [
+            "simplified trip count",
+            "saved trips",
+            "tracks_limited",
+            "limited routes",
+            "start and end points",
+            "endpoints only",
+            "get_sync_health",
+            "ninebot__get_sync_health"
+          ]
+        },
+        "zh-Hans": {
+          "title": "档案行程数量与简化轨迹",
+          "text": "行程数量覆盖该车所有月份的去重本地档案，包含仅保存摘要的行程。简化行程数量按本地选用且被服务器标为简化的轨迹统计。已保存的详情可能只含起终点。之前保留的详细轨迹仍可用。查看同步状态时，分别核对月份覆盖、未保存详情和轨迹质量。",
+          "keywords": [
+            "行程数量",
+            "简化行程数量",
+            "简化轨迹",
+            "部分轨迹受限",
+            "起点和终点",
+            "起终点",
+            "全档案",
+            "get_sync_health",
+            "ninebot__get_sync_health"
+          ]
+        }
+      },
+      "content_sha256": "e1bd6988a6728fecdbcbdaf47305fe489f6590ae0499560bc66d0ebc780e7b96",
       "procedure_id": "SK06"
     },
     {
       "id": "saved_detail",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -205,7 +254,11 @@
             "detail",
             "ride_id",
             "query_month",
-            "track"
+            "track",
+            "get_recorded_trips",
+            "get_trip_detail",
+            "ninebot__get_recorded_trips",
+            "ninebot__get_trip_detail"
           ]
         },
         "zh-Hans": {
@@ -220,17 +273,69 @@
           ]
         }
       },
-      "content_sha256": "b60a5c3e8d2ac6b8fba36b0d855695deec524e7c7d7904234a368889dbdf1197",
+      "content_sha256": "5cc0f14fe581a0191baaa33a06db3c8dfdb44daeeb7bef28a7f29df740f264b9",
       "procedure_id": "SK04"
+    },
+    {
+      "id": "ride_map_replay",
+      "applicable_versions": {
+        "min_inclusive": "2.2.6",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/history.md",
+        "commit": "b17cbb264b2b219bb2e74df8e666d0492c04abbc",
+        "sha256": "b45a1856e6fb40ee5287cf1e9e38bf3409c445f50b020356c4d75624f68f9366",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/b17cbb264b2b219bb2e74df8e666d0492c04abbc/docs/history.md#replay-saved-routes"
+      },
+      "translations": {
+        "en": {
+          "title": "Replay saved rides on the map",
+          "text": "On the Ninebot ride history card, choose dates and a saved ride. Replay advances through the archived samples in order at a preview pace. The cursor represents a saved position. Use the vehicle device tracker for its latest reported location. Enable vehicle location for geometry. A ride with only its start and end displays two separate markers.",
+          "keywords": [
+            "replay",
+            "ride map",
+            "route map",
+            "map card",
+            "compare routes",
+            "scrub",
+            "ninebot-trip-card",
+            "playback cursor",
+            "saved sample order",
+            "live location or replay"
+          ]
+        },
+        "zh-Hans": {
+          "title": "在地图上回放已保存的行程",
+          "text": "在 Ninebot 行程历史卡片选择日期和已保存的行程。回放光标按档案中采样点的顺序，以预览节奏移动，代表当时保存的位置。要看车辆当前在哪里，请查看设备定位实体的最近上报位置。轨迹展示需要开启车辆位置。只有起终点的行程会分别标出两个位置。",
+          "keywords": [
+            "行程回放",
+            "地图回放",
+            "轨迹回放",
+            "轨迹重放",
+            "地图卡片",
+            "比较路线",
+            "ninebot-trip-card",
+            "回放光标",
+            "采样顺序",
+            "回放与实时位置"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "9b99a1107960147e141504de23737ce34f5db286d2ebde98d5ecf33e45f7e00f"
     },
     {
       "id": "status_freshness",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -263,17 +368,17 @@
           ]
         }
       },
-      "content_sha256": "300c283ffc7544ebc728d7723116ef387657d298d4e52c076115022b5a8039cc",
+      "content_sha256": "5dd8e31e0bf7e7580f5eea6f458dd91bf5b075d08b18f899ff95613c7f1667fe",
       "procedure_id": "SK02"
     },
     {
       "id": "measurement_units",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -307,17 +412,17 @@
           ]
         }
       },
-      "content_sha256": "e03d6f80ff64b2957afe3af54c8f6c4cf97649feee1741d31b17c34f6c67aa59",
+      "content_sha256": "ee8670b7847b87a9485f301a675900f32de6efdc6a4c607753d52eb7ead5cad6",
       "procedure_id": "SK08"
     },
     {
       "id": "sample_units",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -350,17 +455,17 @@
           ]
         }
       },
-      "content_sha256": "ffea84b974d7757379896445790ccf5e3d1bbdee687d241f1f65dbf6665f639c",
+      "content_sha256": "ffaba32d2ab1e482a5506ca789a57ee4960d3ac815807ad9e82a3634fed0c02d",
       "procedure_id": "SK08"
     },
     {
       "id": "authentication_support",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -394,17 +499,17 @@
           ]
         }
       },
-      "content_sha256": "e8c9be556084a0bcb44754da8bb17e0b2f3f98e0c18e850873e70ac759fd7cf9",
+      "content_sha256": "d269394bd8d2700177d76fba2e903976842886514a6a984f703e10c083a8585a",
       "procedure_id": "SK07"
     },
     {
       "id": "archive_retention",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -438,14 +543,14 @@
           ]
         }
       },
-      "content_sha256": "821c3320d6c7dd63a8cff505051f308d04e04813badd9b4a450627593586c997",
+      "content_sha256": "6a5487fe0008cd1bc9e9a8f1ec73b28235fd3f36ced7a67be3ba60905d2bd737",
       "procedure_id": null
     },
     {
       "id": "assistant_access",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.2.9"
       },
       "evidence_status": "first_party_contract",
       "reviewed_at": "2026-11-18",
@@ -481,17 +586,64 @@
           ]
         }
       },
-      "content_sha256": "243760bfc4e4e2d7a7d39b0a30bda49ba71ae0e055b17366a7b4f25eed9c1fdb",
+      "content_sha256": "8f53dcf799f12d4a49caa54c2157fbc5f220c150ddf1a6b9696aa12065428980",
+      "procedure_id": null
+    },
+    {
+      "id": "assistant_vehicle_access",
+      "applicable_versions": {
+        "min_inclusive": "2.2.9",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "dd47835ae28a6ca0c6d2fa99d2d5184a440f7926",
+        "sha256": "76a3b2b1b0c5a4913ce11d4851b774c755d3fff8ceec02e7bf6bbddda2acc16c",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/dd47835ae28a6ca0c6d2fa99d2d5184a440f7926/docs/assistant.md#enable-it"
+      },
+      "translations": {
+        "en": {
+          "title": "Assistant access is separate consent",
+          "text": "Assistant defaults off. In Configure Ninebot Assistant, choose allowed reads per vehicle: cached status, summary statistics, individual trips, and sync health. History tasks separately allow Off, Preview only (including the requester's own task results), or Allow requests. Every call checks the active administrator, account, vehicle ownership and operation. Stop on not_authorized and review access. Tools exclude credentials and precise coordinates.",
+          "keywords": [
+            "not_authorized",
+            "permission",
+            "privacy",
+            "access",
+            "consent",
+            "GPS",
+            "per-vehicle access",
+            "allowed reads"
+          ]
+        },
+        "zh-Hans": {
+          "title": "Assistant使用独立授权",
+          "text": "助手默认关闭。在「配置 Ninebot 助手」中为每辆车独立选择车况、汇总统计、逐次行程及同步健康。历史任务可选关闭、仅预览（含本人任务结果）或允许申请。每次调用复核管理员、账号、车辆归属与操作权限。遇到 not_authorized 时停止并检查授权。工具回执不含凭据或精确坐标。",
+          "keywords": [
+            "权限",
+            "隐私",
+            "授权",
+            "拒绝",
+            "精确位置",
+            "逐车权限",
+            "允许读取"
+          ]
+        }
+      },
+      "content_sha256": "aea9767e2827f8363bf42c1995ed985d2c9d2de8581e309180b44b4db9ec2bd7",
       "procedure_id": null
     },
     {
       "id": "vehicle_selection",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -524,7 +676,7 @@
           ]
         }
       },
-      "content_sha256": "bccae56339072d440699f48e3f858ad3696e1b840645355ea1d4234c0883a864"
+      "content_sha256": "0b4720b7a241c272c9db93e78b3a7395f92e945d23a31a7743b321715fb0dc0b"
     },
     {
       "id": "task_application",
@@ -568,12 +720,61 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.2.9"
       },
       "evidence_status": "first_party_contract",
       "reviewed_at": "2026-11-18",
       "supersedes": [],
-      "content_sha256": "a8575ab637cb341f835d1a10a2427f560423d1699f56a4455309611d11f0b64e"
+      "content_sha256": "a1f8ec40f0aedbd4b989dc87bb705385707231f0798f9d1e7c67f56d1d00ba77"
+    },
+    {
+      "id": "task_application_per_vehicle",
+      "procedure_id": "SK09",
+      "translations": {
+        "en": {
+          "title": "Request review of missing trip details",
+          "text": "Choose Ninebot. Preview only permits local previews and reading your own tasks. Allow requests can also save an application if review is ready and the host permits it. Preview up to 31 business days and freeze up to 20 mapped missing details. The shared attempt cap is twice the selected count, at most 20. The original requester approves in the HA panel. The local application makes no cloud calls. The account request budget still applies.",
+          "keywords": [
+            "task",
+            "application",
+            "review",
+            "approval",
+            "confirm",
+            "missing details",
+            "request_detail_sync_approval",
+            "preview_detail_sync",
+            "ninebot__request_detail_sync_approval",
+            "ninebot__preview_detail_sync"
+          ]
+        },
+        "zh-Hans": {
+          "title": "申请审核缺失行程详情",
+          "text": "选择 Ninebot。仅预览可查看缺口及本人申请，允许申请且审核服务可用、宿主允许写入时才可提交。预览最多 31 个业务日，选中最多 20 条缺失详情；共用尝试上限为选中条数的两倍、最多 20 次。申请写入本地，原申请人须在 HA 面板批准；执行仍受账号请求额度约束。",
+          "keywords": [
+            "申请",
+            "人工审核",
+            "批准",
+            "确认",
+            "任务申请",
+            "缺失详情",
+            "任务工具"
+          ]
+        }
+      },
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "dd47835ae28a6ca0c6d2fa99d2d5184a440f7926",
+        "sha256": "76a3b2b1b0c5a4913ce11d4851b774c755d3fff8ceec02e7bf6bbddda2acc16c",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/dd47835ae28a6ca0c6d2fa99d2d5184a440f7926/docs/assistant.md#reviewable-history-tasks-beta"
+      },
+      "applicable_versions": {
+        "min_inclusive": "2.2.9",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "content_sha256": "8dde636d745f03c6c5d0c31c6d564e962e7e0ef00b87d9caa687d36ef0695e1a"
     },
     {
       "id": "task_progress",
@@ -590,7 +791,11 @@
             "cancel",
             "retry_at",
             "waiting",
-            "completed"
+            "completed",
+            "get_task",
+            "get_tasks",
+            "ninebot__get_task",
+            "ninebot__get_tasks"
           ]
         },
         "zh-Hans": {
@@ -615,18 +820,18 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
-      "content_sha256": "8fa19c9539141f29665ddd3c2d73ac219952212ad281632e7e0efb40dd36f795"
+      "content_sha256": "7bbf75162f3ae7d5eefa6e507143294f224701c4e1760ff12c106aff228f24a6"
     },
     {
       "id": "mcp_configuration",
       "applicable_versions": {
         "min_inclusive": "2.1.22",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.2.9"
       },
       "evidence_status": "first_party_contract",
       "reviewed_at": "2026-11-18",
@@ -663,17 +868,67 @@
           ]
         }
       },
-      "content_sha256": "e961da2edb30c0f96a1170742f2d239d9b61760a3ede1f83940fa423fb728e12",
+      "content_sha256": "5bc7ce518eeabf660feea1e982461786bcdb54bd410182096b148d516e457441",
+      "procedure_id": null
+    },
+    {
+      "id": "mcp_single_api",
+      "applicable_versions": {
+        "min_inclusive": "2.2.9",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "dd47835ae28a6ca0c6d2fa99d2d5184a440f7926",
+        "sha256": "76a3b2b1b0c5a4913ce11d4851b774c755d3fff8ceec02e7bf6bbddda2acc16c",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/dd47835ae28a6ca0c6d2fa99d2d5184a440f7926/docs/assistant.md#check-mcp-api-selection"
+      },
+      "translations": {
+        "en": {
+          "title": "Main and individual MCP API settings",
+          "text": "On HA 2026.11+, all_llm_apis=true selects all registered APIs for /api/mcp. With all_llm_apis=false, llm_hass_api limits the selection. read_only filters the application on the main URL. The dedicated /api/mcp/ninebot ignores those main settings and checks per-vehicle permissions. The original user approves in HA. The old ninebot_tasks URL returns 404 without a redirect. Update clients to /api/mcp/ninebot. In a saved host list, remove Ninebot tasks and keep Ninebot and other choices.",
+          "keywords": [
+            "all_llm_apis",
+            "llm_hass_api",
+            "read_only",
+            "API selection",
+            "expose all AI tools",
+            "main URL settings",
+            "ninebot_tasks",
+            "MCP migration",
+            "404"
+          ]
+        },
+        "zh-Hans": {
+          "title": "MCP主地址与独立地址的API设置",
+          "text": "HA 2026.11+ 的主地址 /api/mcp 在 all_llm_apis=true 时选择全部已注册 API；设为 all_llm_apis=false 才使用 llm_hass_api。read_only 在主地址过滤申请。独立 /api/mcp/ninebot 不继承主地址设置，逐车验权，原申请人仍须在 HA 批准。旧 ninebot_tasks 地址返回 404，不会跳转。直连客户端应改用 /api/mcp/ninebot；宿主若保存了旧集合，须取消 Ninebot tasks 并保留 Ninebot 和其他选择。",
+          "keywords": [
+            "all_llm_apis",
+            "llm_hass_api",
+            "read_only",
+            "API选择",
+            "全部AI工具",
+            "主地址设置",
+            "旧入口",
+            "MCP 迁移",
+            "ninebot_tasks"
+          ]
+        }
+      },
+      "content_sha256": "7a9ad89cd0f7016745b1abeccce6e53db082fd3e7575757e7794b8cd9982fa6d",
       "procedure_id": null
     },
     {
       "id": "data_availability",
       "applicable_versions": {
         "min_inclusive": "2.1.24",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -712,16 +967,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "01b6636901ed602cda202eb504fa4db615942fe699c0ea525d754925de6c5dd2"
+      "content_sha256": "4aec5ba3e7ab98766c6b0e0125284064f0a12f4a4870f23551c6c2044b74d2dc"
     },
     {
       "id": "control_outcomes",
       "applicable_versions": {
         "min_inclusive": "2.1.24",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -758,16 +1013,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "cb1ad9ebe78de2bfddcce359eb2d1e7ab0dab07be0939ad22a81a4f970e2d290"
+      "content_sha256": "c13be818c764ab630f18b3c5a9c5f6a5dd0a4d6d3a09c74bedacaf2716d8fe30"
     },
     {
       "id": "battery_support",
       "applicable_versions": {
         "min_inclusive": "2.1.24",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -800,16 +1055,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "0f8029198672764a020e43daedfd01f0164727583a600b1915e473af32995618"
+      "content_sha256": "4a7ded80ea6019c498711c9d0fcf1e5514e03957bb7c4b5691a374f0256dbcf4"
     },
     {
       "id": "control_diagnostics",
       "applicable_versions": {
         "min_inclusive": "2.1.26",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -838,7 +1093,1113 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "381f0304a9a04b000095b54cc952261655d841741a98db60a5473e3b455633fb"
+      "content_sha256": "51ec293e0b90443055a1a06a9a7b2af4fe48e12aabc532dbacc5998a077841a1"
+    },
+    {
+      "id": "map_selection_statistics",
+      "applicable_versions": {
+        "min_inclusive": "2.2.12",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "91afba096b755c70b7119540159188891547cb17",
+        "sha256": "3608c6f4fa7f3c2a4aec9e44a973b5ebae1b323fb20e9e0cb93a4660625a6fde",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/91afba096b755c70b7119540159188891547cb17/docs/history.md#replay-saved-routes"
+      },
+      "translations": {
+        "en": {
+          "title": "Compare selected rides on one map",
+          "text": "The comparison uses complete saved rides. Energy per kilometre divides total Wh by total km. Average speed divides total distance by summed ride durations, including overlapping rides. A missing metric shows the number of rides with usable inputs. The replay cursor follows saved samples and leaves the whole-ride statistics unchanged.",
+          "keywords": [
+            "compare",
+            "weighted",
+            "selection",
+            "keep current ride",
+            "Wh/km"
+          ]
+        },
+        "zh-Hans": {
+          "title": "比较地图中所选的行程",
+          "text": "比较表采用已保存的整趟数据。平均能耗取总耗电量除以总里程，平均速度取总里程除以各趟时长之和，重叠时段也逐趟计算。指标缺少输入时显示可用行程数。回放光标按样本移动，整趟统计保持不变。",
+          "keywords": [
+            "所选行程",
+            "比较",
+            "加权",
+            "只保留当前行程",
+            "平均能耗"
+          ]
+        }
+      },
+      "content_sha256": "5557a5eab4ec1ff0a62933d49f4d374510b7cf98c992893a0dfb2d3960840c65"
+    },
+    {
+      "id": "metric_check_evidence",
+      "applicable_versions": {
+        "min_inclusive": "2.2.12",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": "SK05",
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "597dcc8c874443ace4ccf7052eac734423cf2ef6",
+        "sha256": "ba490d277917c318888c8ef6c4c70e5d6fd5159068f58415aa18854388aad2f2",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/597dcc8c874443ace4ccf7052eac734423cf2ef6/docs/assistant.md#statistics-check"
+      },
+      "translations": {
+        "en": {
+          "title": "How the metric check chooses its evidence",
+          "text": "A statistics grant permits explain_statistics for the selected vehicle. A closed, complete period with an available observed metric returns metric_verified after one local read. For other cases the check can cite public help. It consults sync health only with that vehicle's separate grant. The receipt lists the executed steps and reports missing scope or incomplete coverage.",
+          "keywords": [
+            "explain_statistics",
+            "metric_verified",
+            "coverage_review",
+            "sync_health_outside_grant"
+          ]
+        },
+        "zh-Hans": {
+          "title": "单项统计排查如何选择依据",
+          "text": "逐车汇总统计权限可用于单项排查。周期已结束、覆盖完整且有观测依据时，一次本地读取便可返回 metric_verified。其余情况可引用公开帮助。只有同一辆车另有同步健康权限时才查同步状态。回执列出实际步骤，注明未开放的权限或不完整的覆盖。",
+          "keywords": [
+            "单项排查",
+            "统计排查步骤",
+            "权限不足的统计排查",
+            "metric_verified"
+          ]
+        }
+      },
+      "content_sha256": "9a64f557a743150ec63616826fd9d8ddf405dc9f22e4ead4756ccf39cd5a4fcf"
+    },
+    {
+      "id": "daily_query_followups",
+      "applicable_versions": {
+        "min_inclusive": "2.2.13",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "caa9143ee8a6541daaa456cc6025fb26d80b8a7a",
+        "sha256": "7743391122fc2891a0e5dbd7c7f82e8735c7fa644671a04711881d4a7e39f5de",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/caa9143ee8a6541daaa456cc6025fb26d80b8a7a/docs/assistant.md#daily-follow-ups"
+      },
+      "translations": {
+        "en": {
+          "title": "Follow up on a daily vehicle statistic",
+          "text": "For yesterday use the Shanghai date of the new question. For the other vehicle keep the preceding date and metric. A fresh read requires the current grant on each target. An automation can pass query_context from a single daily metric. An explicit device pins the new Action to that vehicle.",
+          "keywords": [
+            "daily follow-up",
+            "other vehicle",
+            "query_context",
+            "another vehicle yesterday"
+          ]
+        },
+        "zh-Hans": {
+          "title": "追问日统计或切换另一辆车",
+          "text": "追问昨天时按新问题的上海业务日计算。追问另一辆车时沿用上次的具体日期和指标。每轮重新核对目标车辆的统计权限。自动化可传回单日单指标回执的 query_context；明确指定设备会将本轮固定到该车。",
+          "keywords": [
+            "那昨天呢",
+            "另一辆呢",
+            "追问日统计",
+            "query_context"
+          ]
+        }
+      },
+      "content_sha256": "54220bebb6d4c0da521fc67184b882757042035a2678a1a410c0f711742300fb",
+      "procedure_id": null
+    },
+    {
+      "id": "monthly_metric_followups",
+      "applicable_versions": {
+        "min_inclusive": "2.2.14",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "81dc7ced7d45dec2b6eec075ea8092f095732d7f",
+        "sha256": "01231f67a4304366572ae9e4507a5b9aec7584833a0304fb29741ebcda8a1c77",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/81dc7ced7d45dec2b6eec075ea8092f095732d7f/docs/assistant.md#statistics-follow-ups"
+      },
+      "translations": {
+        "en": {
+          "title": "Change the month or metric in a follow-up",
+          "text": "Use change=last_month to select the previous Shanghai business month or change=energy_wh to read energy for the previous vehicle and exact dates. A monthly receipt records the month and through_date. If the available interval grows, confirm the new dates. Every read checks current access.",
+          "keywords": [
+            "what about last month",
+            "and energy use",
+            "monthly follow-up",
+            "through_date"
+          ]
+        },
+        "zh-Hans": {
+          "title": "追问上个月或同一时段的耗电量",
+          "text": "追问上个月时用 change=last_month，按新问题的上海业务日期取上一个自然月。追问耗电量时用 change=energy_wh，沿用车辆和确切起止日期。月度回执记录月份和截止日。月汇总范围扩大时需确认新范围。每次都重新检查权限。",
+          "keywords": [
+            "那上个月呢",
+            "耗电量呢",
+            "月统计追问",
+            "截止日"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "0505744623c974e20f9c3e190dd66c1f412065e6d9a4fe27edecbbef4b0888c4"
+    },
+    {
+      "id": "combined_vehicle_statistics",
+      "applicable_versions": {
+        "min_inclusive": "2.2.15",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "b2e274658431c9b71aa1020acd236c2526c10a5b",
+        "sha256": "e6a2fdebb164a1ec3a5e2d3b3ed3bbc1821b9ee68bd2c1473d7e94fc289ac91b",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/b2e274658431c9b71aa1020acd236c2526c10a5b/docs/assistant.md#compound-statistics"
+      },
+      "translations": {
+        "en": {
+          "title": "Energy use on another vehicle last month",
+          "text": "Use the previous single-metric receipt and send one change object with vehicle=other, period=last_month and metric=energy_wh. With one eligible alternative the tool reads that vehicle for the previous Shanghai calendar month. Ambiguous choices need a device selection. A denied read returns no energy value.",
+          "keywords": [
+            "how much energy did the other vehicle use last month",
+            "compound statistics",
+            "change vehicle period metric"
+          ]
+        },
+        "zh-Hans": {
+          "title": "追问另一辆车上个月的耗电量",
+          "text": "带上上一份单指标回执，在一个 change 中同时指定另一辆车、上个自然月和 energy_wh。按上海时区确定日期，确认设备和本轮统计权限后只读目标车辆档案。多辆候选需要选车，撤回权限后不返回耗电量。",
+          "keywords": [
+            "那另一辆车上个月耗电多少",
+            "同时换车换月份换指标",
+            "复合统计追问"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "df93a9c0cdaf6f3c5138ba70d1b53f537f2b4e24ea7f04143e6966415f309365"
+    },
+    {
+      "id": "confirmed_vehicle_choice",
+      "applicable_versions": {
+        "min_inclusive": "2.2.16",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [
+        "combined_vehicle_statistics"
+      ],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "0097896fbde84d074644c267eafb0a9d8f6bad7c",
+        "sha256": "b253bee5d1854caa420fdc9555b242e0a89c7a134358da0501bbd03781b7c78e",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/0097896fbde84d074644c267eafb0a9d8f6bad7c/docs/assistant.md#vehicle-choice-follow-up"
+      },
+      "translations": {
+        "en": {
+          "title": "Choose which other vehicle to query",
+          "text": "When another vehicle last month has several matches, ask the user to choose from the permitted vehicles. Reuse the choice response’s resolved Shanghai dates and energy metric with the selected device ID. The tool checks access again and only then reads that vehicle’s local statistics. Cite the new receipt.",
+          "keywords": [
+            "how much energy did the other vehicle use last month",
+            "compound statistics",
+            "change vehicle period metric",
+            "choose one of the same-name vehicles"
+          ]
+        },
+        "zh-Hans": {
+          "title": "选定同名车辆后查询上月耗电量",
+          "text": "“另一辆车上个月耗电多少”有多个候选时，先让用户选车。将选定的设备 ID 与回应中已确定的上海日期及耗电量指标一起提交。工具重新核对权限后读取该车的本地统计，回答引用这次查询的回执。",
+          "keywords": [
+            "那另一辆车上个月耗电多少",
+            "同时换车换月份换指标",
+            "复合统计追问",
+            "同名车选定后"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "2329fb9bb27a999addac99486df914c161c732f49ea1482aae67e5b44f6367ae"
+    },
+    {
+      "id": "numbered_vehicle_choice",
+      "applicable_versions": {
+        "min_inclusive": "2.2.17",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [
+        "confirmed_vehicle_choice",
+        "combined_vehicle_statistics"
+      ],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "8d3de9a14b1c02acb8324b29132e27c328c66f74",
+        "sha256": "a3f60ceccbbc4229b2bcd324385ef7804a02e6b8ea6fbf2d2d6df438f1a96f45",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/8d3de9a14b1c02acb8324b29132e27c328c66f74/docs/assistant.md#vehicle-choice-follow-up"
+      },
+      "translations": {
+        "en": {
+          "title": "Reply with the vehicle number",
+          "text": "Reply “the second one” to choose the second entry as it was displayed. The Ask action accepts the reply and its pending query context. Assist and MCP pass only the selected row’s choice to get_statistics. The local menu preserves both vehicles and the original dates, cutoff and metric for 15 minutes. A fresh read checks current statistics access for both vehicles.",
+          "keywords": [
+            "how much energy did the other vehicle use last month",
+            "compound statistics",
+            "change vehicle period metric",
+            "choose one of the same-name vehicles",
+            "the second one"
+          ]
+        },
+        "zh-Hans": {
+          "title": "回复“第二辆”查询原来的月份和指标",
+          "text": "选车清单按展示顺序编号。“第二辆”指刚才清单的第二项。使用 Ask 时一同提交清单的查询上下文。Assist 或 MCP 将该项的 choice 单独传给统计工具。原车、所选车辆、月份、截止日和耗电指标由本地菜单保留 15 分钟，取数时重新核对两辆车的权限。",
+          "keywords": [
+            "那另一辆车上个月耗电多少",
+            "同时换车换月份换指标",
+            "复合统计追问",
+            "同名车选定后",
+            "第二辆"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "392b93b24d5e2298151af6f86e48be14bb8cd9b8ad866575f863110ab905e6c2"
+    },
+    {
+      "id": "commute_time_and_consumption",
+      "applicable_versions": {
+        "min_inclusive": "2.2.22",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": "SK11",
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "29d087d1bf976325b91ac4eb26820752c202f39c",
+        "sha256": "66074d470a522d8ffb5f4bf8ea6b3e951e3faad6fb44b30008f54018611b6d45",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/29d087d1bf976325b91ac4eb26820752c202f39c/docs/assistant.md#compare-saved-rides"
+      },
+      "translations": {
+        "en": {
+          "title": "Which selected commutes were quick and efficient?",
+          "text": "Compare the selected rides by whole-ride duration and Wh/km. A ride qualifies when no other measured ride is as good on both and better on at least one. Keep tied rides and their original positions. Give the number with both readings over the number selected. Total energy in Wh, the rate in Wh/km, and the rate for the measured subset answer different questions.",
+          "keywords": [
+            "quick and efficient",
+            "commutes",
+            "quicker",
+            "trade-offs",
+            "time and energy",
+            "faster and more efficient",
+            "compare_recorded_trips",
+            "measured rides",
+            "ties"
+          ]
+        },
+        "zh-Hans": {
+          "title": "哪些通勤既快又省电",
+          "text": "按每趟的时长和平均能耗（Wh/km）一起比较。若没有其他已测车次在两项都不差且至少一项更好，就列出该趟。保留并列车次和原序号，并说明所选几趟中有几趟具备两项读数。单趟总耗电（Wh）、每公里平均能耗和有数据子集的加权均值分别回答不同的问题。",
+          "keywords": [
+            "通勤",
+            "既快又省电",
+            "省时省电",
+            "时间和能耗",
+            "兼顾用时和能耗",
+            "又快又省",
+            "并列车次",
+            "哪些行程更划算"
+          ]
+        }
+      },
+      "content_sha256": "41a44e7c05ec93e1906334343ec570b29ed43b561da534786c4cf57ec635ccfc"
+    },
+    {
+      "id": "first_recorded_departure",
+      "applicable_versions": {
+        "min_inclusive": "2.2.30",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/history.md",
+        "commit": "42067a747b7a02df582c811e0a84abf6ae81720e",
+        "sha256": "a17a68e6f17316771ea6565826bb4a191950c865f4edf27d8877caaacdc65e06",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/42067a747b7a02df582c811e0a84abf6ae81720e/docs/history.md#coverage-and-statistics"
+      },
+      "translations": {
+        "en": {
+          "title": "First saved departure in a date range",
+          "text": "Use get_recorded_trips for the chosen vehicle and up to 31 Shanghai dates. Set departures_only=true, sort=asc and limit=1. An overnight ride that started before the range can appear in the default overlap view. The returned time is the earliest saved departure for this range. Report the observation and missing months. An empty page cannot establish the first ride ever.",
+          "keywords": [
+            "first saved ride",
+            "earliest departure",
+            "first recorded departure",
+            "earliest ride",
+            "departures_only"
+          ]
+        },
+        "zh-Hans": {
+          "title": "查询一段时间内最早出发的已存行程",
+          "text": "选择已获准的车辆和最多 31 天的上海业务日期，用 get_recorded_trips，设置 departures_only=true、sort=asc、limit=1。默认列表也包含在所选日期之前出发的跨夜车次。回答注明这是日期范围内最早已存的出发车次，同时注明档案观测和缺少的月份。空页仍无法判断用户的首次骑行。",
+          "keywords": [
+            "最早出发",
+            "第一趟",
+            "第一趟骑行",
+            "最早一趟",
+            "最早已存行程"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "a0be94a05808ef0396b3049d05a437404b40cd7a7589f79e2e8ad56950610edc"
+    },
+    {
+      "id": "battery_equipment_report",
+      "applicable_versions": {
+        "min_inclusive": "2.2.34",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "2a5adfdf70109c75ed520ca3f6e606977c749d25",
+        "sha256": "408bb9fe0f5546cfdaef603fc3fca4e4c294b78661c84881aaed80f7d8233d1a",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/2a5adfdf70109c75ed520ca3f6e606977c749d25/docs/assistant.md#battery-pack-readings"
+      },
+      "translations": {
+        "en": {
+          "title": "Battery chemistry and Find My support",
+          "text": "Use the selected vehicle’s cached battery_packs report with Vehicle status access. It lists the main battery chemistry, Find My support, vehicle cycle-count support and the packs returned in this observation. A missing flag is unknown. Find My support gives no pairing status or location. Each reported pack can have its own cycle-count support.",
+          "keywords": [
+            "battery chemistry",
+            "Find My",
+            "lead-acid or lithium",
+            "pack list",
+            "main battery type"
+          ]
+        },
+        "zh-Hans": {
+          "title": "主电池类型与 Find My 支持",
+          "text": "开放所选车辆的车况读取后，用 battery_packs 查询上一次电池回报。它列出主电池类型、Find My 支持、整车循环计数支持和实际返回的组数。缺少支持标志时显示未知。Find My 支持无法确定配对状态或位置。每一组电池的循环计数能力还可单独上报。",
+          "keywords": [
+            "主电池类型",
+            "Find My",
+            "铅酸还是锂电",
+            "支持苹果查找",
+            "电池组数"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "2578190be0d118a1b4faba18f8fd6ee948145a7ae116d90f17597b06eb62d683"
+    },
+    {
+      "id": "weekly_ride_activity",
+      "applicable_versions": {
+        "min_inclusive": "2.2.33",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "2a5adfdf70109c75ed520ca3f6e606977c749d25",
+        "sha256": "408bb9fe0f5546cfdaef603fc3fca4e4c294b78661c84881aaed80f7d8233d1a",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/2a5adfdf70109c75ed520ca3f6e606977c749d25/docs/assistant.md#weekly-activity"
+      },
+      "translations": {
+        "en": {
+          "title": "Reading a week of ride activity",
+          "text": "With Summary statistics access, call explain_statistics with metric weekly_activity and this_week, last_week or a date in the week. One local read returns Shanghai dates starting on Monday. Counts follow rides ending that day. The daily chart can show distance with an unknown count or zero ended rides. Future dates are omitted. For coverage on one date use ride_coverage.",
+          "keywords": [
+            "weekly activity",
+            "last week which days",
+            "week of rides",
+            "weekly_activity",
+            "weekly ride report"
+          ]
+        },
+        "zh-Hans": {
+          "title": "查看一周的骑行记录",
+          "text": "开放本车汇总统计权限后，用 explain_statistics 的 weekly_activity 读取本周、上周或给定日期所在的一周。一次读取本地档案，按上海日期从周一排列，车次按结束日归属。日里程图可能有里程而当日结束零趟，或车次数量仍未知。本周只列到今天。核对单日分页与里程用 ride_coverage。",
+          "keywords": [
+            "一周骑行",
+            "一周的骑行",
+            "上周哪几天",
+            "周骑行记录",
+            "周骑行回顾"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "a3b1eaf80ca7784448e8e193847e78f1df099dc1026342e9fde72f92e8d6c4a4"
+    },
+    {
+      "id": "weekly_day_map",
+      "applicable_versions": {
+        "min_inclusive": "2.2.37",
+        "max_exclusive": "2.4.0"
+      },
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "fa045fa0e675bbb3380346a92a0fec21160c1ac2",
+        "sha256": "b069e4c67ec1fb9f1f94ca6abcce733b9e5a2d1044ca443b1781b8c73ce9f369",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/fa045fa0e675bbb3380346a92a0fec21160c1ac2/docs/assistant.md#day-map"
+      },
+      "reviewed_at": "2026-12-03",
+      "evidence_status": "first_party_contract",
+      "supersedes": [],
+      "procedure_id": "SK12",
+      "translations": {
+        "en": {
+          "title": "Map one day from the weekly report",
+          "text": "Ask to map a day on the weekly activity report. Choose the vehicle and use its Shanghai end date to list up to six local rides. One ride can open directly; two to five can share a map. A larger result needs a selection. Individual trip access and replay permission are checked separately. The archive can list a ride whose route has not been saved.",
+          "keywords": [
+            "map the rides from Tuesday",
+            "weekly report map",
+            "map one day",
+            "weekly day replay",
+            "show that day on the map"
+          ]
+        },
+        "zh-Hans": {
+          "title": "从周回顾打开单日行程地图",
+          "text": "可以问“把周二那几趟放到同一张地图上”。选定车辆后，按上海结束日查最多六趟。一趟可直接回放，两至五趟可同图对比，更多车次先选择。单趟行程和地图分别核对权限。档案中有车次时，轨迹详情仍可能缺失。",
+          "keywords": [
+            "把周二那几趟放到同一张地图上",
+            "从周回顾打开地图",
+            "单日行程地图",
+            "把那天的车次放上地图"
+          ]
+        }
+      },
+      "content_sha256": "66b967d05c0392e91b88fe7cd57c5a3761ff70123bba352c611d98dd7680e593"
+    },
+    {
+      "id": "mobile_ride_receipt",
+      "applicable_versions": {
+        "min_inclusive": "2.2.41",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "source": {
+        "path": "docs/history.md",
+        "commit": "3c5fa8b51ccca7cc9f5a732c314c55de60004809",
+        "sha256": "75f42bed93d68777db8aec614cafb198fa520477ea9071ae03773ec38548bb4e",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/3c5fa8b51ccca7cc9f5a732c314c55de60004809/docs/history.md#shortcut-receipt"
+      },
+      "translations": {
+        "en": {
+          "title": "Show a ride receipt in iOS Shortcuts",
+          "text": "In iOS 17 or later, add Home Assistant’s Perform action in Shortcuts. Select your HA server and call ninebot.get_statistics with the HA device_id, period set to yesterday or last_week, and include_daily set to false. Read ride_count, distance_km, duration_s and energy_wh from summary, then show or speak the result. If a total is missing, check summary.known_days for that metric. This action reads your local archive and works without a model.",
+          "keywords": [
+            "Apple Shortcuts",
+            "Siri shortcut",
+            "phone ride receipt",
+            "speak totals",
+            "without a model",
+            "Perform action",
+            "reading my ride receipt"
+          ]
+        },
+        "zh-Hans": {
+          "title": "用手机快捷指令查看骑行小票",
+          "text": "在 iOS 17 及以上的快捷指令中添加 Home Assistant 的 Perform action，选自己的 HA，调用 ninebot.get_statistics。填写车辆的 HA device_id，period 选择 yesterday 或 last_week，include_daily 填 false。从 summary 取次数、公里、秒和瓦时，再显示或朗读。某项合计为空时，查看 summary.known_days 中该项有读数的天数。此动作读取本地档案，手机可直接运行。",
+          "keywords": [
+            "Siri 快捷指令",
+            "苹果快捷指令",
+            "手机骑行小票",
+            "朗读昨天的小票",
+            "显示结果",
+            "不用模型",
+            "手机播报"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "c1c14020a82b75ba70faa86d91dab97c0fed1346bfcf1c0e2bb9f9f01deba598"
+    },
+    {
+      "id": "recorded_time_map",
+      "applicable_versions": {
+        "min_inclusive": "2.2.55",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [
+        "ride_map_replay"
+      ],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "54e3958115e410787e5c394bb19634d6545107cf",
+        "sha256": "afe54b3ac3f7750643e05e1ef1f9eeb143b62e1d0f6b5d4238c09ba3fd2ea322",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/54e3958115e410787e5c394bb19634d6545107cf/docs/history.md#replay-saved-routes"
+      },
+      "translations": {
+        "en": {
+          "title": "Find vehicles on the map at a recorded time",
+          "text": "Choose a saved ride, turn on Recorded time and drag the clock. Each vehicle’s marker follows its own Home Assistant Recorder observations. A missing or unavailable position, or a gap of five minutes, breaks the line. The archive can still show a route after its clock history expires. Color shows slower and faster samples within the selected ride. The samples have no verified speed unit or individual clock times.",
+          "keywords": [
+            "recorded time",
+            "replay",
+            "ride map",
+            "map card",
+            "timeline",
+            "scrub",
+            "multiple vehicles",
+            "playback cursor",
+            "route color",
+            "relative speed",
+            "gap in location history",
+            "replay on the map"
+          ]
+        },
+        "zh-Hans": {
+          "title": "在同一时刻查看多辆车的位置",
+          "text": "选中行程，打开“记录时间”，拖动时间轴。每辆车的标记来自 HA Recorder 实际记录的位置。坐标缺失、定位不可用或相隔五分钟会断开。定位历史过期后仍可看已保存的路线。所选路线的颜色区分本趟内相对快慢；逐点速度单位与采样时刻尚无依据。",
+          "keywords": [
+            "记录时间",
+            "轨迹回放",
+            "行程回放",
+            "地图卡片",
+            "拖动时间轴",
+            "多车回放",
+            "回放光标",
+            "实时位置",
+            "相对速度",
+            "线路颜色",
+            "轨迹断开"
+          ]
+        }
+      },
+      "content_sha256": "65a6d740685a19edf869a57bc2a902d8a4b78deae5cb8658d74f5e2a8673188d"
+    },
+    {
+      "id": "recorded_time_comparison",
+      "applicable_versions": {
+        "min_inclusive": "2.2.55",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [
+        "map_selection_statistics"
+      ],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "54e3958115e410787e5c394bb19634d6545107cf",
+        "sha256": "afe54b3ac3f7750643e05e1ef1f9eeb143b62e1d0f6b5d4238c09ba3fd2ea322",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/54e3958115e410787e5c394bb19634d6545107cf/docs/history.md#replay-saved-routes"
+      },
+      "translations": {
+        "en": {
+          "title": "Compare selected rides while moving the clock",
+          "text": "Use Compare rides to select up to five saved rides. The clock changes the recorded positions. Summary values cover each whole ride. Average consumption divides total Wh by total km. Average speed divides total km by the sum of ride hours, counting both vehicles during an overlap. A missing measurement shows how many rides have usable data. Rides with only endpoints still contribute their measurements.",
+          "keywords": [
+            "compare",
+            "weighted selection",
+            "Wh/km",
+            "whole ride statistics",
+            "selected rides",
+            "duration overlap"
+          ]
+        },
+        "zh-Hans": {
+          "title": "拖动地图时间轴时比较所选行程",
+          "text": "打开“比较行程”，最多选五趟。拖动时间只改变定位标记，统计按整趟计算。平均能耗为总耗电量除以总里程；平均速度为总里程除以各趟时长之和，两车同时骑行的时段各计一次。缺少测量值时显示可用的行程数。只有起终点的行程仍可参与数值比较。",
+          "keywords": [
+            "所选行程",
+            "比较",
+            "加权",
+            "整趟统计",
+            "平均能耗",
+            "时段重叠",
+            "只保留当前行程"
+          ]
+        }
+      },
+      "content_sha256": "3a9f0eb436e91ad30d88942948338b95213eca75e738c1b02a11084cd9bd3f96"
+    },
+    {
+      "id": "ride_spreadsheet",
+      "applicable_versions": {
+        "min_inclusive": "2.2.57",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "1dc193e2e7f2c1724ff89aa5fe85299efc7a6560",
+        "sha256": "789a2a38a42e67d3bb2cfa765f5ee0cdb1397e84df2d1fcd663c6af4717f7bfe",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/1dc193e2e7f2c1724ff89aa5fe85299efc7a6560/docs/history.md#download-a-ride-ledger"
+      },
+      "translations": {
+        "en": {
+          "title": "Open a ride ledger in a spreadsheet",
+          "text": "In the dashboard map’s date filters, select one vehicle and up to 31 Shanghai calendar days. Choose Download rides (CSV) to open the rides ending in that range in Numbers or Excel. Each row has the reported riding duration and the elapsed clock time separately. Zero is recorded as 0. Missing measurements leave an empty cell. A ledger contains up to 500 rides and omits coordinates.",
+          "keywords": [
+            "spreadsheet",
+            "export CSV",
+            "ride ledger",
+            "Numbers",
+            "Excel",
+            "download rides"
+          ]
+        },
+        "zh-Hans": {
+          "title": "用电子表格查看行程",
+          "text": "在仪表盘地图的日期筛选中选一辆车和最多 31 个上海日历日，选择“下载行程表格”，可用 Numbers 或 Excel 打开。每行对应在所选时段结束的一趟行程，分别列出上报骑行时长及起止时刻之差。已确认的零值写为 0，缺失值留空。单份最多 500 趟，文件省略坐标。",
+          "keywords": [
+            "电子表格",
+            "行程台账",
+            "导出CSV",
+            "下载行程",
+            "Numbers",
+            "Excel"
+          ]
+        }
+      },
+      "content_sha256": "4396fffbd64f85d80f3b90257f23d196233d26ac1ac7f1bf5aeaedaf61c10f3c"
+    },
+    {
+      "id": "departure_charge_check",
+      "applicable_versions": {
+        "min_inclusive": "2.2.56",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "1e5cced63eb970384e32182951fb55268d2247db",
+        "sha256": "365b3552ec86d45b75f2cfa164155aa428e5b357a4c2970dc6cc3f5aab0ce2d7",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/1e5cced63eb970384e32182951fb55268d2247db/docs/guide.md#battery-check-before-departure"
+      },
+      "translations": {
+        "en": {
+          "title": "Check main battery before departure",
+          "text": "Import the Battery check before departure automation. Choose the vehicle, weekdays, time and target percentage. A fresh main-battery reading below the target runs your chosen action. At 60% with an 80% target the shortfall is 20 percentage points. Automations can also read ninebot.check_charge_target. A stale or missing reading leaves the reminder silent.",
+          "keywords": [
+            "departure charge",
+            "battery target",
+            "leave for work",
+            "battery reminder",
+            "check_charge_target"
+          ]
+        },
+        "zh-Hans": {
+          "title": "出发前检查主电池电量",
+          "text": "导入出发前电量检查自动化，选择车辆、日期、时间和目标电量。主电池最新读数低于目标时执行所选动作。例如当前 60%，目标 80%，还差 20 个百分点。自动化也可读取 ninebot.check_charge_target。读数缺失或过期时提醒保持安静。",
+          "keywords": [
+            "出发前电量",
+            "通勤前提醒",
+            "电量目标",
+            "差几个百分点",
+            "check_charge_target"
+          ]
+        }
+      },
+      "content_sha256": "78839fe3b172006baddc11c49db4837f16af4be3a0b50f030dc0412e609167ab"
+    },
+    {
+      "id": "hourly_departures_script",
+      "applicable_versions": {
+        "min_inclusive": "2.2.63",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "10324e36d9210e190428a641091704146abcbe37",
+        "sha256": "011e1f3ae2716a02e04a0a7613861f5c75b03d3f89d443668a2752d1483ea18d",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/10324e36d9210e190428a641091704146abcbe37/docs/history.md#departure-hours"
+      },
+      "translations": {
+        "en": {
+          "title": "Find the hours you usually set off",
+          "text": "Import the departures-by-hour script, choose one vehicle and 1–31 completed Shanghai dates ending yesterday, and run it. The result includes 24 hourly counts and every hour tied for the most departures. Partial coverage is labeled. A covered period with no rides returns zero. If more than 500 rides match, choose a shorter range. You can enable a shared Home Assistant notification to see the chart.",
+          "keywords": [
+            "departures by hour",
+            "what time do I usually set off",
+            "busiest departure hour",
+            "departure hours chart",
+            "departures-by-hour script"
+          ]
+        },
+        "zh-Hans": {
+          "title": "查看平时几点出发",
+          "text": "导入“按小时统计出发次数”脚本，选择一辆车和截至昨天的 1–31 个完整上海日历日并运行。结果包含 24 个时段的次数以及所有并列高峰。已有资料只覆盖部分日期时会注明范围，已覆盖且没有行程时才报零。超过 500 趟请缩短时间范围。可另行开启共享通知，在 HA 通知栏查看图表。",
+          "keywords": [
+            "平时几点出发",
+            "出发时段",
+            "按小时统计出发次数",
+            "几点出发最多",
+            "并列高峰",
+            "出发时间分布"
+          ]
+        }
+      },
+      "content_sha256": "19aefdba6667326433eed6472854c6c48c6f343d93bcc5f2dd16fd829e0b3ffd"
+    },
+    {
+      "id": "weekly_summary_automation",
+      "applicable_versions": {
+        "min_inclusive": "2.2.63",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "10324e36d9210e190428a641091704146abcbe37",
+        "sha256": "011e1f3ae2716a02e04a0a7613861f5c75b03d3f89d443668a2752d1483ea18d",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/10324e36d9210e190428a641091704146abcbe37/docs/history.md#weekly-ride-summary"
+      },
+      "translations": {
+        "en": {
+          "title": "Send a ride summary every Monday",
+          "text": "Import the weekly ride summary automation. Choose one vehicle, a Monday delivery time in the Home Assistant time zone, and a delivery action such as a phone notification. Use weekly_message for the message. It covers the most recent completed Shanghai week: trips, distance, Wh and weighted Wh/km. An incomplete measurement includes its known-day count, and the change from the preceding week needs complete averages from both weeks.",
+          "keywords": [
+            "Monday ride notification",
+            "send a ride summary every Monday",
+            "weekly summary automation",
+            "weekly_message",
+            "weekly ride digest"
+          ]
+        },
+        "zh-Hans": {
+          "title": "让手机每周一收到用车周报",
+          "text": "导入行程周报自动化，选择一辆车、HA 本地时区的周一发送时间，以及手机通知等接收动作。消息引用 weekly_message。周报按最近一个结束的上海自然周汇总次数、里程、耗电量和加权平均能耗。资料不齐的指标会列出已知天数，两周均有完整均值时才给出环比。",
+          "keywords": [
+            "周一发送骑行周报",
+            "用车周报通知",
+            "每周一收到行程周报",
+            "周报自动化",
+            "weekly_message"
+          ]
+        }
+      },
+      "content_sha256": "9084fa8dc910d3a9949098d575dbfe3531f3b7f013e7882e6f55138d3b796943"
+    },
+    {
+      "id": "ride_calendar_download",
+      "applicable_versions": {
+        "min_inclusive": "2.2.65",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "6d4fa75c73f690a2f8eb3e62ade77419ab859895",
+        "sha256": "75ddb09513a002dc3c41b43943453c41503f8932c6aa6f8eb1a0a04698eb6423",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/6d4fa75c73f690a2f8eb3e62ade77419ab859895/docs/history.md#export-ride-calendar"
+      },
+      "translations": {
+        "en": {
+          "title": "Save rides to a personal calendar",
+          "text": "In the ride card, open Choose a ride → Date and vehicle filters. Pick one vehicle, select up to 31 Shanghai dates and choose Download calendar (ICS). The file includes up to 500 saved rides that ended in that period, with times and ride totals. A partial-coverage notice identifies gaps. A ride keeps its event ID when the same account is added again, or the archive moves to another HA installation. Your calendar app decides how a repeated import is handled.",
+          "keywords": [
+            "calendar download",
+            "export rides to my calendar",
+            "ICS file",
+            "iCalendar",
+            "import rides twice",
+            "duplicate events",
+            "date and vehicle filters"
+          ]
+        },
+        "zh-Hans": {
+          "title": "把行程导入自己的日历",
+          "text": "在行程卡片打开“选择行程 → 日期与车辆筛选”，选一辆车和最多 31 个上海日期，再选“下载行程日历”。文件包含这段日期内结束的已存行程，最多 500 趟，含起止时间和行程统计。日期有缺口时会提示。重新添加同一账号或迁移档案后，同一趟的事件标识保持一致，重复导入的显示方式取决于日历应用。",
+          "keywords": [
+            "导出日历",
+            "系统日历",
+            "保存到日历",
+            "导入自己的日历",
+            "行事历",
+            "ICS",
+            "重复导入",
+            "日历文件"
+          ]
+        }
+      },
+      "content_sha256": "05b4b75a2a563ec7195b22e2fe11a94d3e2bafb202fb539d59b00fe757029848"
+    },
+    {
+      "id": "home_charging_cost",
+      "applicable_versions": {
+        "min_inclusive": "2.2.66",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "bebd93cfd402372d58d32275d0e2000a6d260e32",
+        "sha256": "f2b4aa0de9629c33999727c5d79d998b95192dfcc88a565f715f2e78b402e9e1",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/bebd93cfd402372d58d32275d0e2000a6d260e32/docs/guide.md#home-charging-cost"
+      },
+      "translations": {
+        "en": {
+          "title": "Estimate last month’s home charging cost",
+          "text": "Create the home charging cost script from the blueprint and run it as a Home Assistant administrator. Choose the dedicated plug’s cumulative Wh or kWh sensor, the fixed price per kWh and currency for that month. It uses Recorder for the previous full month in HA’s time zone. For example, 0.28 kWh at 0.62 CNY/kWh is 0.1736 CNY. Missing hourly totals or a month boundary between hourly buckets leaves the cost unavailable. Ride energy in Wh measures consumption while riding.",
+          "keywords": [
+            "charging bill",
+            "last month's charging cost",
+            "electricity cost",
+            "metered plug",
+            "fixed tariff",
+            "socket kWh",
+            "home charging estimate"
+          ]
+        },
+        "zh-Hans": {
+          "title": "估算上个月的家充电费",
+          "text": "用家充费用蓝图创建脚本，由 HA 管理员运行。选择充电专用插座的累计 Wh 或 kWh 电表、当月固定电价和币种。脚本按 HA 时区读取上一个完整月的 Recorder 统计。例如插座供电 0.28 kWh，按每度 0.62 元计算为 0.1736 元。缺小时读数，或当地月界落在两个整点统计之间时，费用留空。行程的 Wh 反映骑行耗电。",
+          "keywords": [
+            "家充电费",
+            "上个月充电花了多少钱",
+            "充电账单",
+            "上月充电费用",
+            "固定电价",
+            "插座电量",
+            "每度电"
+          ]
+        }
+      },
+      "content_sha256": "cd9a5b54f7665bf768165d854a299bc11fc75c6e65674ca0eb618137806867f7"
+    },
+    {
+      "id": "household_energy_basis",
+      "applicable_versions": {
+        "min_inclusive": "2.2.75",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "04abf0660fdf7f2bed0230e9f5beae783eee2362",
+        "sha256": "a146de6ac5df24dc38eb24c1c0212dfb0920c2b93ea0799bedb4ad9a6d024051",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/04abf0660fdf7f2bed0230e9f5beae783eee2362/docs/guide.md#household-ride-totals"
+      },
+      "translations": {
+        "en": {
+          "title": "How is energy per kilometre combined across vehicles?",
+          "text": "For the same Shanghai day or week, the household action adds the Wh and the distance of rides with both readings. With 200 Wh over 10 km and 100 Wh over 2 km, the result is 25 Wh/km. Reported daily mileage may differ from the distance paired with energy. A missing reading keeps the combined metric unknown. The caller chooses the vehicles and needs access to each archive.",
+          "keywords": [
+            "household average energy",
+            "weighted household Wh/km",
+            "how is energy combined across vehicles",
+            "two vehicles average",
+            "daily mileage denominator"
+          ]
+        },
+        "zh-Hans": {
+          "title": "为什么家庭平均能耗和日图里程算出来不一样？",
+          "text": "家庭统计按同一上海日期或自然周计算，把同时有耗电和里程的行程相加。两辆车分别用 200 Wh 骑 10 km、用 100 Wh 骑 2 km，合计平均能耗为 25 Wh/km。云端日图按日期汇总的里程可能与这些行程不同。缺少读数时，对应合计显示未知。调用者选择车辆，并需拥有每辆车的档案权限。",
+          "keywords": [
+            "家庭平均能耗",
+            "两辆车平均能耗",
+            "日图里程",
+            "加权平均能耗",
+            "为什么家庭平均能耗和日图里程算出来不一样"
+          ]
+        }
+      },
+      "content_sha256": "662747b05178c46fbbccea59a3602bac6133be028634149a1b7bcd23331ce488"
+    },
+    {
+      "id": "shared_sampled_areas",
+      "applicable_versions": {
+        "min_inclusive": "2.2.74",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "0fbeb38a7fbcbb02a6175b8759ff22a9bcbe2ac9",
+        "sha256": "1bb00953a2055d08a8b7b844206a680226f9b8e2a605dcb9ab2ae4854f96feae",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/0fbeb38a7fbcbb02a6175b8759ff22a9bcbe2ac9/docs/history.md#where-did-these-rides-pass-through-the-same-area"
+      },
+      "translations": {
+        "en": {
+          "title": "Which rides sampled the same area?",
+          "text": "Select at least two saved rides on the map and open Shared sampled areas. Choose a numbered square or its matching button to select a ride by vehicle and departure time. The browser counts each eligible ride once per map cell. Different rides can visit the cell at different times. To compare positions at a known time, use the vehicle observations in Home Assistant Recorder.",
+          "keywords": [
+            "shared sampled areas",
+            "same area different times",
+            "overlapping numbered squares",
+            "which rides sampled the same area"
+          ]
+        },
+        "zh-Hans": {
+          "title": "哪些行程经过了同一区域？",
+          "text": "在地图上选择至少两趟已保存的行程，打开“共同采样区域”。点编号方块或对应按钮，再按车辆与出发时间选择车次。每趟在同一格只计一次，不同车次可能在不同时间经过。要比较同一时刻的位置，查看 HA Recorder 的车辆观测。",
+          "keywords": [
+            "共同采样区域",
+            "同一区域",
+            "两车是否同时经过",
+            "同一格选行程",
+            "哪些行程经过了同一区域"
+          ]
+        }
+      },
+      "content_sha256": "54bd11eee0cee57e3fd270326909c5642e8aadf8b6e033d006fc835221ef5e26"
+    },
+    {
+      "id": "track_preservation_window",
+      "applicable_versions": {
+        "min_inclusive": "2.2.79",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "80fbdc7fc9c58f48f90a3178ed8e0b5b78e495e7",
+        "sha256": "bcc3020db0c1fbf90e95d85c83f4fe00bc41833fd2ff316802ea63497b84d178",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/80fbdc7fc9c58f48f90a3178ed8e0b5b78e495e7/docs/history.md#saved-track-review"
+      },
+      "translations": {
+        "en": {
+          "title": "Which older rides still have a detailed track?",
+          "text": "Run the ride archive review script for one vehicle. Its default window is 7 Shanghai dates, starting today. It lists rides reaching age 180 days within that window. Two saved points give two_samples. Only an explicit server flag confirms server_simplified. The report identifies any better route already preserved locally. The track_availability view reads the local archive with 0 cloud requests. For other dates select Get recorded trips, check coverage and follow all pages.",
+          "keywords": [
+            "180 days",
+            "approaching 180 days",
+            "older rides",
+            "preserved routes",
+            "track preservation",
+            "two endpoints",
+            "two samples",
+            "saved track",
+            "server simplified",
+            "missing detail"
+          ]
+        },
+        "zh-Hans": {
+          "title": "哪些旧行程还保留了详细轨迹",
+          "text": "选择一辆车，运行行程档案复查脚本。默认窗口共 7 天（上海时间，含今天），列出在这 7 天内满 180 天的行程。只有起终两个采样点时，分类为 two_samples；只有服务器明确标记简化，才归为 server_simplified。回执另列本机已保住的较好轨迹。track_availability 只读本地档案，云端请求为 0 次。要查其他日期，可用“获取已存行程”选日期、核对覆盖并翻完各页。",
+          "keywords": [
+            "180天",
+            "180 天",
+            "起终点",
+            "只剩两个点",
+            "轨迹保全",
+            "保住轨迹",
+            "轨迹留存",
+            "哪些旧行程",
+            "服务器简化",
+            "缺详情"
+          ]
+        }
+      },
+      "content_sha256": "3eab7821ab7618596d0daead5b0b873ec9bf2b026bad046fe820cf5c6275fdb0"
+    },
+    {
+      "id": "recorded_home_charging_cost",
+      "applicable_versions": {
+        "min_inclusive": "2.2.80",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-03",
+      "supersedes": [
+        "home_charging_cost"
+      ],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "16eb9dd8cc77ec45879e9941026f5e51eaf935c8",
+        "sha256": "9eff07729c199e2d6ee87a8841b9ce3c97517dd5d16eda61e39c0e7f9e2e3322",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/16eb9dd8cc77ec45879e9941026f5e51eaf935c8/docs/guide.md#home-charging-cost"
+      },
+      "translations": {
+        "en": {
+          "title": "How much did home charging cost last month?",
+          "text": "Select the dedicated charger plug’s cumulative Wh or kWh sensor in the charging cost script. If it also records cumulative cost, select that sensor and its currency to include time-of-use rates and credits. A 0.10 charge and a 0.06 credit give a recorded cost of 0.04. With one fixed price, leave the cost sensor empty and enter the price per kWh. Run as a Home Assistant administrator. Recorder checks hourly coverage for energy and cost independently in the previous full HA-local month. A missing reading and a genuine zero can have different outcomes.",
+          "keywords": [
+            "home charging",
+            "charging cost",
+            "charging bill",
+            "last month’s charging cost",
+            "recorded charging costs",
+            "metered plug",
+            "fixed tariff",
+            "time-of-use",
+            "credits",
+            "socket kWh"
+          ]
+        },
+        "zh-Hans": {
+          "title": "上个月在家充电花了多少钱",
+          "text": "在家充费用脚本里选择充电专用插座的累计 Wh 或 kWh 电表。插座若有累计费用传感器，可选择它和对应币种，包含分时电价和抵扣。例如计费 0.10 元、抵扣 0.06 元，实计 0.04 元。固定电价可留空费用传感器并填写每度电价。由 HA 管理员运行，按 HA 时区读取上个完整月的 Recorder 小时统计。电量和费用分别核对覆盖，费用缺报时仍可保留完整的电量，真实零费用显示零。",
+          "keywords": [
+            "家充电费",
+            "上月家充账单",
+            "上个月充电花了多少钱",
+            "分时电价",
+            "抵扣",
+            "实计费用",
+            "充电账单",
+            "固定电价",
+            "插座电量",
+            "负电费"
+          ]
+        }
+      },
+      "content_sha256": "b27671bd3bf95c84fa8b061c19404aaf2d358838dfbc52a9bf5d3294c0cbc5b8"
     }
   ],
   "procedures": [
@@ -852,10 +2213,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_vehicles"
       ],
@@ -888,7 +2249,7 @@
           "verify": "查询实测值前得到唯一的已授权车辆。"
         }
       },
-      "content_sha256": "4b0ff3567247debe5d51000af2deb9d50f1114eb06bb5f70d0484112b0a1ef93"
+      "content_sha256": "0466f70e2e4593be23bada5749900d9ce235beed837823732a83d3a9688f7ae0"
     },
     {
       "id": "SK02",
@@ -900,10 +2261,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_vehicle_status",
         "search_help"
@@ -937,7 +2298,7 @@
           "verify": "null保留未知，query as_of不是实测时间。"
         }
       },
-      "content_sha256": "cab6b6f5fe79e8e820c3eaae9a293c61d6def8c788a849ec1d80034bd60aa596"
+      "content_sha256": "70c77ea1ab91670abcb9bfea497055ebd5c1fab434279576dd5b72d658003bf3"
     },
     {
       "id": "SK03",
@@ -949,10 +2310,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_statistics",
         "search_help"
@@ -988,7 +2349,7 @@
           "verify": "说明车辆、日期范围、来源和覆盖情况。"
         }
       },
-      "content_sha256": "f399fcc1153750fce1931b2486e439f40ea99e1ded3fe89edbb0c5f7a2e7bea4"
+      "content_sha256": "a3403cb542c3c1a49be82f3946ddbb718171eac09c0184e9276c57d2a0669395"
     },
     {
       "id": "SK04",
@@ -1000,10 +2361,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_recorded_trips",
         "get_trip_detail"
@@ -1039,7 +2400,7 @@
           "verify": "一页不是周期总量，区分未保存和已有详情。"
         }
       },
-      "content_sha256": "b030f0cbde819783415713c6946ba765fbf1f305349d0d93357347ac851ccfc1"
+      "content_sha256": "b66b1c308b2e52320657c96085467e5e40df17a4f1bfe9ae7c634f61c25915a0"
     },
     {
       "id": "SK05",
@@ -1051,10 +2412,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_statistics",
         "get_sync_health",
@@ -1091,7 +2452,7 @@
           "verify": "引用周期、原因、来源和有界下一步。"
         }
       },
-      "content_sha256": "72584127ea785862dbfa20b09a764533dd8e35cfae4b517a9d6d069761414ab4"
+      "content_sha256": "c13b3dfdc097e70aee9ae02254775db7c8a2fe8975965cb881312a15207e5ac1"
     },
     {
       "id": "SK06",
@@ -1103,10 +2464,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_sync_health",
         "get_recorded_trips",
@@ -1145,7 +2506,7 @@
           "verify": "区分发现、保存、映射与校验，说明下次/重试时间。"
         }
       },
-      "content_sha256": "92f1c51ede5f0375413634cf6347398d178e22faaa09de453144ba3e474d68f3"
+      "content_sha256": "a32c20a3f665ec34825f1e6ac516e66483e3e2ac4abc6f000866061371913dd1"
     },
     {
       "id": "SK07",
@@ -1157,10 +2518,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_sync_health",
         "search_help"
@@ -1196,7 +2557,7 @@
           "verify": "区分需登录与等待重试，仅索取已审阅的支持信息。"
         }
       },
-      "content_sha256": "dc3d44fa0041b0b3b28bcb50e854c9e2de84dc271e2366175a42431cc38e355d"
+      "content_sha256": "39bf04f4f126b7577198fb20f370892d5f2d306825e188b657c09fdf6a00d963"
     },
     {
       "id": "SK08",
@@ -1208,10 +2569,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
+      "reviewed_at": "2026-12-03",
       "allowed_tools": [
         "get_vehicle_status",
         "get_recorded_trips",
@@ -1249,7 +2610,7 @@
           "verify": "区分服务端最高速度、距离/时长平均和采样值。"
         }
       },
-      "content_sha256": "47b8f3004194ad402d7ebbff44889340658f40f0980471cd5fcce05dbe78cd18"
+      "content_sha256": "ffe0e1f5ba0d85f6de625083a2c54343df2c62f9086cc571bff7383d6fc50a66"
     },
     {
       "id": "SK09",
@@ -1265,13 +2626,13 @@
           "title": "Apply for a bounded detail task",
           "trigger": "User explicitly asks to apply for synchronization of missing trip details.",
           "required_inputs": [
-            "Ninebot tasks API exposed and account task consent enabled",
+            "Task preview access for the selected vehicle. Request access is required to submit.",
             "Selected authorized vehicle and explicit business dates"
           ],
           "steps": [
-            "If task tools are absent, explain enabling them and stop. Use task_vehicles; ask when several vehicles are ambiguous.",
+            "Use task_vehicles and ask when ambiguous. If allowed to preview only, present a requested preview and stop before application.",
             "Preview the selected dates. Report local coverage, missing selection, total attempt cap and expiry; missing history is not zero.",
-            "Only on explicit intent, apply for human review. A matching existing task can be returned; preserve its actual state. The application makes no cloud request.",
+            "Apply only on explicit intent with request permission. Keep the state of any existing matching task.",
             "If approval_required is true, ask the original requester to review in HA’s Ninebot Assistant panel with the same HA user. Never ask for a token; do not seek new approval for already approved work."
           ],
           "stop": "Stop for missing inputs, denied access, no executable local selection or scope/budget uncertainty; do not expand the range or poll.",
@@ -1281,13 +2642,13 @@
           "title": "申请有界详情同步任务",
           "trigger": "用户明确要求申请同步缺失的行程详情。",
           "required_inputs": [
-            "已暴露 Ninebot tasks API，且账号已开启任务功能",
+            "所选车辆允许预览。提交前还需申请权限。",
             "明确的获准车辆与业务日期范围"
           ],
           "steps": [
-            "缺少任务工具时说明开启方式并停止。用 task_vehicles 选车，多车歧义先询问。",
+            "用 task_vehicles 选车，多车歧义先询问。若只有预览权限，按需说明预览结果，不提交申请。",
             "预览指定日期，说明本地覆盖、待取条数、总尝试上限和有效期；缺历史不等于零。",
-            "仅在用户明确要求时申请人工审核；可能返回匹配的已有任务，应保留其真实状态，申请不查询云端。",
+            "只有用户明确要求且有该车的申请权限才提交。若返回匹配的已有任务，保留其实际状态。",
             "仅 approval_required 为 true 时，请原申请人用同一个 HA 用户去 Ninebot Assistant 面板审核；不能索要凭据或要求重复批准已获准工作。"
           ],
           "stop": "输入缺失、拒绝访问、没有可执行的本地选择或范围/额度不明时停止；不扩大范围或循环查询。",
@@ -1296,17 +2657,17 @@
       },
       "source": {
         "path": "docs/assistant.md",
-        "commit": "d493b0e2d210df11cbd6a7a0fa26a91632b85163",
-        "sha256": "b168943f14be038869b54d1aa0f4ed2302c9a99c799146ee3194a35b8a73254f",
-        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/d493b0e2d210df11cbd6a7a0fa26a91632b85163/docs/assistant.md#reviewable-history-tasks-development"
+        "commit": "dd47835ae28a6ca0c6d2fa99d2d5184a440f7926",
+        "sha256": "76a3b2b1b0c5a4913ce11d4851b774c755d3fff8ceec02e7bf6bbddda2acc16c",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/dd47835ae28a6ca0c6d2fa99d2d5184a440f7926/docs/assistant.md#reviewable-history-tasks-beta"
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
-      "content_sha256": "a42d67d7d20ea2812e455ada86cc8f9d4d537a571091a10388f85c4847eff584"
+      "reviewed_at": "2026-12-03",
+      "content_sha256": "1def6f1f0249794bea5f0eba1bd03fd6ca52171b3d0a13f4035a2877a0640d32"
     },
     {
       "id": "SK10",
@@ -1322,7 +2683,7 @@
           "title": "Check a saved task result",
           "trigger": "User asks about an applied history task, its wait, result or cancellation.",
           "required_inputs": [
-            "Ninebot tasks API exposed",
+            "Task read tools available for the selected vehicle",
             "Original requester’s HA identity and selected authorized vehicle",
             "Task ID from a matching task list, or permission to list local tasks"
           ],
@@ -1339,7 +2700,7 @@
           "title": "核对已保存的任务结果",
           "trigger": "用户询问已申请任务的等待原因、结果或取消方式。",
           "required_inputs": [
-            "已暴露 Ninebot tasks API",
+            "所选车辆可读取历史任务",
             "原申请人的 HA 身份与选定的获准车辆",
             "匹配任务列表中的任务 ID，或允许读取本地列表"
           ],
@@ -1355,17 +2716,120 @@
       },
       "source": {
         "path": "docs/assistant.md",
-        "commit": "d493b0e2d210df11cbd6a7a0fa26a91632b85163",
-        "sha256": "b168943f14be038869b54d1aa0f4ed2302c9a99c799146ee3194a35b8a73254f",
-        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/d493b0e2d210df11cbd6a7a0fa26a91632b85163/docs/assistant.md#reviewable-history-tasks-development"
+        "commit": "dd47835ae28a6ca0c6d2fa99d2d5184a440f7926",
+        "sha256": "76a3b2b1b0c5a4913ce11d4851b774c755d3fff8ceec02e7bf6bbddda2acc16c",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/dd47835ae28a6ca0c6d2fa99d2d5184a440f7926/docs/assistant.md#reviewable-history-tasks-beta"
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.3.0"
+        "max_exclusive": "2.4.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-11-18",
-      "content_sha256": "e4fc67eb93c9593602994c58ef9fb593b4f87546a061778c0ef0224725fcc638"
+      "reviewed_at": "2026-12-03",
+      "content_sha256": "208e529917f9d38b08114e672feadff74b54e75a7b359233301f3bd8f48cd64c"
+    },
+    {
+      "id": "SK11",
+      "allowed_tools": [
+        "get_recorded_trips",
+        "compare_recorded_trips"
+      ],
+      "max_calls": 3,
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "29d087d1bf976325b91ac4eb26820752c202f39c",
+        "sha256": "66074d470a522d8ffb5f4bf8ea6b3e951e3faad6fb44b30008f54018611b6d45",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/29d087d1bf976325b91ac4eb26820752c202f39c/docs/assistant.md#compare-saved-rides"
+      },
+      "applicable_versions": {
+        "min_inclusive": "2.2.22",
+        "max_exclusive": "2.4.0"
+      },
+      "reviewed_at": "2026-12-03",
+      "evidence_status": "reviewed_procedure",
+      "translations": {
+        "en": {
+          "title": "Compare time and consumption for a selected set",
+          "trigger": "The rider wants a quick, efficient commute or asks to remove one ride from the comparison.",
+          "required_inputs": [
+            "Two to five selected rides or a selection reference from the last comparison.",
+            "Individual trips access on each selected vehicle."
+          ],
+          "steps": [
+            "Use the displayed ride order. Ask which rides if ambiguous. Resolve missing references from the local trip list.",
+            "Call compare_recorded_trips with the ordered references. For an exclusion, use the latest selection_ref and its one-based exclude_position.",
+            "Report time_energy_tradeoffs.choices, including ties, and eligible count over selected count. For a combined Wh/km quote the paired Wh and distance only for the scope that had both."
+          ],
+          "stop": "Stop on revoked access, expired selection or insufficient readings. Ask for a new selection when needed.",
+          "verify": "Give the positions and units. Keep a measured zero, distinguish missing Wh, and attach a returned map link only if available."
+        },
+        "zh-Hans": {
+          "title": "对比所选行程的用时和平均能耗",
+          "trigger": "用户想找一趟既快又省电的通勤，或想从刚才那组排除一趟。",
+          "required_inputs": [
+            "选中的两至五趟行程，或者上次比较得到的选择引用。",
+            "每辆所选车辆都授予单次行程权限。"
+          ],
+          "steps": [
+            "沿用页面顺序。有歧义先问；缺少引用时从本地行程列表定位。",
+            "按所选顺序调用 compare_recorded_trips。排除车次时只用最近的 selection_ref 和从一开始的 exclude_position。",
+            "按 time_energy_tradeoffs.choices 列出并列车次，说明选中几趟、有几趟可比。引用组合 Wh/km 时明确同时有耗电和里程的范围。"
+          ],
+          "stop": "撤权、选择到期或读数不足时停止。需要时请用户重新选择。",
+          "verify": "回答保留原序号和单位，区分实测零和缺耗电。仅在工具返回地图链接时附上。"
+        }
+      },
+      "content_sha256": "76fdf4158af20cde8e1e39dd4df39c88d2372b4311f8f0de9580573075082f71"
+    },
+    {
+      "id": "SK12",
+      "applicable_versions": {
+        "min_inclusive": "2.2.37",
+        "max_exclusive": "2.4.0"
+      },
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "fa045fa0e675bbb3380346a92a0fec21160c1ac2",
+        "sha256": "b069e4c67ec1fb9f1f94ca6abcce733b9e5a2d1044ca443b1781b8c73ce9f369",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/fa045fa0e675bbb3380346a92a0fec21160c1ac2/docs/assistant.md#day-map"
+      },
+      "reviewed_at": "2026-12-03",
+      "allowed_tools": [
+        "get_recorded_trips",
+        "get_trip_detail",
+        "compare_recorded_trips"
+      ],
+      "max_calls": 2,
+      "evidence_status": "reviewed_procedure",
+      "translations": {
+        "en": {
+          "title": "Open a day’s rides from the weekly report",
+          "trigger": "The user asks to map a specific day from the report.",
+          "required_inputs": [
+            "A selected vehicle, its individual trip grant and the exact Shanghai date."
+          ],
+          "steps": [
+            "Call get_recorded_trips for that single date with date_basis=end and limit=6. Keep each returned ride ID and query month.",
+            "For one ride use get_trip_detail with open_map=true. For two to five and no next page, call compare_recorded_trips once in the returned order."
+          ],
+          "stop": "At zero, report the local result. At six, another page or an ambiguous vehicle or date, ask the user to choose. Stop on denied access.",
+          "verify": "Use only the map URL in the current authorized receipt. Mention missing route data or a missing link. Local matches alone cannot establish day coverage."
+        },
+        "zh-Hans": {
+          "title": "从周回顾打开当天的行程",
+          "trigger": "用户要回放周回顾中某一天的车次。",
+          "required_inputs": [
+            "已选车辆、单趟行程权限和具体的上海日期。"
+          ],
+          "steps": [
+            "用 get_recorded_trips 查询单日，设 date_basis=end、limit=6。保留每趟返回的行程 ID 和原查询月。",
+            "一趟调用 get_trip_detail 并设 open_map=true。两至五趟且没有下一页时，按返回顺序调用一次 compare_recorded_trips。"
+          ],
+          "stop": "零趟说明本地查询结果。达到六趟、还有下一页或车和日期有歧义时，先请用户选择。撤权即停止。",
+          "verify": "使用当前授权回执中的地图链接。缺少轨迹或链接时如实说明。要确认当天记全，还需查询覆盖依据。"
+        }
+      },
+      "content_sha256": "96cc0762b4c9df367e69d24f70be2603906a9a82d64de085ef3c666a3ca7caf7"
     }
   ]
 }

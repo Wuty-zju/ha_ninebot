@@ -1,5 +1,6 @@
 """Actual local archive pages and HA responses; no cloud/vehicle access."""
 
+import sqlite3
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -7,6 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 import voluptuous as vol
+from archive_schema_fixture import set_legacy_version
 from homeassistant.core import Context, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import device_registry as dr
@@ -15,8 +17,14 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ninebot import archive_browse
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.archive_browse import RecordedCursors
-from custom_components.ninebot.recorded_actions import RECORDED_SCHEMA, business_date
+from custom_components.ninebot.raw import Endpoint, build_record
+from custom_components.ninebot.recorded_actions import (
+    RECORDED_SCHEMA,
+    business_date,
+    calendar_event,
+)
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure, RideArchive
+from custom_components.ninebot.ride_comparison import async_archive_ride_row
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 NOW = datetime(2026, 10, 8, 10, tzinfo=UTC)
@@ -86,6 +94,44 @@ async def test_real_keyset_pages_same_timestamp_precision_receipt_and_no_writes(
     assert not other.records and not other.months
 
 
+async def test_first_saved_departure_uses_local_dates_and_current_membership(archive):
+    # In Shanghai this ride departs on leap day and ends on March 1.
+    early = datetime(2024, 2, 29, 15, 59, tzinfo=UTC)
+    await archive.async_record_month(
+        "other", sample(("elsewhere",), month="202001", start=datetime(2020, 1, 1, tzinfo=UTC)), NOW
+    )
+    from threading import get_ident
+
+    caller = get_ident()
+
+    def read_clock():
+        assert get_ident() != caller
+        return NOW
+
+    empty, day_read = await archive.async_first_departure_date(SN, read_clock)
+    assert empty is None and day_read.isoformat() == "2026-10-08"
+    await archive.async_record_month(SN, sample(("early",), month="202402", start=early), NOW)
+    await archive.async_record_month(SN, sample(("regular",)), NOW)
+    late = NOW + timedelta(minutes=1)
+    await archive.async_record_month(
+        SN, sample(("future",), month="202301", start=datetime(2023, 1, 1, tzinfo=UTC)), late
+    )
+    previous, _ = await archive.async_first_departure_date(SN, lambda: NOW)
+    restored, _ = await archive.async_first_departure_date(SN, lambda: late)
+    assert previous and previous.isoformat() == "2024-02-29"
+    assert restored and restored.isoformat() == "2023-01-01"
+    # A newer partial list keeps its older member. A complete replacement retires it.
+    for second, (count, expected) in enumerate(((2, "2024-02-29"), (1, "2024-03-01")), 1):
+        received = NOW + timedelta(seconds=second)
+        await archive.async_record_month(
+            SN,
+            sample(("replacement",), count=count, month="202402", start=early + timedelta(days=1)),
+            received,
+        )
+        day, _ = await archive.async_first_departure_date(SN, lambda when=received: when)
+        assert day and day.isoformat() == expected, (second, day)
+
+
 async def test_latest_complete_membership_partial_retention_and_cross_month_dedup(archive):
     await archive.async_record_month(SN, sample(), NOW)
     await archive.async_record_month(
@@ -96,11 +142,173 @@ async def test_latest_complete_membership_partial_retention_and_cross_month_dedu
     assert len((await page(archive, limit=10)).records) == 1
     await archive.async_record_month(SN, sample(ids=("first",), month="202609"), NOW)
     assert len((await page(archive, limit=10)).records) == 1
-    await archive.async_record_month(SN, sample(ids=()), NOW + timedelta(seconds=3))
-    assert len((await page(archive, limit=10)).records) == 1
-    await archive.async_record_month(SN, sample(ids=(), month="202609"), NOW + timedelta(seconds=4))
+    for offset, month in enumerate(("202610", "202609"), start=3):
+        received = NOW + timedelta(seconds=offset)
+        empty = {"times": 0, "list": []}
+        await archive.async_record_month(
+            SN,
+            travel(empty, month),
+            received,
+            "0.1.7",
+            raw=build_record(Endpoint.TRAVEL, empty, received, month, backend_version="0.1.7"),
+        )
+        if month == "202610":
+            assert len((await page(archive, limit=10)).records) == 1
     assert not (await page(archive)).records
     assert len((await archive.async_page(SN)).rides) == 3  # Evidence was not deleted.
+
+
+@pytest.mark.parametrize("legacy_version", [None, 7, 8])
+async def test_complete_list_withdrawal_survives_partial_pages_and_backup_merge(
+    archive, tmp_path, legacy_version
+):
+    month = "202610"
+
+    async def write(actor, ids, total, seconds):
+        when = NOW + timedelta(seconds=seconds)
+        value = {
+            "times": total,
+            "list": [
+                {
+                    "travel_id": identity,
+                    "start_time": int(START.timestamp()),
+                    "end_time": int(START.timestamp()) + 600,
+                    "mileages": 1,
+                    "ec": 100,
+                    "duration": 600,
+                }
+                for identity in ids
+            ],
+        }
+        await actor.async_record_month(
+            SN,
+            travel(value, month),
+            when,
+            "0.1.7",
+            raw=build_record(Endpoint.TRAVEL, value, when, month, backend_version="0.1.7"),
+        )
+
+    async def current(actor):
+        result = await page(actor, limit=10, now=NOW + timedelta(minutes=1))
+        return {row.ride.ride_id for row in result.records}
+
+    await write(archive, ("a", "b"), 2, 0)
+    await write(archive, ("a",), 1, 1)
+    await archive.async_backup(tmp_path / "exact.sqlite3")
+    if legacy_version is not None:
+        with sqlite3.connect(tmp_path / "exact.sqlite3") as db:
+            set_legacy_version(db, legacy_version)
+    await write(archive, ("a", "c"), 3, 2)
+    assert await current(archive) == {"a", "c"}
+    assert await archive.async_detail_summary(SN, "b", month, guard=lambda: True) is None
+    assert {r.ride_id for r in (await archive.async_page(SN)).rides} == {"a", "b", "c"}
+    partial = RideArchive(tmp_path / "partial.sqlite3", "a" * 64)
+    try:
+        await partial.async_open()
+        await write(partial, ("a", "c"), 3, 2)
+        await partial.async_merge_archive(tmp_path / "exact.sqlite3")
+        assert await current(partial) == {"a", "c"}
+        await partial.async_backup(tmp_path / "combined.sqlite3")
+        await archive.async_merge_archive(tmp_path / "combined.sqlite3")
+        assert await current(archive) == {"a", "c"}
+        await write(partial, ("b",), 3, 3)
+        assert await current(partial) == {"a", "b", "c"}
+    finally:
+        await partial.async_close()
+
+
+async def test_favorite_with_disputed_clock_keeps_its_measurements(archive):
+    month = "202610"
+    value = {
+        "travel_id": "disputed",
+        "start_time": int(START.timestamp()),
+        "start_time_format": "2026-10-01 12:00:00",
+        "end_time": int(START.timestamp()) + 600,
+        "duration": 600,
+        "mileages": "1.20",
+        "ec": 100,
+    }
+    rides = travel({"times": 1, "list": [value]}, month)
+    assert "conflicting_time_representations" in rides.rides[0].issues
+    await archive.async_record_month(SN, rides, NOW)
+    for origin in (None, month):
+        row = await async_archive_ride_row(
+            archive,
+            SN,
+            origin,
+            "disputed",
+            device_id="device",
+            vehicle_label="Bike",
+            guard=lambda: True,
+        )
+        assert row and row["start_time"] is None and row["end_time"] is None
+        assert row["warnings"] == ["conflicting_time_representations"]
+        assert (row["duration_s"], row["distance_m"], row["energy_wh"]) == (600, 1200, 100)
+
+
+async def test_unverified_empty_keeps_replay_until_proof_changes_both_page_orders(archive):
+    month = "202610"
+    empty = {"times": 0, "list": None}
+    first = sample()
+    await archive.async_record_month(SN, first, NOW, "0.1.7")
+    await archive.async_record_month("other", sample(ids=("first",)), NOW, "0.1.7")
+    received = NOW + timedelta(milliseconds=500)
+    detail = build_record(
+        Endpoint.TRIP_DETAIL, {"travel_id": "first", "mileages": "1.20"}, received, month
+    )
+    assert await archive.async_record_detail(SN, first.rides[0], received, raw=detail)
+    # A restored summary can have the old complete flag without an original response.
+    await archive.async_record_month(SN, travel(empty, month), NOW + timedelta(seconds=1), "0.1.7")
+    now = NOW + timedelta(seconds=3)
+    selection = await page(archive, limit=10, now=now)
+    assert [row.ride.ride_id for row in selection.records] == ["first", "second", "third"]
+    assert selection.months[0].list_complete is None
+    assert selection.saved_detail_ids == {"first"}
+    assert (await archive.async_latest(SN, now)).ride.ride_id == "third"
+    assert (
+        await archive.async_detail_summary(SN, "first", month, guard=lambda: True)
+    ).detail_id == "first"
+    assert (
+        await archive.async_current_detail_summary(SN, "first", guard=lambda: True)
+    ).query_month == month
+    assert await archive.async_detail_summary(SN, "first", "202609", guard=lambda: True) is None
+    before = {
+        sort: (await page(archive, sort=sort, limit=1, now=now)).next_cursor
+        for sort in ("asc", "desc")
+    }
+    assert all(before.values())
+    version = await archive.async_catalog_version(SN)
+    other_version = await archive.async_catalog_version("other")
+
+    received = NOW + timedelta(seconds=2)
+    raw = build_record(Endpoint.TRAVEL, empty, received, month, backend_version="0.1.7")
+    assert await archive.async_record_month(SN, travel(empty, month), received, "0.1.7", raw=raw)
+    after = await page(archive, now=now)
+    assert after.months[0].list_complete is True and not after.records
+    assert after.revision == selection.revision
+    assert await archive.async_catalog_version(SN) != version
+    assert await archive.async_catalog_version("other") == other_version
+    for sort, cursor in before.items():
+        with pytest.raises(ArchiveError) as err:
+            await page(archive, sort=sort, limit=1, now=now, cursor=cursor)
+        assert err.value.kind is ArchiveFailure.CURSOR
+    assert await archive.async_latest(SN, now) is None
+    assert await archive.async_current_detail_summary(SN, "first", guard=lambda: True) is None
+    assert await archive.async_detail_summary(SN, "first", month, guard=lambda: True) is None
+    assert (
+        await archive.async_current_detail_summary("other", "first", guard=lambda: True)
+    ).ride_id == "first"
+    assert len((await archive.async_page(SN)).rides) == 3
+    assert await archive.async_saved_detail_ids(SN, ("first",)) == {"first"}
+
+    # A separate connection writes the test archive. Its change bypasses actor TEMP triggers.
+    with sqlite3.connect(archive.path) as writer:
+        writer.execute("DELETE FROM month_sources WHERE month=?", (month,))
+    restored = await page(archive, limit=10, now=now)
+    assert len(restored.records) == 3 and restored.months[0].list_complete is None
+    assert (
+        await archive.async_current_detail_summary(SN, "first", guard=lambda: True)
+    ).ride_id == "first"
 
 
 @pytest.mark.parametrize(
@@ -135,12 +343,83 @@ async def test_frozen_as_of_and_conflicting_time_skip_are_not_invented(archive):
         SN, sample(ids=("future",), start=NOW), NOW + timedelta(seconds=1)
     )
     assert not (await page(archive, limit=10)).records
+
     bad = replace(sample(ids=("bad",)).rides[0], issues=("conflicting_time_representations",))
     await archive.async_record_month(
         SN, replace(sample(ids=("bad",)), rides=(bad,)), NOW + timedelta(seconds=2)
     )
     result = await page(archive)
     assert result.skipped_conflicting_times == 1 and not result.records
+
+
+async def test_departure_page_excludes_overnight_arrivals_and_binds_the_filter(archive):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)  # October 6 in Shanghai
+    ids = ("overnight", "at-midnight", "later", "next-day")
+    starts = (-180, 0, 3600, 86400)
+    month = sample(ids=ids)
+    rides = tuple(
+        replace(
+            ride,
+            started_at=midnight + timedelta(seconds=offset),
+            ended_at=midnight + timedelta(seconds=offset + 600),
+        )
+        for ride, offset in zip(month.rides, starts, strict=True)
+    )
+    await archive.async_record_month(SN, replace(month, rides=rides), NOW)
+    bounds = (SN, midnight, midnight + timedelta(days=1), NOW)
+    overlap = await archive.async_recorded_page(*bounds)
+    assert [row.ride.ride_id for row in overlap.records] == list(ids[:3])
+    first = await archive.async_recorded_page(*bounds, limit=1, departures_only=True)
+    assert first.records[0].ride.ride_id == "at-midnight" and first.next_cursor
+    with pytest.raises(ArchiveError) as mismatch:
+        await archive.async_recorded_page(*bounds, cursor=first.next_cursor)
+    assert mismatch.value.kind is ArchiveFailure.CURSOR
+    second = await archive.async_recorded_page(
+        *bounds, cursor=first.next_cursor, departures_only=True
+    )
+    assert [row.ride.ride_id for row in second.records] == ["later"]
+
+
+async def test_end_date_matches_weekly_midnight_boundary_and_checks_previous_month(archive):
+    midnight = datetime(2026, 9, 30, 16, tzinfo=UTC)
+    cutoff = midnight + timedelta(days=2)
+    bounds = (SN, midnight, midnight + timedelta(days=1), cutoff)
+
+    def ride(key, start, end):
+        return replace(
+            sample(ids=(key,)).rides[0],
+            started_at=midnight + timedelta(seconds=start),
+            ended_at=midnight + timedelta(seconds=end),
+        )
+
+    previous = sample(ids=("at-midnight",), month="202609")
+    await archive.async_record_month(
+        SN,
+        replace(previous, rides=(replace(ride("at-midnight", -60, 0), query_month="202609"),)),
+        cutoff,
+    )
+    current = sample(ids=("within", "next-midnight"))
+    await archive.async_record_month(
+        SN,
+        replace(current, rides=(ride("within", 5, 605), ride("next-midnight", 86300, 86400))),
+        cutoff,
+    )
+    end_page = await archive.async_recorded_page(*bounds, limit=1, date_basis="end")
+    assert [row.ride.ride_id for row in end_page.records] == ["at-midnight"]
+    assert [row.month for row in end_page.months] == ["202609", "202610"]
+    assert end_page.next_cursor
+    more = await archive.async_recorded_page(*bounds, cursor=end_page.next_cursor, date_basis="end")
+    assert [row.ride.ride_id for row in more.records] == ["within"]
+    assert more.next_cursor is None
+    overlap = await archive.async_recorded_page(*bounds)
+    assert [row.ride.ride_id for row in overlap.records] == ["within", "next-midnight"]
+    with pytest.raises(ArchiveError) as mismatched:
+        await archive.async_recorded_page(
+            *bounds, cursor=end_page.next_cursor, date_basis="departure"
+        )
+    assert mismatched.value.kind is ArchiveFailure.CURSOR
+    with pytest.raises(ValueError):
+        await archive.async_recorded_page(*bounds, date_basis="end", departures_only=True)
 
 
 @pytest.mark.parametrize("budget,value", [("MAX_TIMELINE_RIDES", 1), ("MAX_TIMELINE_BYTES", 1)])
@@ -225,6 +504,15 @@ async def call(hass, device, *, context=None, **kwargs):
     )
 
 
+async def test_action_rejects_conflicting_date_rules_before_reading(hass, entry, device):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    with patch.object(archive, "async_recorded_page") as read:
+        with pytest.raises(HomeAssistantError) as caught:
+            await call(hass, device, date_basis="end", departures_only=True)
+        assert caught.value.translation_key == "recorded_range"
+        read.assert_not_called()
+
+
 async def test_action_offline_pagination_no_cloud_no_large_state(hass, entry, app_client, device):
     co = entry.runtime_data.coordinator
     co._invalidate_auth()
@@ -245,6 +533,360 @@ async def test_action_offline_pagination_no_cloud_no_large_state(hass, entry, ap
     app_client.async_get_travel.assert_not_awaited()
     app_client.async_get_trip_detail.assert_not_awaited()
     app_client.async_control.assert_not_awaited()
+
+
+async def test_action_departure_hours_counts_each_page_in_shanghai(hass, entry, device, freezer):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
+    offsets = (-180, 0, 7 * 3600, 7 * 3600 + 60, 86400)
+    month = sample(ids=("overnight", "midnight", "morning", "later", "next-day"))
+    rides = tuple(
+        replace(
+            ride,
+            started_at=midnight + timedelta(seconds=offset),
+            ended_at=midnight + timedelta(seconds=offset + 600),
+        )
+        for ride, offset in zip(month.rides, offsets, strict=True)
+    )
+    received = NOW + timedelta(seconds=2)
+    freezer.move_to(received)
+    await entry.runtime_data.coordinator.statistics.async_record(
+        SN, replace(month, rides=rides), received
+    )
+    filters = {"start_date": "2026-10-06", "end_date": "2026-10-06", "sort": "desc", "limit": 2}
+    first = await call(hass, device, projection="departure_hours", **filters)
+    assert first["date_basis"] == "departure" and first["range"]["time_zone"] == "Asia/Shanghai"
+    assert "rides" not in first
+    assert first["departure_hours"] == [0] * 7 + [2] + [0] * 16
+    assert first["coverage"]["has_unplaced_departures"] is False
+    assert first["pagination"] == {"returned": 2, "has_more": True}
+    last = await call(
+        hass, device, projection="departure_hours", cursor=first["next_cursor"], **filters
+    )
+    assert last["departure_hours"] == [1] + [0] * 23
+    assert "has_unplaced_departures" not in last["coverage"]
+    assert last["next_cursor"] is None
+    archive = entry.runtime_data.coordinator.statistics.archive
+    with patch.object(archive, "async_recorded_page", wraps=archive.async_recorded_page) as read:
+        report = await call(hass, device, projection="departure_profile", **filters)
+    read.assert_awaited_once()
+    assert report == {
+        "start_date": "2026-10-06",
+        "end_date": "2026-10-06",
+        "time_zone": "Asia/Shanghai",
+        "status": "observed",
+        "observed_rides": 3,
+        "departure_hours": [1] + [0] * 6 + [2] + [0] * 16,
+        "peak_hours": [7],
+    }
+    fallback = await call(hass, device, **filters)
+    assert fallback["date_basis"] == "overlap" and "departure_hours" not in fallback
+    assert len(fallback["rides"]) == 2
+    assert "has_unplaced_departures" not in fallback["coverage"]
+    with pytest.raises(HomeAssistantError) as error:
+        await call(hass, device, projection="departure_hours", date_basis="end", **filters)
+    assert error.value.translation_key == "departure_hour_basis"
+
+
+async def test_departure_profile_distinguishes_month_coverage_partial_and_zero(hass, entry, device):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    # Setup already observed the current and previous months with newer receipts.
+    first_month, last_month = "202508", "202509"
+    dates = {"start_date": "2025-08-31", "end_date": "2025-09-30"}
+    scope = {**dates, "time_zone": "Asia/Shanghai"}
+    august_close = datetime(2025, 8, 31, 16, tzinfo=UTC)
+    september_close = datetime(2025, 9, 30, 16, tzinfo=UTC)
+
+    async def report():
+        return await call(hass, device, projection="departure_profile", **dates)
+
+    assert await report() == {**scope, "status": "insufficient_evidence"}
+    august = sample(("august",), month=first_month, start=august_close - timedelta(hours=6))
+    september_start = september_close - timedelta(hours=17)
+    timed = sample(("september",), month=last_month, start=september_start)
+    await archive.async_record_month(SN, timed, september_close)
+    await archive.async_record_month(SN, august, august_close - timedelta(seconds=1))
+    counts = [0] * 24
+    counts[7] = counts[18] = 1
+    observed = {
+        **scope,
+        "status": "observed",
+        "observed_rides": 2,
+        "departure_hours": counts,
+        "peak_hours": [7, 18],
+    }
+    partial = {**observed, "status": "partial"}
+    assert await report() == partial  # August's receipt was still August 31 in Shanghai.
+    await archive.async_record_month(SN, august, august_close)
+    assert await report() == observed
+
+    received = september_close + timedelta(seconds=1)
+    september = sample(("september", "untimed"), month=last_month, start=september_start)
+    untimed = replace(september.rides[1], ended_at=None)
+    await archive.async_record_month(
+        SN, replace(september, rides=(september.rides[0], untimed)), received
+    )
+    assert await report() == partial
+
+    payload = {"times": 0, "list": []}
+    received += timedelta(seconds=1)
+    for month in (first_month, last_month):
+        raw = build_record(Endpoint.TRAVEL, payload, received, month, backend_version="0.1.7")
+        await archive.async_record_month(SN, travel(payload, month), received, "0.1.7", raw=raw)
+    assert await report() == {
+        **observed,
+        "observed_rides": 0,
+        "departure_hours": [0] * 24,
+        "peak_hours": [],
+    }
+
+
+async def test_departure_profile_requires_closed_dates_and_caps_the_match(
+    hass, entry, device, freezer
+):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    with patch.object(archive, "async_recorded_page", wraps=archive.async_recorded_page) as read:
+        for start, end in (
+            ("2026-09-06", "2026-10-07"),  # 32 days
+            ("2026-10-07", "2026-10-06"),
+            ("2026-10-08", "2026-10-08"),  # Still the current Shanghai date.
+        ):
+            with pytest.raises(HomeAssistantError) as error:
+                await call(
+                    hass, device, projection="departure_profile", start_date=start, end_date=end
+                )
+            assert error.value.translation_key == "departure_profile_range"
+        read.assert_not_awaited()
+
+    dates = {"start_date": "2026-10-07", "end_date": "2026-10-07"}
+    ids = tuple(f"ride-{index:03}" for index in range(501))
+    for size, expected in ((500, "observed"), (501, "range_too_large")):
+        received = NOW + timedelta(seconds=size)
+        freezer.move_to(received)
+        await archive.async_record_month(SN, sample(ids=ids[:size]), received)
+        report = await call(hass, device, projection="departure_profile", **dates)
+        assert report["status"] == expected
+        if size == 500:
+            assert report["observed_rides"] == 500 and report["peak_hours"] == [18]
+        else:
+            assert report == {**dates, "time_zone": "Asia/Shanghai", "status": expected}
+
+
+async def test_calendar_events_follow_archive_identity_and_calendar_read_permission(
+    hass, entry, device, app_client
+):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    calendar = next(
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), device)
+        if row.domain == "calendar"
+    )
+    user = SimpleNamespace(is_active=True, permissions=Mock())
+    user.permissions.access_all_entities.return_value = False
+    user.permissions.check_entity.side_effect = lambda entity, perm: entity == calendar
+    context = Context(user_id="calendar-reader")
+    with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)):
+        page = await call(hass, device, context=context, projection="calendar_events")
+        user.is_active = False
+        with pytest.raises(Unauthorized):
+            await call(hass, device, context=context, projection="calendar_events")
+    assert "rides" not in page and page["pagination"]["returned"] == 3
+    assert page["date_basis"] == "end" and page["coverage"]["has_unplaced_endings"] is False
+    event = page["events"][0]
+    assert set(event) == {
+        "calendar_uid",
+        "start_time",
+        "end_time",
+        "distance_m",
+        "duration_s",
+        "energy_wh",
+        "precision",
+        "warnings",
+    }
+    assert event["distance_m"] == 1200 and event["precision"]["mileages"] == 2
+    ride = sample().rides[0]
+    uid = event["calendar_uid"]
+    assert uid == calendar_event(ride, archive.owner, SN)["calendar_uid"]
+    corrected = replace(ride, ended_at=NOW, query_month="202611", energy_raw=0)
+    assert calendar_event(corrected, archive.owner, SN)["calendar_uid"] == uid
+    assert calendar_event(ride, "another-owner", SN)["calendar_uid"] != uid
+    assert calendar_event(ride, archive.owner, "another-vehicle")["calendar_uid"] != uid
+    assert len({row["calendar_uid"] for row in page["events"]}) == 3
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+
+async def test_native_track_review_separates_saved_route_latest_simplification_and_missing(
+    hass, entry, device, app_client
+):
+    archive = entry.runtime_data.coordinator.statistics.archive
+    first, second, _ = sample().rides
+    sampled = "10,20,1,4;10.001,20,2,5;10.002,20,3,6"
+    pair = "10,20,1,4;10.002,20,3,6"
+    for offset, ride, body in (
+        (2, first, {"trail": sampled}),
+        (3, first, {"trail": pair, "is_show_simple_point": True}),
+        (4, second, {"trail": pair}),
+    ):
+        at = NOW + timedelta(seconds=offset)
+        raw = build_record(Endpoint.TRIP_DETAIL, {"travel_id": ride.ride_id, **body}, at, "202610")
+        assert await archive.async_record_detail(SN, ride, at, raw=raw)
+
+    before = archive.path.read_bytes()
+    result = await call(hass, device, projection="track_availability", limit=2)
+    assert result["date_basis"] == "end" and "rides" not in result
+    assert result["counts_on_page"] == {"sampled_unverified": 1, "two_samples": 1}
+    preserved, two_points = result["track_availability"]
+    assert (preserved["ride_id"], preserved["valid_points"]) == ("first", 3)
+    assert preserved["latest_kind"] == "server_simplified" and preserved["latest_simplified"]
+    assert two_points["latest_simplified"] is None and two_points["detail_saved"]
+    assert not {"trail", "track", "coordinates", "vehicle", "geometry_hash"} & preserved.keys()
+    later = await call(hass, device, projection="track_availability", cursor=result["next_cursor"])
+    assert later["counts_on_page"] == {"missing_detail": 1}
+    assert later["track_availability"][0]["geometry_kind"] is None
+    assert not later["pagination"]["has_more"]
+    assert archive.path.read_bytes() == before
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+    calendar = next(
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), device)
+        if row.domain == "calendar"
+    )
+    permitted = SimpleNamespace(is_active=True, permissions=Mock())
+    permitted.permissions.access_all_entities.return_value = False
+    permitted.permissions.check_entity.side_effect = lambda entity, perm: entity == calendar
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(side_effect=[permitted, None])),
+        pytest.raises(Unauthorized),
+    ):
+        await call(
+            hass, device, context=Context(user_id="archive-reader"), projection="track_availability"
+        )
+
+
+async def test_preservation_window_script_uses_shanghai_dates_and_one_local_page(
+    hass, device, app_client, freezer, tmp_path
+):
+    from pathlib import Path
+    from shutil import copyfile
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.setup import async_setup_component
+
+    zone = ZoneInfo("Asia/Shanghai")
+    day = START.astimezone(zone).date()
+    look_ahead = day + timedelta(days=180)
+    # At five minutes past midnight the UTC calendar is still on the previous date.
+    freezer.move_to(datetime(look_ahead.year, look_ahead.month, look_ahead.day, 0, 5, tzinfo=zone))
+    path = Path("ninebot/track_preservation_window.yaml")
+
+    def install():
+        destination = tmp_path / "blueprints" / "script" / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(Path("blueprints") / "script" / path, destination)
+
+    await hass.async_add_executor_job(install)
+    assert await async_setup_component(
+        hass,
+        "script",
+        {
+            "script": {
+                "track_review": {
+                    "use_blueprint": {"path": path.as_posix(), "input": {"vehicle": device}}
+                }
+            }
+        },
+    )
+    report = await hass.services.async_call(
+        "script", "track_review", {}, blocking=True, return_response=True
+    )
+    assert (report["range"]["start_date"], report["range"]["end_date"]) == (
+        day.isoformat(),
+        (day + timedelta(days=6)).isoformat(),
+    )
+    assert report["counts_on_page"] == {"missing_detail": 3}
+    assert report["pagination"] == {"has_more": False, "returned": 3}
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+
+async def test_hourly_coverage_counts_possible_untimed_departures_only_in_scope(archive):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
+    tomorrow = midnight + timedelta(days=1)
+
+    async def coverage():
+        page = await archive.async_recorded_page(
+            SN, midnight, tomorrow, NOW, date_basis="departure", check_departure_coverage=True
+        )
+        return page.has_unplaced_departures
+
+    for index, (start, end, expected) in enumerate(
+        (
+            (None, midnight - timedelta(seconds=1), False),
+            (tomorrow, None, False),
+            (midnight, None, True),
+            (midnight + timedelta(hours=1), midnight, True),
+            (None, tomorrow, True),
+            (None, None, True),
+        )
+    ):
+        raw = {
+            "travel_id": f"untimed-{index}",
+            "mileages": "0.7",
+            **({"start_time": int(start.timestamp())} if start is not None else {}),
+            **({"end_time": int(end.timestamp())} if end is not None else {}),
+        }
+        snapshot = travel({"times": 1, "list": [raw]}, "202610")
+        await archive.async_record_month(SN, snapshot, NOW + timedelta(seconds=index))
+        assert await coverage() is expected
+
+
+async def test_calendar_end_coverage_counts_only_current_and_retained_possible_intervals(archive):
+    midnight = datetime(2026, 10, 5, 16, tzinfo=UTC)
+    tomorrow = midnight + timedelta(days=1)
+    arrived = int(midnight.timestamp()) + 90
+    normal = {"travel_id": "normal", "start_time": arrived - 60, "end_time": arrived}
+
+    async def record(vehicle, rows, seconds, *, count=None):
+        snapshot = travel({"times": len(rows) if count is None else count, "list": rows}, "202610")
+        await archive.async_record_month(vehicle, snapshot, NOW + timedelta(seconds=seconds))
+
+    async def check(vehicle):
+        page = await archive.async_recorded_page(
+            vehicle,
+            midnight,
+            tomorrow,
+            NOW + timedelta(hours=1),
+            date_basis="end",
+            check_end_coverage=True,
+        )
+        assert [row.ride.ride_id for row in page.records] == ["normal"]
+        return page.has_unplaced_endings
+
+    for index, (start, end, expected) in enumerate(
+        (
+            (None, arrived, True),
+            (arrived + 1, arrived, True),
+            (arrived, arrived, True),
+            (arrived, None, True),
+            (None, None, True),
+            (None, int(midnight.timestamp()) - 1, False),
+            (int(tomorrow.timestamp()), None, False),
+        )
+    ):
+        missing = {"travel_id": f"untimed-{index}", "mileages": "0.7"}
+        if start is not None:
+            missing["start_time"] = start
+        if end is not None:
+            missing["end_time"] = end
+        vehicle = f"calendar-{index}"
+        await record(vehicle, [normal, missing], 0)
+        assert await check(vehicle) is expected
+        await record(vehicle, [normal], 1, count=2)
+        assert await check(vehicle) is expected
+        await record(vehicle, [normal], 2)
+        assert await check(vehicle) is False
 
 
 async def test_action_scope_revision_expiry_range_and_unload(
@@ -304,10 +946,108 @@ async def test_action_rejects_budget_unavailable_and_late_ownership(
     with pytest.raises(HomeAssistantError) as error:
         await call(hass, device)
     assert error.value.translation_key == "query_unavailable"
+    with pytest.raises(HomeAssistantError) as error:
+        await call(
+            hass,
+            device,
+            projection="departure_profile",
+            start_date="2026-10-07",
+            end_date="2026-10-07",
+        )
+    assert error.value.translation_key == "query_unavailable"
     co.statistics.archive_ready = False
     with pytest.raises(HomeAssistantError) as error:
         await call(hass, device)
     assert error.value.translation_key == "calendar_unavailable"
+
+
+async def test_native_first_ride_date_filters_scalar_output_and_rechecks_access(
+    hass, device, entry, app_client, monkeypatch, freezer
+):
+    async def read():
+        return await hass.services.async_call(
+            "ninebot",
+            "get_first_ride_date",
+            {"device_id": device},
+            blocking=True,
+            return_response=True,
+        )
+
+    archive = entry.runtime_data.coordinator.statistics.archive
+    first = await read()
+    assert first["status"] == "found" and first["first_departure_date"] == "2026-10-07"
+    assert first["anniversary_years_today"] is None and first["time_zone"] == "Asia/Shanghai"
+    assert not ({"device_id", "ride_id", "started_at", "track"} & first.keys())
+    freezer.move_to(datetime(2027, 10, 6, 16, tzinfo=UTC))
+    assert (await read())["anniversary_years_today"] == 1
+    actual = archive.async_first_departure_date
+
+    async def revoke(*args):
+        value = await actual(*args)
+        co = entry.runtime_data.coordinator
+        co._ownership[SN] = co._ownership.get(SN, 0) + 1
+        return value
+
+    monkeypatch.setattr(archive, "async_first_departure_date", revoke)
+    with pytest.raises(HomeAssistantError) as error:
+        await read()
+    assert error.value.translation_key == "query_unavailable"
+    app_client.async_get_travel.assert_not_awaited()
+
+
+async def test_ride_anniversary_runs_once_per_local_year(hass):
+    from homeassistant.components.blueprint.schemas import BLUEPRINT_SCHEMA
+    from homeassistant.helpers.template import Template
+    from homeassistant.setup import async_setup_component
+    from homeassistant.util.yaml import load_yaml
+
+    config = BLUEPRINT_SCHEMA(load_yaml("blueprints/automation/ninebot/ride_anniversary.yaml"))
+
+    helper = "input_text.ride_anniversary"
+    assert await async_setup_component(
+        hass, "input_text", {"input_text": {"ride_anniversary": {"name": "Ride anniversary"}}}
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(helper).state == "unknown"
+    predicate = Template(config["actions"][2]["value_template"], hass)
+    years_template = Template(config["actions"][1]["variables"]["anniversary_years"], hass)
+    receipt = {
+        "status": "found",
+        "first_departure_date": "2023-11-01",
+        "as_of_date": "2026-11-02",
+        "anniversary_years_today": None,
+    }
+    local = {"receipt": receipt, "notice_date": "2026-11-01"}
+    values = {
+        **local,
+        "year_helper": helper,
+        "anniversary_years": years_template.async_render(local),
+    }
+    assert values["anniversary_years"] == 3 and predicate.async_render(values) is True
+    assert predicate.async_render({**values, "year_helper": "input_text.missing"}) is False
+    await hass.services.async_call(
+        "input_text", "set_value", {"entity_id": helper, "value": "2026"}, blocking=True
+    )
+    assert predicate.async_render(values) is False
+    attributes = dict(hass.states.get(helper).attributes)
+    for previous, expected in (
+        ("", True),
+        ("2025", True),
+        ("2027", False),
+        ("unavailable", False),
+        ("edited", False),
+    ):
+        hass.states.async_set(helper, previous, attributes)
+        assert predicate.async_render(values) is expected
+    hass.states.async_set(helper, "", {**attributes, "max": 3})
+    assert predicate.async_render(values) is False
+    assert years_template.async_render({**local, "notice_date": "2026-11-02"}) == 0
+    assert (
+        years_template.async_render(
+            {**local, "receipt": {"status": "no_valid_record", "first_departure_date": None}}
+        )
+        == 0
+    )
 
 
 async def test_user_permissions_before_reads_and_detail_cloud(hass, entry, app_client, device):
@@ -385,8 +1125,6 @@ def test_schema_no_cloud_or_track_switches():
 async def test_page_detail_flags_share_rows_revision_when_a_detail_is_saved_after_read(
     hass, entry, app_client, device, monkeypatch
 ):
-    from custom_components.ninebot.raw import Endpoint, build_record
-
     archive = entry.runtime_data.coordinator.statistics.archive
     original = archive.async_recorded_page
     injected = False
