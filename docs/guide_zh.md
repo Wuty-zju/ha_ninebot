@@ -47,7 +47,7 @@
 
 ## 手动安装
 
-下载[正式发行包](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0)中的 `ninebot.zip`，解压后确认清单位于 `<config>/custom_components/ninebot/manifest.json`。重启 Home Assistant，在**设备与服务**中添加 Ninebot。翻译和仪表盘资源已随包提供。
+下载[最新正式安装包 `ninebot.zip`](https://github.com/Wuty-zju/ha_ninebot/releases/latest/download/ninebot.zip)，解压后确认清单位于 `<config>/custom_components/ninebot/manifest.json`。重启 Home Assistant，在**设备与服务**中添加 Ninebot。翻译和仪表盘资源已随包提供。[发行说明与校验值](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 ## 更新已安装的集成
 

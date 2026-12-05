@@ -30,11 +30,13 @@ The 2.0 cycle established isolated account sessions, stable vehicle and entity i
 
 2.2 正式版提供可选读取工具、双语版本化帮助及独立开关控制的人工审核任务。近期预览版统一 MCP 入口并逐车授权，支持区分同名车辆及固定单轮上海业务日期。v2.2.12 只核对所请求的统计项，已核验的零值也能直接结束排查。缺口可查 SK05 公开帮助，读取同步健康前须核对此车的对应权限。[助手指南](assistant_zh.md)
 
-## Early alpha: visualization and cards
+<a id="early-alpha-visualization-and-cards"></a>
 
-The stock HA **Map** card displays a tracker and its Recorder observations. The **Ninebot trip card** uses the shared HA native map component to display archive polylines and saved-point playback, with a bundled fallback on older frontends. The preview compares up to five authorized rides on one map. In **v2.2.12**, the table compares the current ride and selected totals, with per-metric coverage. Keeping only the current ride preserves playback. [Map setup and replay](history.md#add-the-history-map)
+## Ride map and replay preview
 
-HA 自带的**地图**卡片读取定位实体与 Recorder 中的观察记录。随包的 **Ninebot 行程卡片**使用同一套 HA 原生地图组件绘制档案路线及采样点，旧前端保留随包绘图能力。v2.2.12 在一张地图上对比最多五趟已授权行程，展示当前行程、所选合计和缺失指标的覆盖数。仅保留当前行程会保留已播放位置。[地图设置与回放](history_zh.md#添加历史地图)
+The **Ninebot trip card** can display up to five authorized rides on the HA map, with a bundled fallback on older frontends. Archive playback follows sample order. Recorded time uses actual HA tracker observations and shows their gaps. The card and panel are available as a preview. The standalone example ships in the source checkout. [Map setup and replay](history.md#add-the-history-map)
+
+**Ninebot 行程卡片**使用 HA 地图组件展示最多五趟已授权行程，较旧的前端可使用随包地图。档案路线按采样顺序回看，记录时间则使用 HA 定位实体的观测时间并标出缺口。卡片及面板作为预览提供，独立网页示例随仓库源码分发。[地图设置与回放](history_zh.md#添加历史地图)
 
 ## Next candidates
 
