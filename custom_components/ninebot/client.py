@@ -661,10 +661,77 @@ class NinecliClient:
             "GET", f"/vehicles/{quote(sn, safe='')}/travel?month={quote(month, safe='')}"
         )
 
-    async def async_get_trip_detail(self, sn: str, detail_id: str) -> Any:
-        return await self._request(
+    async def _native_trip_detail(self, sn: str, detail_id: str, month: str) -> Any:
+        """Use the CLI detail route when the pinned REST projection is unbound."""
+        async with self._operation():
+            await self._stop()
+            try:
+                async with asyncio.timeout(self._timeout):
+                    self._process = process = await asyncio.create_subprocess_exec(
+                        sys.executable,
+                        "-m",
+                        "ninecli",
+                        "--config",
+                        str(self.config_dir),
+                        "--json",
+                        "travel",
+                        sn,
+                        "--month",
+                        month,
+                        "--detail",
+                        detail_id,
+                        stdin=asyncio.subprocess.DEVNULL,
+                        stdout=asyncio.subprocess.PIPE,
+                        stderr=asyncio.subprocess.PIPE,
+                        env=self._environment(),
+                    )
+                    if self._closed:
+                        raise NinebotError(ErrorKind.CLOSED)
+                    assert process.stdout is not None and process.stderr is not None
+                    data, _ = await self._read_cli_output(process.stdout, process.stderr)
+                    code = await process.wait()
+                    await self._stop()
+                    if self._closed:
+                        raise NinebotError(ErrorKind.CLOSED)
+                    if code != 0:
+                        await self._request_locked("GET", "/whoami")
+                        raise NinebotError(ErrorKind.SERVICE)
+                    try:
+                        raw = await asyncio.to_thread(json.loads, data)
+                    except (ValueError, UnicodeError):
+                        raise NinebotError(ErrorKind.PROTOCOL) from None
+                    if not isinstance(raw, dict):
+                        raise NinebotError(ErrorKind.PROTOCOL)
+                    return raw
+            except asyncio.CancelledError:
+                await self._stop()
+                raise
+            except TimeoutError:
+                await self._stop()
+                failure = NinebotError(ErrorKind.CONNECTION, retryable=True)
+                failure.at_endpoint(Endpoint.DETAIL)
+                raise failure from None
+            except OSError:
+                await self._stop()
+                failure = NinebotError(ErrorKind.PLATFORM)
+                failure.at_endpoint(Endpoint.DETAIL)
+                raise failure from None
+            except NinebotError as err:
+                err.at_endpoint(Endpoint.DETAIL)
+                raise
+            finally:
+                await self._stop()
+
+    async def async_get_trip_detail(self, sn: str, detail_id: str, month: str) -> Any:
+        payload = await self._request(
             "GET", f"/vehicles/{quote(sn, safe='')}/travel/{quote(detail_id, safe='')}"
         )
+        if isinstance(payload, dict) and any(
+            payload.get(field) is not None
+            for field in ("start_time", "end_time", "duration", "mileages")
+        ):
+            return payload
+        return await self._native_trip_detail(sn, detail_id, month)
 
     async def async_control(self, sn: str, action: str) -> None:
         """One attempt only. A timeout leaves the physical outcome unknown."""
