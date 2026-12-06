@@ -170,7 +170,7 @@ async def test_list_details_fanout_limit_and_shared_cache(hass, entry, app_clien
     raw = app_client.async_get_travel.return_value
     detail = app_client.async_get_trip_detail.return_value
 
-    def matching(sn, ride_id):
+    def matching(sn, ride_id, month):
         summary = next(row for row in raw["list"] if row["travel_id"] == ride_id)
         return {
             **detail,
