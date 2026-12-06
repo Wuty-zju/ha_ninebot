@@ -45,7 +45,9 @@ class NinebotBackend(Protocol):
     async def async_travel_page(
         self, vehicle: str, month: str, page: int, *, provider: str | None = None
     ) -> BackendResult: ...
-    async def async_trip_detail(self, vehicle: str, detail_id: str) -> BackendResult: ...
+    async def async_trip_detail(
+        self, vehicle: str, detail_id: str, month: str
+    ) -> BackendResult: ...
     async def async_control(self, vehicle: str, action: str) -> None: ...
     async def async_close(self) -> None: ...
 
@@ -161,8 +163,8 @@ class NinecliBackend:
             page=page,
         )
 
-    async def async_trip_detail(self, vehicle: str, detail_id: str) -> BackendResult:
-        payload = await self.client.async_get_trip_detail(vehicle, detail_id)
+    async def async_trip_detail(self, vehicle: str, detail_id: str, month: str) -> BackendResult:
+        payload = await self.client.async_get_trip_detail(vehicle, detail_id, month)
         return BackendResult(
             payload, Endpoint.TRIP_DETAIL, datetime.now(UTC), backend_version=await self._version()
         )
