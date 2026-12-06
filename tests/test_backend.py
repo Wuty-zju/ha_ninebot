@@ -20,7 +20,7 @@ async def test_backend_metadata_routes_and_no_extra_authentication():
         await backend.async_status("vehicle"),
         await backend.async_battery("vehicle"),
         await backend.async_travel_month("vehicle", "202609"),
-        await backend.async_trip_detail("vehicle", "ride"),
+        await backend.async_trip_detail("vehicle", "ride", "202609"),
     ]
     assert [result.endpoint for result in results] == list(Endpoint)
     assert all(
@@ -30,7 +30,7 @@ async def test_backend_metadata_routes_and_no_extra_authentication():
         for result in results
     )
     assert results[3].query_month == "202609"
-    client.async_get_trip_detail.assert_awaited_once_with("vehicle", "ride")
+    client.async_get_trip_detail.assert_awaited_once_with("vehicle", "ride", "202609")
     client.async_login.assert_not_awaited()
     await backend.async_control("vehicle", "bell")
     client.async_control.assert_awaited_once_with("vehicle", "bell")
@@ -44,7 +44,7 @@ async def test_backend_metadata_routes_and_no_extra_authentication():
 async def test_trip_detail_route_encodes_opaque_parameters(tmp_path):
     client = NinecliClient(tmp_path, AsyncMock())
     client._request = AsyncMock(return_value={"duration": 1})
-    await client.async_get_trip_detail("vehicle/other?", "opaque/id?#")
+    await client.async_get_trip_detail("vehicle/other?", "opaque/id?#", "202609")
     client._request.assert_awaited_once_with(
         "GET", "/vehicles/vehicle%2Fother%3F/travel/opaque%2Fid%3F%23"
     )
