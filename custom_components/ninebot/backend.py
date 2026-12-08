@@ -193,7 +193,10 @@ class NinecliBackend:
                     endpoint_version=MOTOR_DETAIL_CONTRACT,
                     provider="native_history",
                 )
-        payload = await self.client.async_get_trip_detail(vehicle, detail_id, retry=retry)
+        if retry:
+            payload = await self.client.async_get_trip_detail(vehicle, detail_id)
+        else:
+            payload = await self.client.async_get_trip_detail(vehicle, detail_id, retry=False)
         return BackendResult(
             payload, Endpoint.TRIP_DETAIL, datetime.now(UTC), month, backend_version=backend_version
         )

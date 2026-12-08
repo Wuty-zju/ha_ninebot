@@ -30,7 +30,7 @@ async def test_backend_metadata_routes_and_no_extra_authentication():
         for result in results
     )
     assert results[3].query_month == results[4].query_month == "202609"
-    client.async_get_trip_detail.assert_awaited_once_with("vehicle", "ride", retry=True)
+    client.async_get_trip_detail.assert_awaited_once_with("vehicle", "ride")
     client.async_get_motor_trip_detail.assert_not_awaited()
     client.async_login.assert_not_awaited()
     await backend.async_control("vehicle", "bell")
