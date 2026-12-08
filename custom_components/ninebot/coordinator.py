@@ -1296,7 +1296,7 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             operation = (
                 partial(self.backend.async_travel_month, sn, month)
                 if endpoint is Endpoint.TRAVEL
-                else partial(self.backend.async_trip_detail, sn, scope)
+                else partial(self.backend.async_trip_detail, sn, scope, month)
             )
 
             async def query() -> BackendResult:

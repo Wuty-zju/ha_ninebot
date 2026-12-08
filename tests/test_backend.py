@@ -20,7 +20,7 @@ async def test_backend_metadata_routes_and_no_extra_authentication():
         await backend.async_status("vehicle"),
         await backend.async_battery("vehicle"),
         await backend.async_travel_month("vehicle", "202609"),
-        await backend.async_trip_detail("vehicle", "ride"),
+        await backend.async_trip_detail("vehicle", "ride", "202609"),
     ]
     assert [result.endpoint for result in results] == list(Endpoint)
     assert all(
@@ -29,8 +29,9 @@ async def test_backend_metadata_routes_and_no_extra_authentication():
         and result.endpoint_version is None
         for result in results
     )
-    assert results[3].query_month == "202609"
+    assert results[3].query_month == results[4].query_month == "202609"
     client.async_get_trip_detail.assert_awaited_once_with("vehicle", "ride")
+    client.async_get_motor_trip_detail.assert_not_awaited()
     client.async_login.assert_not_awaited()
     await backend.async_control("vehicle", "bell")
     client.async_control.assert_awaited_once_with("vehicle", "bell")
