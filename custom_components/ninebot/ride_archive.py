@@ -96,7 +96,13 @@ if TYPE_CHECKING:
     from .daily_coverage import DailyCoverage
     from .month_source import MonthSourceCheck
     from .month_tasks import MonthTask
-    from .preservation import DetailBudget, DetailScope, DetailScopeState, PreservationTask
+    from .preservation import (
+        DetailBudget,
+        DetailScope,
+        DetailScopeState,
+        PreservationCommit,
+        PreservationTask,
+    )
 
 SCHEMA_VERSION = month_payloads.VERSION
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
@@ -1245,11 +1251,30 @@ class RideArchive:
         guard: Callable[[], bool] | None = None,
         ordered: bool = False,
         raw: RawRecord | None = None,
+        checkpoint: "PreservationCommit | None" = None,
     ) -> bool:
         if type(ordered) is not bool or (ordered and guard is None):
             raise ValueError("Ordered receipts require an ownership/revision fence")
+        if checkpoint is not None:
+            utc_string(checkpoint.finished_at)
+            claimed = checkpoint.task.ride
+            if (
+                guard is None
+                or raw is None
+                or (claimed.ride_id, claimed.detail_id, claimed.query_month)
+                != (ride.ride_id, ride.detail_id, ride.query_month)
+            ):
+                raise ValueError("Preservation checkpoint requires the claimed detail")
         return await self._run(
-            partial(self._record_detail, vehicle_key(sn), ride, utc_string(received), ordered, raw),
+            partial(
+                self._record_detail,
+                vehicle_key(sn),
+                ride,
+                utc_string(received),
+                ordered,
+                raw,
+                checkpoint,
+            ),
             guard=guard,
         )
 
@@ -1264,7 +1289,13 @@ class RideArchive:
             )
 
     def _record_detail(
-        self, vehicle: str, ride: Ride, observed: str, ordered: bool, raw: RawRecord | None = None
+        self,
+        vehicle: str,
+        ride: Ride,
+        observed: str,
+        ordered: bool,
+        raw: RawRecord | None = None,
+        checkpoint: "PreservationCommit | None" = None,
     ) -> bool:
         # A detail call cannot introduce an arbitrary ID not already indexed
         # for this vehicle/month, even when another account owns that ID.
@@ -1280,17 +1311,33 @@ class RideArchive:
         before = self._ride(vehicle, ride.ride_id)
         if before is None or before[0].detail_id is None or before[0].detail_id != ride.detail_id:
             raise ArchiveError(ArchiveFailure.OWNER)
-        if before[1] > observed or (before[1] == observed and not ordered):
+        stale = before[1] > observed or (before[1] == observed and not ordered)
+        if stale and checkpoint is None:
             return False
         with db:
-            changed = self._upsert_ride(vehicle, ride, observed, ordered)
-            if raw is not None:
+            changed = not stale and self._upsert_ride(vehicle, ride, observed, ordered)
+            if raw is not None and not stale:
                 changed = self._save_private_detail(vehicle, ride, raw, observed) or changed
                 if db.execute(
                     "SELECT observed FROM details WHERE vehicle=? AND ride=?",
                     (vehicle, ride.ride_id),
                 ).fetchone() == (observed,):
                     self._history_committed(vehicle, observed)
+            if checkpoint is not None:
+                stored = self._private_detail(vehicle, ride.ride_id, 1)
+                if stored is None or stored.latest is None:
+                    raise ArchiveError(ArchiveFailure.BUSY)
+                self._preservation_finish(
+                    db,
+                    vehicle,
+                    checkpoint.task,
+                    checkpoint.finished_at,
+                    success=True,
+                    revisit=checkpoint.revisit
+                    and stored.latest.payload().get("is_show_simple_point") is not True,
+                    retry_after=None,
+                    reason="unavailable",
+                )
             if changed:
                 self._revision(bump=True)
         return changed
@@ -2339,22 +2386,19 @@ class RideArchive:
         guard: Callable[[], bool],
     ) -> None:
         utc_string(now)
-        await self._run(
-            partial(
-                self._preservation_finish,
-                vehicle_key(sn),
-                task,
-                now,
-                success,
-                revisit,
-                retry_after,
-                reason,
-            ),
-            guard=guard,
-        )
+
+        def finish() -> None:
+            db = self._db(write=True)
+            with db:
+                self._preservation_finish(
+                    db, vehicle_key(sn), task, now, success, revisit, retry_after, reason
+                )
+
+        await self._run(finish, guard=guard)
 
     def _preservation_finish(
         self,
+        db: sqlite3.Connection,
         vehicle: str,
         task: "PreservationTask",
         now: datetime,
@@ -2370,42 +2414,40 @@ class RideArchive:
         if task.ride.ride_id is None:
             raise ValueError("Missing preservation identity")
         key = f"preservation:{vehicle}:{task.ride.ride_id}"
-        db = self._db(write=True)
-        with db:
-            row = db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
-            current = self._ride(vehicle, task.ride.ride_id)
-            if row is None or current is None:
-                return
-            state = task_state(row[0])
-            if state["fingerprint"] != task.fingerprint or state["attempts"] != task.attempts:
-                return
-            if success:
-                signature = fingerprint(current[0])
-                saved = db.execute(
-                    "SELECT latest_hash FROM details WHERE vehicle=? AND ride=?",
-                    (vehicle, task.ride.ride_id),
-                ).fetchone()
-                content_hash = saved[0] if saved else None
-                unchanged = signature == task.fingerprint and content_hash == get_followup(
-                    db, vehicle, task.ride.ride_id
-                )
-                state["fingerprint"] = signature
-                put_followup(db, vehicle, task.ride.ride_id, content_hash)
-                # Two successful downloads are not two equal observations.
-                state["observations"] = min(2, state["observations"] + 1) if unchanged else 1
-                state["attempts"] = 0
-                state["reason"] = None
-                state["next_attempt"] = (
-                    now.timestamp() + 600 if revisit and state["observations"] < 2 else 4102444800
-                )
-            else:
-                state["reason"] = reason
-                state["next_attempt"] = min(
-                    4102444800, now.timestamp() + retry_delay(task.attempts, retry_after)
-                )
-            state["revision"] = current[2]
-            task_state(encoded(state))
-            db.execute("UPDATE meta SET value=? WHERE key=?", (encoded(state), key))
+        row = db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        current = self._ride(vehicle, task.ride.ride_id)
+        if row is None or current is None:
+            return
+        state = task_state(row[0])
+        if state["fingerprint"] != task.fingerprint or state["attempts"] != task.attempts:
+            return
+        if success:
+            signature = fingerprint(current[0])
+            saved = db.execute(
+                "SELECT latest_hash FROM details WHERE vehicle=? AND ride=?",
+                (vehicle, task.ride.ride_id),
+            ).fetchone()
+            content_hash = saved[0] if saved else None
+            unchanged = signature == task.fingerprint and content_hash == get_followup(
+                db, vehicle, task.ride.ride_id
+            )
+            state["fingerprint"] = signature
+            put_followup(db, vehicle, task.ride.ride_id, content_hash)
+            # Two successful downloads are not two equal observations.
+            state["observations"] = min(2, state["observations"] + 1) if unchanged else 1
+            state["attempts"] = 0
+            state["reason"] = None
+            state["next_attempt"] = (
+                now.timestamp() + 600 if revisit and state["observations"] < 2 else 4102444800
+            )
+        else:
+            state["reason"] = reason
+            state["next_attempt"] = min(
+                4102444800, now.timestamp() + retry_delay(task.attempts, retry_after)
+            )
+        state["revision"] = current[2]
+        task_state(encoded(state))
+        db.execute("UPDATE meta SET value=? WHERE key=?", (encoded(state), key))
 
     @staticmethod
     def _validate_month_range(months: tuple[str, ...]) -> None:

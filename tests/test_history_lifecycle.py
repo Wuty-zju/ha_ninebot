@@ -1,5 +1,6 @@
 """Actual background worker and archive bridge, synthetic endpoints only."""
 
+import asyncio
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -12,11 +13,13 @@ from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.archive_runtime import ArchiveStatistics
 from custom_components.ninebot.calendar import NinebotRideCalendar
 from custom_components.ninebot.exceptions import ErrorKind, NinebotError
-from custom_components.ninebot.history_plan import HistoryState
+from custom_components.ninebot.history_plan import HistoryPlan, HistoryState
+from custom_components.ninebot.native_history import CONTRACT
 from custom_components.ninebot.preservation import HistoryPreservation
 from custom_components.ninebot.raw import Endpoint, RawStore, build_record
 from custom_components.ninebot.recorded_actions import async_recorded_query
-from custom_components.ninebot.services import cached_detail, ride_response
+from custom_components.ninebot.ride_archive import vehicle_key
+from custom_components.ninebot.services import cached_detail, detail_data, ride_response
 from custom_components.ninebot.statistics_actions import statistics_response
 
 NOW = datetime(2026, 10, 15, tzinfo=UTC)
@@ -37,15 +40,201 @@ def row(identity, month):
     }
 
 
-async def test_full_worker_two_vehicles_restart_retry_and_incremental(hass, tmp_path, monkeypatch):
-    hass.config.config_dir = str(tmp_path)
-    clock = [NOW]
-    monkeypatch.setattr("custom_components.ninebot.preservation.dt_util.utcnow", lambda: clock[0])
-    rows = {
+def two_vehicle_months():
+    return {
         (sn, month): [row(f"{sn}-{month}-{i}", month) for i in range(count)]
         for sn in VEHICLES
         for month, count in (("202610", 2), ("202609", 1))
     }
+
+
+async def test_two_vehicle_month_rollover_and_commit_interruption(hass, tmp_path, monkeypatch):
+    """Reopen the archive at both checkpoints on the same bounded two-car sample."""
+    hass.config.config_dir = str(tmp_path)
+    clock = [NOW.replace(day=3)]
+    monkeypatch.setattr("custom_components.ninebot.preservation.dt_util.utcnow", lambda: clock[0])
+    rows = two_vehicle_months()
+    calls = []
+    full_trail = "120,30,1,1;120.1,30.1,2,2;120.2,30.2,3,3;120.3,30.3,4,4"
+
+    async def query_page(sn, month, page, *, provider=None):
+        calls.append(("page", sn, month, page))
+        found = rows[(sn, month)]
+        return build_record(
+            Endpoint.TRAVEL,
+            {"times": len(found), "list": found[page - 1 : page]},
+            clock[0],
+            month,
+            backend_version="0.1.7",
+            endpoint_version=provider or CONTRACT,
+        )
+
+    async def query_month(sn, month, **kwargs):
+        calls.append(("recent", sn, month))
+        found = rows[(sn, month)]
+        payload = {"times": len(found), "list": found}
+        await statistics.async_record(sn, travel(payload, month), clock[0], "0.1.7")
+        return build_record(Endpoint.TRAVEL, payload, clock[0], month, backend_version="0.1.7")
+
+    async def query_detail(sn, identity, month, **kwargs):
+        calls.append(("detail", sn, month, identity))
+        found = next(item for item in rows[(sn, month)] if item["travel_id"] == identity)
+        return build_record(
+            Endpoint.TRIP_DETAIL,
+            {**found, "ec": 12, "trail": full_trail},
+            clock[0],
+            month,
+            backend_version="0.1.7",
+        )
+
+    co = SimpleNamespace(
+        client=SimpleNamespace(),
+        hass=hass,
+        config_entry=SimpleNamespace(options={"preserve_history": True, "auto_history_sync": True}),
+        _stopping=False,
+        _generation=1,
+        _ownership=dict.fromkeys(VEHICLES, 1),
+        data=dict.fromkeys(VEHICLES, object()),
+        _authenticated=True,
+        background_ready=lambda *args: True,
+        local_vehicle_available=lambda sn: sn in VEHICLES,
+        fresh=lambda sn, group: True,
+        raw=RawStore(),
+        async_query_history_page=query_page,
+        async_query_month=query_month,
+        async_query_detail=query_detail,
+    )
+
+    async def open_worker():
+        stats = ArchiveStatistics(hass, "synthetic-rollover", "synthetic-owner")
+        await stats.async_load()
+        co.statistics = stats
+        co.preservation = HistoryPreservation(co)
+        return stats, co.preservation
+
+    def owns():
+        return True
+
+    budget = 30
+    statistics, worker = await open_worker()
+    first, second = VEHICLES
+    try:
+        for char, sn in zip("ab", VEHICLES, strict=True):
+            plan = HistoryPlan.create(
+                char * 32, vehicle_key(sn), "202609", "202610", clock[0].isoformat()
+            )
+            await statistics.archive.async_set_history_plan(sn, plan, None, guard=owns)
+        assert await worker.bootstrap.async_step(VEHICLES, clock[0], budget)
+        checkpoint = await statistics.archive.async_history_plan(first)
+        assert checkpoint.next_page == 2
+        await worker.async_close()
+        await statistics.async_close()
+        statistics, worker = await open_worker()
+        assert await statistics.archive.async_history_plan(first) == checkpoint
+        clock[0] += timedelta(seconds=1)
+        assert not await worker.bootstrap.async_step(VEHICLES, clock[0], budget)
+        for _ in range(5):
+            clock[0] += timedelta(seconds=121)
+            assert await worker.bootstrap.async_step(VEHICLES, clock[0], budget)
+        pages = Counter(calls)
+        assert len(pages) == 6 and set(pages.values()) == {1}
+
+        before_recent = await statistics.archive.async_history_evidence(first, guard=owns)
+        await worker.months.async_seed_recent(VEHICLES, clock[0])
+        for sn in VEHICLES:
+            clock[0] += timedelta(seconds=121)
+            await worker.months.async_step(sn, budget, clock[0])
+        duplicates = sum(call[0] == "recent" for call in calls)
+        after_recent = await statistics.archive.async_history_evidence(first, guard=owns)
+
+        clock[0] += timedelta(seconds=121)
+        task = await statistics.archive.async_preservation_claim(
+            first, clock[0], budget, guard=owns
+        )
+        assert task is not None and task.ride.ride_id
+        identity = task.ride.ride_id
+        save = statistics.async_record_detail
+
+        async def stop_after_commit(*args, **kwargs):
+            await save(*args, **kwargs)
+            raise asyncio.CancelledError
+
+        with patch.object(statistics, "async_record_detail", stop_after_commit):
+            try:
+                await worker.async_execute_detail(first, task, owns, clock[0])
+            except asyncio.CancelledError:
+                pass
+            else:
+                raise AssertionError("Expected interruption after detail commit")
+        before = await statistics.archive.async_private_detail(first, identity)
+        assert before is not None and before.ride.energy_raw == 12
+        assert len(before.ride.track_points) == 4
+        await worker.async_close()
+        await statistics.async_close()
+        statistics, worker = await open_worker()
+        clock[0] += timedelta(seconds=1)
+        assert (
+            await statistics.archive.async_preservation_claim(second, clock[0], budget, guard=owns)
+            is None
+        )
+        clock[0] += timedelta(seconds=121)
+        resumed = await statistics.archive.async_preservation_claim(
+            first, clock[0], budget, guard=owns
+        )
+        assert resumed is not None
+        await worker.async_execute_detail(first, resumed, owns, clock[0])
+        clock[0] += timedelta(seconds=121)
+        next_car = await statistics.archive.async_preservation_claim(
+            second, clock[0], budget, guard=owns
+        )
+        assert next_car is not None
+        await worker.async_execute_detail(second, next_car, owns, clock[0])
+        repeated_detail = sum(
+            call[0:2] == ("detail", first) and call[-1] == identity for call in calls
+        )
+
+        clock[0] += timedelta(seconds=121)
+        simplified = build_record(
+            Endpoint.TRIP_DETAIL,
+            {
+                "travel_id": identity,
+                "ec": 13,
+                "duration": 60,
+                "is_show_simple_point": True,
+                "trail": "120,30,0,0;120.3,30.3,0,0",
+            },
+            clock[0],
+            task.ride.query_month,
+        )
+        parsed = detail_data(simplified, task.ride, 500)
+        await statistics.async_record_detail(first, parsed, clock[0], owns, raw=simplified)
+        retained = await statistics.archive.async_private_detail(first, identity)
+        assert retained is not None and retained.latest is not None
+        assert retained.latest.payload()["is_show_simple_point"] is True
+        assert retained.geometry_hash == before.geometry_hash
+        assert len(retained.ride.track_points) == 4 and retained.ride.energy_raw == 13
+
+        assert (duplicates, repeated_detail) == (0, 1), {
+            "native_pages": sum(pages.values()),
+            "redundant_recent_reads": duplicates,
+            "committed_detail_downloads": repeated_detail,
+            "retained_points": len(retained.ride.track_points),
+        }
+        assert after_recent.budget_at == before_recent.budget_at
+        # An explicit request can still refresh the same verified month.
+        await statistics.archive.async_schedule_months(second, ("202609",), clock[0], guard=owns)
+        assert await worker.months.async_step(second, budget, clock[0])
+        assert calls[-1] == ("recent", second, "202609")
+    finally:
+        await worker.async_close()
+        await statistics.async_close()
+
+
+async def test_full_worker_two_vehicles_restart_retry_and_incremental(hass, tmp_path, monkeypatch):
+    hass.config.config_dir = str(tmp_path)
+    clock = [NOW]
+    monkeypatch.setattr("custom_components.ninebot.preservation.dt_util.utcnow", lambda: clock[0])
+    rows = two_vehicle_months()
     calls = []
     failed = False
     statistics = ArchiveStatistics(hass, "synthetic-lifecycle", "synthetic-owner")
