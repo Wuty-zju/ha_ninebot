@@ -9,8 +9,14 @@ from typing import Any, Protocol
 from .capabilities import CONTROL_ACTIONS
 from .client import NinecliClient
 from .exceptions import ErrorKind, NinebotAuthError, NinebotError
-from .native_history import MOTOR_MONTH_CONTRACT, PAGE_CONTRACTS, page_contract
+from .native_history import (
+    MOTOR_DETAIL_CONTRACT,
+    MOTOR_MONTH_CONTRACT,
+    PAGE_CONTRACTS,
+    page_contract,
+)
 from .raw import Endpoint, version_metadata
+from .vehicle_cache import BusinessLine, observed_business_line
 
 
 @dataclass(frozen=True)
@@ -164,9 +170,30 @@ class NinecliBackend:
         )
 
     async def async_trip_detail(self, vehicle: str, detail_id: str, month: str) -> BackendResult:
-        payload = await self.client.async_get_trip_detail(vehicle, detail_id, month)
+        backend_version = await self._version()
+        # The pinned serve handler uses the ebike business type for motor details.
+        if (
+            backend_version == "0.1.7"
+            and observed_business_line(self.client, vehicle) is BusinessLine.MOTOR
+        ):
+            if not self._expected_uid:
+                raise NinebotAuthError()
+            payload = await self.client.async_get_motor_trip_detail(
+                vehicle, detail_id, expected_uid=self._expected_uid
+            )
+            if payload is not None:
+                return BackendResult(
+                    payload,
+                    Endpoint.TRIP_DETAIL,
+                    datetime.now(UTC),
+                    month,
+                    backend_version=backend_version,
+                    endpoint_version=MOTOR_DETAIL_CONTRACT,
+                    provider="native_history",
+                )
+        payload = await self.client.async_get_trip_detail(vehicle, detail_id)
         return BackendResult(
-            payload, Endpoint.TRIP_DETAIL, datetime.now(UTC), backend_version=await self._version()
+            payload, Endpoint.TRIP_DETAIL, datetime.now(UTC), month, backend_version=backend_version
         )
 
     async def async_control(self, vehicle: str, action: str) -> None:

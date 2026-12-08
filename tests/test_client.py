@@ -216,60 +216,6 @@ async def test_password_body_and_path_encoding(tmp_path, proxy):
         assert error.value.kind == ErrorKind.CLOSED
 
 
-async def test_unbound_proxy_detail_falls_back_to_month_scoped_cli(tmp_path):
-    async with aiohttp.ClientSession() as session:
-        client = NinecliClient(tmp_path, session)
-        payload = {field: None for field in ("start_time", "end_time", "duration", "mileages")}
-        expected = {"start_time": 1796441367, "duration": 243, "trail": "synthetic"}
-        client._request = AsyncMock(return_value=payload)
-        client._native_trip_detail = AsyncMock(return_value=expected)
-        assert await client.async_get_trip_detail("vehicle", "ride", "202612") == expected
-        client._request.assert_awaited_once_with("GET", "/vehicles/vehicle/travel/ride")
-        client._native_trip_detail.assert_awaited_once_with("vehicle", "ride", "202612")
-
-
-async def test_native_detail_command_is_bounded_and_month_scoped(tmp_path):
-    from unittest.mock import patch
-
-    class Process:
-        def __init__(self):
-            self.stdout = asyncio.StreamReader()
-            self.stderr = asyncio.StreamReader()
-            self.returncode = None
-            self.stdout.feed_data(b'{"duration":243}')
-            self.stdout.feed_eof()
-            self.stderr.feed_eof()
-
-        async def wait(self):
-            self.returncode = 0
-            return 0
-
-    process = Process()
-    async with aiohttp.ClientSession() as session:
-        client = NinecliClient(tmp_path, session)
-        client._stop = AsyncMock()
-        with patch(
-            "custom_components.ninebot.client.asyncio.create_subprocess_exec",
-            new=AsyncMock(return_value=process),
-        ) as spawn:
-            assert await client._native_trip_detail("vehicle", "opaque-id", "202612") == {
-                "duration": 243
-            }
-        assert spawn.await_args.args[5:] == (
-            "--json",
-            "travel",
-            "vehicle",
-            "--month",
-            "202612",
-            "--detail",
-            "opaque-id",
-        )
-        assert spawn.await_args.kwargs["stdin"] is asyncio.subprocess.DEVNULL
-        assert spawn.await_args.kwargs["stdout"] is asyncio.subprocess.PIPE
-        assert spawn.await_args.kwargs["stderr"] is asyncio.subprocess.PIPE
-        client._stop.assert_awaited()
-
-
 async def test_sms_credentials_stay_in_local_http_body(tmp_path, proxy):
     url, requests, _, _ = proxy
     async with aiohttp.ClientSession() as session:

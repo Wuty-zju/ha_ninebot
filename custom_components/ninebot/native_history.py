@@ -1,9 +1,10 @@
-"""Read-only paginated history using an account-owned ninecli session lease.
+"""Read-only travel queries using an account-owned ninecli session lease.
 
 Fixed ninecli-0.1.7/recon protocol. No password, refresh, token write, vehicle
 control or user host override. The calling client owns serialization/refresh.
 """
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -29,8 +30,10 @@ from .vehicle_cache import BusinessLine, observed_business_line
 
 TRAVEL_BASE = "https://cn-cbu-gateway.ninebot.com"
 TRAVEL_PATH = "/app-api/travel/v6/travel-list2"
+DETAIL_PATH = "/app-api/travel/v6/travel-info"
 CONTRACT = "0.1.7+native.history.v1"
 MOTOR_MONTH_CONTRACT = "0.1.7+native.motor.month.v1"
+MOTOR_DETAIL_CONTRACT = "0.1.7+native.motor.detail.v1"
 PAGE_CONTRACTS = frozenset({CONTRACT, MOTOR_MONTH_CONTRACT})
 CLIENT_VERSION = "610063322"
 RN_VERSION = "743"
@@ -129,8 +132,31 @@ def prepare(
     *,
     business_line: Literal["ebike", "motor"] = "ebike",
 ) -> tuple[bytes, dict, dict]:
-    """Build the verified ordered business request in a bounded worker."""
+    """Build the ordered month page request."""
     validate_page(vehicle, month, page)
+    return _prepare(session, vehicle, {"month": month, "page": str(page)}, business_line)
+
+
+def _prepare_detail(
+    session: HistorySession, vehicle: str, detail_id: str
+) -> tuple[bytes, dict, dict]:
+    """Build the pinned travel-info request for a confirmed motor vehicle."""
+    if (
+        not vehicle
+        or opaque_id(vehicle) != vehicle
+        or not detail_id
+        or opaque_id(detail_id) != detail_id
+    ):
+        raise NinebotError(ErrorKind.PROTOCOL)
+    return _prepare(session, vehicle, {"travel_id": detail_id}, "motor")
+
+
+def _prepare(
+    session: HistorySession,
+    vehicle: str,
+    fields: dict[str, str],
+    business_line: Literal["ebike", "motor"],
+) -> tuple[bytes, dict, dict]:
     now = int(time.time() * 1000)
     nonce = secrets.token_bytes(16).hex()
     params: dict[str, Any] = dict(
@@ -151,8 +177,9 @@ def prepare(
         wnumber=vehicle,
         rnVersion=RN_VERSION,
         vehicle_type="112",
-        month=month,
-        page=str(page),
+    )
+    params.update(fields)
+    params.update(
         current_version=CLIENT_VERSION,
         serviceTime=now,
         nonce=nonce[:2].lower() + nonce[2:].upper(),
@@ -235,14 +262,33 @@ async def request_page(
     *,
     business_line: Literal["ebike", "motor"] = "ebike",
 ) -> dict[str, Any]:
-    import asyncio
-
-    wire, keys, headers = await asyncio.to_thread(
+    prepared = await asyncio.to_thread(
         prepare, lease, vehicle, month, page, business_line=business_line
     )
+    return await _request(http, TRAVEL_PATH, prepared, deadline_seconds)
+
+
+async def request_detail(
+    http: aiohttp.ClientSession,
+    lease: HistorySession,
+    vehicle: str,
+    detail_id: str,
+    deadline_seconds: float,
+) -> dict[str, Any]:
+    prepared = await asyncio.to_thread(_prepare_detail, lease, vehicle, detail_id)
+    return await _request(http, DETAIL_PATH, prepared, deadline_seconds)
+
+
+async def _request(
+    http: aiohttp.ClientSession,
+    path: str,
+    prepared: tuple[bytes, dict, dict],
+    deadline_seconds: float,
+) -> dict[str, Any]:
+    wire, keys, headers = prepared
     try:
         async with http.post(
-            TRAVEL_BASE + TRAVEL_PATH,
+            TRAVEL_BASE + path,
             data=wire,
             headers=headers,
             proxy=None,

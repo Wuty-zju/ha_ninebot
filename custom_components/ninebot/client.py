@@ -12,7 +12,7 @@ import os
 import secrets
 import socket
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,6 +21,7 @@ from urllib.parse import quote
 
 import aiohttp
 
+from . import native_history
 from .adapters import profiles
 from .async_utils import async_drain
 from .const import CLI_TIMEOUT, MAX_RESPONSE_BYTES
@@ -594,16 +595,43 @@ class NinecliClient:
         *,
         expected_uid: str,
         business_line: Literal["ebike", "motor"] = "ebike",
-    ) -> Any:
-        """Native read-only history shares the sole ninecli session lock/writer."""
-        from .native_history import (
-            UnsupportedHistoryRegion,
-            read_session,
-            request_page,
-            validate_page,
+    ) -> dict[str, Any] | None:
+        """Read a verified month page under the account session lock."""
+        native_history.validate_page(sn, month, page)
+        return await self._async_native_history(
+            sn,
+            expected_uid,
+            business_line,
+            lambda lease: native_history.request_page(
+                self._session, lease, sn, month, page, self._timeout, business_line=business_line
+            ),
         )
 
-        validate_page(sn, month, page)
+    async def async_get_motor_trip_detail(
+        self, sn: str, detail_id: str, *, expected_uid: str
+    ) -> dict[str, Any] | None:
+        """Read a motor detail, or return None before dispatch in an unsupported region."""
+        try:
+            return await self._async_native_history(
+                sn,
+                expected_uid,
+                "motor",
+                lambda lease: native_history.request_detail(
+                    self._session, lease, sn, detail_id, self._timeout
+                ),
+            )
+        except NinebotError as err:
+            err.at_endpoint(Endpoint.DETAIL)
+            raise
+
+    async def _async_native_history(
+        self,
+        sn: str,
+        expected_uid: str,
+        business_line: Literal["ebike", "motor"],
+        query: Callable[[native_history.HistorySession], Awaitable[dict[str, Any]]],
+    ) -> dict[str, Any] | None:
+        """Share the account's session lock, time budget and refresh owner."""
         async with self._operation():
             if (
                 business_line == "motor"
@@ -615,28 +643,20 @@ class NinecliClient:
                     for attempt in range(2):
                         try:
                             lease = await asyncio.to_thread(
-                                read_session, self.config_dir, expected_uid
+                                native_history.read_session, self.config_dir, expected_uid
                             )
-                        except UnsupportedHistoryRegion:
+                        except native_history.UnsupportedHistoryRegion:
                             # Serve remains available before the first native request.
                             if business_line == "motor" and attempt == 0:
                                 return None
                             raise
                         try:
-                            result = await request_page(
-                                self._session,
-                                lease,
-                                sn,
-                                month,
-                                page,
-                                self._timeout,
-                                business_line=business_line,
-                            )
+                            result = await query(lease)
                         except NinebotAuthError:
                             # Only HTTP401 requests a refresh, through the Go owner.
                             # A changed/foreign file must not trigger token writes.
                             current = await asyncio.to_thread(
-                                read_session, self.config_dir, expected_uid
+                                native_history.read_session, self.config_dir, expected_uid
                             )
                             if current.fingerprint != lease.fingerprint:
                                 raise NinebotError(ErrorKind.BUSY, retryable=True) from None
@@ -645,7 +665,7 @@ class NinecliClient:
                             await self._request_locked("POST", "/auth/refresh")
                             continue
                         current = await asyncio.to_thread(
-                            read_session, self.config_dir, expected_uid
+                            native_history.read_session, self.config_dir, expected_uid
                         )
                         if self._closed:
                             raise NinebotError(ErrorKind.CLOSED)
@@ -661,77 +681,10 @@ class NinecliClient:
             "GET", f"/vehicles/{quote(sn, safe='')}/travel?month={quote(month, safe='')}"
         )
 
-    async def _native_trip_detail(self, sn: str, detail_id: str, month: str) -> Any:
-        """Use the CLI detail route when the pinned REST projection is unbound."""
-        async with self._operation():
-            await self._stop()
-            try:
-                async with asyncio.timeout(self._timeout):
-                    self._process = process = await asyncio.create_subprocess_exec(
-                        sys.executable,
-                        "-m",
-                        "ninecli",
-                        "--config",
-                        str(self.config_dir),
-                        "--json",
-                        "travel",
-                        sn,
-                        "--month",
-                        month,
-                        "--detail",
-                        detail_id,
-                        stdin=asyncio.subprocess.DEVNULL,
-                        stdout=asyncio.subprocess.PIPE,
-                        stderr=asyncio.subprocess.PIPE,
-                        env=self._environment(),
-                    )
-                    if self._closed:
-                        raise NinebotError(ErrorKind.CLOSED)
-                    assert process.stdout is not None and process.stderr is not None
-                    data, _ = await self._read_cli_output(process.stdout, process.stderr)
-                    code = await process.wait()
-                    await self._stop()
-                    if self._closed:
-                        raise NinebotError(ErrorKind.CLOSED)
-                    if code != 0:
-                        await self._request_locked("GET", "/whoami")
-                        raise NinebotError(ErrorKind.SERVICE)
-                    try:
-                        raw = await asyncio.to_thread(json.loads, data)
-                    except (ValueError, UnicodeError):
-                        raise NinebotError(ErrorKind.PROTOCOL) from None
-                    if not isinstance(raw, dict):
-                        raise NinebotError(ErrorKind.PROTOCOL)
-                    return raw
-            except asyncio.CancelledError:
-                await self._stop()
-                raise
-            except TimeoutError:
-                await self._stop()
-                failure = NinebotError(ErrorKind.CONNECTION, retryable=True)
-                failure.at_endpoint(Endpoint.DETAIL)
-                raise failure from None
-            except OSError:
-                await self._stop()
-                failure = NinebotError(ErrorKind.PLATFORM)
-                failure.at_endpoint(Endpoint.DETAIL)
-                raise failure from None
-            except NinebotError as err:
-                err.at_endpoint(Endpoint.DETAIL)
-                raise
-            finally:
-                await self._stop()
-
-    async def async_get_trip_detail(self, sn: str, detail_id: str, month: str) -> Any:
-        payload = await self._request(
+    async def async_get_trip_detail(self, sn: str, detail_id: str) -> Any:
+        return await self._request(
             "GET", f"/vehicles/{quote(sn, safe='')}/travel/{quote(detail_id, safe='')}"
         )
-        if isinstance(payload, dict) and any(
-            payload.get(field) is not None
-            for field in ("start_time", "end_time", "duration", "mileages")
-        ):
-            return payload
-        return await self._native_trip_detail(sn, detail_id, month)
 
     async def async_control(self, sn: str, action: str) -> None:
         """One attempt only. A timeout leaves the physical outcome unknown."""
