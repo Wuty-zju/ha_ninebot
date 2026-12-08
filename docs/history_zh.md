@@ -350,6 +350,8 @@ response_variable: detail
 
 每次 1–2,000 点，按 track_summary.next_offset 继续，包括无效行；GPS 需位置开关和日历/tracker 读权限。local_only 不可与 refresh: true 同用。抓云需当前有效归属/认证及唯一车辆/月份/详情映射；缺映射先以正确月份 Get trips，不能猜另一车详情 ID。
 
+已识别的电动摩托车在支持的会话下使用对应的云端详情接口，后台保全也沿用这一规则。已存行程缺少轨迹时，可重新获取该趟的云端详情。较早的记录仍可能只有起终点或没有轨迹。
+
 field_states、来源、单位、精度和 detail_context 区分缺失/null/零、列表/详情、旧几何/新标量及部分原件完整性，不返回任意完整 raw。相同纯本地详情在途合并，无持久 GPS 缓存；消耗型分页不共享，卡片不自动重放云请求。
 
 受限用户需车辆 Ninebot 日历读权限，GPS 另需 tracker；full reader 依 HA 权限。执行前/返回前再次验证归属与世代；同步修改/统计导入需 control。无 user context 内部自动化遵循 HA 可信自动化行为。

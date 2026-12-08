@@ -241,6 +241,81 @@ async def test_only_confirmed_motor_month_uses_the_native_first_page(
     ]
 
 
+async def test_motor_detail_uses_one_encrypted_request_and_keeps_serve(
+    tmp_path, peer_key, monkeypatch
+):
+    credentials(tmp_path)
+    fixture = Path(__file__).parent / "fixtures/ninecli/0.1.7/trip-detail.json"
+    detail = json.loads(fixture.read_text())
+    simplified = {"duration": 180, "trail": "0,0,0,0;0.01,0.01,0,0", "is_show_simple_point": True}
+    calls = []
+
+    async def handle(request):
+        params, wrapper = unwrap(await request.json(), peer_key)
+        calls.append((params["wnumber"], params["travel_id"], request.headers["Business-Type"]))
+        assert params["uid"] == UID and "month" not in params and "page" not in params
+        assert list(params)[-6:] == [
+            "vehicle_type",
+            "travel_id",
+            "current_version",
+            "serviceTime",
+            "nonce",
+            "checkcode",
+        ]
+        return web.json_response(encrypted({"code": 0, "data": detail}, wrapper))
+
+    app = web.Application()
+    app.router.add_post(native.DETAIL_PATH, handle)
+    async with TestServer(app) as server, aiohttp.ClientSession() as http:
+        monkeypatch.setattr(native, "TRAVEL_BASE", str(server.make_url("/")).rstrip("/"))
+        client = NinecliClient(tmp_path, http)
+        client.vehicle_business_lines = {
+            "synthetic-motor": BusinessLine.MOTOR,
+            "synthetic-ebike": BusinessLine.EBIKE,
+        }
+        client._stop = AsyncMock()
+        client.async_get_trip_detail = AsyncMock(return_value=simplified)
+        backend = NinecliBackend(client, expected_uid=UID)
+
+        result = await backend.async_trip_detail("synthetic-motor", "synthetic-ride", "202610")
+        assert result.payload == detail and result.query_month == "202610"
+        assert result.endpoint_version == native.MOTOR_DETAIL_CONTRACT
+        assert result.provider == "native_history"
+        client.async_get_trip_detail.assert_not_awaited()
+
+        result = await backend.async_trip_detail("synthetic-ebike", "older-ride", "202610")
+        assert result.payload == simplified and result.provider == "ninecli"
+        client.async_get_trip_detail.assert_awaited_once_with("synthetic-ebike", "older-ride")
+        client._stop.assert_not_awaited()
+        await client.async_close()
+    assert calls == [("synthetic-motor", "synthetic-ride", "1")]
+
+
+async def test_motor_detail_timeout_releases_account_for_status(tmp_path, monkeypatch):
+    credentials(tmp_path)
+    detail = AsyncMock(side_effect=TimeoutError)
+    monkeypatch.setattr(native, "request_detail", detail)
+    async with aiohttp.ClientSession() as http:
+        client = NinecliClient(tmp_path, http)
+        client.vehicle_business_lines["synthetic-motor"] = BusinessLine.MOTOR
+        client.async_get_trip_detail = AsyncMock()
+        client._request_locked = AsyncMock(return_value={"power": False})
+        client._stop = AsyncMock()
+        backend = NinecliBackend(client, expected_uid=UID)
+
+        with pytest.raises(NinebotError) as error:
+            await backend.async_trip_detail("synthetic-motor", "synthetic-ride", "202610")
+        assert error.value.kind is ErrorKind.CONNECTION and error.value.retryable
+        client.async_get_trip_detail.assert_not_awaited()
+        assert await client.async_get_status_once("synthetic-motor") == {"power": False}
+        client._request_locked.assert_awaited_once_with(
+            "GET", "/vehicles/synthetic-motor/status", None
+        )
+        client._stop.assert_not_awaited()
+        detail.assert_awaited_once()
+        await client.async_close()
+
+
 @pytest.mark.parametrize(
     ("uid", "region", "fallback"),
     [
@@ -249,27 +324,36 @@ async def test_only_confirmed_motor_month_uses_the_native_first_page(
         ("foreign-owner", "unreviewed", False),
     ],
 )
-async def test_motor_month_checks_owner_before_any_request(
-    tmp_path, monkeypatch, uid, region, fallback
+@pytest.mark.parametrize("detail", [False, True])
+async def test_motor_history_checks_owner_before_any_request(
+    tmp_path, monkeypatch, uid, region, fallback, detail
 ):
     credentials(tmp_path, uid=uid)
     token_file = tmp_path / "tokens.json"
     token_file.write_text(json.dumps({**json.loads(token_file.read_text()), "region": region}))
     wire = AsyncMock()
-    monkeypatch.setattr(native, "request_page", wire)
+    monkeypatch.setattr(native, "request_detail" if detail else "request_page", wire)
     async with aiohttp.ClientSession() as http:
         client = NinecliClient(tmp_path, http)
         client.vehicle_business_lines["synthetic"] = BusinessLine.MOTOR
-        client.async_get_travel = AsyncMock(return_value={"list": []})
+        serve_read = AsyncMock(return_value={"duration": 180} if detail else {"list": []})
         backend = NinecliBackend(client, expected_uid=UID)
+        if detail:
+            client.async_get_trip_detail = serve_read
+            query = backend.async_trip_detail("synthetic", "synthetic-ride", "202610")
+            serve_args = ("synthetic", "synthetic-ride")
+        else:
+            client.async_get_travel = serve_read
+            query = backend.async_travel_month("synthetic", "202610")
+            serve_args = ("synthetic", "202610")
         if fallback:
-            result = await backend.async_travel_month("synthetic", "202610")
+            result = await query
             assert result.provider == "ninecli"
-            client.async_get_travel.assert_awaited_once_with("synthetic", "202610")
+            serve_read.assert_awaited_once_with(*serve_args)
         else:
             with pytest.raises(NinebotAuthError):
-                await backend.async_travel_month("synthetic", "202610")
-            client.async_get_travel.assert_not_awaited()
+                await query
+            serve_read.assert_not_awaited()
         await client.async_close()
     wire.assert_not_awaited()
 

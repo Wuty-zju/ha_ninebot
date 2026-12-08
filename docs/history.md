@@ -352,6 +352,8 @@ response_variable: detail
 
 Each detail response allows 1–2,000 points; continue from `track_summary.next_offset` even through invalid rows. Coordinate opt-in and history/tracker read permissions are required for GPS. `local_only` cannot be combined with `refresh: true`. A cloud fetch needs current live access and a unique verified vehicle/month/detail mapping: call Get trips with the correct month first if mapping is absent. Do not guess another vehicle's detail ID.
 
+Confirmed electric motorcycles with a supported session use their own cloud route for trip details, including background preservation. If a saved ride is missing its track, fetch that ride's cloud detail again. Older rides may still return just two points or no track.
+
 Response `field_states`, sources, units, precision and `detail_context` distinguish missing/null from zero, list facts from detail facts, geometry receipts from newer scalars, and local partial integrity from complete data. Arbitrary full raw JSON is not an Action response. Identical pure local detail reads can share only their in-flight work; consumed page cursors remain independent. Cloud calls are not automatically replayed by the card.
 
 Restricted HA readers need read access to the vehicle's Ninebot calendar and, for GPS, tracker. Full readers follow standard HA permissions. Checks run before work and before returning; ownership/generation still applies. Synchronization mutations/statistics imports need control permission. Trusted no-user-context automations keep normal HA behavior.
