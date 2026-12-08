@@ -233,6 +233,16 @@ class ArchiveStatistics(TravelStatisticsStore):
         saved = self._month_snapshots.get((sn, month)) if self.archive_ready else None
         return saved[2] if saved is not None else None
 
+    def confirmed_empty_since(self, sn: str, month: str, since: datetime, now: datetime) -> bool:
+        """Use the same evidence that certifies a zero ride count for statistics."""
+        saved = self.month_snapshot(sn, month)
+        return (
+            saved is not None
+            and since <= saved[1] <= now
+            and saved[0].reported_ride_count == 0
+            and self.month_rides(sn, month) == ((), True)
+        )
+
     async def async_month_summary_view(
         self, sn: str, months: tuple[str, ...]
     ) -> ArchiveStatisticsView:

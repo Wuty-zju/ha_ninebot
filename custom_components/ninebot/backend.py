@@ -52,7 +52,7 @@ class NinebotBackend(Protocol):
         self, vehicle: str, month: str, page: int, *, provider: str | None = None
     ) -> BackendResult: ...
     async def async_trip_detail(
-        self, vehicle: str, detail_id: str, month: str
+        self, vehicle: str, detail_id: str, month: str, *, retry: bool = True
     ) -> BackendResult: ...
     async def async_control(self, vehicle: str, action: str) -> None: ...
     async def async_close(self) -> None: ...
@@ -169,7 +169,9 @@ class NinecliBackend:
             page=page,
         )
 
-    async def async_trip_detail(self, vehicle: str, detail_id: str, month: str) -> BackendResult:
+    async def async_trip_detail(
+        self, vehicle: str, detail_id: str, month: str, *, retry: bool = True
+    ) -> BackendResult:
         backend_version = await self._version()
         # The pinned serve handler uses the ebike business type for motor details.
         if (
@@ -191,7 +193,10 @@ class NinecliBackend:
                     endpoint_version=MOTOR_DETAIL_CONTRACT,
                     provider="native_history",
                 )
-        payload = await self.client.async_get_trip_detail(vehicle, detail_id)
+        if retry:
+            payload = await self.client.async_get_trip_detail(vehicle, detail_id)
+        else:
+            payload = await self.client.async_get_trip_detail(vehicle, detail_id, retry=False)
         return BackendResult(
             payload, Endpoint.TRIP_DETAIL, datetime.now(UTC), month, backend_version=backend_version
         )

@@ -68,6 +68,7 @@ CONTROL_FOLLOWUP_TIMEOUT = 30
 SEAT_FOLLOWUP_DELAYS = (*range(1, 15), 14.9, 20, 30, 45, 59.9)
 SEAT_FOLLOWUP_TIMEOUT = 60
 SEAT_FEEDBACK_SECONDS = 5
+PREVIOUS_MONTH_SETTLED_DAY = 8
 
 
 def travel_record(record: RawRecord, month: str) -> TravelMonth:
@@ -797,10 +798,20 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
                     return
                 if record is not None:
                     self._retain_raw(record, sn, month)
-                if (include_last_ride and travel.last_ride is None) or (
-                    include_previous_month and now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).day <= 2
+                local = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE))
+                previous = adapters.previous_month(month)
+                # Keep the late-arrival week before accepting a settled empty month.
+                settled = local.replace(
+                    day=PREVIOUS_MONTH_SETTLED_DAY, hour=0, minute=0, second=0, microsecond=0
+                )
+                if (include_previous_month and local.day <= 2) or (
+                    include_last_ride
+                    and travel.last_ride is None
+                    and (
+                        force
+                        or not self.statistics.confirmed_empty_since(sn, previous, settled, now)
+                    )
                 ):
-                    previous = adapters.previous_month(month)
                     try:
                         fallback_record = self.raw.get(Endpoint.TRAVEL, sn, previous, now=now)
                         if fallback_record and (
@@ -1296,7 +1307,13 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             operation = (
                 partial(self.backend.async_travel_month, sn, month)
                 if endpoint is Endpoint.TRAVEL
-                else partial(self.backend.async_trip_detail, sn, scope, month)
+                else partial(
+                    self.backend.async_trip_detail,
+                    sn,
+                    scope,
+                    month,
+                    retry=priority is not Priority.BACKGROUND,
+                )
             )
 
             async def query() -> BackendResult:

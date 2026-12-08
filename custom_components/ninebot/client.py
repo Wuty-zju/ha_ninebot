@@ -681,9 +681,10 @@ class NinecliClient:
             "GET", f"/vehicles/{quote(sn, safe='')}/travel?month={quote(month, safe='')}"
         )
 
-    async def async_get_trip_detail(self, sn: str, detail_id: str) -> Any:
+    async def async_get_trip_detail(self, sn: str, detail_id: str, *, retry: bool = True) -> Any:
+        """Let the durable preservation scheduler retry failed background requests."""
         return await self._request(
-            "GET", f"/vehicles/{quote(sn, safe='')}/travel/{quote(detail_id, safe='')}"
+            "GET", f"/vehicles/{quote(sn, safe='')}/travel/{quote(detail_id, safe='')}", retry=retry
         )
 
     async def async_control(self, sn: str, action: str) -> None:

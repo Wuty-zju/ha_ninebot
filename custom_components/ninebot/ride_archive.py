@@ -1316,25 +1316,29 @@ class RideArchive:
             return False
         with db:
             changed = not stale and self._upsert_ride(vehicle, ride, observed, ordered)
+            simplified = None
             if raw is not None and not stale:
-                changed = self._save_private_detail(vehicle, ride, raw, observed) or changed
+                detail_changed, simplified = self._save_private_detail(vehicle, ride, raw, observed)
+                changed |= detail_changed
                 if db.execute(
                     "SELECT observed FROM details WHERE vehicle=? AND ride=?",
                     (vehicle, ride.ride_id),
                 ).fetchone() == (observed,):
                     self._history_committed(vehicle, observed)
             if checkpoint is not None:
-                stored = self._private_detail(vehicle, ride.ride_id, 1)
-                if stored is None or stored.latest is None:
-                    raise ArchiveError(ArchiveFailure.BUSY)
+                if simplified is None:
+                    # A reused or newer body still needs the ordinary strict read.
+                    stored = self._private_detail(vehicle, ride.ride_id, 1)
+                    if stored is None or stored.latest is None:
+                        raise ArchiveError(ArchiveFailure.BUSY)
+                    simplified = stored.latest.payload().get("is_show_simple_point") is True
                 self._preservation_finish(
                     db,
                     vehicle,
                     checkpoint.task,
                     checkpoint.finished_at,
                     success=True,
-                    revisit=checkpoint.revisit
-                    and stored.latest.payload().get("is_show_simple_point") is not True,
+                    revisit=checkpoint.revisit and not simplified,
                     retry_after=None,
                     reason="unavailable",
                 )
@@ -1342,12 +1346,16 @@ class RideArchive:
                 self._revision(bump=True)
         return changed
 
-    def _save_private_detail(self, vehicle: str, ride: Ride, raw: RawRecord, observed: str) -> bool:
+    def _save_private_detail(
+        self, vehicle: str, ride: Ride, raw: RawRecord, observed: str
+    ) -> tuple[bool, bool | None]:
+        """Return changed content and the simplification flag of a newly validated body."""
         if raw.query_month != ride.query_month or utc_string(raw.received_at) != observed:
             raise ValueError("Invalid detail receipt")
         digest, body, clean = packed(raw)
+        payload = clean.payload()
         candidate = parse_ride(
-            clean.payload(), ride.query_month, source=Endpoint.TRIP_DETAIL, max_points=2000
+            payload, ride.query_month, source=Endpoint.TRIP_DETAIL, max_points=2000
         )
         for field in ("started_at", "ended_at"):
             if getattr(candidate, field) is not None and getattr(candidate, field) != getattr(
@@ -1364,7 +1372,7 @@ class RideArchive:
         old = self._private_detail(vehicle, ride.ride_id, 2000)
         assert old is None or old.latest is not None  # Internal writers require strict reads.
         if old and old.latest is not None and utc_string(old.latest.received_at) > observed:
-            return False
+            return False, None
         adopt, reason = select_geometry(old.ride, candidate) if old else (True, "initial")
         geometry_hash = digest if adopt or old is None else old.geometry_hash
         geometry_quality = (
@@ -1419,7 +1427,12 @@ class RideArchive:
             candidate.track_quality,
             geometry_quality,
         )
-        return changed
+        # The old geometry and candidate were checked above. Only acknowledge a
+        # fresh body directly if the updated scalar index still binds this detail.
+        indexed = self._ride(vehicle, ride.ride_id) if inserted.rowcount else None
+        if indexed is not None and indexed[0].detail_id == ride.detail_id:
+            return changed, payload.get("is_show_simple_point") is True
+        return changed, None
 
     async def async_reconstruct_ride(
         self,
