@@ -6,7 +6,7 @@ import pytest
 
 from custom_components.ninebot.backend import NinecliBackend
 from custom_components.ninebot.client import NinecliClient
-from custom_components.ninebot.exceptions import NinebotAuthError
+from custom_components.ninebot.exceptions import ErrorKind, NinebotAuthError, NinebotError
 from custom_components.ninebot.raw import Endpoint
 
 
@@ -30,7 +30,7 @@ async def test_backend_metadata_routes_and_no_extra_authentication():
         for result in results
     )
     assert results[3].query_month == results[4].query_month == "202609"
-    client.async_get_trip_detail.assert_awaited_once_with("vehicle", "ride")
+    client.async_get_trip_detail.assert_awaited_once_with("vehicle", "ride", retry=True)
     client.async_get_motor_trip_detail.assert_not_awaited()
     client.async_login.assert_not_awaited()
     await backend.async_control("vehicle", "bell")
@@ -47,8 +47,25 @@ async def test_trip_detail_route_encodes_opaque_parameters(tmp_path):
     client._request = AsyncMock(return_value={"duration": 1})
     await client.async_get_trip_detail("vehicle/other?", "opaque/id?#")
     client._request.assert_awaited_once_with(
-        "GET", "/vehicles/vehicle%2Fother%3F/travel/opaque%2Fid%3F%23"
+        "GET", "/vehicles/vehicle%2Fother%3F/travel/opaque%2Fid%3F%23", retry=True
     )
+
+
+async def test_background_trip_detail_leaves_retry_to_the_scheduler(tmp_path):
+    client = NinecliClient(tmp_path, AsyncMock())
+    client._request_locked = AsyncMock(
+        side_effect=[NinebotError(ErrorKind.SERVICE, retryable=True), {"duration": 180}]
+    )
+    backend = NinecliBackend(client)
+    try:
+        with pytest.raises(NinebotError, match="service"):
+            await backend.async_trip_detail("vehicle", "ride", "202609", retry=False)
+        assert client._request_locked.await_count == 1
+        assert (await backend.async_trip_detail("vehicle", "ride", "202609")).payload == {
+            "duration": 180
+        }
+    finally:
+        await backend.async_close()
 
 
 async def test_backend_measures_installed_version_once_and_unknown_stays_unknown():

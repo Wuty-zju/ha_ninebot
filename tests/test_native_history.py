@@ -285,7 +285,9 @@ async def test_motor_detail_uses_one_encrypted_request_and_keeps_serve(
 
         result = await backend.async_trip_detail("synthetic-ebike", "older-ride", "202610")
         assert result.payload == simplified and result.provider == "ninecli"
-        client.async_get_trip_detail.assert_awaited_once_with("synthetic-ebike", "older-ride")
+        client.async_get_trip_detail.assert_awaited_once_with(
+            "synthetic-ebike", "older-ride", retry=True
+        )
         client._stop.assert_not_awaited()
         await client.async_close()
     assert calls == [("synthetic-motor", "synthetic-ride", "1")]
@@ -349,7 +351,7 @@ async def test_motor_history_checks_owner_before_any_request(
         if fallback:
             result = await query
             assert result.provider == "ninecli"
-            serve_read.assert_awaited_once_with(*serve_args)
+            serve_read.assert_awaited_once_with(*serve_args, **({"retry": True} if detail else {}))
         else:
             with pytest.raises(NinebotAuthError):
                 await query

@@ -127,6 +127,8 @@ Month pages and detail requests share the durable account budget (default 60 log
 
 The automatic previous-month check can reuse a verified page chain for that vehicle from the same Shanghai calendar day when it still matches the latest local month receipt. Reuse spends no history request. An explicit repair can still recheck the month. A saved detail and its completed checkpoint commit together, so an interrupted run can continue with missing details under the existing account budget.
 
+After the first week of the month, regular polling can reuse a verified empty result for the previous month if it was received after that week. The current month continues to refresh. Failed background REST detail requests yield to live readings and retry through the shared history budget and backoff.
+
 The vehicle's **Sync history / Pause history sync** diagnostic buttons (Sync also resumes paused work) use the same scoped Action. They do not operate vehicle locks. History mutations require HA control permission; status is read-only. Preservation must be enabled; manually requested work can proceed while automatic sync is off without enabling new automatic scans.
 
 ```yaml

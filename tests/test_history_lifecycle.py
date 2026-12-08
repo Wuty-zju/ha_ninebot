@@ -156,7 +156,10 @@ async def test_two_vehicle_month_rollover_and_commit_interruption(hass, tmp_path
         save = statistics.async_record_detail
 
         async def stop_after_commit(*args, **kwargs):
-            await save(*args, **kwargs)
+            archive = statistics.archive
+            with patch.object(archive, "_private_detail", wraps=archive._private_detail) as read:
+                await save(*args, **kwargs)
+            assert read.call_count == 1  # Check for old geometry without rereading the fresh body.
             raise asyncio.CancelledError
 
         with patch.object(statistics, "async_record_detail", stop_after_commit):

@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.4
+
+- Reuse a verified empty previous month after the late-arrival window so regular polling can focus on the current month.
+- Let failed background detail requests retry through the history scheduler. Commit newly validated detail bodies without decoding them again.
+
 ## 2.3.3
 
 - Reuse verified month pages for the same day's automatic reconciliation without spending a history request.
