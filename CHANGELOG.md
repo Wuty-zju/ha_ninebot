@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.1
+
+- Fetch ride details for supported electric motorcycles in both manual lookups and background history sync. The request follows the vehicle's history route within its account. A saved detailed track remains available when the cloud returns a simplified one. [#413](https://github.com/Wuty-zju/ha_ninebot/pull/413)
+
 ## 2.3.0
 
 Changes since [v2.2.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) bring the 2.2.x preview series together.
