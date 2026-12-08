@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.3
+
+- Reuse verified month pages for the same day's automatic reconciliation without spending a history request.
+- Save fetched trip details and their synchronization checkpoints together. Interrupted runs resume with the remaining details and keep the best saved geometry.
+
 ## 2.3.2
 
 - Load the Home Assistant basemap when the Ninebot Ride Archive is the first panel opened. The sidebar uses the host map loader and keeps the route-only view available when the system map is unavailable.
