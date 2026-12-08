@@ -262,7 +262,7 @@ Cloud samples carry no verified point time, coordinate system or speed unit. The
 
 ### Map privacy and units
 
-When Home Assistant supplies its Map Tiles integration and compatible map frontend, the card uses the default HA basemap and its light/dark styling. Tile requests follow Home Assistant's normal map service. On older frontends, a bundled [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) view shows and replays the routes without a basemap. [Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
+The dashboard card and sidebar use the default Home Assistant basemap and its light/dark styling when a compatible Map Tiles service is available. The sidebar can load that map when opened directly. **No basemap** means the bundled [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) view is drawing the saved route. If the built-in Map card also shows a blank background, check the Home Assistant Map Tiles service and reload the view once it is available. [Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
 
 Enable **Show vehicle location** for saved coordinates. The map plots the original coordinates. The coordinate system and the physical meaning of the fourth trail column are unverified. Explicit ride-detail responses preserve that column as `distance_delta_raw`, including zero.
 

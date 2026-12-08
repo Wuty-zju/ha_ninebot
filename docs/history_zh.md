@@ -262,7 +262,7 @@ HA 按定位实体 ID 保存历史。时间轴从当前定位实体最近的注�
 
 ### 地图隐私与单位
 
-当 Home Assistant 提供 Map Tiles 和匹配的地图前端时，卡片使用系统底图和深浅色主题。瓦片请求由 Home Assistant 的地图服务处理。旧版使用随包分发的 [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) 展示和重放轨迹，无底图。[Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
+当 Home Assistant 提供兼容的 Map Tiles 服务时，仪表盘卡片和侧栏使用系统底图和深浅色主题。直接打开侧栏也可以加载系统地图。「无底图」表示随包的 [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) 正在绘制已存轨迹。若系统地图卡片的背景也为空，请检查 Home Assistant 的 Map Tiles 服务，恢复后重新打开画面。[Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
 
 开启“显示车辆位置”可查看保存的原始坐标。坐标系和轨迹第四列的物理含义均待验证。详情动作保留该列原键 `distance_delta_raw`，包括数值 0。
 
