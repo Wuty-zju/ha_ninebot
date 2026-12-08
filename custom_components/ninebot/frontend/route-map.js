@@ -115,9 +115,22 @@ function nativePaths(track, labels) {
   });
 }
 
-async function loadNativeMap(hass) {
+function loadDashboardModule(host) {
+  // The archive can be the first panel opened, before HA loads the card helpers.
+  for (let node = host; node; node = node.assignedSlot ?? node.parentElement ?? node.getRootNode().host) {
+    if (node.localName !== 'partial-panel-resolver') continue;
+    const dashboard = Object.values(node.routerOptions?.routes ?? {}).find(
+      route => route.tag === 'ha-panel-lovelace' && typeof route.load === 'function',
+    );
+    return dashboard?.load();
+  }
+}
+
+async function loadNativeMap(hass, host) {
   if (!hass?.config?.components?.includes('map_tiles')) return null;
-  if (!customElements.get('ha-map') && typeof window.loadCardHelpers === 'function') {
+  if (!customElements.get('ha-map')) {
+    if (typeof window.loadCardHelpers !== 'function') await loadDashboardModule(host);
+    if (typeof window.loadCardHelpers !== 'function') return null;
     const helpers = await window.loadCardHelpers();
     // Loads the normal Map card module without connecting another map to the page.
     await helpers.createCardElement({ type: 'map', entities: [] });
@@ -360,7 +373,7 @@ export class RouteMap {
   async create(hass, serial) {
     let timer;
     try {
-      const map = await Promise.race([loadNativeMap(hass),
+      const map = await Promise.race([loadNativeMap(hass, this.element),
         new Promise(resolve => { timer = setTimeout(() => resolve(null), 3500); })]);
       if (serial !== this.serial) return null;
       if (map) return new NativeRouteMap(map, this.root, this.select);
