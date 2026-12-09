@@ -6,6 +6,19 @@ This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that 
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
+## Choose the right view
+
+| What you want | Use | Data source |
+|---|---|---|
+| Current vehicle position | Device location tracker / HA Map | Fresh cloud telemetry; Recorder can retain observations. |
+| A ride or several routes with linked metrics | Bundled history map card | Saved account archive. |
+| Rides on dates | Native Calendar | Local recorded rides; no GPS or implicit cloud fill. |
+| Day/month trends | `get_statistics` and explicit `import_statistics` | Verified aggregates; native statistics-graph after import. |
+| Automations or a custom dashboard | Response Actions | Bounded lists, detail chunks, provenance and coverage. |
+| Trip reports and vehicle transitions | Native Event entities | New or revised trip reports, confirmed completion and concrete status transitions after a baseline. |
+
+For a new archive, [enable scanning and detail synchronization](#enable-preservation-and-synchronization), then [add the map](#add-the-history-map). When part of a route is missing, [check the saved detail and scan progress](#read-progress-correctly). Browsing saved rides makes no cloud request.
+
 <a id="ride-keepsakes"></a>
 
 ## Compare commutes, receive a receipt and keep your favourites
@@ -101,19 +114,6 @@ Pick a vehicle and departure time, or press **Reveal ride**. **Show on map** sel
 Open **Time and energy together** to compare the rides with usable duration, energy and distance. A ride stays in the list when no other eligible ride is as good on both measures and better on at least one. A faster ride and a more efficient ride can both appear. Exact ties keep their original numbers. Conflicting durations are excluded from this comparison. Select any result to replay it on the map.
 
 Wh/km uses the ride's recorded Wh divided by its distance in kilometres. A recorded zero Wh counts when distance is positive. **Energy not recorded** lists rides with missing Wh, which can still qualify for shortest time. Another list identifies missing duration or unusable distance. The coverage line counts readable, dated favourites in this collection. Opening the collection reads local summaries. Selecting a ride rechecks access and loads its saved geometry as needed.
-
-## Choose the right view
-
-| What you want | Use | Data source |
-|---|---|---|
-| Current vehicle position | Device location tracker / HA Map | Fresh cloud telemetry; Recorder can retain observations. |
-| A ride or several routes with linked metrics | Bundled history map card | Saved account archive. |
-| Rides on dates | Native Calendar | Local recorded rides; no GPS or implicit cloud fill. |
-| Day/month trends | `get_statistics` and explicit `import_statistics` | Verified aggregates; native statistics-graph after import. |
-| Automations or a custom dashboard | Response Actions | Bounded lists, detail chunks, provenance and coverage. |
-| Trip reports and vehicle transitions | Native Event entities | New or revised trip reports, confirmed completion and concrete status transitions after a baseline. |
-
-Historical rides and point arrays belong in the archive and bounded responses, not entity attributes or thousands of per-ride entities. Opening a history view does not increase live polling.
 
 ## Enable preservation and synchronization
 

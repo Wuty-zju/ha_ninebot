@@ -9,6 +9,8 @@
 | **Latest stable** | [Download the release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · [Version history](../CHANGELOG.md) |
 | **2.3 documentation** | [Account and archive upgrades](migration.md#upgrade-from-22-to-23) · [Household totals](guide.md#household-ride-totals) · [家庭用车合计](guide_zh.md#household-ride-totals) |
 
+For improvements shipping in a 2.3.x preview, check the [release and roadmap table](roadmap.md). Each entry links to its tag. 试用预览版前可先核对该版本的实际改动。
+
 For an installation on v2.2.0, use the [English handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) or the [Chinese handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md).
 
 | I want to… | English | 简体中文 |
