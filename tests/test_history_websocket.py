@@ -538,16 +538,24 @@ async def test_favorite_reopens_exact_local_ride_with_current_access(
 async def test_portable_file_uses_local_membership_and_rechecks_access(replay_local, app_client):
     device, client, co = replay_local
     archive = co.statistics.archive
-    source = {"travel_id": "offline-ride", "mileages": 1.2, "duration": 300, "ec": 0}
+    arrived = NOW + timedelta(seconds=2)
+    source = {
+        "travel_id": "offline-ride",
+        "mileages": 1.2,
+        "duration": 300,
+        "ec": 0,
+        "start_time": int(NOW.timestamp()) - 300,
+        "end_time": int(NOW.timestamp()),
+    }
     month = travel({"times": 1, "list": [source]}, "202610")
-    await archive.async_record_month("SyntheticSN", month, NOW - timedelta(seconds=1))
+    assert await archive.async_record_month("SyntheticSN", month, NOW + timedelta(seconds=1))
     raw = {**source, "trail": "121,30,1,0;122,31,2,0", "is_show_simple_point": True}
     detail = merge_detail(month.rides[0], parse_ride(raw, "202610", source=Endpoint.TRIP_DETAIL))
     await archive.async_record_detail(
         "SyntheticSN",
         detail,
-        NOW,
-        raw=build_record(Endpoint.TRIP_DETAIL, raw, NOW, "202610", backend_version="0.1.7"),
+        arrived,
+        raw=build_record(Endpoint.TRIP_DETAIL, raw, arrived, "202610", backend_version="0.1.7"),
     )
     ref = {"device_id": device, "ride_id": "offline-ride", "query_month": "202610"}
 
