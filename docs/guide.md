@@ -252,6 +252,35 @@ To receive a monthly receipt, run your saved script after the first hour of the 
 {% endif %}
 ```
 
+<a id="home-charging-comparison"></a>
+
+### Last month’s rides and home charging
+
+A native Markdown card puts the selected vehicles’ ride energy (Wh) beside the plug’s measured electricity (kWh). Both cover the previous Shanghai calendar month. When only some vehicles have energy data, the card labels their subtotal. The two sources measure energy at different points. Measuring charging losses would also require the energy delivered to the batteries.
+
+1. Import or re-import the **home charging** script blueprint. Create a script from it, select the vehicles and the plug’s cumulative energy sensor, then save the script. Choose **Only the selected vehicles** if those chargers had exclusive use of the plug that month. Two vehicles taking turns on one plug share one reading. You can leave the tariff fields empty. [Import the script blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.6%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml)
+2. Import the **household charging month** template blueprint. Add the following to `configuration.yaml`, appending to the existing `template:` list when present. Substitute your saved script’s entity ID and the blueprint path shown in HA. Reload template entities under **Developer tools → YAML**, or restart HA when first enabling the Template integration. [Import the sensor blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.6%2Fblueprints%2Ftemplate%2Fninebot%2Fhome_charging_month.yaml) · [HA template blueprints](https://www.home-assistant.io/integrations/template/#using-blueprints)
+
+```yaml
+template:
+  - use_blueprint:
+      path: Wuty-zju/home_charging_month.yaml
+      input:
+        report_script: script.family_charging
+    name: Ninebot home charging month
+    unique_id: ninebot_home_charging_month
+```
+
+3. On a dashboard, choose **Edit → Add card → Manual** and paste the card YAML. Replace the sensor ID if you renamed it. The report refreshes at startup, on template reload, at Shanghai month rollover and daily at 01:15 HA local time. Opening the card reads the saved report. Grant dashboard viewers access to the entity if they should see these household totals. [Copy the native card](../examples/home-charging/dashboard.yaml)
+
+| Observation | What appears on the card |
+|---|---|
+| One day is missing hourly totals | The affected dates and number of fully recorded days. A 29/30 month has no whole-month plug figure. The ride total stays visible. |
+| Other devices used this plug, or its use is uncertain | **Whole plug**. The reading includes all loads and is never divided between vehicles. |
+| The meter reading dropped or reset | A continuous Recorder sum can still measure the month. A decrease in that sum or a missing opening reading withholds the plug total. After a meter replacement, verify the statistic’s identity and continuity. |
+
+Coverage counts days with 24 numeric Recorder hours. An unchanged reading can represent an idle plug or a device that stopped reporting. Check its availability history to distinguish them. [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
+
 <a id="monthly-distance-goal"></a>
 
 ## Check a monthly distance goal

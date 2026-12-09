@@ -1,21 +1,39 @@
 blueprint:
-  name: Ninebot home charging cost for last month
+  name: Ninebot home charging for last month
   description: >-
     Read last month’s energy and recorded cost from a dedicated charging plug,
-    or estimate the cost using one price per kWh. The month follows Home Assistant’s local time zone.
-    An administrator can run the script and use its response in another action.
+    or estimate the cost using one price per kWh in Home Assistant’s local time zone.
+    Select vehicles to compare their archived ride energy with the plug for a closed
+    Shanghai month. This dashboard report needs no tariff and skips the cost notification.
   domain: script
   homeassistant:
     min_version: 2026.1.0
   input:
     plug:
-      name: Dedicated charging plug energy total
+      name: Charging plug energy total
       description: Select the cumulative Wh or kWh sensor for this charger.
       selector:
         entity:
           filter:
             - domain: sensor
               device_class: energy
+    vehicles:
+      name: Vehicles for the dashboard comparison
+      description: Select up to five vehicles. Leave empty for the original charging cost report.
+      default: []
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: ninebot
+    plug_scope:
+      name: What used this plug during the reported month?
+      default: shared_or_unknown
+      selector:
+        select:
+          options:
+            - {value: selected_vehicles_only, label: Only the selected vehicles}
+            - {value: shared_or_unknown, label: Other loads or usage unknown}
     cost_meter:
       name: Recorded cost for this charger
       description: Optional. Select a cumulative monetary sensor for this plug if your tariff changes.
@@ -36,7 +54,8 @@ blueprint:
           mode: box
     currency:
       name: Currency code
-      description: The currency used throughout the reported month, such as CNY or EUR.
+      description: For the cost report, enter the currency used that month, such as CNY or EUR.
+      default: ""
       selector:
         text:
     on_report:
@@ -51,24 +70,31 @@ max: 3
 sequence:
   - variables:
       meter: !input plug
+      vehicle_input: !input vehicles
+      selected: "{{ vehicle_input | unique | list }}"
+      usage: !input plug_scope
       monetary_meter: !input cost_meter
       price: !input fixed_rate
       currency_input: !input currency
       window: >-
-        {% set end = now().replace(day=1, hour=0, minute=0, second=0, microsecond=0) %}
+        {% set clock = now() %}
+        {% if selected %}
+          {% set clock = clock.astimezone(as_datetime('2000-01-01T00:00:00+08:00').tzinfo) %}
+        {% endif %}
+        {% set end = clock.replace(day=1, hour=0, minute=0, second=0, microsecond=0) %}
         {% set start = (end - timedelta(days=1)).replace(day=1) %}
         {{ dict(start=start.isoformat(), end=end.isoformat(),
                 baseline=(as_timestamp(start) - 3600) | timestamp_utc) }}
       currency_code: "{{ currency_input | trim | upper }}"
       preflight: >-
-        {% if not currency_code is match('^[A-Z]{3}$')
-            or (not monetary_meter and (not is_number(price) or price | float < 0)) %}
+        {% if not selected and (not currency_code is match('^[A-Z]{3}$')
+            or (not monetary_meter and (not is_number(price) or price | float < 0))) %}
           invalid_rate_or_currency
         {% elif state_attr(meter, 'device_class') != 'energy'
             or state_attr(meter, 'unit_of_measurement') not in ['kWh', 'Wh']
             or state_attr(meter, 'state_class') not in ['total_increasing', 'total'] %}
           invalid_meter
-        {% elif monetary_meter and (state_attr(monetary_meter, 'device_class') != 'monetary'
+        {% elif not selected and monetary_meter and (state_attr(monetary_meter, 'device_class') != 'monetary'
             or state_attr(monetary_meter, 'state_class') != 'total'
             or state_attr(monetary_meter, 'unit_of_measurement') != currency_code) %}
           invalid_cost_meter
@@ -78,42 +104,78 @@ sequence:
           ready
         {% endif %}
       report: "{{ dict(meter=meter, start=window.start, end=window.end, status=preflight) }}"
+      rows: {}
+  - if: "{{ selected | count > 5 }}"
+    then:
+      - stop: Select up to five Ninebot vehicles
+        error: true
   - if:
       - condition: template
         value_template: "{{ preflight == 'ready' }}"
     then:
       - action: recorder.get_statistics
         data:
-          statistic_ids: "{{ [meter, monetary_meter] if monetary_meter else [meter] }}"
+          statistic_ids: "{{ [meter, monetary_meter] if monetary_meter and not selected else [meter] }}"
           start_time: "{{ window.baseline }}"
           end_time: "{{ window.end }}"
           period: hour
-          types: [sum]
+          types: "{{ ['sum', 'state'] if selected else ['sum'] }}"
           units:
             energy: kWh
         response_variable: rows
+        continue_on_error: true
       - variables:
           report: >-
             {% set baseline = as_timestamp(window.baseline) %}
             {% set expected = ((as_timestamp(window.end) - baseline) / 3600) | int %}
             {% macro period_delta(entity, increasing, returns) -%}
-              {% set available = rows.statistics.get(entity, []) %}
-              {% set coverage = namespace(complete=(available | count == expected), previous=none) %}
+              {% set available = rows.get('statistics', {}).get(entity, []) if rows is mapping else [] %}
+              {% set c = namespace(first=none, last=none, time=none, raw=none, count=0,
+                    day=-1, hours=0, full_days=[], drops=0, raw_pairs=0, invalid=false, backwards=false) %}
               {% for row in available %}
+                {% set t = as_timestamp(row.get('start'), none) %}
                 {% set subtotal = row.get('sum') %}
-                {% if as_timestamp(row.get('start'), none) != baseline + loop.index0 * 3600 or not is_number(subtotal)
-                    or (increasing and coverage.previous is not none and subtotal | float < coverage.previous) %}
-                  {% set coverage.complete = false %}
+                {% if t is none or t < baseline or t >= baseline + expected * 3600
+                      or (t - baseline) % 3600 or (c.time is not none and t <= c.time)
+                      or ('end' in row and as_timestamp(row.end, none) != t + 3600) %}
+                  {% set c.invalid = true %}
+                {% elif is_number(subtotal) %}
+                  {% set value = subtotal | float %}
+                  {% set raw = row.get('state') %}
+                  {% if increasing and c.last is not none and value < c.last %}
+                    {% set c.backwards = true %}
+                  {% endif %}
+                  {% if c.time is not none and t == c.time + 3600 and c.raw is not none and is_number(raw) %}
+                    {% set c.raw_pairs = c.raw_pairs + 1 %}
+                    {% set c.drops = c.drops + ((raw | float < c.raw) | int) %}
+                  {% endif %}
+                  {% set c.raw = raw | float if is_number(raw) else none %}
+                  {% set c.time = t %}
+                  {% set c.last = value %}
+                  {% set c.count = c.count + 1 %}
+                  {% if t == baseline %}
+                    {% set c.first = value %}
+                  {% else %}
+                    {% set day = ((t - baseline - 3600) // 86400) | int + 1 %}
+                    {% set c.hours = c.hours + 1 if day == c.day else 1 %}
+                    {% set c.day = day %}
+                    {% if c.hours == 24 %}{% set c.full_days = c.full_days + [day] %}{% endif %}
+                  {% endif %}
                 {% endif %}
-                {% set coverage.previous = subtotal | float if is_number(subtotal) else none %}
               {% endfor %}
-              {% set value = (available[-1].sum | float) - (available[0].sum | float)
-                  if coverage.complete else none %}
-              {% do returns(dict(value=value, hours=available | count)) %}
+              {% set status = 'invalid_statistics' if c.invalid else 'counter_discontinuity' if c.backwards
+                    else 'missing_baseline' if c.first is none else 'incomplete_hours' if c.count != expected
+                    else 'complete' %}
+              {% do returns(dict(value=c.last - c.first if status == 'complete' else none,
+                   hours=available | count, full_days=c.full_days, status=status,
+                   reading_drops=c.drops if c.raw_pairs else none)) %}
             {%- endmacro %}
             {% set measured = period_delta | as_function %}
             {% set energy = measured(meter, true) %}
-            {% if monetary_meter %}
+            {% if selected | default([]) %}
+              {{ dict(report, status=energy.status, wall_kwh=energy.value | round(9) if energy.value is not none else none,
+                      full_days=energy.full_days, reading_drops=energy.reading_drops) }}
+            {% elif monetary_meter %}
               {% set cost = measured(monetary_meter, false) %}
               {{ dict(report, status='recorded' if cost.value is not none else 'insufficient_statistics',
                       cost_meter=monetary_meter, currency=currency_code,
@@ -129,6 +191,36 @@ sequence:
               {{ dict(report, status='insufficient_statistics', expected_hourly_buckets=expected,
                       recorded_hourly_buckets=energy.hours) }}
             {% endif %}
+  - if: "{{ selected | count > 0 }}"
+    then:
+      - variables:
+          riding: {}
+          month: "{{ window.start[:7] }}"
+          days: "{{ ((as_timestamp(window.end) - as_timestamp(window.start)) / 86400) | int }}"
+      - action: ninebot.get_household_statistics
+        data:
+          device_id: "{{ selected }}"
+          period: "{{ month }}"
+        response_variable: riding
+        continue_on_error: true
+      - variables:
+          report: >-
+            {% set last = (as_datetime(window.end) - timedelta(days=1)).date().isoformat() %}
+            {% set r = riding if riding is mapping and riding.get('time_zone') == 'Asia/Shanghai'
+                       and riding.get('start_date') == window.start[:10] and riding.get('end_date') == last
+                       and riding.get('period_closed') == true and riding.get('vehicle_count') == selected | count
+                       else {} %}
+            {% set outlet = dict(kwh=report.get('wall_kwh'), scope=usage, status=report.status,
+                     days=report.get('full_days', []) | count,
+                     missing_days=range(1, days + 1) | reject('in', report.get('full_days', [])) | list,
+                     reading_drops=report.get('reading_drops')) %}
+            {{ dict(kind='household_charging_month', month=month, days=days, time_zone='Asia/Shanghai',
+                    rides=dict(wh=r.get('totals', {}).get('energy_wh'), vehicles=selected | count,
+                               covered=r.get('known_vehicles', {}).get('energy_wh', 0),
+                               known_wh=r.get('known_subtotals', {}).get('energy_wh'),
+                               basis=r.get('metric_basis', {}).get('energy_wh')), outlet=outlet) }}
+      - stop: Household charging month
+        response_variable: report
   - sequence: !input on_report
   - stop: Monthly charging report
     response_variable: report

@@ -382,7 +382,9 @@
         "blueprints/automation/ninebot/charge_target.yaml",
         "blueprints/automation/ninebot/charge_receipt.yaml",
         "blueprints/automation/ninebot/departure_charge.yaml",
-        "blueprints/script/ninebot/home_charging_estimate.yaml"
+        "blueprints/script/ninebot/home_charging_estimate.yaml",
+        "blueprints/template/ninebot/home_charging_month.yaml",
+        "examples/home-charging/*.yaml"
       ],
       "tests": [
         "tests/test_battery.py",
