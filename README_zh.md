@@ -16,7 +16,7 @@
 
 把九号车辆接入 Home Assistant，查看实时车况，长期保存行程，并将数据用于日常自动化。每个账号分别管理车辆、授权和本地 SQLite 档案。
 
-日常使用可安装[当前正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。本页介绍 2.3 的功能，包括多车同图回看、骑行小票，以及删除重加账号后仍能接续的原生统计。[版本记录](CHANGELOG.md) · [地图与行程档案](docs/history_zh.md)
+日常使用可安装[当前正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。本页介绍 2.3 的功能，包括多车同图回看、骑行小票，以及删除重加账号后仍能接续的原生统计。[正式版与预览版的区别](docs/roadmap.md) · [选择地图与档案视图](docs/history_zh.md#选择展示方式)
 
 ## 可以做什么
 

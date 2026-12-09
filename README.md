@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
 
-Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. This guide covers the 2.3 feature set, including multi-vehicle replay, ride receipts and native statistics that follow an account when you add it again. [Version history](CHANGELOG.md) · [Map and archive](docs/history.md)
+Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. This guide covers the 2.3 feature set, including multi-vehicle replay, ride receipts and native statistics that follow an account when you add it again. [Stable and preview changes](docs/roadmap.md) · [Map and archive](docs/history.md#choose-the-right-view)
 
 ## What you can do
 
