@@ -525,6 +525,7 @@ async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_d
     checked = parameter_schema(HOUSEHOLD_VEHICLES)
     assert checked["uniqueItems"] and checked["minItems"] == 2 and checked["maxItems"] == 5
     epoch = int((NOW - timedelta(days=1)).timestamp())
+    month_reports = {}
     for sn, km, energy in ((SN, 10, 200), (other_sn, 2, 100)):
         evidence = travel(
             {
@@ -544,6 +545,7 @@ async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_d
             },
             "202610",
         )
+        month_reports[sn] = evidence
         await co.statistics.archive.async_record_month(sn, evidence, NOW + timedelta(seconds=1))
     # Start after the saved observation. Freeze the requested day although the next
     # native call could begin later than the provider's business clock.
@@ -606,6 +608,37 @@ async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_d
         assert error and refused["error"]["code"] == "local_data_missing"
         assert "synthetic" not in json.dumps(refused)
     assert "SyntheticSN" not in json.dumps(actual)
+    # The same two reports arrive after October closes. Older HA versions use the
+    # native Action bridge too, including when one local archive cannot be read.
+    november = datetime(2026, 11, 1, tzinfo=UTC)
+    for sn, evidence in month_reports.items():
+        await co.statistics.archive.async_record_month(sn, evidence, november)
+    month_args = {**args, "period": "last_month"}
+    with patch(
+        "custom_components.ninebot.household_statistics.dt_util.utcnow", return_value=november
+    ):
+        month, error = await async_query(
+            hass, HOUSEHOLD_TOOL, month_args, context, _period_now=november
+        )
+        assert not error
+        assert (month["query"]["start_date"], month["query"]["end_date"]) == (
+            "2026-10-01",
+            "2026-10-31",
+        )
+        assert month["data"]["totals"]["energy_intensity_wh_per_km"] == 25
+        with patch.object(co.statistics, "async_view", side_effect=incomplete_read):
+            month, error = await async_query(
+                hass, HOUSEHOLD_TOOL, month_args, context, _period_now=november
+            )
+    assert not error and month["data"]["totals"]["energy_wh"] is None
+    assert month["data"]["energy_intensity_coverage"]["matched_vehicle_refs"] == [assistant.device]
+    evidence_answer = render_evidence_answer(
+        [{"tool": llm_name, "arguments": month_args, "result": month, "error": False}]
+    )
+    assert evidence_answer and all(
+        part in evidence_answer["text"]
+        for part in ("已覆盖小计 200 Wh（第 2 辆）", "200 Wh、10 km，20 Wh/km")
+    )
     for forbidden, kwargs in (
         ({**args, "vehicle_refs": [other.id, other.id]}, {}),
         (args, {"_selected_vehicle": assistant.device}),
