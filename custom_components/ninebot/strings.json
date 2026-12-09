@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Choose one Home Assistant device for each physical vehicle."
+    },
+    "household_period": {
+      "message": "Choose last_month or a calendar month that has ended in Shanghai."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Household ride totals",
-      "description": "Summarize local rides for up to five vehicles over a day or week.",
+      "description": "Summarize local rides for up to five vehicles over a day, week or closed calendar month.",
       "fields": {
         "device_id": {
           "name": "Vehicles"
         },
         "period": {
-          "name": "Day or week",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Day, week or closed month",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

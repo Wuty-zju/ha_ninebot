@@ -130,7 +130,11 @@ def vehicle_reference(value: object) -> str:
 
 HOUSEHOLD_TOOL = "get_household_statistics"
 HOUSEHOLD_VEHICLES = vol.All(vol.Length(min=2, max=5), [vehicle_reference], vol.Unique())
-HOUSEHOLD_PERIOD = vol.Any(vol.In(("today", "yesterday", "this_week", "last_week")), business_date)
+HOUSEHOLD_PERIOD = vol.Any(
+    vol.In(("today", "yesterday", "this_week", "last_week", "last_month")),
+    business_date,
+    business_month,
+)
 
 
 MIN_COMPARED_RIDES = 2
@@ -258,10 +262,12 @@ QUERY_SPECS = (
         HOUSEHOLD_TOOL,
         "Add up rides for selected vehicles",
         "Add distance, ride count, duration and total energy for two to five vehicles the user "
-        "has selected, for one date or Shanghai week. Supply their distinct vehicle_ref values "
+        "has selected, for a date, Shanghai week or closed calendar month (last_month or YYYY-MM). "
+        "Supply their distinct vehicle_ref values "
         "in the selected order. Ask which vehicles if the selection or repeated names are unclear. "
         "Quote the receipt’s paired Wh and km when reporting Wh/km. The rate uses both readings "
-        "from the same rides. Daily mileage can include a separate chart. For observations "
+        "on the same basis. For closed months distinguish full totals and covered subtotals. "
+        "Daily mileage can include a separate chart. For observations "
         "use each vehicle’s last_observed_at and its supplied time zone. A missing vehicle "
         "reading leaves that household total unknown.",
         vol.Schema(

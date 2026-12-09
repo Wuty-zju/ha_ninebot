@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Selecione apenas um dispositivo do Home Assistant por veículo."
+    },
+    "household_period": {
+      "message": "Escolha last_month ou um mês já encerrado no horário de Xangai."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Resumo das viagens da família",
-      "description": "Resume as viagens salvas localmente de até cinco veículos em um dia ou uma semana.",
+      "description": "Resume os trajetos locais de até cinco veículos em um dia, uma semana ou um mês de calendário encerrado.",
       "fields": {
         "device_id": {
           "name": "Veículos"
         },
         "period": {
-          "name": "Dia ou semana",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Dia, semana ou mês encerrado",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

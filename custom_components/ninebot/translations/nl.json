@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Selecteer één Home Assistant-apparaat per voertuig."
+    },
+    "household_period": {
+      "message": "Kies last_month of een kalendermaand die in Shanghai al is afgelopen."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Ritoverzicht van het huishouden",
-      "description": "Vat de lokaal opgeslagen ritten van maximaal vijf voertuigen samen voor een dag of een week.",
+      "description": "Vat de lokale ritten van maximaal vijf voertuigen samen voor een dag, een week of een afgesloten kalendermaand.",
       "fields": {
         "device_id": {
           "name": "Voertuigen"
         },
         "period": {
-          "name": "Dag of week",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Dag, week of afgesloten maand",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

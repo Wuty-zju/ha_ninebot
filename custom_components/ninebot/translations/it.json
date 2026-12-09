@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Seleziona un solo dispositivo Home Assistant per ciascun veicolo."
+    },
+    "household_period": {
+      "message": "Scegli last_month o un mese di calendario già terminato a Shanghai."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Riepilogo dei viaggi in famiglia",
-      "description": "Riepiloga i viaggi salvati localmente per un massimo di cinque veicoli, in un giorno o una settimana.",
+      "description": "Riepiloga i viaggi locali di un massimo di cinque veicoli per un giorno, una settimana o un mese di calendario concluso.",
       "fields": {
         "device_id": {
           "name": "Veicoli"
         },
         "period": {
-          "name": "Giorno o settimana",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Giorno, settimana o mese concluso",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

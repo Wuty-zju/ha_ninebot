@@ -102,7 +102,7 @@ get_household_statistics:
           multiple: true
     period:
       default: last_week
-      example: yesterday
+      example: last_month
       selector:
         text:
 

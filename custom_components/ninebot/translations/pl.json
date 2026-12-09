@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Wybierz tylko jedno urządzenie Home Assistant dla każdego pojazdu."
+    },
+    "household_period": {
+      "message": "Wybierz last_month lub miesiąc kalendarzowy zakończony według czasu w Szanghaju."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Podsumowanie przejazdów domowników",
-      "description": "Podsumowuje lokalnie zapisane przejazdy maksymalnie pięciu pojazdów w ciągu dnia lub tygodnia.",
+      "description": "Podsumowuje lokalne przejazdy maksymalnie pięciu pojazdów za dzień, tydzień lub zakończony miesiąc kalendarzowy.",
       "fields": {
         "device_id": {
           "name": "Pojazdy"
         },
         "period": {
-          "name": "Dzień lub tydzień",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Dzień, tydzień lub zakończony miesiąc",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

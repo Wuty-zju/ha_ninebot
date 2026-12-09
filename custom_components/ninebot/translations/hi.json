@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "हर वाहन के लिए केवल एक Home Assistant डिवाइस चुनें।"
+    },
+    "household_period": {
+      "message": "last_month या शंघाई समय के अनुसार पूरा हो चुका कैलेंडर महीना चुनें।"
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "घर के वाहनों की यात्रा का सारांश",
-      "description": "अधिकतम पाँच वाहनों की स्थानीय यात्राओं का दैनिक या साप्ताहिक सारांश देखें।",
+      "description": "अधिकतम पाँच वाहनों की स्थानीय यात्राओं का सारांश किसी दिन, सप्ताह या पूरे हो चुके कैलेंडर महीने के लिए देखें।",
       "fields": {
         "device_id": {
           "name": "वाहन"
         },
         "period": {
-          "name": "दिन या सप्ताह",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "दिन, सप्ताह या पूरा हो चुका महीना",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 49)
-        self.assertEqual(catalog["corpus_version"], "1.3.0")
-        self.assertEqual(catalog["source_version"], "2.2.80")
+        self.assertEqual(len(catalog["entries"]), 50)
+        self.assertEqual(catalog["corpus_version"], "1.3.1")
+        self.assertEqual(catalog["source_version"], "2.3.5")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -812,6 +812,15 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_versioned_household_guide_topics(self):
         for language, query, release, previous, topic, required in (
+            (
+                "en",
+                "household calendar month",
+                "2.3.5",
+                "2.3.4",
+                "household_calendar_month",
+                "Wh/km",
+            ),
+            ("zh-Hans", "家庭自然月", "2.3.5", "2.3.4", "household_calendar_month", "配对"),
             (
                 "en",
                 "export rides to my calendar",

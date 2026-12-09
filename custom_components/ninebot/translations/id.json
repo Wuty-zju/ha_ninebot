@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Pilih satu perangkat Home Assistant untuk setiap kendaraan."
+    },
+    "household_period": {
+      "message": "Pilih last_month atau bulan kalender yang sudah berakhir menurut waktu Shanghai."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Ringkasan perjalanan keluarga",
-      "description": "Rangkum perjalanan lokal hingga lima kendaraan untuk satu hari atau satu minggu.",
+      "description": "Rangkum perjalanan lokal hingga lima kendaraan untuk satu hari, satu minggu, atau bulan kalender yang sudah berakhir.",
       "fields": {
         "device_id": {
           "name": "Kendaraan"
         },
         "period": {
-          "name": "Hari atau minggu",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Hari, minggu, atau bulan yang sudah berakhir",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

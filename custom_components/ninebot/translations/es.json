@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Selecciona un solo dispositivo de Home Assistant por vehículo."
+    },
+    "household_period": {
+      "message": "Elige last_month o un mes natural que ya haya terminado en Shanghái."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Totales de recorridos del hogar",
-      "description": "Resume los recorridos locales de hasta cinco vehículos en un día o una semana.",
+      "description": "Resume los recorridos locales de hasta cinco vehículos en un día, una semana o un mes natural completo.",
       "fields": {
         "device_id": {
           "name": "Vehículos"
         },
         "period": {
-          "name": "Día o semana",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Día, semana o mes cerrado",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

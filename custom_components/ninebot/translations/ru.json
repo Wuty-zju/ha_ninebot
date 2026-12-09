@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Для каждого транспортного средства выберите только одно устройство Home Assistant."
+    },
+    "household_period": {
+      "message": "Выберите last_month или календарный месяц, который уже закончился по шанхайскому времени."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Сводка семейных поездок",
-      "description": "Сводка сохранённых на этом устройстве поездок за день или неделю для пяти транспортных средств или меньше.",
+      "description": "Сводка локальных поездок до пяти транспортных средств за день, неделю или завершённый календарный месяц.",
       "fields": {
         "device_id": {
           "name": "Транспортные средства"
         },
         "period": {
-          "name": "День или неделя",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "День, неделя или завершённый месяц",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

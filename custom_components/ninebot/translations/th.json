@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "เลือกรถแต่ละคันเป็นอุปกรณ์ Home Assistant เพียงหนึ่งรายการ"
+    },
+    "household_period": {
+      "message": "เลือก last_month หรือเดือนปฏิทินที่สิ้นสุดแล้วตามเวลาเซี่ยงไฮ้"
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "สรุปการเดินทางของครอบครัว",
-      "description": "สรุปการเดินทางที่บันทึกไว้ในเครื่องของรถสูงสุดห้าคันต่อวันหรือต่อสัปดาห์",
+      "description": "สรุปการเดินทางที่บันทึกในเครื่องของรถสูงสุดห้าคันตามวัน สัปดาห์ หรือเดือนปฏิทินที่สิ้นสุดแล้ว",
       "fields": {
         "device_id": {
           "name": "รถ"
         },
         "period": {
-          "name": "วันหรือสัปดาห์",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "วัน สัปดาห์ หรือเดือนที่สิ้นสุดแล้ว",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

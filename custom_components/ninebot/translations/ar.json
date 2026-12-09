@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "اختر جهاز Home Assistant واحدًا فقط لكل مركبة."
+    },
+    "household_period": {
+      "message": "اختر last_month أو شهرًا تقويميًا انتهى بتوقيت شنغهاي."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "ملخص رحلات الأسرة",
-      "description": "يعرض ملخص الرحلات المحفوظة محليًا لما يصل إلى خمس مركبات خلال يوم أو أسبوع.",
+      "description": "يلخّص الرحلات المحلية لما يصل إلى خمس مركبات خلال يوم أو أسبوع أو شهر تقويمي مكتمل.",
       "fields": {
         "device_id": {
           "name": "المركبات"
         },
         "period": {
-          "name": "اليوم أو الأسبوع",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "اليوم أو الأسبوع أو الشهر المكتمل",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

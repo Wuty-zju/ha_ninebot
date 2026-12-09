@@ -28,6 +28,7 @@ from .assistant_views import (
 )
 from .battery import charge_gap_points
 from .const import BUSINESS_TIMEZONE
+from .parsing import full_month
 from .travel import opaque_id
 from .travel_statistics import clock_overlap
 
@@ -452,6 +453,7 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
     query, evidence = _object(payload.get("query")), _object(payload.get("evidence"))
     data, quality = _object(payload.get("data")), _object(payload.get("quality"))
     first, last = _date(query.get("start_date")), _date(query.get("end_date"))
+    monthly = first is not None and last is not None and full_month(first, last)
     count, rows = data.get("vehicle_count"), data.get("vehicles")
     if (
         evidence.get("source_kind") != "local_household_statistics"
@@ -459,7 +461,7 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
         or query.get("business_timezone") != BUSINESS_TIMEZONE
         or first is None
         or last is None
-        or not 0 <= (last - first).days < 7
+        or not (0 <= (last - first).days < 7 or (monthly and quality.get("period_closed") is True))
         or type(count) is not int
         or not 2 <= count <= 5
         or not isinstance(rows, list)
@@ -484,6 +486,14 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
     paired = _object(data.get("energy_intensity_coverage"))
     totals, known = _object(data.get("totals")), _object(data.get("known_vehicles"))
     units = _object(data.get("units"))
+    bases = _object(data.get("metric_basis"))
+    readings = (
+        [_object(_object(row).get("measurements_by_basis")) for row in rows] if monthly else []
+    )
+    basis_labels = {
+        "server_month_summary": "月结归档" if zh else "archived month report",
+        "whole_ride_end_business_date": "按行程结束日" if zh else "ride end date",
+    }
     for metric, en, cn, unit in (
         ("ride_count", "Rides", "行程数", None),
         ("distance_km", "Daily mileage total", "按日汇总里程", "km"),
@@ -504,13 +514,54 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
         rendered = ("未知" if zh else "unknown") if value is None else f"{value:g}"
         unit_label = ("趟" if zh else "rides") if metric == "ride_count" else unit
         observed = f"{n}/{count} 辆有据" if zh else f"{n}/{count} vehicles covered"
-        if not brief or n < count:
+        if monthly:
+            basis = bases.get(metric)
+            if not isinstance(basis, str) or basis not in basis_labels:
+                return ""
+            observed += f" · {basis_labels[basis]}"
+            if metric == "distance_km":
+                en, cn = "Distance", "里程"
+            subtotal = numeric(_object(data.get("known_subtotals")).get(metric))
+            if n < count and subtotal is not None:
+                positions = [
+                    str(pos)
+                    for pos, values in enumerate(readings, 1)
+                    if numeric(_object(values.get(basis)).get(metric)) is not None
+                ]
+                if len(positions) != n:
+                    return ""
+                included = "、".join(positions) if zh else ", ".join(positions)
+                observed += (
+                    f"，已覆盖小计 {subtotal:g} {unit_label}（第 {included} 辆）"
+                    if zh
+                    else f", covered subtotal {subtotal:g} {unit_label} (vehicle {included})"
+                )
+        if not brief or n < count or monthly:
             lines.append(f"{cn if zh else en} · {rendered} {unit_label} ({observed})")
     paired_km, paired_wh = (
         numeric(paired.get("ride_distance_km")),
         numeric(paired.get("ride_energy_wh")),
     )
-    if (
+    if monthly and paired_km is not None and paired_wh is not None:
+        matched = paired.get("matched_vehicles")
+        rate = numeric(paired.get("energy_intensity_wh_per_km"))
+        if type(matched) is not int or not 1 <= matched <= count:
+            return ""
+        sample = f"{matched}/{count} 辆车" if zh else f"{matched}/{count} vehicles"
+        pair_days = paired.get("matched_ride_days")
+        if type(pair_days) is int:
+            sample += f"，合计 {pair_days} 个车辆日" if zh else f", {pair_days} vehicle-days"
+        ratio = (
+            f"{rate:g} Wh/km"
+            if rate is not None
+            else ("无法计算每公里能耗" if zh else "rate unavailable")
+        )
+        lines.append(
+            f"配对数据覆盖 {sample}，{paired_wh:g} Wh、{paired_km:g} km，{ratio}。"
+            if zh
+            else f"Matched {sample} with {paired_wh:g} Wh over {paired_km:g} km, {ratio}."
+        )
+    elif (
         paired.get("vehicles_with_paired_days") == count
         and paired_km is not None
         and paired_wh is not None
@@ -527,6 +578,29 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
                 if zh
                 else "The covered rides have zero distance, so a per-kilometre rate is unavailable."
             )
+    if monthly:
+        for pos, values in enumerate(readings, 1):
+            server = _object(values.get("server_month_summary"))
+            ended = _object(values.get("whole_ride_end_business_date"))
+            differences = [
+                f"{server[key]:g} / {ended[key]:g} {unit}"
+                for key, unit in (
+                    ("distance_km", "km"),
+                    ("energy_wh", "Wh"),
+                    ("ride_count", "趟" if zh else "rides"),
+                    ("duration_s", "s"),
+                )
+                if numeric(server.get(key)) is not None
+                and numeric(ended.get(key)) is not None
+                and not math.isclose(server[key], ended[key], rel_tol=1e-9, abs_tol=1e-9)
+            ]
+            if differences:
+                label = (
+                    f"第 {pos} 辆（月结 / 行程结束日）"
+                    if zh
+                    else f"Vehicle {pos} (month report / end date)"
+                )
+                lines.append(f"{label} · {', '.join(differences)}")
     if data.get("daily_chart_included") is True:
         distance = numeric(totals.get("distance_km"))
         if distance is not None:

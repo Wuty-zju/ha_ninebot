@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Chọn một thiết bị Home Assistant cho mỗi xe."
+    },
+    "household_period": {
+      "message": "Chọn last_month hoặc một tháng dương lịch đã kết thúc theo giờ Thượng Hải."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Tổng hợp chuyến đi của gia đình",
-      "description": "Tổng hợp các chuyến đi đã lưu cục bộ của tối đa năm xe trong một ngày hoặc một tuần.",
+      "description": "Tổng hợp hành trình lưu cục bộ của tối đa năm xe theo ngày, tuần hoặc tháng dương lịch đã kết thúc.",
       "fields": {
         "device_id": {
           "name": "Xe"
         },
         "period": {
-          "name": "Ngày hoặc tuần",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Ngày, tuần hoặc tháng đã kết thúc",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
