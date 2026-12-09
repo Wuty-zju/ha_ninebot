@@ -8,6 +8,8 @@ import { includeRideDay, rideDate, rideReading } from './ride-stage.js';
 import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
 import { RecorderTimeline, observedWindow, recordedButton, recordedRoutes, recordedTimeText, renderRecordedRail } from './recorder-timeline.js';
+import { portableReplay } from './portable-rides.js';
+import { RideSelectionExport } from './ride-selection-export.js';
 import { TrackCsvDownload } from './track-csv.js';
 import { SharedFootprints } from './shared-footprints.js';
 
@@ -56,7 +58,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     el(id).textContent = copy[key];
   }
 
-  const selection = new HistorySelection();
+  const selection = new HistorySelection(undefined, synthetic);
   const questions = getQuestionsHass && new RideSelectionQuestions();
   if (questions) el('statistics').append(questions.element);
   const archive = new LocalTracks(detail, () => render(false));
@@ -85,8 +87,10 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   const number = new Intl.NumberFormat(locale);
   const metricRows = new Map();
   let rides = [], comparingNext = false, epoch = 0, resetting = false;
+  let fileIncludesTrack = null;
   let overlay = null, linked = false, pendingRead = null, pickerOrigin = null;
   const getExportHass = getQuestionsHass ?? getMapHass;
+  const portable = !synthetic && new RideSelectionExport(() => ({ hass: linked ? null : getExportHass(), epoch }));
   const trackExport = !synthetic && new TrackCsvDownload(detail, ride => {
     const activeEpoch = epoch, key = trackKey(ride.device_id, ride), hass = getExportHass();
     return () => {
@@ -96,7 +100,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
         current.connection === hass.connection;
     };
   }, () => labels);
-  if (trackExport) el('more-points').after(trackExport.element);
+  if (trackExport) el('more-points').after(portable.element, trackExport.element);
 
   function makeRideButton(ride, activate) {
     const button = el('ride-template').content.firstElementChild.cloneNode(true);
@@ -140,6 +144,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   }
 
   function routeTitle(route) {
+    if (route.ride.query_month === 'offline') return route.ride.vehicle_label;
     return `${route.slot + 1} · ${route.ride.vehicle_label} · ${formatRideInterval(
       route.ride.start_time, route.ride.end_time, locale)}`;
   }
@@ -284,6 +289,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     if (el('active').textContent !== activeText) el('active').textContent = activeText;
     el('selected-heading').hidden = !comparing;
     for (const [key, [current, selected]] of metricRows) {
+      current.parentElement.hidden = fileIncludesTrack !== null && ['energy_intensity', 'average_speed'].includes(key);
       current.textContent = rideReading(key, statistics.current[key], locale);
       selected.hidden = !comparing;
       if (!comparing) {
@@ -301,6 +307,8 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     }
 
     const notes = [];
+    if (fileIncludesTrack === false) notes.push(locale === 'en' ? 'Track not included' : '未附带轨迹');
+    if (fileIncludesTrack && !track) notes.push(locale === 'en' ? 'No saved points' : '无可用轨迹点');
     if (hasEndpoints(track)) notes.push(labels.endpoints_only);
     else if (track?.kind === 'server_simplified' || track?.kind === 'single_point') notes.push(labels.simplified);
     else if (track && !track.points.length) notes.push(labels.saved_without_points);
@@ -309,6 +317,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     el('more-points').hidden = observed.active || synthetic || !track || track.complete;
     el('more-points').disabled = archive.busy;
     if (trackExport) trackExport.update(active?.ride, archive.busy);
+    if (portable) portable.update(routes, primaryKey, locale);
 
     const selected = recordedRoutes(routes, observed).map(route => ({
       track: route.track, slot: route.slot, title: routeTitle(route),
@@ -386,6 +395,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     epoch++;
     pendingRead = null;
     linked = false;
+    fileIncludesTrack = null;
     resetting = true;
     observed.clear();
     questions?.clear();
@@ -441,7 +451,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
         timeLabel.textContent = [
           rideDate(ride.start_time, locale, 'Asia/Shanghai', 'time'),
           rideReading('distance', { value: ride.distance_m, precision: ride.precision?.mileages ?? 0 }, locale),
-        ].join(' · ');
+        ].filter(Boolean).join(' · ');
         includeRideDay(timeLabel, day);
         rideButtons.set(key, button);
         rows.push(readCollectionRide && collectionScope ? makeRideRow(ride, button) : button);
@@ -479,6 +489,20 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     for (const ride of ordered) selection.select(ride, true);
     if (ordered.length) selection.activate(trackKey(ordered[0].device_id, ordered[0]));
     setPage(ordered);
+  }
+
+  function setPortableFile(file) {
+    if (!synthetic) return;
+    const rows = portableReplay(file, locale);
+    clear();
+    fileIncludesTrack = Object.hasOwn(file.rides[0], 'geometry');
+    for (const row of rows) {
+      selection.select(row.ride, true);
+      if (row.track) archive.tracks.set(row.key, row.track);
+    }
+    selection.activate(rows.find(row => row.slot + 1 === file.active).key);
+    setPage(rows.map(row => row.ride));
+    render(true);
   }
 
   function setOverlay(track, title) {
@@ -538,6 +562,6 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     stage.open('library');
   }
   return { el, openLibrary: () => stage.open('library'), openFilters, isComparing: () => comparingNext && !linked,
-    clear, setPage, setLinkedRides, setOverlay,
+    clear, setPage, setLinkedRides, setPortableFile, setOverlay,
     readTrack, status, bookmark, updateQuestions };
 }

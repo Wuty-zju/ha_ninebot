@@ -91,6 +91,8 @@ For a route library, turn on **automatic history scanning** and **automatic deta
 <a id="reusing-verified-history-months"></a>
 <a id="what-is-saved"></a>
 
+In the 2.3.7 preview, take up to five selected rides offline. Open the downloaded file directly or compare it in the standalone replay page. Precise tracks are optional. [Export selected rides](docs/history.md#portable-rides)
+
 ## Ride history and track synchronization
 
 The device page shows today, yesterday, this month and the latest ride. Open the trip card for the current route, distance, duration and energy. Select the date to pick another ride or overlay up to five with **Compare rides**. At an overlap, select by vehicle and departure time. Open **⋯** for the comparison.

@@ -3,19 +3,17 @@
 | Channel | What you can use |
 |---|---|
 | Stable | Account-isolated vehicle readings, a resumable local ride archive, trip maps, household day/week reports and an optional Assist/MCP API. [Stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · [2.3.0 changes](../CHANGELOG.md#230) |
-| 2.3.x previews | [2.3.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.1) added motorcycle detail routing. [2.3.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.2) fixed the archive sidebar’s first map load. [2.3.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.3) and [2.3.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.4) improved page reuse, restart recovery and live-read latency during history sync. [2.3.5](guide.md#household-calendar-month) adds closed calendar months to household ride totals. [2.3.6](guide.md#home-charging-comparison) pairs those totals with the household charging plug on a native dashboard. |
+| 2.3.x previews | [2.3.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.1) added motorcycle detail routing. [2.3.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.2) fixed the archive sidebar’s first map load. [2.3.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.3) and [2.3.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.4) improved page reuse, restart recovery and live-read latency during history sync. [2.3.5](guide.md#household-calendar-month) adds closed calendar months to household ride totals. [2.3.6](guide.md#home-charging-comparison) pairs those totals with the household charging plug on a native dashboard. [2.3.7](history.md#portable-rides) adds offline exports from the map. |
 
 日常安装选[正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。2.3.1 至 2.3.4 的预览分别改进了电摩详情、侧栏首次加载底图，以及多车同步期间的续跑、去重与实时响应。2.3.5 支持按上海自然月查多车里程、耗电和加权平均能耗。2.3.6 在原生仪表盘上对照同月的行程耗电和插座实测用电。[家充对照](guide_zh.md#home-charging-comparison) · [家庭月报](guide_zh.md#household-calendar-month) · [按版本查看变更](https://github.com/Wuty-zju/ha_ninebot/releases)
 
 <a id="next-candidates"></a>
 
-## Next in 2.3.x
+## Offline replay in 2.3.7
 
-| Priority | User question | What would make it ready |
-|---|---|---|
-| 1. A portable ride selection | “Can I take these rides with me?” Try a bounded, user-selected export with the standalone replay example, starting with the current ledger and browser GPX overlay. | Select the same rides in HA and offline. Distances, energy, missing values and endpoint-only routes agree. Precise coordinates require a separate choice. [Existing archive and GPX options](history.md#standalone-replay) |
+Selected rides now travel together in one file. The next map usability check is opening a file and choosing between overlapping rides with VoiceOver on an iPhone. [Offline rides](history.md#portable-rides)
 
-下一步优先打通离线回放，让用户能带走选定的几趟行程，精确路线单独选择。以上为候选，实施顺序取决于可复现的用例。
+2.3.7 可从地图带走选定的行程，精确路线单独勾选。后续体验核对聚焦 iPhone 上打开文件和分辨重叠车次。[离线行程](history_zh.md#portable-rides)
 
 ## Maintenance alongside features
 

@@ -1,6 +1,7 @@
 import { mountReplay, replayLocale, REPLAY_COPY } from '/ninebot-static/archive-replay-view.js';
 import { trackKey } from '/ninebot-static/local-tracks.js';
 import { formatRideDuration } from '/ninebot-static/trip-format.js';
+import { readPortableFile } from '/ninebot-static/portable-rides.js';
 import { readGpx } from './gpx.mjs';
 import { syntheticDetail, syntheticRide, syntheticVehicles } from './synthetic-archive.mjs';
 
@@ -58,9 +59,17 @@ view.el('archive-controls').innerHTML = `
     <button id="gpx-clear" type="button" disabled></button>
   </form>
   <output id="gpx-status" aria-live="polite"></output>`;
+const fileTools = document.createElement('section');
+fileTools.className = 'portable-file-tools';
+fileTools.innerHTML = '<label><span id="ride-file-label"></span> <input id="ride-file" type="file" accept=".html,text/html"></label> <button type="button" id="close-file" hidden></button> <output id="ride-file-status" aria-live="polite"></output>';
+view.el('map-heading').closest('header').after(fileTools);
+const sampleCaption = view.el('sample-mode').textContent;
+const closeFile = view.el('close-file');
+closeFile.textContent = zh ? '返回示例' : 'Back to samples';
 const accounts = view.el('preview-account'), gpx = view.el('gpx-file'), gpxClear = view.el('gpx-clear');
 const imported = zh ? '导入的 GPX' : 'Imported GPX';
-view.el('preview-account-label').textContent = zh ? '示例账号' : 'Demo account';
+view.el('ride-file-label').textContent = zh ? '打开导出的行程' : 'Open exported rides';
+view.el('preview-account-label').textContent = zh ? '档案' : 'Archive';
 view.el('gpx-label').textContent = zh ? '叠加本机 GPX' : 'Overlay a local GPX file';
 gpxClear.textContent = zh ? '移除 GPX' : 'Remove GPX';
 for (const id of Object.keys(accountRides)) {
@@ -112,6 +121,7 @@ gpx.addEventListener('change', async () => {
 gpxClear.addEventListener('click', clearGpx);
 
 async function openPage(number) {
+  if (account === 'file') return;
   const active = ++epoch;
   const pages = accountRides[account];
   const rows = pages[number];
@@ -127,7 +137,44 @@ async function openPage(number) {
     collectionScope: JSON.stringify(['synthetic-user', account]) });
 }
 
+const fileOption = document.createElement('option');
+fileOption.value = 'file';
+fileOption.textContent = zh ? '本地文件' : 'Local file';
+const fileInput = view.el('ride-file'), fileStatus = view.el('ride-file-status');
+fileInput.addEventListener('change', async () => {
+  const [file] = fileInput.files;
+  fileInput.value = '';
+  if (!file) return;
+  const active = ++epoch;
+  account = 'file';
+  closeFile.hidden = false;
+  view.el('sample-mode').textContent = fileOption.textContent;
+  accounts.append(fileOption);
+  accounts.value = 'file';
+  clearGpx();
+  view.clear();
+  fileStatus.textContent = '';
+  try {
+    const selection = await readPortableFile(file);
+    if (epoch === active) view.setPortableFile(selection);
+  } catch (error) {
+    if (epoch !== active) return;
+    fileStatus.textContent = error.message === 'file_too_large'
+      ? (zh ? '文件超过 4 MiB。' : 'The file exceeds 4 MiB.')
+      : error.message === 'unsupported_version' ? (zh ? '此文件需要其他版本的回放页。' : 'This file needs a different version of the replay page.')
+      : (zh ? '无法读取此文件。请使用从 Ninebot 地图导出的行程副本。' : 'Choose a ride file exported from the Ninebot map.');
+  }
+});
+
+closeFile.addEventListener('click', () => {
+  accounts.value = 'a';
+  accounts.dispatchEvent(new Event('change'));
+});
 accounts.addEventListener('change', () => {
+  closeFile.hidden = true;
+  view.el('sample-mode').textContent = sampleCaption;
+  fileOption.remove();
+  fileStatus.textContent = '';
   account = accounts.value;
   clearGpx();
   view.clear();
@@ -135,6 +182,12 @@ accounts.addEventListener('change', () => {
 });
 view.el('previous').addEventListener('click', () => void openPage(page - 1));
 view.el('next').addEventListener('click', () => void openPage(page + 1));
-window.addEventListener('pagehide', () => { epoch++; clearGpx(); view.clear(); });
+window.addEventListener('pagehide', () => {
+  epoch++; clearGpx(); view.clear(); fileStatus.textContent = '';
+  if (account === 'file') {
+    fileOption.remove(); accounts.value = account = 'a'; page = 0;
+    closeFile.hidden = true; view.el('sample-mode').textContent = sampleCaption;
+  }
+});
 window.addEventListener('pageshow', event => { if (event.persisted) void openPage(page); });
 await openPage(0);

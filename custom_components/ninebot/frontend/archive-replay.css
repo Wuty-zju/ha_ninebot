@@ -1,5 +1,7 @@
 /* Account picker, collections and export dialogs in the shared archive view. */
 :root { color-scheme: light dark; }
+.portable-file-tools { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; padding:.4rem 1rem; }
+.portable-file-tools input { max-width:100%; }
 body, :host {
   display: block;
   margin: 0;
