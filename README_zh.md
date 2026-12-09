@@ -25,7 +25,7 @@
 | **设备页面** | 查看车辆上报的主电池电量、续航、温度、位置和已确认的锁状态。这些实体可直接用于仪表盘与自动化。 |
 | **行程档案** | 查询日／月统计，启用行程日历，长期保存已经取得的详细轨迹。 |
 | **历史地图** | 跨车辆和日期选择最多五趟行程同图比较。切到**记录时间**，可回看 HA 当时观测到的车辆位置。 |
-| **家庭自动化** | 保存[骑行和充电手账](docs/guide_zh.md#ride-activity-log)，生成[骑行年报](docs/history_zh.md#ride-yearbook)，或用专用插座核对[上月家充电费](docs/guide_zh.md#home-charging-cost)。 |
+| **家庭自动化** | 保存[骑行和充电手账](docs/guide_zh.md#ride-activity-log)，生成[骑行年报](docs/history_zh.md#ride-yearbook)，在同一张卡片上看[上月行程耗电与家充用电](docs/guide_zh.md#home-charging-comparison)，或用专用插座核对[上月家充电费](docs/guide_zh.md#home-charging-cost)。 |
 | **Assistant** · 可选 | 查询单车最近读数、已存行程和使用指南。可选择 2–5 辆车，询问[合计耗电与里程](docs/guide_zh.md#household-ride-totals)，每辆车单独授权。 |
 
 <a id="升级与开发"></a>

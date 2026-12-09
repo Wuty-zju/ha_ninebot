@@ -252,6 +252,35 @@ Recorder 需要月初基线及其后连续的小时累计值。用电量和费�
 {% endif %}
 ```
 
+<a id="home-charging-comparison"></a>
+
+### 上月行程耗电与家充用电
+
+一张 HA 原生 Markdown 卡片并排列出所选车辆的行程耗电（Wh）和插座实测用电（kWh），两侧都按上海时区的上一个自然月统计。部分车辆缺耗电时，卡片标出已有车辆的小计。这两项数据的计量位置不同，要测充电损耗，还需要知道实际充入电池的能量。
+
+1. 导入或重新导入**家充脚本蓝图**，用它创建一个脚本，选择两辆车和插座的累计电能传感器后保存。如果该月只有这两辆车的充电器用过此插座，选 **Only the selected vehicles**，两车轮流充电时合计一次。用于对照时可留空电价。[导入脚本蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.6%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml)
+2. 导入**家庭家充月报模板蓝图**。将下面的配置添加到 `configuration.yaml`，已有 `template:` 时追加到现有列表。将 `script.family_charging` 换成刚保存的脚本实体 ID，蓝图路径采用 HA 显示的导入路径。在**开发者工具 → YAML** 重新加载模板实体，首次启用模板集成也可以重启 HA 加载。[导入模板传感器蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.6%2Fblueprints%2Ftemplate%2Fninebot%2Fhome_charging_month.yaml) · [HA 模板蓝图](https://www.home-assistant.io/integrations/template/#using-blueprints)
+
+```yaml
+template:
+  - use_blueprint:
+      path: Wuty-zju/home_charging_month.yaml
+      input:
+        report_script: script.family_charging
+    name: Ninebot home charging month
+    unique_id: ninebot_home_charging_month
+```
+
+3. 在仪表盘选**编辑 → 添加卡片 → 手动**，粘贴卡片 YAML。若传感器改过名，同步更换卡片里的实体 ID。报告在 HA 启动、模板重载、上海自然月切换时更新，每天 HA 本地时间 01:15 再核对一次。打开卡片直接读取已存结果。共享仪表盘时，按家庭汇总的可见范围授权。[复制中文原生卡片](../examples/home-charging/dashboard_zh.yaml)
+
+| 情况 | 卡片怎样显示 |
+|---|---|
+| 某天缺小时统计 | 列出缺测日和完整天数。例如 29/30 天时，整月插座用电留空，仍显示行程耗电。 |
+| 插座还接了其他设备，或用途不明 | 显示“整个插座”，保留总量，不分摊到车辆。 |
+| 表头读数回退或归零 | Recorder 累计用电仍连续时可计算整月值。累计值也回退、或缺月初基线时，整月值留空。换过电表应核对统计 ID 和计数是否连续。 |
+
+覆盖按每天 24 个有效小时累计值计算。插座长时间读数相同时，仅凭这些记录无法区分闲置和设备停报，可结合电表的可用性历史检查。[Recorder 统计](https://www.home-assistant.io/actions/recorder.get_statistics/)
+
 <a id="monthly-distance-goal"></a>
 
 ## 查看月里程目标

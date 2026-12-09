@@ -25,7 +25,7 @@ Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/rele
 | **Device overview** | Battery charge, range, temperature, location and confirmed lock state, according to what the vehicle reports. Use the same entities in dashboards and automations. |
 | **Ride history** | Daily and monthly statistics, an optional ride calendar and a local archive that can outlive the cloud’s detailed track. |
 | **History map** | Compare up to five saved rides across vehicles and dates. Switch to **Recorded time** to see the positions Home Assistant observed for those vehicles. |
-| **Home automations** | Keep a [ride and charging log](docs/guide.md#ride-activity-log), make a [ride yearbook](docs/history.md#ride-yearbook), or read [last month’s charging cost](docs/guide.md#home-charging-cost) from a dedicated plug. |
+| **Home automations** | Keep a [ride and charging log](docs/guide.md#ride-activity-log), make a [ride yearbook](docs/history.md#ride-yearbook), compare [last month’s rides and plug energy](docs/guide.md#home-charging-comparison), or read [last month’s charging cost](docs/guide.md#home-charging-cost) from a dedicated plug. |
 | **Assistant** · opt-in | Ask about a vehicle’s last reading, a saved ride or the user guide. Choose two to five vehicles for [combined energy and distance](docs/guide.md#household-ride-totals). Each vehicle has its own permission. |
 
 <a id="installation-and-account"></a>
