@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.7
+
+- Export up to five rides from the map and open the HTML file offline. The file keeps the map’s ride numbers and current selection, together with distance, duration and energy. Choose **Include precise tracks** to take saved geometry along. [Offline rides](docs/history.md#portable-rides)
+- Open the same file in the standalone replay page to compare routes. Missing energy stays unrecorded, gaps split the route, and an endpoint-only ride shows two separate markers.
+
 ## 2.3.6
 
 - Compare last month’s ride energy for up to five vehicles with one plug’s metered electricity on a native Home Assistant dashboard. Both sources use the same Shanghai month and refresh from local records. [Dashboard setup](docs/guide.md#home-charging-comparison)

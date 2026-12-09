@@ -13,8 +13,10 @@ from homeassistant.helpers import device_registry as dr
 from custom_components.ninebot import history_websocket as ws
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.const import CONF_COORDINATES
+from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.recorder_positions import read_positions, timeline
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
+from custom_components.ninebot.travel import merge_detail, parse_ride
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 NOW = datetime(2026, 10, 8, 10, tzinfo=UTC)
@@ -530,4 +532,54 @@ async def test_favorite_reopens_exact_local_ride_with_current_access(
     assert (await read(3, account_id="other-account"))["error"]["code"] == "unauthorized"
     with patch.object(ws, "async_check_history_access", side_effect=ws.Unauthorized):
         assert (await read(4))["error"]["code"] == "unauthorized"
+    assert not app_client.mock_calls
+
+
+async def test_portable_file_uses_local_membership_and_rechecks_access(replay_local, app_client):
+    device, client, co = replay_local
+    archive = co.statistics.archive
+    arrived = NOW + timedelta(seconds=2)
+    source = {
+        "travel_id": "offline-ride",
+        "mileages": 1.2,
+        "duration": 300,
+        "ec": 0,
+        "start_time": int(NOW.timestamp()) - 300,
+        "end_time": int(NOW.timestamp()),
+    }
+    month = travel({"times": 1, "list": [source]}, "202610")
+    assert await archive.async_record_month("SyntheticSN", month, NOW + timedelta(seconds=1))
+    raw = {**source, "trail": "121,30,1,0;122,31,2,0", "is_show_simple_point": True}
+    detail = merge_detail(month.rides[0], parse_ride(raw, "202610", source=Endpoint.TRIP_DETAIL))
+    await archive.async_record_detail(
+        "SyntheticSN",
+        detail,
+        arrived,
+        raw=build_record(Endpoint.TRIP_DETAIL, raw, arrived, "202610", backend_version="0.1.7"),
+    )
+    ref = {"device_id": device, "ride_id": "offline-ride", "query_month": "202610"}
+
+    async def request(identity, **overrides):
+        await client.send_json(
+            {
+                "id": identity,
+                "type": "ninebot/history/export_selection",
+                "rides": [ref],
+                **overrides,
+            }
+        )
+        return await asyncio.wait_for(client.receive_json(), 5)
+
+    with patch.object(ws, "async_portable_geometry", side_effect=AssertionError):
+        assert (await request(1))["result"]["rides"] == [
+            {"distance_m": 1200, "duration_s": 300, "energy_wh": 0}
+        ]
+    assert (await request(2, include_track=True))["result"]["rides"][0]["geometry"] == {
+        "kind": "server_simplified",
+        "total": 2,
+        "points": [[0, 30, 121], [1, 31, 122]],
+    }
+    assert (await request(3, rides=[{**ref, "query_month": "202609"}]))["success"] is False
+    with patch.object(ws, "check_user_history_access", side_effect=[None, ws.Unauthorized]):
+        assert (await request(4, include_track=True))["error"]["code"] == "unauthorized"
     assert not app_client.mock_calls

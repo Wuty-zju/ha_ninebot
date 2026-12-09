@@ -286,13 +286,23 @@ The panel reads local archive pages and saved details through your signed-in Hom
 
 The panel shows 20 rides per page and keeps the five most recent pages in memory. Returning to a cached page reuses its list. When the panel goes into the background, it clears the map and pauses playback. On return, it checks the current account and location permissions. If the archive version still matches, it restores the page and rereads the selected ride’s geometry locally before displaying it. A changed archive restarts paging. With access withdrawn, the route and statistics stay cleared.
 
+<a id="portable-rides"></a>
+
+## Take selected rides offline
+
+On the dashboard history map or the **Ninebot Ride Archive** sidebar, select a ride and use the comparison control to add up to four more. Focus the ride you want to open first. Under ride details, open **Offline copy** and choose **Export selected rides**. Double-click the downloaded HTML file to read it in a browser, even without Home Assistant or an internet connection.
+
+The file contains distance, duration and energy, with local vehicle numbers and the same ride numbers as the map. Vehicle names, archive identifiers and travel dates stay on the server. **Include precise tracks** starts unchecked. Selecting it adds locally saved coordinates after a fresh access check for every selected vehicle. The limit is 5,000 source samples per ride. A missing energy reading stays unrecorded. A simplified route with only its start and end shows two separate points. A downloaded copy remains available to whoever holds it.
+
+For interactive comparison, choose **Open exported rides** in the [standalone replay page](#standalone-replay) and select that HTML file. It restores the selected ride and map numbers. All file reading and replay take place on your device.
+
 <a id="standalone-replay"></a>
 
 ## Try replay outside Home Assistant
 
 From a checkout of this version, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
 
-The [standalone example](../examples/ride-replay/) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
+The [standalone replay page](../examples/ride-replay/) is included in the source checkout. It opens with sample rides and can also read an [exported selection](#portable-rides) from your device. It shares selection, route rendering and statistics with the HA map.
 
 ## Ride summaries and vehicle events
 

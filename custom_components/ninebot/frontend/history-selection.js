@@ -110,7 +110,8 @@ export function commuteTradeoffs(rides) {
 export class HistorySelection {
   #index = 0;
 
-  constructor(changed = () => {}) {
+  constructor(changed = () => {}, allowOfflineFile = false) {
+    this.allowOfflineFile = allowOfflineFile;
     this.changed = changed;
     this.selected = new Map();
     this.slots = new Map();
@@ -123,7 +124,9 @@ export class HistorySelection {
     this.changed();
   }
   select(ride, compare = false) {
-    if (typeof ride?.ride_id !== 'string' || !ride.ride_id || !/^20\d{4}$/.test(ride.query_month) ||
+    const offline = this.allowOfflineFile && ride?.query_month === 'offline' &&
+      /^file-vehicle-[1-5]$/.test(ride.device_id) && /^file-ride-[1-5]$/.test(ride.ride_id);
+    if (typeof ride?.ride_id !== 'string' || !ride.ride_id || (!offline && !/^20\d{4}$/.test(ride.query_month)) ||
         typeof ride.device_id !== 'string' || !ride.device_id.trim()) return false;
     const key = trackKey(ride.device_id, ride);
     if (!this.selected.has(key)) {
@@ -133,7 +136,7 @@ export class HistorySelection {
         this.slots.clear();
       }
       const occupied = new Set(this.slots.values());
-      const slot = Array.from({ length: MAX_SELECTED_ROUTES }, (_, index) => index)
+      const slot = offline ? Number(ride.ride_id.at(-1)) - 1 : Array.from({ length: MAX_SELECTED_ROUTES }, (_, index) => index)
         .find(index => !occupied.has(index));
       this.slots.set(key, slot);
       this.selected.set(key, null);
