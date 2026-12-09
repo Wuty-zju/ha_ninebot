@@ -1,63 +1,50 @@
 # Roadmap / 开发方向
 
-[Documentation](README.md) · [Development and validation](development.md) · [Release history](../CHANGELOG.md)
-
-| Version | Scope |
+| Channel | What you can use |
 |---|---|
-| **v2.2.0** | Native Home Assistant entities, controls, an account-owned ride archive and optional Assistant. [Release](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.2.0) |
-| **v2.3.0** | Consolidates the 85 public 2.2.x previews. The recorded map, household reports and account-scoped native statistics are documented in the [version history](../CHANGELOG.md#230). |
+| Stable | Account-isolated vehicle readings, a resumable local ride archive, trip maps, household day/week reports and an optional Assist/MCP API. [Stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · [2.3.0 changes](../CHANGELOG.md#230) |
+| 2.3.x previews | [2.3.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.1) added motorcycle detail routing. [2.3.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.2) fixed the archive sidebar’s first map load. [2.3.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.3) and [2.3.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.4) improved page reuse, restart recovery and live-read latency during history sync. |
 
-**v2.2.0** 包含原生实体、车辆控制、账号档案和可选 Assistant。**v2.3.0** 整合 85 个开发预览版，支持同图比较、[家庭日／周汇总](guide_zh.md#household-ride-totals)和[同账号原生统计连续性](history_zh.md#原生趋势图)。
+日常安装选[正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。2.3.1 至 2.3.4 的预览分别改进了电摩详情、侧栏首次加载底图，以及多车同步期间的续跑、去重与实时响应。[按版本查看变更](https://github.com/Wuty-zju/ha_ninebot/releases)
+
+<a id="next-candidates"></a>
+
+## Next in 2.3.x
+
+| Priority | User question | What would make it ready |
+|---|---|---|
+| 1. A household month | “How far did our vehicles go last month, and how much energy did they use?” Extend the existing household report to a closed Shanghai calendar month. | The Action and Assistant agree on each vehicle’s contribution, known days and units. Test February, a ride across midnight, missing Wh and a permission change. Reading the report makes zero cloud calls. |
+| 2. Home charging alongside riding | “How much electricity did the charger draw in the same month?” Put the dedicated plug’s metered kWh beside ride-reported Wh on a native HA dashboard. | Show the period and coverage of each source. A reset meter or shared outlet cannot produce a vehicle-specific figure. Start with the [existing charging blueprint](guide.md#home-charging-cost). |
+| 3. A portable ride selection | “Can I take these rides with me?” Try a bounded, user-selected export with the standalone replay example, starting with the current ledger and browser GPX overlay. | Select the same rides in HA and offline. Distances, energy, missing values and endpoint-only routes agree. Precise coordinates require a separate choice. [Existing archive and GPX options](history.md#standalone-replay) |
+
+家庭自然月汇总优先复用现有本地统计和逐车授权。其次在 HA 仪表盘并列看骑行 Wh 与独占插座的实测 kWh，分别标出覆盖情况。离线回放优先打通用户选定的几趟行程，精确路线单独选择。以上为候选，实施顺序取决于可复现的用例。
+
+## Maintenance alongside features
+
+| Area | Trigger and check |
+|---|---|
+| Acquisition | When status feels slow or a month is read twice, replay the two-vehicle month boundary and the large synthetic archive. Count cloud reads, time status queueing and local list reads, then interrupt and resume one detail. Preserve the best stored track. [Acquisition design](architecture.md#historical-acquisition) |
+| Data semantics | Check a new vehicle reading against its endpoint, unit, observation time and a fixture. Missing data, zero and unsupported equipment have different meanings. Absolute point speed, the fourth track sample and per-point time still need evidence. [Source data](architecture.md#raw-evidence-and-normalized-models) |
+| Assist and maps | Recheck the requesting user’s access when returning a result or opening a route. Use actual Recorder timestamps for time-based playback. Verify focus and spoken ride selection on an iPhone when a device is available. [Assistant](assistant.md) · [Map](history.md#add-the-history-map) |
+
+维护以可重放的问题为起点，记录请求数、延迟、恢复位置和轨迹质量。助手与地图分别核对授权。欧洲账号登录仍需该地区的脱敏证据。[地区支持反馈](https://github.com/Wuty-zju/ha_ninebot/issues/2)
+
+<a id="research-not-committed-features"></a>
+
+Share a new source or a reproducible example through [Discussions](https://github.com/Wuty-zju/ha_ninebot/discussions). The [development guide](development.md#branch-and-release-channels) explains how a validated change reaches a preview and then a stable release.
 
 <a id="added-in-200rc4"></a>
 <a id="available-in-200rc1"></a>
 <a id="added-in-200rc3"></a>
 <a id="added-in-200rc2"></a>
-
-## Available in 2.0.0
-
-The 2.0 cycle established isolated account sessions, stable vehicle and entity identities, adaptive per-vehicle updates, single-attempt controls with confirmation, and native ride summaries and events. Resumable history scans, schema 7 archive protection, scoped exports and bounded integrity recovery laid the foundation for local maps and statistics. See the [2.0 timeline](releases/2.0.md).
-
-2.0 建立了独立账号会话、实体身份、逐车自适应刷新、单次发令与回读确认、行程统计和事件。可续接同步、schema 7 档案、按范围导出及有界恢复是本地地图与统计的基础。[2.0 开发回顾](releases/2.0.md#简体中文)
-
+<a id="available-in-200"></a>
 <a id="optional-assistant--21-preview"></a>
-
-## Ninebot Assistant in 2.2
-
-- **v2.2.0** ships optional read tools, versioned bilingual help, and separately enabled, human-reviewed history tasks.
-- **v2.2.9–v2.2.11 previews** unify the native catalog at `/api/mcp/ninebot`, configure reads and task access per vehicle, distinguish same-name vehicles, and preserve the business date across a turn.
-- **v2.2.12 preview** checks only the requested statistic under the selected vehicle's statistics grant. A verified result, including zero, ends the plan. An unresolved result can use the SK05 public checklist and may inspect synchronization health when the same vehicle grants that read. [Assistant guide](assistant.md)
-
-2.2 正式版提供可选读取工具、双语版本化帮助及独立开关控制的人工审核任务。近期预览版统一 MCP 入口并逐车授权，支持区分同名车辆及固定单轮上海业务日期。v2.2.12 只核对所请求的统计项，已核验的零值也能直接结束排查。缺口可查 SK05 公开帮助，读取同步健康前须核对此车的对应权限。[助手指南](assistant_zh.md)
-
+<a id="ninebot-assistant-in-22"></a>
 <a id="early-alpha-visualization-and-cards"></a>
+<a id="ride-map-and-replay-preview"></a>
 
-## Ride map and replay preview
+## Earlier releases
 
-The **Ninebot trip card** can display up to five authorized rides on the HA map, with a bundled fallback on older frontends. Archive playback follows sample order. Recorded time uses actual HA tracker observations and shows their gaps. The card and panel are available as a preview. The standalone example ships in the source checkout. [Map setup and replay](history.md#add-the-history-map)
+[2.0 architecture and release candidates](releases/2.0.md) · [2.1–2.2 release history](../CHANGELOG.md) · [Assistant setup](assistant.md) · [Ride maps](history.md#add-the-history-map)
 
-**Ninebot 行程卡片**使用 HA 地图组件展示最多五趟已授权行程，较旧的前端可使用随包地图。档案路线按采样顺序回看，记录时间则使用 HA 定位实体的观测时间并标出缺口。卡片及面板作为预览提供，独立网页示例随仓库源码分发。[地图设置与回放](history_zh.md#添加历史地图)
-
-## Next candidates
-
-| Phase | Work | Acceptance gate |
-|---|---|---|
-| 1. Record behavior | Reuse small synthetic fixtures for multi-vehicle archive reads, overlapping routes, statistics coverage, task grants and reload. | Identify the first differing observation and record the base SHA, input, actor and expected result before changing shared code. |
-| 2. Refine map boundaries | Keep selection, replay state, archive access and rendering independently testable. Keep the default dashboard integration behavior and use the same view state for the native and fallback renderers. | On one synthetic set, compare HA native map and fallback behavior for focus, narrow layouts, keyboard/screen reader semantics, touch, endpoint-only tracks, revoke/disconnect and request counts. Verify that keeping one ride retains pointer, zoom and play state. Validate spoken feedback on a physical iPhone separately. |
-| 3. Refine Assistant boundaries | Use the existing tool catalog and deterministic local plans. Change queries, guidance or presentation at the boundary where a measured failure occurs. | Run the same cases through the direct tool, native host and Action. Include same-name vehicle selection, another vehicle's grants, midnight boundary, verified zero, pending/partial coverage and missing sync-health permission. Inspect actual tool calls separately from host prose. |
-| 4. Snow Leopard maintenance | Trace one regression at a time through auth/recovery, polling, storage, control, archive import or statistics. Prioritize duplicate month reads, restart recovery and protecting detailed geometry. | Compare before/after inputs and outputs, wire/SQL counts and timings where relevant. Preserve account identity, checkpoint/freshness semantics, rollback and better tracks. Keep behavior-preserving cleanup distinct from a verified fix. |
-| 5. Maintain the archive reader | Exercise account changes, stale pages and GPS permission withdrawal against the [local archive panel](history.md#local-archive-replay). | Only extend the interface when a recorded case shows a missing workflow. Keep archive reads paged and scoped to the signed-in user. |
-
-1. 建立可复用的合成场景，固定基线、输入、操作身份及验收结果。
-2. 在 HA 原生地图组件与随包绘图路径复核选择、视角、键盘、触摸、简化轨迹和归档请求数。实体 iPhone 上的读屏实际播报单独验证。
-3. 用原生工具、宿主及 Action 验证同名选择、逐车授权、跨午夜、零值、覆盖不足及同步健康未授权，逐项对照工具回执与宿主原文。
-4. 雪豹式维护从具体反例切入，检查次数、耗时、重启恢复、归属与历史几何质量，先量测再修改。
-5. 复用双账号跨月样例，继续核对只读面板在授权变化、后台恢复和分页期间的清理与恢复。
-
-Each change integrates through a short branch from `dev`. Publish a numeric preview when a validated stage is usable. Stable promotion uses a separately reviewed candidate. [Branch and release channels](development.md#branch-and-release-channels)
-
-## Research, not committed features
-
-Reliable point timestamps, speed units and coordinate evidence are prerequisites for a clock-accurate archive replay and calibrated speed legend. Evaluate archive indexes against representative workloads. New vehicle fields need verified units and stable entity semantics. A replacement protocol backend needs comparable behavior, auditable sources and a maintenance case.
-
-真实时钟回放、轨迹速度图例以及更多车辆字段需补充可核验的源数据。归档索引以代表性负载评估，统计序列身份迁移须核对历史连续性、重复序列和回退。替代协议实现须具备可审核来源、等价行为验证和维护依据。
+[2.0 开发回顾](releases/2.0.md#简体中文) · [助手设置](assistant_zh.md) · [添加历史地图](history_zh.md#添加历史地图)
