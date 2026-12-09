@@ -264,7 +264,7 @@ You can run the saved script from an automation or from **Perform action** in iO
 
 ## Add up a household’s rides
 
-In **Developer tools → Actions**, choose **Ninebot: Household ride totals**. Select up to five vehicles and a day or week. The default is last Monday through Sunday in Shanghai. The action reads each distinct vehicle’s local archive once. It also works when the selected vehicles belong to different Ninebot accounts that you can access.
+In **Developer tools → Actions**, choose **Ninebot: Household ride totals**. Select one to five vehicles and a day, week or closed calendar month. The default is last Monday through Sunday in Shanghai. The action reads each selected vehicle’s local archive once. Vehicles may belong to different Ninebot accounts you can access.
 
 ```yaml
 action: ninebot.get_household_statistics
@@ -272,11 +272,21 @@ data:
   device_id:
     - <first HA vehicle device ID>
     - <second HA vehicle device ID>
-  period: yesterday
+  period: last_month
 response_variable: riding
 ```
 
 Use `riding.totals` in a notification or shortcut. If one vehicle lacks energy data, its distance can still contribute to the total distance. Total energy then stays unknown, and `known_vehicles.energy_wh` shows how many vehicles have energy readings across the full period. Each vehicle row includes its last observed time and the number of dates with each measurement. Average energy divides the total Wh by the distance of the same rides. Two vehicles with 200 Wh over 10 km and 100 Wh over 2 km give **25 Wh/km**. The dashboard mileage chart can assign distance to a different date for a ride crossing midnight.
+
+<a id="household-calendar-month"></a>
+
+### Compare a closed calendar month
+
+Use `last_month` or a completed month such as `2026-11`. Assist can answer “How far did these two vehicles ride last month, how much energy did they use, and what was the average Wh/km?” Enable **Summary statistics** for each vehicle and identify both when asking. Each request checks access again before returning the report.
+
+The action compares two local sources for each metric. One holds the reported monthly totals observed after the month closed. The other groups saved rides by their end date in Shanghai, including overnight rides from the previous month. The source covering more complete vehicle-months supplies the household figure. A tie favors the archived month report. Each vehicle’s `measurements_by_basis` preserves both readings, and `known_days` counts dates covered by the end-date records.
+
+For an incomplete group, `known_subtotals` gives the contribution from vehicles with a full reading on the selected basis. `energy_intensity_coverage` gives the matched Wh, km and vehicle count for the weighted rate. When ride-day coverage is partial, it also gives the matched vehicle-days. A verified zero Wh counts as zero. A zero distance leaves the rate unavailable. The report reads the archive without starting a sync.
 
 ## Run an action after arriving in a zone
 

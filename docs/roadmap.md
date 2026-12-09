@@ -3,9 +3,9 @@
 | Channel | What you can use |
 |---|---|
 | Stable | Account-isolated vehicle readings, a resumable local ride archive, trip maps, household day/week reports and an optional Assist/MCP API. [Stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · [2.3.0 changes](../CHANGELOG.md#230) |
-| 2.3.x previews | [2.3.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.1) added motorcycle detail routing. [2.3.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.2) fixed the archive sidebar’s first map load. [2.3.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.3) and [2.3.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.4) improved page reuse, restart recovery and live-read latency during history sync. |
+| 2.3.x previews | [2.3.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.1) added motorcycle detail routing. [2.3.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.2) fixed the archive sidebar’s first map load. [2.3.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.3) and [2.3.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.4) improved page reuse, restart recovery and live-read latency during history sync. [2.3.5](guide.md#household-calendar-month) adds closed calendar months to household ride totals. |
 
-日常安装选[正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。2.3.1 至 2.3.4 的预览分别改进了电摩详情、侧栏首次加载底图，以及多车同步期间的续跑、去重与实时响应。[按版本查看变更](https://github.com/Wuty-zju/ha_ninebot/releases)
+日常安装选[正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。2.3.1 至 2.3.4 的预览分别改进了电摩详情、侧栏首次加载底图，以及多车同步期间的续跑、去重与实时响应。2.3.5 支持按上海自然月查多车里程、耗电和加权平均能耗。[家庭月报](guide_zh.md#household-calendar-month) · [按版本查看变更](https://github.com/Wuty-zju/ha_ninebot/releases)
 
 <a id="next-candidates"></a>
 
@@ -13,11 +13,10 @@
 
 | Priority | User question | What would make it ready |
 |---|---|---|
-| 1. A household month | “How far did our vehicles go last month, and how much energy did they use?” Extend the existing household report to a closed Shanghai calendar month. | The Action and Assistant agree on each vehicle’s contribution, known days and units. Test February, a ride across midnight, missing Wh and a permission change. Reading the report makes zero cloud calls. |
-| 2. Home charging alongside riding | “How much electricity did the charger draw in the same month?” Put the dedicated plug’s metered kWh beside ride-reported Wh on a native HA dashboard. | Show the period and coverage of each source. A reset meter or shared outlet cannot produce a vehicle-specific figure. Start with the [existing charging blueprint](guide.md#home-charging-cost). |
-| 3. A portable ride selection | “Can I take these rides with me?” Try a bounded, user-selected export with the standalone replay example, starting with the current ledger and browser GPX overlay. | Select the same rides in HA and offline. Distances, energy, missing values and endpoint-only routes agree. Precise coordinates require a separate choice. [Existing archive and GPX options](history.md#standalone-replay) |
+| 1. Home charging alongside riding | “How much electricity did the charger draw in the same month?” Put the dedicated plug’s metered kWh beside ride-reported Wh on a native HA dashboard. | Show the period and coverage of each source. A reset meter or shared outlet cannot produce a vehicle-specific figure. Start with the [existing charging blueprint](guide.md#home-charging-cost). |
+| 2. A portable ride selection | “Can I take these rides with me?” Try a bounded, user-selected export with the standalone replay example, starting with the current ledger and browser GPX overlay. | Select the same rides in HA and offline. Distances, energy, missing values and endpoint-only routes agree. Precise coordinates require a separate choice. [Existing archive and GPX options](history.md#standalone-replay) |
 
-家庭自然月汇总优先复用现有本地统计和逐车授权。其次在 HA 仪表盘并列看骑行 Wh 与独占插座的实测 kWh，分别标出覆盖情况。离线回放优先打通用户选定的几趟行程，精确路线单独选择。以上为候选，实施顺序取决于可复现的用例。
+下一步在 HA 仪表盘并列看骑行 Wh 与独占插座的实测 kWh，分别标出覆盖情况。离线回放优先打通用户选定的几趟行程，精确路线单独选择。以上为候选，实施顺序取决于可复现的用例。
 
 ## Maintenance alongside features
 
