@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Wähle für jedes Fahrzeug nur ein Home-Assistant-Gerät."
+    },
+    "household_period": {
+      "message": "Wähle last_month oder einen nach Shanghai-Zeit abgeschlossenen Kalendermonat."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Fahrtenübersicht für den Haushalt",
-      "description": "Lokale Fahrten von bis zu fünf Fahrzeugen für einen Tag oder eine Woche zusammenfassen.",
+      "description": "Fasst lokale Fahrten von bis zu fünf Fahrzeugen für einen Tag, eine Woche oder einen abgeschlossenen Kalendermonat zusammen.",
       "fields": {
         "device_id": {
           "name": "Fahrzeuge"
         },
         "period": {
-          "name": "Tag oder Woche",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Tag, Woche oder abgeschlossener Monat",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

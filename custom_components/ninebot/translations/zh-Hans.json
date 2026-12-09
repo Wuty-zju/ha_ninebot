@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "同一辆车只需选择一个 Home Assistant 设备。"
+    },
+    "household_period": {
+      "message": "请填写 last_month 或按上海时间已结束的自然月。"
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "家庭行程汇总",
-      "description": "按天或周汇总最多五辆车的本地行程。",
+      "description": "按日、周或已结束的自然月汇总最多五辆车的本地行程。",
       "fields": {
         "device_id": {
           "name": "车辆"
         },
         "period": {
-          "name": "日或周",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "日、周或已结束的月份",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

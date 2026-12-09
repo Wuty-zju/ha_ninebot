@@ -30,7 +30,7 @@ PROMPT = (
     "Use references exactly as supplied by selection or discovery; never edit or guess them. "
     "An allowed selection does not substitute for a different or hidden target in the question. "
     "Ask for an authorized selection instead of reading another vehicle. "
-    "For a combined day or week across explicitly chosen vehicles, use get_household_statistics "
+    "For a shared day, week or closed month across selected vehicles, use get_household_statistics "
     "with their exact references. Use its weighted energy and coverage. "
     "Ask when names are ambiguous. "
     "For a specified past period, query statistics directly; current status cannot establish "

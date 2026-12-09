@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Her araç için yalnızca bir Home Assistant cihazı seçin."
+    },
+    "household_period": {
+      "message": "last_month veya Şanghay saatine göre sona ermiş bir takvim ayı seçin."
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "Aile araçlarının sürüş toplamları",
-      "description": "En fazla beş aracın yerel sürüş kayıtlarını bir gün veya hafta için özetler.",
+      "description": "En fazla beş aracın yerel sürüşlerini bir gün, hafta veya tamamlanmış takvim ayı için özetler.",
       "fields": {
         "device_id": {
           "name": "Araçlar"
         },
         "period": {
-          "name": "Gün veya hafta",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Gün, hafta veya tamamlanmış ay",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }

@@ -1001,6 +1001,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "同じ車両には Home Assistant のデバイスを1つだけ選択してください。"
+    },
+    "household_period": {
+      "message": "last_month または上海時間ですでに終了した暦月を指定してください。"
     }
   },
   "issues": {
@@ -1395,14 +1398,14 @@
     },
     "get_household_statistics": {
       "name": "家族の走行記録の集計",
-      "description": "最大5台の車両について、ローカルの走行記録を日別または週別に集計します。",
+      "description": "最大5台の車両のローカル走行記録を、日、週、または終了した暦月で集計します。",
       "fields": {
         "device_id": {
           "name": "車両"
         },
         "period": {
-          "name": "日または週",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "日、週、または終了した月",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
