@@ -233,10 +233,11 @@ export class RideStage {
     const offline = ride?.query_month === 'offline';
     p.date.textContent = offline ? ride.vehicle_label : ride ? rideDate(ride.start_time, this.locale, timeZone) || copy.date : copy.noRide;
     const caption = ride && !offline ? [ride.vehicle_label, rideDate(ride.start_time, this.locale, timeZone, 'time')].filter(Boolean) : [];
-    if (count > 1) caption.push(`${count} ${copy.compared}`);
+    const compared = count > 1 ? `${count} ${copy.compared}` : '';
+    if (compared) caption.push(compared);
     p.vehicle.textContent = caption.join(' · ');
     p.vehicle.hidden = !caption.length;
-    p.pick.setAttribute('aria-label', [copy.rides, rideTitle].filter(Boolean).join(' · '));
+    p.pick.setAttribute('aria-label', [copy.rides, rideTitle, compared].filter(Boolean).join(' · '));
     const detailsName = [copy.details, rideTitle].filter(Boolean).join(' · ');
     if (p.info.getAttribute('aria-label') !== detailsName) {
       p.info.setAttribute('aria-label', detailsName);

@@ -9,11 +9,11 @@
 
 <a id="next-candidates"></a>
 
-## Offline replay in 2.3.7
+## Offline replay
 
-Selected rides now travel together in one file. The next map usability check is opening a file and choosing between overlapping rides with VoiceOver on an iPhone. [Offline rides](history.md#portable-rides)
+2.3.8 gives each exported ride a heading and keeps every measurement visible in a static document preview. Overlapping routes, their details and the focus returned to the map use the same ride identity. [Offline rides](history.md#portable-rides)
 
-2.3.7 可从地图带走选定的行程，精确路线单独勾选。后续体验核对聚焦 iPhone 上打开文件和分辨重叠车次。[离线行程](history_zh.md#portable-rides)
+2.3.8 的离线文件按车次列出全部读数。回放页可按编号区分重叠路线，关闭详情后可从同一车次继续操作。[离线行程](history_zh.md#portable-rides)
 
 ## Maintenance alongside features
 

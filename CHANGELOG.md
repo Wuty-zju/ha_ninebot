@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.8
+
+- Read every exported ride’s measurements in a static preview, navigate by ride heading and find the original map selection. [Offline rides on iPhone](docs/history.md#portable-rides)
+- In the standalone map, choose between overlapping routes by vehicle and ride number. Ride details name the selection and return focus to the same control when closed. An already-open map can load another saved ride file after the local server disconnects.
+
 ## 2.3.7
 
 - Export up to five rides from the map and open the HTML file offline. The file keeps the map’s ride numbers and current selection, together with distance, duration and energy. Choose **Include precise tracks** to take saved geometry along. [Offline rides](docs/history.md#portable-rides)
