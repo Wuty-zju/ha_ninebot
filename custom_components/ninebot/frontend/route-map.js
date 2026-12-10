@@ -382,27 +382,34 @@ export class RouteMap {
     } finally {
       clearTimeout(timer);
     }
+    const [L] = await Promise.all([import('./vendor/leaflet/leaflet-src.esm.js'), this.loadOfflineStyles()]);
+    if (serial !== this.serial) return null;
+    return new OfflineRouteMap(L, this.root, this.select);
+  }
+  loadOfflineStyles() {
+    if (this.stylesReady) return this.stylesReady;
     const css = document.createElement('link');
     css.rel = 'stylesheet';
     css.href = new URL('./vendor/leaflet/leaflet.css', import.meta.url).href;
-    const loaded = new Promise((resolve, reject) => {
-      css.addEventListener('load', resolve, { once: true });
-      css.addEventListener('error', reject, { once: true });
+    this.stylesReady = new Promise((resolve, reject) => {
+      css.onload = () => resolve();
+      css.onerror = () => {
+        css.remove();
+        this.offlineStyle = this.stylesReady = null;
+        reject(new Error('Offline map stylesheet unavailable'));
+      };
     });
+    this.offlineStyle = css;
     this.root.append(css);
-    const [L] = await Promise.all([import('./vendor/leaflet/leaflet-src.esm.js'), loaded]);
-    if (serial !== this.serial) {
-      css.remove();
-      return null;
-    }
-    return new OfflineRouteMap(L, this.root, this.select);
+    return this.stylesReady;
   }
   clear() {
     this.serial++;
     this.renderer?.destroy();
     this.renderer = null;
     this.pending = null;
-    this.root.replaceChildren();
+    // Keep the public stylesheet mounted so opening another local file works offline.
+    for (const node of [...this.root.children]) if (node !== this.offlineStyle) node.remove();
     this.tracks = null;
     this.speedTrack = null;
     this.slots = [];

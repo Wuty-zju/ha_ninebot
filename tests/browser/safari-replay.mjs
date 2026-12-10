@@ -10,7 +10,7 @@ if (platform === 'iOS') {
   capabilities['safari:useSimulator'] = true;
   capabilities['safari:deviceUDID'] = process.env.SIMULATOR_UDID;
 }
-const endpoint = process.env.SAFARI_DRIVER_URL ?? 'http://127.0.0.1:4444';
+const endpoint = 'http://127.0.0.1:4444';
 let session = '';
 async function request(method, path, data) {
   const res = await fetch(endpoint + session + path, { method,

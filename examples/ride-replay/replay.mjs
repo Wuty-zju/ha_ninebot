@@ -161,6 +161,7 @@ fileInput.addEventListener('change', async () => {
     if (epoch !== active) return;
     fileStatus.textContent = error.message === 'file_too_large'
       ? (zh ? '文件超过 4 MiB。' : 'The file exceeds 4 MiB.')
+      : error.name === 'NotReadableError' ? (zh ? '请确认文件已下载到此设备，然后重新选择。' : 'Download the file to this device, then select it again.')
       : error.message === 'unsupported_version' ? (zh ? '此文件需要其他版本的回放页。' : 'This file needs a different version of the replay page.')
       : (zh ? '无法读取此文件。请使用从 Ninebot 地图导出的行程副本。' : 'Choose a ride file exported from the Ninebot map.');
   }

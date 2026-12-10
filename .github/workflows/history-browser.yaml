@@ -128,6 +128,7 @@ jobs:
           APPLE_CASE: ${{ inputs.apple_case }}
         run: |
           sudo safaridriver --enable
+          if [ "$PLATFORM" = macOS ]; then open -a Safari; fi
           safaridriver -p 4444 &
           trap 'kill $! || true' EXIT
           curl --retry 60 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4444/status

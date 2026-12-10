@@ -31,7 +31,8 @@ export async function checkSafariPortable({ platform, request, js, element, wait
   try {
     await writeFile(file, report);
     await request('POST', '/url', { url: origin + '/replay/?lang=zh-Hans' });
-    await waitFor('document.querySelector(".leaflet-container .leaflet-marker-pane") && document.querySelector("#active")?.textContent');
+    const mapRoot = 'document.querySelector(".route-map")?.shadowRoot';
+    await waitFor(mapRoot + '?.querySelector(".leaflet-container .leaflet-marker-pane") && document.querySelector("#active")?.textContent');
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
 
@@ -50,7 +51,8 @@ export async function checkSafariPortable({ platform, request, js, element, wait
     assert.equal(await js('return document.querySelector("td.current").textContent'), '2.4 km');
     assert.equal(await js('return document.querySelectorAll("td.current")[2].textContent'), '—');
     // Use the top pin: both trajectories really pass through the same midpoint.
-    await click('Array.from(document.querySelectorAll(".ninebot-route-pin")).at(-1)');
+    await waitFor(mapRoot + '.querySelectorAll(".ninebot-route-pin").length === 2');
+    await click('Array.from(' + mapRoot + '.querySelectorAll(".ninebot-route-pin")).at(-1)');
     await waitFor('document.querySelector("#picker").open');
     const choices = selector('#choices');
     assert.deepEqual(await js('return Array.from(' + choices + '.children,b=>b.getAttribute("aria-pressed"))'), ['false', 'true']);
