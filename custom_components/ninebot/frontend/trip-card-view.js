@@ -551,13 +551,13 @@ export class TripCardView {
       labels.saved_without_points : ride?.detail_saved === false ? labels.detail_missing :
         card.busy ? labels.loading : labels.map_placeholder;
     nameControl(ui.fit, labels.fit_routes);
-    this.stage.present(ride, statistics.current, routes.length, this.timeZone);
+    const title = ride ? this.routeTitle(primaryKey) : '';
+    this.stage.present(ride, statistics.current, routes.length, title, this.timeZone);
     ui.metrics.node.hidden = !ride;
     ui.interval.textContent = ride ?
       formatRideInterval(ride.start_time, ride.end_time, this.language, this.timeZone) : '';
     this.renderMetrics(labels, statistics, routes.length);
     ui.compare.hidden = routes.length < 2;
-    const title = ride ? this.routeTitle(primaryKey) : '';
     const announcement = title ? `${labels.active_route} · ${title}` : '';
     if (ui.activeRoute.textContent !== announcement) ui.activeRoute.textContent = announcement;
     ui.slider.setAttribute('aria-label', [clock.historyTime, title].filter(Boolean).join(' · '));

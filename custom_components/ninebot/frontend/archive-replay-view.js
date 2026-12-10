@@ -105,7 +105,9 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   function makeRideButton(ride, activate) {
     const button = el('ride-template').content.firstElementChild.cloneNode(true);
     button.querySelector('strong').textContent = ride.vehicle_label;
-    button.querySelector('.ride-time').textContent = formatRideInterval(ride.start_time, ride.end_time, locale);
+    button.querySelector('.ride-time').textContent = ride.query_month === 'offline'
+      ? rideReading('distance', { value: ride.distance_m, precision: ride.precision?.mileages }, locale)
+      : formatRideInterval(ride.start_time, ride.end_time, locale);
     button.addEventListener('click', activate);
     onRouteTap(button, activate);
     return button;
@@ -171,6 +173,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
       el('picker-title').textContent = origin ? labels.footprint_choose : labels.choose_route;
       const choices = matches.map(route => {
         const button = makeRideButton(route.ride, () => activate(route));
+        button.setAttribute('aria-label', routeTitle(route));
         setRideState(button, route, route.key === selection.primary);
         button.autofocus = route.key === selection.primary;
         return button;
@@ -281,11 +284,12 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     el('compare').disabled = archive.busy || !active || (!comparingNext && (routes.length >= MAX_SELECTED_ROUTES || !canAdd));
     el('compare').textContent = comparingNext ? copy.pickComparison : copy.compare;
     el('compare').setAttribute('aria-pressed', String(comparingNext));
-    stage.present(active?.ride, statistics.current, routes.length);
+    const title = active ? routeTitle(active) : '';
+    stage.present(active?.ride, statistics.current, routes.length, title);
     el('keep-ride').hidden = !comparing;
     el('keep-ride').disabled = archive.busy;
     updateQuestions(routes);
-    const activeText = active ? `${labels.active_route} · ${routeTitle(active)}` : '';
+    const activeText = active ? `${labels.active_route} · ${title}` : '';
     if (el('active').textContent !== activeText) el('active').textContent = activeText;
     el('selected-heading').hidden = !comparing;
     for (const [key, [current, selected]] of metricRows) {

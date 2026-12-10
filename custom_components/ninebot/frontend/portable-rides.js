@@ -104,7 +104,7 @@ function sketch(track, label) {
 
 export function portableDocument(file, locale) {
   const zh = locale.startsWith('zh');
-  const title = zh ? '所选行程' : 'Selected rides', active = zh ? '地图当前选择' : 'Current map selection';
+  const title = zh ? '所选行程' : 'Selected rides', active = zh ? '导出时选中' : 'Selected at export';
   const missing = zh ? '未记录' : 'Not recorded';
   const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 });
   const items = portableReplay(file, locale).map(({ ride, slot, track }, i) => {
@@ -118,10 +118,17 @@ export function portableDocument(file, locale) {
     const cells = [[zh ? '里程' : 'Distance', ride.distance_m === null ? missing : n.format(ride.distance_m / 1000) + ' km'],
       [zh ? '时长' : 'Duration', ride.duration_s === null ? missing : formatRideDuration(ride.duration_s, null, locale)],
       [zh ? '耗电' : 'Energy', ride.energy_wh === null ? missing : n.format(ride.energy_wh) + ' Wh']];
-    return `<details${current ? ' open' : ''}><summary>${label}${current ? ' · ' + active : ''}</summary><dl>` +
-      cells.map(([k,v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('') +
-      `</dl><p>${quality}</p>${sketch(track, quality)}</details>`;
+    const heading = current ? label + ' · ' + active : label;
+    const drawing = sketch(track, quality);
+    const trackLabel = zh ? '行程轨迹' : 'Ride track';
+    const route = drawing
+      ? `<details${current ? ' open' : ''}><summary aria-label="${trackLabel} · ${label} · ${quality}">${trackLabel} · ${quality}</summary>${drawing}</details>`
+      : `<p>${quality}</p>`;
+    // Document previews may display HTML without supporting disclosure controls.
+    return `<section><h2>${heading}</h2><dl>` +
+      cells.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('') +
+      `</dl>${route}</section>`;
   });
-  const css = ':root{color-scheme:light dark;font:16px/1.5 system-ui;color:CanvasText;background:Canvas}main{max-width:46rem;margin:6vh auto;padding:0 1rem}details{border-top:1px solid GrayText;padding:.85rem 0}summary{font-weight:600;cursor:pointer}dl{display:flex;flex-wrap:wrap;gap:2rem}dt,p{font-size:.9em}dd{margin:0;font-size:1.2em;font-variant-numeric:tabular-nums}svg{width:100%;max-height:14rem;color:CanvasText}polyline{fill:none;stroke:currentColor;stroke-width:2}circle{fill:currentColor}';
+  const css = ':root{color-scheme:light dark;font:16px/1.5 system-ui;color:CanvasText;background:Canvas}main{max-width:46rem;margin:4vh auto;padding:0 1rem}section{border-top:1px solid GrayText;padding-block:1rem}h2{font-size:1.15rem;margin:0}summary{cursor:pointer;padding-block:.7rem}dl{display:flex;flex-wrap:wrap;gap:.5rem 2rem}dt,p{font-size:.9em}dd{margin:0;font-size:1.2em;font-variant-numeric:tabular-nums}svg{width:100%;max-height:14rem;color:CanvasText}polyline{fill:none;stroke:currentColor;stroke-width:2}circle{fill:currentColor}';
   return `<!doctype html><html lang="${zh ? 'zh-Hans' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${title} · Ninebot</title><style>${css}</style><main><h1>${title}</h1>${items.join('')}</main>${marker}${JSON.stringify(file)}</script></html>`;
 }

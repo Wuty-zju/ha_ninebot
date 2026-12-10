@@ -33,7 +33,7 @@ async function waitFor(expression) {
     await delay(150);
   }
   const snapshot = await js('const c=window.fixtureCard;return {ride:c?.activeRide?.vehicle_label,'
-    + 'busy:c?.busy,events:window.userEvents,picker:c?.view?.ui.picker.open,sliderEvents:window.replayInputs}');
+    + 'busy:c?.busy,events:window.userEvents,picker:c?.view?.ui.picker.open,sliderEvents:window.replayInputs,focused:document.activeElement?.dataset.part,sheet:document.querySelector("[data-part=sheet]")?.open}');
   throw new Error('Timed out: ' + expression + ' ' + JSON.stringify(snapshot));
 }
 const dom = 'fixtureCard.shadowRoot';
@@ -64,12 +64,31 @@ async function click(expression) {
   await request('DELETE', '/actions');
 }
 
-const { server, origin } = await serveReplay();
+let server;
 try {
-  const opened = await request('POST', '/session', { capabilities: { alwaysMatch: capabilities } });
+  const startSession = () => request('POST', '/session', { capabilities: { alwaysMatch: capabilities } });
+  const opened = await startSession().catch(async error => {
+    if (platform !== 'iOS' || !/session not created.*timed out/i.test(error.message)) throw error;
+    console.log('Simulator browser still starting; reconnecting once.');
+    return startSession();
+  });
   session = '/session/' + opened.sessionId;
   console.log('Safari session:', opened.capabilities.browserVersion, opened.capabilities.platformName,
     opened.capabilities['safari:platformVersion']);
+  if (process.argv[3] === 'portable') {
+    const { checkSafariPortable } = await import('./safari-portable.mjs');
+    await checkSafariPortable({ platform, request, js, element, waitFor, click });
+  } else {
+    const replay = await serveReplay();
+    server = replay.server;
+    await checkMap(replay.origin);
+  }
+} finally {
+  try { if (session) await request('DELETE', ''); }
+  finally { if (server?.listening) await new Promise(resolve => server.close(resolve)); }
+}
+
+async function checkMap(origin) {
   await request('POST', '/url', { url: origin + '/?overlap&english&dashboard' });
   await waitFor('window.fixtureCard?.routeMap.renderer && !fixtureCard.busy');
   await js('window.userEvents=[]; for(const type of ["pointerdown","pointerup","pointercancel","touchstart","touchend","click","change"])' +
@@ -155,7 +174,4 @@ try {
   assert.equal(state.requests, readCount);
   assert.deepEqual(await metrics(), active);
   console.log(JSON.stringify({ platform, role, label, options, metrics: active, ...state }));
-} finally {
-  try { if (session) await request('DELETE', ''); }
-  finally { await new Promise(resolve => server.close(resolve)); }
 }

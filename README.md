@@ -91,7 +91,7 @@ For a route library, turn on **automatic history scanning** and **automatic deta
 <a id="reusing-verified-history-months"></a>
 <a id="what-is-saved"></a>
 
-In the 2.3.7 preview, take up to five selected rides offline. Open the downloaded file directly or compare it in the standalone replay page. Precise tracks are optional. [Export selected rides](docs/history.md#portable-rides)
+In the 2.3.8 preview, take up to five selected rides offline. Read every ride in the downloaded file or choose between overlapping routes in the standalone map. Precise tracks are optional. [Export selected rides](docs/history.md#portable-rides)
 
 ## Ride history and track synchronization
 
