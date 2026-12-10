@@ -33,7 +33,7 @@ async function waitFor(expression) {
     await delay(150);
   }
   const snapshot = await js('const c=window.fixtureCard;return {ride:c?.activeRide?.vehicle_label,'
-    + 'busy:c?.busy,events:window.userEvents,picker:c?.view?.ui.picker.open,sliderEvents:window.replayInputs,focused:document.activeElement?.dataset.part,sheet:document.querySelector("[data-part=sheet]")?.open,touch:window.rideTouchLog}');
+    + 'busy:c?.busy,events:window.userEvents,picker:c?.view?.ui.picker.open,sliderEvents:window.replayInputs,focused:document.activeElement?.dataset.part,sheet:document.querySelector("[data-part=sheet]")?.open}');
   throw new Error('Timed out: ' + expression + ' ' + JSON.stringify(snapshot));
 }
 const dom = 'fixtureCard.shadowRoot';
@@ -52,14 +52,13 @@ async function click(expression) {
   const target = await js('const e=' + expression + ',r=e.getBoundingClientRect();'
     + 'const x=Math.round(r.left+r.width/2), y=Math.round(r.top+r.height/2);'
     + 'const hit=e.getRootNode().elementFromPoint(x,y); return {x,y,hit:hit?.tagName,'
-    + 'matches:e===hit||e.contains(hit),button:e.matches("button"),width:innerWidth,height:innerHeight}');
+    + 'matches:e===hit||e.contains(hit),width:innerWidth,height:innerHeight}');
   assert.equal(target.matches, true, expression + ' ' + JSON.stringify(target));
-  // Let Safari locate its buttons after scrolling or moving the mobile toolbar.
-  const centered = modal || target.button;
-  const origin = centered ? await js('return ' + expression) : 'viewport';
+  // Top-layer controls have their own coordinate space when mobile Safari moves its toolbar.
+  const origin = modal ? await js('return ' + expression) : 'viewport';
   await request('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger',
     parameters: { pointerType: 'touch' }, actions: [
-      { type: 'pointerMove', x: centered ? 0 : target.x, y: centered ? 0 : target.y, duration: 0, origin },
+      { type: 'pointerMove', x: modal ? 0 : target.x, y: modal ? 0 : target.y, duration: 0, origin },
       { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 100 }, { type: 'pointerUp', button: 0 },
     ] }] });
   await request('DELETE', '/actions');

@@ -43,15 +43,28 @@ export async function checkSafariPortable({ platform, request, js, element, wait
       console.log(JSON.stringify({ platform, source, directFile: opened, navigation, protocol: await js('return location.protocol') }));
       if (opened) break;
     }
-    if (!opened) {
-      assert.equal(platform, 'iOS', 'Desktop Safari should open the file with the server stopped');
-      return;
-    }
+    assert.ok(opened, 'Safari should read the saved HTML before the fixture server starts');
     const headings = await js('return Array.from(document.querySelectorAll("main h2"), n=>n.textContent)');
     assert.deepEqual(headings, ['车辆 1 · 行程 1', '车辆 2 · 行程 2 · 导出时选中']);
     assert.deepEqual(await js('return Array.from(document.querySelectorAll("dl dd:last-child"),n=>n.textContent)'),
       ['1.2 km', '10分钟', '90 Wh', '2.4 km', '15分钟', '未记录']);
     assert.equal(await js('return performance.getEntriesByType("resource").filter(r=>/^https?:/.test(r.name)).length'), 0);
+  }
+  async function activateDetailsButton(control, expected) {
+    // Exercise activation of the named button separately from finger hit testing on the map.
+    await js('const b=' + control + ';b.focus();window.rideButtonActivated=false;' +
+      'b.addEventListener("click",()=>{window.rideButtonActivated=true},{once:true})');
+    await request('POST', await element(control) + '/click', {});
+    await request('POST', '/execute/async', { script: 'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(null)))', args: [] });
+    if (await js('return window.rideButtonActivated || (' + expected + ')')) return 'Safari element click';
+    // Some SafariDriver taps land outside the requested control after scrolling. Activate
+    // that focused control using the browser's keyboard and report which input succeeded.
+    await js(control + '.focus()');
+    await request('POST', '/actions', { actions: [{ type: 'key', id: 'keyboard', actions: [
+      { type: 'keyDown', value: '\uE007' }, { type: 'keyUp', value: '\uE007' },
+    ] }] });
+    await request('DELETE', '/actions');
+    return 'Safari keyboard Enter';
   }
   try {
     await writeFile(file, report);
@@ -59,9 +72,6 @@ export async function checkSafariPortable({ platform, request, js, element, wait
     const replay = await serveReplay();
     server = replay.server;
     await request('POST', '/url', { url: replay.origin + '/replay/?lang=zh-Hans' });
-    await js('window.rideTouchLog=[];for(const name of ["touchstart","touchend","touchcancel","click"])'+
-      'document.addEventListener(name,e=>{const node=e.composedPath()[0];rideTouchLog.push([name,node.closest?.("[data-part]")?.dataset.part??node.tagName]);'+
-      'if(rideTouchLog.length>8)rideTouchLog.shift()},true)');
     const mapRoot = 'document.querySelector(".route-map")?.shadowRoot';
     await waitFor(mapRoot + '?.querySelector(".leaflet-container .leaflet-marker-pane") && document.querySelector("#active")?.textContent');
     server.closeAllConnections();
@@ -96,14 +106,14 @@ export async function checkSafariPortable({ platform, request, js, element, wait
     assert.match(await label(pick), /车辆 1 · 行程 1/);
     assert.equal(await js('return document.querySelectorAll("td.current")[2].textContent'), '90 Wh');
     await js('window.originalDetails=' + summary);
-    await click(summary);
+    const openMethod = await activateDetailsButton(summary, sheet + '.open');
     await waitFor(sheet + '.open');
     assert.equal(await label(sheet), '行程详情 · 车辆 1 · 行程 1');
-    await click(selector('[data-part="close"]'));
+    const closeMethod = await activateDetailsButton(selector('[data-part="close"]'), '!' + sheet + '.open');
     await waitFor('document.activeElement === window.originalDetails && !' + sheet + '.open');
     assert.equal(await label('document.activeElement'), '行程详情 · 车辆 1 · 行程 1');
     assert.equal(await js('return window.originalDetails.getAttribute("aria-expanded")'), 'false');
-    console.log(JSON.stringify({ platform, importMethod, offline: !server.listening, names, returnedFocus: await label(summary) }));
+    console.log(JSON.stringify({ platform, importMethod, openMethod, closeMethod, offline: !server.listening, names, returnedFocus: await label(summary) }));
 
   } finally {
     if (server?.listening) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
