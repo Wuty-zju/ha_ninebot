@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 50)
-        self.assertEqual(catalog["corpus_version"], "1.3.1")
-        self.assertEqual(catalog["source_version"], "2.3.5")
+        self.assertEqual(len(catalog["entries"]), 52)
+        self.assertEqual(catalog["corpus_version"], "1.4.0")
+        self.assertEqual(catalog["source_version"], "2.3.8")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -809,6 +809,40 @@ class KnowledgeTests(unittest.TestCase):
             self.assertFalse(moved & set(units["translations"][language]["keywords"]))
         self.assertIn("Battery score", units["translations"]["en"]["text"])
         self.assertIn("最高速度", units["translations"]["zh-Hans"]["text"])
+
+    def test_offline_files_and_meter_comparison_use_their_own_versioned_guides(self):
+        for topic, anchor, first, older, questions in (
+            (
+                "offline_rides_iphone",
+                "portable-rides",
+                "2.3.8",
+                "2.3.7",
+                (
+                    ("en", "How do I open exported rides offline on iPhone?", "Files"),
+                    ("zh-Hans", "iPhone 怎么离线打开导出的行程？", "我的 iPhone"),
+                ),
+            ),
+            (
+                "home_charging_dashboard",
+                "home-charging-comparison",
+                "2.3.6",
+                "2.3.5",
+                (
+                    ("en", "Compare ride energy and plug electricity on the dashboard", "kWh"),
+                    ("zh-Hans", "怎么在原生仪表盘上对比行程耗电和插座用电？", "kWh"),
+                ),
+            ),
+        ):
+            for language, question, term in questions:
+                with self.subTest(topic=topic, lang=language):
+                    match = k.search_help(question, language, first)["matches"][0]
+                    self.assertEqual(match["source_id"], topic)
+                    self.assertIn("#" + anchor, match["citation"])
+                    self.assertIn(term, match["text"])
+                    prior = k.search_help(question, language, older)["matches"]
+                    self.assertNotIn(topic, {item["source_id"] for item in prior})
+        match = k.search_help("哪些行程快满180天了？", "zh-Hans", "2.3.8")["matches"][0]
+        self.assertEqual(match["source_id"], "track_preservation_window")
 
     def test_versioned_household_guide_topics(self):
         for language, query, release, previous, topic, required in (
