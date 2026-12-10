@@ -52,13 +52,14 @@ async function click(expression) {
   const target = await js('const e=' + expression + ',r=e.getBoundingClientRect();'
     + 'const x=Math.round(r.left+r.width/2), y=Math.round(r.top+r.height/2);'
     + 'const hit=e.getRootNode().elementFromPoint(x,y); return {x,y,hit:hit?.tagName,'
-    + 'matches:e===hit||e.contains(hit),width:innerWidth,height:innerHeight}');
+    + 'matches:e===hit||e.contains(hit),button:e.matches("button"),width:innerWidth,height:innerHeight}');
   assert.equal(target.matches, true, expression + ' ' + JSON.stringify(target));
-  // Top-layer controls have their own coordinate space when mobile Safari moves its toolbar.
-  const origin = modal ? await js('return ' + expression) : 'viewport';
+  // Let Safari locate its buttons after scrolling or moving the mobile toolbar.
+  const centered = modal || target.button;
+  const origin = centered ? await js('return ' + expression) : 'viewport';
   await request('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger',
     parameters: { pointerType: 'touch' }, actions: [
-      { type: 'pointerMove', x: modal ? 0 : target.x, y: modal ? 0 : target.y, duration: 0, origin },
+      { type: 'pointerMove', x: centered ? 0 : target.x, y: centered ? 0 : target.y, duration: 0, origin },
       { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 100 }, { type: 'pointerUp', button: 0 },
     ] }] });
   await request('DELETE', '/actions');
@@ -66,7 +67,12 @@ async function click(expression) {
 
 let server;
 try {
-  const opened = await request('POST', '/session', { capabilities: { alwaysMatch: capabilities } });
+  const startSession = () => request('POST', '/session', { capabilities: { alwaysMatch: capabilities } });
+  const opened = await startSession().catch(async error => {
+    if (platform !== 'iOS' || !/session not created.*timed out/i.test(error.message)) throw error;
+    console.log('Simulator browser still starting; reconnecting once.');
+    return startSession();
+  });
   session = '/session/' + opened.sessionId;
   console.log('Safari session:', opened.capabilities.browserVersion, opened.capabilities.platformName,
     opened.capabilities['safari:platformVersion']);

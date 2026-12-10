@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serveReplay } from './replay-server.mjs';
 import { portableDocument, portableSelection } from '../../custom_components/ninebot/frontend/portable-rides.js';
@@ -31,11 +31,18 @@ export async function checkSafariPortable({ platform, request, js, element, wait
   const label = async expression => request('GET', await element(expression) + '/computedlabel');
   let server;
   async function checkLocalFile() {
-    let navigation = 'loaded';
-    try { await request('POST', '/url', { url: pathToFileURL(file).href }); }
-    catch (error) { navigation = error.message; }
-    const opened = await js('return location.protocol === "file:" && Boolean(document.querySelector("#ninebot-rides"))');
-    console.log(JSON.stringify({ platform, directFile: opened, navigation, protocol: await js('return location.protocol') }));
+    const paths = [['host', file]];
+    if (platform === 'iOS') paths.push(['device', join('/private/var/mobile/Containers/Data/Application',
+      basename(dirname(container)), 'tmp', basename(folder), basename(file))]);
+    let opened = false;
+    for (const [source, path] of paths) {
+      let navigation = 'loaded';
+      try { await request('POST', '/url', { url: pathToFileURL(path).href }); }
+      catch (error) { navigation = error.message; }
+      opened = await js('return location.protocol === "file:" && Boolean(document.querySelector("#ninebot-rides"))');
+      console.log(JSON.stringify({ platform, source, directFile: opened, navigation, protocol: await js('return location.protocol') }));
+      if (opened) break;
+    }
     if (!opened) {
       assert.equal(platform, 'iOS', 'Desktop Safari should open the file with the server stopped');
       return;
