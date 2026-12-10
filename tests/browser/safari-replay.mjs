@@ -33,7 +33,7 @@ async function waitFor(expression) {
     await delay(150);
   }
   const snapshot = await js('const c=window.fixtureCard;return {ride:c?.activeRide?.vehicle_label,'
-    + 'busy:c?.busy,events:window.userEvents,picker:c?.view?.ui.picker.open,sliderEvents:window.replayInputs}');
+    + 'busy:c?.busy,events:window.userEvents,picker:c?.view?.ui.picker.open,sliderEvents:window.replayInputs,focused:document.activeElement?.dataset.part,sheet:document.querySelector("[data-part=sheet]")?.open,touch:window.rideTouchLog}');
   throw new Error('Timed out: ' + expression + ' ' + JSON.stringify(snapshot));
 }
 const dom = 'fixtureCard.shadowRoot';
@@ -64,7 +64,7 @@ async function click(expression) {
   await request('DELETE', '/actions');
 }
 
-const { server, origin } = await serveReplay();
+let server;
 try {
   const opened = await request('POST', '/session', { capabilities: { alwaysMatch: capabilities } });
   session = '/session/' + opened.sessionId;
@@ -72,16 +72,18 @@ try {
     opened.capabilities['safari:platformVersion']);
   if (process.argv[3] === 'portable') {
     const { checkSafariPortable } = await import('./safari-portable.mjs');
-    await checkSafariPortable({ platform, request, js, element, waitFor, click, origin, server });
+    await checkSafariPortable({ platform, request, js, element, waitFor, click });
   } else {
-    await checkMap();
+    const replay = await serveReplay();
+    server = replay.server;
+    await checkMap(replay.origin);
   }
 } finally {
   try { if (session) await request('DELETE', ''); }
-  finally { if (server.listening) await new Promise(resolve => server.close(resolve)); }
+  finally { if (server?.listening) await new Promise(resolve => server.close(resolve)); }
 }
 
-async function checkMap() {
+async function checkMap(origin) {
   await request('POST', '/url', { url: origin + '/?overlap&english&dashboard' });
   await waitFor('window.fixtureCard?.routeMap.renderer && !fixtureCard.busy');
   await js('window.userEvents=[]; for(const type of ["pointerdown","pointerup","pointercancel","touchstart","touchend","click","change"])' +

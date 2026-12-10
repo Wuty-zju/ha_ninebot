@@ -150,9 +150,11 @@ export class RideStage {
       speed.setAttribute('aria-pressed', String(this.speedEnabled));
       this.onSpeedChange?.();
     });
-    pick.addEventListener('click', () => this.open('library', pick));
-    info.addEventListener('click', () => this.open('details', info));
-    summary.addEventListener('click', () => this.open('details', summary));
+    for (const [trigger, pane] of [[pick, 'library'], [info, 'details'], [summary, 'details']]) {
+      const open = () => this.open(pane, trigger);
+      trigger.addEventListener('click', open);
+      onRouteTap(trigger, open);
+    }
     const dismiss = () => this.close();
     close.addEventListener('click', dismiss);
     onRouteTap(close, dismiss);

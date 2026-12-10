@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [macOS, iOS]
+        platform: ${{ fromJSON(inputs.apple_case == 'portable' && '["iOS"]' || '["macOS","iOS"]') }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -128,7 +128,6 @@ jobs:
           APPLE_CASE: ${{ inputs.apple_case }}
         run: |
           sudo safaridriver --enable
-          if [ "$PLATFORM" = macOS ]; then open -a Safari; fi
           safaridriver -p 4444 &
           trap 'kill $! || true' EXIT
           curl --retry 60 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4444/status

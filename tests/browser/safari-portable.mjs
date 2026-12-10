@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { serveReplay } from './replay-server.mjs';
 import { portableDocument, portableSelection } from '../../custom_components/ninebot/frontend/portable-rides.js';
 import { syntheticDetail, syntheticRide, syntheticVehicles } from '../../examples/ride-replay/synthetic-archive.mjs';
 
@@ -21,16 +22,39 @@ function overlappingReport() {
   return portableDocument(portableSelection(routes, routes[1].key, rows, true), 'zh-Hans');
 }
 
-export async function checkSafariPortable({ platform, request, js, element, waitFor, click, origin, server }) {
+export async function checkSafariPortable({ platform, request, js, element, waitFor, click }) {
   const container = platform === 'iOS' ? join(execFileSync('xcrun', ['simctl', 'get_app_container',
     process.env.SIMULATOR_UDID, 'com.apple.mobilesafari', 'data'], { encoding: 'utf8' }).trim(), 'tmp') : tmpdir();
   const folder = await mkdtemp(join(container, 'ninebot-rides-'));
   const file = join(folder, 'two-rides.html'), report = overlappingReport();
   const selector = css => 'document.querySelector(' + JSON.stringify(css) + ')';
   const label = async expression => request('GET', await element(expression) + '/computedlabel');
+  let server;
+  async function checkLocalFile() {
+    let navigation = 'loaded';
+    try { await request('POST', '/url', { url: pathToFileURL(file).href }); }
+    catch (error) { navigation = error.message; }
+    const opened = await js('return location.protocol === "file:" && Boolean(document.querySelector("#ninebot-rides"))');
+    console.log(JSON.stringify({ platform, directFile: opened, navigation, protocol: await js('return location.protocol') }));
+    if (!opened) {
+      assert.equal(platform, 'iOS', 'Desktop Safari should open the file with the server stopped');
+      return;
+    }
+    const headings = await js('return Array.from(document.querySelectorAll("main h2"), n=>n.textContent)');
+    assert.deepEqual(headings, ['车辆 1 · 行程 1', '车辆 2 · 行程 2 · 导出时选中']);
+    assert.deepEqual(await js('return Array.from(document.querySelectorAll("dl dd:last-child"),n=>n.textContent)'),
+      ['1.2 km', '10分钟', '90 Wh', '2.4 km', '15分钟', '未记录']);
+    assert.equal(await js('return performance.getEntriesByType("resource").filter(r=>/^https?:/.test(r.name)).length'), 0);
+  }
   try {
     await writeFile(file, report);
-    await request('POST', '/url', { url: origin + '/replay/?lang=zh-Hans' });
+    await checkLocalFile();
+    const replay = await serveReplay();
+    server = replay.server;
+    await request('POST', '/url', { url: replay.origin + '/replay/?lang=zh-Hans' });
+    await js('window.rideTouchLog=[];for(const name of ["touchstart","touchend","touchcancel","click"])'+
+      'document.addEventListener(name,e=>{const node=e.composedPath()[0];rideTouchLog.push([name,node.closest?.("[data-part]")?.dataset.part??node.tagName]);'+
+      'if(rideTouchLog.length>8)rideTouchLog.shift()},true)');
     const mapRoot = 'document.querySelector(".route-map")?.shadowRoot';
     await waitFor(mapRoot + '?.querySelector(".leaflet-container .leaflet-marker-pane") && document.querySelector("#active")?.textContent');
     server.closeAllConnections();
@@ -50,6 +74,7 @@ export async function checkSafariPortable({ platform, request, js, element, wait
     await waitFor('document.querySelector("#active").textContent.includes("车辆 2 · 行程 2")');
     assert.equal(await js('return document.querySelector("td.current").textContent'), '2.4 km');
     assert.equal(await js('return document.querySelectorAll("td.current")[2].textContent'), '—');
+    console.log(JSON.stringify({ platform, importMethod, initialRide: 2 }));
     // Use the top pin: both trajectories really pass through the same midpoint.
     await waitFor(mapRoot + '.querySelectorAll(".ninebot-route-pin").length === 2');
     await click('Array.from(' + mapRoot + '.querySelectorAll(".ninebot-route-pin")).at(-1)');
@@ -73,21 +98,8 @@ export async function checkSafariPortable({ platform, request, js, element, wait
     assert.equal(await js('return window.originalDetails.getAttribute("aria-expanded")'), 'false');
     console.log(JSON.stringify({ platform, importMethod, offline: !server.listening, names, returnedFocus: await label(summary) }));
 
-    let navigation = 'loaded';
-    try { await request('POST', '/url', { url: pathToFileURL(file).href }); }
-    catch (error) { navigation = error.message; }
-    const opened = await js('return location.protocol === "file:" && Boolean(document.querySelector("#ninebot-rides"))');
-    console.log(JSON.stringify({ platform, directFile: opened, navigation, protocol: await js('return location.protocol') }));
-    if (!opened) {
-      assert.equal(platform, 'iOS', 'Desktop Safari should open the file with the server stopped');
-      return;
-    }
-    const headings = await js('return Array.from(document.querySelectorAll("main h2"), n=>n.textContent)');
-    assert.deepEqual(headings, ['车辆 1 · 行程 1', '车辆 2 · 行程 2 · 导出时选中']);
-    assert.deepEqual(await js('return Array.from(document.querySelectorAll("dl dd:last-child"),n=>n.textContent)'),
-      ['1.2 km', '10分钟', '90 Wh', '2.4 km', '15分钟', '未记录']);
-    assert.equal(await js('return performance.getEntriesByType("resource").filter(r=>/^https?:/.test(r.name)).length'), 0);
   } finally {
+    if (server?.listening) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
     await rm(folder, { recursive: true, force: true });
   }
 }
