@@ -10,7 +10,7 @@ if (platform === 'iOS') {
   capabilities['safari:useSimulator'] = true;
   capabilities['safari:deviceUDID'] = process.env.SIMULATOR_UDID;
 }
-const endpoint = 'http://127.0.0.1:4444';
+const endpoint = process.env.SAFARI_DRIVER_URL ?? 'http://127.0.0.1:4444';
 let session = '';
 async function request(method, path, data) {
   const res = await fetch(endpoint + session + path, { method,
@@ -70,6 +70,18 @@ try {
   session = '/session/' + opened.sessionId;
   console.log('Safari session:', opened.capabilities.browserVersion, opened.capabilities.platformName,
     opened.capabilities['safari:platformVersion']);
+  if (process.argv[3] === 'portable') {
+    const { checkSafariPortable } = await import('./safari-portable.mjs');
+    await checkSafariPortable({ platform, request, js, element, waitFor, click, origin, server });
+  } else {
+    await checkMap();
+  }
+} finally {
+  try { if (session) await request('DELETE', ''); }
+  finally { if (server.listening) await new Promise(resolve => server.close(resolve)); }
+}
+
+async function checkMap() {
   await request('POST', '/url', { url: origin + '/?overlap&english&dashboard' });
   await waitFor('window.fixtureCard?.routeMap.renderer && !fixtureCard.busy');
   await js('window.userEvents=[]; for(const type of ["pointerdown","pointerup","pointercancel","touchstart","touchend","click","change"])' +
@@ -155,7 +167,4 @@ try {
   assert.equal(state.requests, readCount);
   assert.deepEqual(await metrics(), active);
   console.log(JSON.stringify({ platform, role, label, options, metrics: active, ...state }));
-} finally {
-  try { if (session) await request('DELETE', ''); }
-  finally { await new Promise(resolve => server.close(resolve)); }
 }

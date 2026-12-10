@@ -50,7 +50,9 @@ export async function checkPortableRides(browser, origin) {
       [[1, 1, 1200, 600, 90], [2, 2, 2400, 900, null]]);
     assert.equal(a.active, 2);
     assert.ok(a.rides.every(r => !('geometry' in r)));
-    assert.match(await inspection.locator('details[open]').innerText(), /Not recorded/);
+    const summaries = inspection.locator('main section');
+    assert.match(await summaries.first().innerText(), /90 Wh/);
+    assert.match(await summaries.last().innerText(), /Vehicle 2 · Ride 2 · Selected at export[\s\S]+Not recorded/);
     assert.doesNotMatch(await readFile(scalar, 'utf8'), /synthetic-|202609|202608|longitude|latitude/);
     await opt.check();
     const precise = await downloaded('precise');

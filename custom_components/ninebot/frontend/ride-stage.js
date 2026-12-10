@@ -195,11 +195,11 @@ export class RideStage {
     this.trigger = trigger;
     library.hidden = page !== 'library';
     details.hidden = !library.hidden;
-    const label = stageCopy(this.locale)[library.hidden ? 'details' : 'rides'];
-    sheetTitle.textContent = label;
-    sheet.setAttribute('aria-label', label);
+    sheetTitle.textContent = stageCopy(this.locale)[library.hidden ? 'details' : 'rides'];
+    sheet.setAttribute('aria-label', library.hidden ? info.getAttribute('aria-label') : sheetTitle.textContent);
     pick.setAttribute('aria-expanded', String(!library.hidden));
     info.setAttribute('aria-expanded', String(library.hidden));
+    this.parts.summary.setAttribute('aria-expanded', String(library.hidden));
     sheetTitle.parentElement.after(this.parts.status);
     if (!sheet.open) sheet.showModal();
     if (page === 'library') {
@@ -220,6 +220,7 @@ export class RideStage {
     this.trigger = null;
     this.parts.pick.setAttribute('aria-expanded', 'false');
     this.parts.info.setAttribute('aria-expanded', 'false');
+    this.parts.summary.setAttribute('aria-expanded', 'false');
     this.parts.body.before(this.parts.status);
     this.onDismiss?.();
     // Return focus now, before the user's next interaction with the map or slider.
@@ -227,14 +228,21 @@ export class RideStage {
     if (target.isConnected) target.focus({ preventScroll: true });
   }
 
-  present(ride, readings, count = 0, timeZone = 'Asia/Shanghai') {
+  present(ride, readings, count, rideTitle, timeZone = 'Asia/Shanghai') {
     const p = this.parts, copy = stageCopy(this.locale);
-    p.date.textContent = ride ? rideDate(ride.start_time, this.locale, timeZone) || copy.date : copy.noRide;
-    const caption = ride ? [ride.vehicle_label, rideDate(ride.start_time, this.locale, timeZone, 'time')].filter(Boolean) : [];
+    const offline = ride?.query_month === 'offline';
+    p.date.textContent = offline ? ride.vehicle_label : ride ? rideDate(ride.start_time, this.locale, timeZone) || copy.date : copy.noRide;
+    const caption = ride && !offline ? [ride.vehicle_label, rideDate(ride.start_time, this.locale, timeZone, 'time')].filter(Boolean) : [];
     if (count > 1) caption.push(`${count} ${copy.compared}`);
     p.vehicle.textContent = caption.join(' · ');
     p.vehicle.hidden = !caption.length;
-    p.pick.setAttribute('aria-label', [copy.rides, ...caption, ride && p.date.textContent].filter(Boolean).join(' · '));
+    p.pick.setAttribute('aria-label', [copy.rides, rideTitle].filter(Boolean).join(' · '));
+    const detailsName = [copy.details, rideTitle].filter(Boolean).join(' · ');
+    if (p.info.getAttribute('aria-label') !== detailsName) {
+      p.info.setAttribute('aria-label', detailsName);
+      p.summary.setAttribute('aria-label', detailsName);
+      if (p.sheet.open && !p.details.hidden) p.sheet.setAttribute('aria-label', detailsName);
+    }
     for (const key of metrics) this.readings[key].textContent = ride ? rideReading(key, readings[key], this.locale) : '—';
     p.info.disabled = !ride;
     p.summary.disabled = !ride;

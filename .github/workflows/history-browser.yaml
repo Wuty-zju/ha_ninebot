@@ -3,9 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       apple_replay:
-        description: Exercise overlapping routes and scrubbing in Apple Safari and an iPhone simulator
+        description: Run the Apple Safari checks on Mac and an iPhone simulator
         type: boolean
         default: false
+      apple_case:
+        description: Safari interaction to exercise
+        type: choice
+        options: [map, portable]
+        default: map
   pull_request:
     paths:
       - 'custom_components/ninebot/frontend/**'
@@ -117,12 +122,13 @@ jobs:
           xcrun simctl spawn "$phone" defaults write com.apple.webinspectord RemoteAutomationEnabled -bool true
           xcrun simctl spawn "$phone" defaults write com.apple.mobilesafari AllowRemoteAutomation -bool true
           xcrun simctl launch "$phone" com.apple.mobilesafari
-      - name: Select overlapping routes, inspect accessible controls and drag to a saved point
+      - name: Verify the selected Safari interaction
         env:
           PLATFORM: ${{ matrix.platform }}
+          APPLE_CASE: ${{ inputs.apple_case }}
         run: |
           sudo safaridriver --enable
           safaridriver -p 4444 &
           trap 'kill $! || true' EXIT
           curl --retry 60 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4444/status
-          node tests/browser/safari-replay.mjs "$PLATFORM"
+          node tests/browser/safari-replay.mjs "$PLATFORM" "$APPLE_CASE"
