@@ -11,12 +11,14 @@ from .ride_models import Ride
 @dataclass
 class RideReportCursor:
     previous: dict[str, str] = field(default_factory=dict)
-    identity: tuple[int, int] | None = None
+    identity: tuple[int, int, int] | None = None
     received_at: datetime | None = None
 
     def observe(
-        self, rides: tuple[Ride, ...], received_at: datetime, identity: tuple[int, int]
+        self, rides: tuple[Ride, ...], received_at: datetime, identity: tuple[int, int, int]
     ) -> tuple[tuple[str, Ride], ...]:
+        if self.identity is not None and identity <= self.identity:
+            return ()
         valid: dict[str, Ride] = {}
         conflicting: set[str] = set()
         for ride in rides:
@@ -34,12 +36,11 @@ class RideReportCursor:
         latest = {ride_key(ride.ride_id or ""): fingerprint(ride) for ride in ordered}
         previous = self.previous
         baseline = (
-            self.identity != identity
+            self.identity is None
+            or self.identity[:2] != identity[:2]
             or self.received_at is None
-            or not timedelta(0) < received_at - self.received_at <= timedelta(hours=1)
+            or not timedelta(0) <= received_at - self.received_at <= timedelta(hours=1)
         )
-        if self.identity == identity and self.received_at == received_at:
-            return ()
         self.identity, self.received_at = identity, received_at
         self.previous = dict(
             list(({**previous, **latest} if not baseline else latest).items())[-SEEN_LIMIT:]

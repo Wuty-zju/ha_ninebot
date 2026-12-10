@@ -48,14 +48,26 @@ def test_known_transitions_are_batched_and_duplicate_receipts_are_ignored():
     )
 
 
-@pytest.mark.parametrize("reset", [None, "ownership", "generation", "gap", "clock", "revision"])
+def test_late_status_receipts_do_not_repeat_or_interrupt_a_charge():
+    cursor = StatusEventCursor()
+    start = observation(12, (False, True, True, True), seconds=2)
+    stop = observation(13, seconds=3)
+    receipts = (observation(10), start, observation(11, seconds=1), start, stop)
+    changes = [change for receipt in receipts for change in cursor.observe(receipt, max_gap_s=360)]
+    assert changes == ["charging_started", "charging_stopped"]
+    assert cursor.completed_charge == (start, stop)
+    assert not cursor.observe(stop, max_gap_s=360)
+    assert cursor.completed_charge is None
+
+
+@pytest.mark.parametrize("reset", [None, "ownership", "generation", "gap", "clock"])
 def test_failure_reconnection_long_gap_and_clock_reset_establish_silent_baselines(reset):
     cursor = StatusEventCursor()
     cursor.observe(observation(2), max_gap_s=360)
     if reset is None:
         assert not cursor.observe(None, max_gap_s=360)
     sample = observation(
-        1 if reset == "revision" else 3,
+        3,
         (True, True, False, False),
         seconds=361 if reset == "gap" else -1 if reset == "clock" else 1,
         epoch=(1, 2) if reset == "ownership" else (2, 1) if reset == "generation" else (1, 1),

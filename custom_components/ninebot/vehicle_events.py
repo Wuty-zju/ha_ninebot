@@ -36,13 +36,12 @@ class StatusEventCursor:
             self.previous = None
             self.charge_started = None
             return ()
-        if previous is not None and sample.identity == previous.identity:
-            return ()  # Battery/profile updates cannot reuse a status receipt.
+        if previous is not None and sample.identity <= previous.identity:
+            return ()
         self.previous = sample
         if (
             previous is None
             or sample.identity[:2] != previous.identity[:2]
-            or sample.identity[2] <= previous.identity[2]
             or not 0 <= (sample.received_at - previous.received_at).total_seconds() <= max_gap_s
         ):
             self.charge_started = None
