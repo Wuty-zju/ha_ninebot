@@ -14,9 +14,12 @@
 
 </div>
 
-把九号车辆接入 Home Assistant，查看实时车况，长期保存行程，并将数据用于日常自动化。每个账号分别管理车辆、授权和本地 SQLite 档案。
+每个九号账号独立管理车辆、权限和本地行程档案。日常车况来自车辆上报，已保存的行程可在本机查询。
 
-日常使用可安装[当前正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。本页介绍 2.3 的功能，包括多车同图回看、骑行小票，以及删除重加账号后仍能接续的原生统计。[正式版与预览版的区别](docs/roadmap.md) · [选择地图与档案视图](docs/history_zh.md#选择展示方式)
+| 选择版本 | 适合的用法 |
+|---|---|
+| [正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · 日常使用 | 在[同一张地图](docs/history_zh.md#选择展示方式)比较多车行程，用骑行小票触发自动化，按日或周汇总家庭用车。 |
+| [预览版 2.3.9](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.9) · 提前试用 | 查看[家庭月报](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide_zh.md#household-calendar-month)，对照[家充插座实测用电](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide_zh.md#home-charging-comparison)，或[导出行程离线查看](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history_zh.md#portable-rides)。[各版变化](docs/roadmap.md) |
 
 ## 可以做什么
 
@@ -64,6 +67,8 @@
 
 从[最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)下载 `ninebot.zip`，解压至 `<config>/custom_components/ninebot/`，使该目录直接包含 `manifest.json`。重启后在「设备与服务」添加 Ninebot。发行版同时提供 `SHA256SUMS`。
 
+**试用预览版** 先备份 Home Assistant。若安装器未列出所需版本，可从对应版本的发布页下载 `ninebot.zip`，按手动安装步骤更新。保留已有账号，在重启后检查版本并打开一趟已保存的行程。
+
 <!-- ha-marketplace:exclude-end -->
 
 ### 从 2.2 升级
@@ -76,9 +81,9 @@
 
 ## 添加账号
 
-进入 **设置 → 设备与服务 → 添加集成 → Ninebot** 登录。每个账号独立配置。新账号使用**均衡**轮询，位置和符合条件的车辆控制可分别设置。在**配置**中选择允许接收控制指令的车辆。
+在 **设置 → 设备与服务 → 添加集成 → Ninebot** 登录。新账号默认使用**均衡**档位，显示车辆位置，并为登录时验证的合资格车辆开启控制。在**配置**中可分别关闭位置与控制，或调整允许控制的车辆。
 
-如需建立轨迹库，可开启**自动扫描历史行程**和**自动同步历史详情**。行程日历与 Assistant 各有独立开关。主电池额定电压、容量可留空，知道铭牌值后再填。[默认值与选项](docs/guide_zh.md#配置选项)
+**建立本地轨迹库** 在配置中先开启**自动同步历史详情**，再开启**自动扫描历史行程**。两项默认关闭。HA 2026.11 起，开启第一项后才会显示第二项。行程日历与 Assistant 可单独启用。电池额定参数可留空。[默认值与选项](docs/guide_zh.md#配置选项)
 
 <a id="地图上的历史行程"></a>
 
