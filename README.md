@@ -19,7 +19,7 @@ Each Ninebot account has its own vehicles, permissions and local ride archive. L
 | Choose a release | What you can do |
 |---|---|
 | [Stable](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · Everyday use | Compare vehicles on [one map](docs/history.md#choose-the-right-view), automate ride receipts and check daily or weekly household totals. |
-| [Preview 2.3.9](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.9) · Early access | Check [monthly household totals](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide.md#household-calendar-month), compare them with a [metered charging plug](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide.md#home-charging-comparison) or [take rides offline](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history.md#portable-rides). [Changes by version](docs/roadmap.md) |
+| [Preview 2.3.10](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.10) · Early access | Check [rides approaching 180 days](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/history.md#saved-track-review), review [monthly household totals](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/guide.md#household-calendar-month), compare them with a [metered charging plug](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/guide.md#home-charging-comparison) or [take rides offline](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/history.md#portable-rides). [Changes by version](docs/roadmap.md) |
 
 ## What you can do
 
