@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.5.0",
-  "source_version": "2.3.10",
+  "corpus_version": "1.6.0",
+  "source_version": "2.3.11",
   "entries": [
     {
       "id": "statistics_missing",
@@ -2394,6 +2394,62 @@
         }
       },
       "content_sha256": "658db9cc860fbc03e94c331565a3e90ad655eeb8704d74b14d5c52ce3526b7fa"
+    },
+    {
+      "id": "charging_session_report",
+      "applicable_versions": {
+        "min_inclusive": "2.3.11",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-12",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "34bc053d3d6c6669762e9ee8d8b7256d857fb8ca",
+        "sha256": "fe2b8657c6bdd849a95ca81ac9c7ddf233228a21d30080107a4e8f6cd3dd9b25",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/34bc053d3d6c6669762e9ee8d8b7256d857fb8ca/docs/guide.md#charge-session"
+      },
+      "translations": {
+        "en": {
+          "title": "How much electricity did one charge use?",
+          "text": "Enable vehicle events. After a complete start and stop, run ninebot.get_charge_report with a dedicated cumulative energy sensor or add the charging session template. SOC change is in percentage points. Plug kWh covers the actual observations inside that session. A shared plug, missing edges, gaps, a reset or a unit change leave kWh empty. A new start clears the last pair from the Action. The monthly dashboard uses hourly totals. Do not infer charging loss from the difference.",
+          "keywords": [
+            "single charge",
+            "get_charge_report",
+            "one charging session",
+            "plug kWh",
+            "SOC change",
+            "charge receipt",
+            "meter reset",
+            "last charge",
+            "charging session report",
+            "shared outlet",
+            "missing plug reading"
+          ]
+        },
+        "zh-Hans": {
+          "title": "这一次充电用了多少电",
+          "text": "开启车辆事件，等 HA 观察到完整的充电开始和停止，再运行 ninebot.get_charge_report，选择专用插座的累计电量传感器，或添加单次充电模板。电量变化用百分点表示。插座 kWh 仅覆盖时段内的实际读数。共用、缺首尾、断报、归零或中途换单位时用电量留空。下一轮开始后动作清空上次记录。月卡使用每小时统计，不能根据差额推算充电损耗。",
+          "keywords": [
+            "单次充电",
+            "本次充电",
+            "上次充电",
+            "充电报告",
+            "充电小票",
+            "这次充电",
+            "充电用了多少电",
+            "电表归零",
+            "共用插座",
+            "插座读数",
+            "充电时长",
+            "单次充电报告",
+            "get_charge_report"
+          ]
+        }
+      },
+      "content_sha256": "799905741ab2a3b3e7f676f7e35d5f105ccd6723e53162a5590e851f991d3a21"
     }
   ],
   "procedures": [
