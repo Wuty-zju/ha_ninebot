@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Lihat laporan pengisian",
+      "description": "Lihat pengisian terakhir yang teramati. Pengukuran memerlukan meter energi kumulatif khusus dalam Wh atau kWh.",
+      "fields": {
+        "device_id": {
+          "name": "Kendaraan"
+        },
+        "meter_entity_id": {
+          "name": "Energi kumulatif stopkontak"
+        },
+        "dedicated": {
+          "name": "Stopkontak hanya untuk kendaraan ini"
+        },
+        "ended_at": {
+          "name": "Cocokkan waktu selesai pada bukti (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Periksa jarak tempuh perjalanan",
       "description": "Bandingkan jarak perjalanan dan cadangan dengan perkiraan jarak tempuh presisi yang dilaporkan kendaraan.",

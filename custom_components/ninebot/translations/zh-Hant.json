@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "查詢單次充電報告",
+      "description": "查看最近一次完整觀測的充電紀錄。僅使用專用插座的累計電量（Wh 或 kWh）計算實測用電。",
+      "fields": {
+        "device_id": {
+          "name": "車輛"
+        },
+        "meter_entity_id": {
+          "name": "插座累計電量"
+        },
+        "dedicated": {
+          "name": "插座僅供這輛車充電"
+        },
+        "ended_at": {
+          "name": "比對充電紀錄結束時間（ISO 8601）"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "核對行程續航",
       "description": "將計畫路程和預留里程與車輛回報的精準續航比較。",

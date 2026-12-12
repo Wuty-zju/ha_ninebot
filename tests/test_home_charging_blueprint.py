@@ -1,4 +1,4 @@
-"""The installed monthly charge receipt keeps missing consumption distinct from zero."""
+"""Charging cards distinguish missing consumption from zero."""
 
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
@@ -210,3 +210,46 @@ async def test_month_dashboard_reads_each_source_once_and_labels_coverage(hass):
                 assert "累计用电量在月内回退" in zh
             if case == "partial_rides":
                 assert "1/2" in zh and "200 Wh" in zh
+
+
+async def test_charge_card_keeps_soc_when_plug_energy_cannot_be_attributed(hass):
+    path = "blueprints/template/ninebot/charge_session.yaml"
+    config = BLUEPRINT_SCHEMA(await hass.async_add_executor_job(load_yaml, path))
+    assert config["blueprint"]["input"]["dedicated"]["default"] is False
+    cards = [
+        Template((await hass.async_add_executor_job(load_yaml, file))["content"], hass)
+        for file in (
+            "examples/home-charging/session.yaml",
+            "examples/home-charging/session_zh.yaml",
+        )
+    ]
+    session = {
+        "started_at": "2026-12-10T22:00:00+00:00",
+        "ended_at": "2026-12-10T22:01:30+00:00",
+        "observed_duration_s": 90,
+        "start_percent": None,
+        "end_percent": 23,
+        "change_percentage_points": None,
+    }
+    for status, energy in (("measured", 0), ("shared_or_unknown", None), ("counter_reset", None)):
+        outlet = {
+            "status": status,
+            "kwh": energy,
+            "samples": 3,
+            "start_offset_s": 5,
+            "end_offset_s": 5,
+            "max_gap_s": 40,
+        }
+        hass.states.async_set(
+            "sensor.ninebot_last_charging_session",
+            session["ended_at"],
+            {"session": session, "outlet": outlet},
+        )
+        en, zh = (card.async_render() for card in cards)
+        for text in (en, zh):
+            assert "23%" in text and "None" not in text
+            assert ("0 kWh" in text) == (energy == 0)
+        if status == "shared_or_unknown":
+            assert "Shared" in en and "共用" in zh
+        if status == "counter_reset":
+            assert "reset" in en and "归零" in zh

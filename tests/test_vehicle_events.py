@@ -7,10 +7,11 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 import voluptuous as vol
 from homeassistant.const import EVENT_STATE_CHANGED
-from homeassistant.core import Context, SupportsResponse
+from homeassistant.core import Context, State, SupportsResponse
 from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.ninebot.charge_report import measure_outlet
 from custom_components.ninebot.demand import Need, entity_context
 from custom_components.ninebot.exceptions import ErrorKind, NinebotError
 from custom_components.ninebot.services import TRIP_RANGE_SCHEMA
@@ -409,3 +410,104 @@ async def test_reload_restores_last_display_but_does_not_replay_a_transition(
     assert restored.state == before.state
     assert restored.attributes["observation_revision"] == before.attributes["observation_revision"]
     assert restored.attributes["changes"] == ["powered_on"]
+
+
+def test_charge_meter_requires_stable_units_real_edges_and_continuous_counter():
+    attrs = {"device_class": "energy", "state_class": "total_increasing"}
+
+    def reading(second, value, unit="Wh", reset=None):
+        return State(
+            "sensor.plug",
+            str(value),
+            {**attrs, "unit_of_measurement": unit, "last_reset": reset},
+            last_updated=NOW + timedelta(seconds=second),
+        )
+
+    def measure(*states, duration=90):
+        return measure_outlet(states, NOW, NOW + timedelta(seconds=duration))
+
+    first, last = reading(5, 200), reading(85, 242)
+    result = measure(reading(-1, 160), first, reading(45, 220), last, reading(91, 260))
+    assert result["kwh"] == 0.042 and result["samples"] == 3
+    assert result["start_offset_s"] == result["end_offset_s"] == 5
+    assert result["max_gap_s"] == 40
+    assert measure(first, reading(90, 200))["kwh"] == 0
+    assert measure(reading(0, 7.1, "kWh"), reading(90, 7.52, "kWh"))["kwh"] == 0.42
+    for invalid, status in (
+        (measure(first), "missing_readings"),
+        (measure(reading(-1, 190), reading(60, 200), last), "missing_boundary"),
+        (measure(first, reading(30, 210), reading(91, 260)), "missing_boundary"),
+        (measure(first, reading(306, 300), duration=310), "reading_gap"),
+        (measure(first, reading(30, "unavailable"), last), "invalid_reading"),
+        (measure(first, reading(30, 0), last), "counter_reset"),
+        (measure(first, reading(85, 242, reset="changed")), "counter_reset"),
+        (measure(first, reading(85, 242, "kWh")), "incompatible_meter"),
+        (measure(first, last, reading(60, 250)), "clock_conflict"),
+    ):
+        assert invalid["status"] == status and invalid["kwh"] is None
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_charge_report_uses_live_pair_and_rechecks_access(
+    hass, entry, app_client, vehicle, freezer
+):
+    device_id = er.async_get(hass).async_get(vehicle).device_id
+    meter = "sensor.socket_energy"
+    hass.states.async_set(meter, "12")
+    request = {"device_id": device_id, "meter_entity_id": meter}
+
+    async def query(context=None, **extra):
+        return await hass.services.async_call(
+            "ninebot",
+            "get_charge_report",
+            {**request, **extra},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+
+    await report(hass, entry, app_client, {"charging": 1, "dump_energy": 20})
+    assert (await query())["status"] == "no_complete_session"
+    freezer.tick(timedelta(seconds=90))
+    await report(hass, entry, app_client, {"charging": 0, "dump_energy": 23})
+    app_client.async_get_status.reset_mock()
+    user = Mock(is_active=True)
+    user.permissions.access_all_entities.return_value = False
+    denied = set()
+    user.permissions.check_entity.side_effect = lambda key, _: key not in denied
+    context = Context(user_id="meter-reader")
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)),
+        patch("custom_components.ninebot.charge_report._outlet") as read,
+    ):
+        shared = await query(context)
+        assert shared["session"]["change_percentage_points"] == 3
+        assert shared["session"]["observed_duration_s"] == 90
+        assert shared["outlet"] == {"status": "shared_or_unknown", "kwh": None}
+        assert (await query(ended_at=NOW.isoformat(), dedicated=True))["session"] is None
+        denied.add(vehicle)
+        with pytest.raises(Unauthorized):
+            await query(context, dedicated=True)
+        denied.clear()
+        read.assert_not_awaited()
+        read.return_value = {"status": "measured", "kwh": 0.042}
+        measured = await query(context, ended_at=shared["session"]["ended_at"], dedicated=True)
+        assert measured["outlet"]["kwh"] == 0.042
+        assert read.await_count == 1
+
+        async def revoke(*_):
+            denied.add(meter)
+            return {"status": "measured", "kwh": 0.042}
+
+        read.side_effect = revoke
+        with pytest.raises(Unauthorized):
+            await query(context, dedicated=True)
+        app_client.async_get_status.assert_not_awaited()
+
+    freezer.tick(timedelta(seconds=1))
+    await report(hass, entry, app_client, {"charging": 1})
+    assert (await query())["session"] is None
+    await report(hass, entry, app_client, {"charging": 99})
+    freezer.tick(timedelta(seconds=1))
+    await report(hass, entry, app_client, {"charging": 0, "dump_energy": 24})
+    assert (await query())["session"] is None

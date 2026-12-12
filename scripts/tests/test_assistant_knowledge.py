@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 53)
-        self.assertEqual(catalog["corpus_version"], "1.5.0")
-        self.assertEqual(catalog["source_version"], "2.3.10")
+        self.assertEqual(len(catalog["entries"]), 54)
+        self.assertEqual(catalog["corpus_version"], "1.6.0")
+        self.assertEqual(catalog["source_version"], "2.3.11")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -820,6 +820,16 @@ class KnowledgeTests(unittest.TestCase):
                 (
                     ("en", "How do I open exported rides offline on iPhone?", "Files"),
                     ("zh-Hans", "iPhone 怎么离线打开导出的行程？", "我的 iPhone"),
+                ),
+            ),
+            (
+                "charging_session_report",
+                "charge-session",
+                "2.3.11",
+                "2.3.10",
+                (
+                    ("en", "How much electricity did one charge use?", "get_charge_report"),
+                    ("zh-Hans", "这次充电用了多少电？", "get_charge_report"),
                 ),
             ),
             (

@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "查询单次充电报告",
+      "description": "查看最近一次完整观测的充电记录。仅专用插座的累计电量（Wh 或 kWh）用于计算实测用电。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "meter_entity_id": {
+          "name": "插座累计电量"
+        },
+        "dedicated": {
+          "name": "插座仅供这辆车充电"
+        },
+        "ended_at": {
+          "name": "匹配小票结束时间（ISO 8601）"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "核对行程续航",
       "description": "把计划路程和预留里程与车辆上报的精准续航比较。",

@@ -21,6 +21,29 @@ class StatusObservation:
     battery_percent: float | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class ChargeSession:
+    """One pair of observed transitions. Keep the ownership stamp out of public data."""
+
+    start: StatusObservation
+    end: StatusObservation
+
+    def receipt(self) -> dict[str, str | float | None]:
+        before, after = self.start.battery_percent, self.end.battery_percent
+        return {
+            "started_at": self.start.received_at.isoformat(),
+            "ended_at": self.end.received_at.isoformat(),
+            "observed_duration_s": int(
+                (self.end.received_at - self.start.received_at).total_seconds()
+            ),
+            "start_percent": before,
+            "end_percent": after,
+            "change_percentage_points": (
+                round(after - before, 10) if before is not None and after is not None else None
+            ),
+        }
+
+
 @dataclass
 class StatusEventCursor:
     """A runtime-only baseline: reconnection is never a history replay."""

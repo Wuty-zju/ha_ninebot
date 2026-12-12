@@ -21,7 +21,7 @@ from .ride_presentation import ride_time_range
 from .ride_receipt import EVENT_RIDE_RECEIPT, receipt_locator, receipt_tag
 from .ride_reports import RideReportCursor
 from .runtime import NinebotConfigEntry
-from .vehicle_events import EVENT_CHARGE_RECEIPT, TRANSITIONS, StatusEventCursor
+from .vehicle_events import EVENT_CHARGE_RECEIPT, TRANSITIONS, ChargeSession, StatusEventCursor
 
 # The account broker owns wire admission; command observers remain replaceable.
 PARALLEL_UPDATES = 0
@@ -253,33 +253,30 @@ class NinebotVehicleEvent(NinebotObservedEvent):
             for key, value in translations.items()
             if key.startswith(prefix)
         }
+        sessions = self.entry.runtime_data.charge_sessions
+
+        @callback
+        def clear_charge() -> None:
+            sessions.pop(self.sn, None)
+
+        self.async_on_remove(clear_charge)
         self._observe()  # Baseline only, including when a prior display was restored.
         self._ready = True
 
     def _observe(self) -> None:
         sample = self.coordinator.status_observation(self.sn)
         changes = self._cursor.observe(sample, max_gap_s=self.coordinator.polling.max_age("status"))
+        sessions = self.entry.runtime_data.charge_sessions
+        if sample is not None and self._cursor.previous is sample and sample.values[1] is True:
+            # A new or resumed charge must never be paired with yesterday's receipt.
+            sessions.pop(self.sn, None)
         if sample is not None and changes:
             if self._cursor.completed_charge:
-                start, end = self._cursor.completed_charge
-                before, after = start.battery_percent, end.battery_percent
+                session = ChargeSession(*self._cursor.completed_charge)
+                sessions[self.sn] = session
                 self.hass.bus.async_fire(
                     EVENT_CHARGE_RECEIPT,
-                    {
-                        "entity_id": self.entity_id,
-                        "started_at": start.received_at.isoformat(),
-                        "ended_at": end.received_at.isoformat(),
-                        "observed_duration_s": int(
-                            (end.received_at - start.received_at).total_seconds()
-                        ),
-                        "start_percent": before,
-                        "end_percent": after,
-                        "change_percentage_points": (
-                            round(after - before, 10)
-                            if before is not None and after is not None
-                            else None
-                        ),
-                    },
+                    {"entity_id": self.entity_id, **session.receipt()},
                 )
             for change in changes:
                 self._trigger_event(

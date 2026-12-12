@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Ottieni il rapporto di ricarica",
+      "description": "Consulta l’ultima ricarica osservata. Il consumo misurato richiede un contatore cumulativo dedicato in Wh o kWh.",
+      "fields": {
+        "device_id": {
+          "name": "Veicolo"
+        },
+        "meter_entity_id": {
+          "name": "Energia cumulativa della presa"
+        },
+        "dedicated": {
+          "name": "Presa riservata a questo veicolo"
+        },
+        "ended_at": {
+          "name": "Verifica l’orario finale della ricevuta (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Verifica l’autonomia per il tragitto",
       "description": "Confronta la distanza del tragitto e la riserva con l’autonomia precisa riportata dal veicolo.",
