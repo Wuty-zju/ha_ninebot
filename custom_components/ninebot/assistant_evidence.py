@@ -17,6 +17,7 @@ from .assistant_views import (
     PACK_WINDOW,
     RIDE_UNITS,
     STATUS_READINGS,
+    TRACK_REVIEW_REASONS,
     TRACK_REVIEW_STATES,
     archive_counts_view,
     departure_profile_view,
@@ -24,6 +25,7 @@ from .assistant_views import (
     numeric,
     riding_days_view,
     statistics_period_complete,
+    track_summary_view,
     trip_range_view,
 )
 from .battery import charge_gap_points
@@ -791,6 +793,35 @@ def _month_observations(quality: dict[str, Any], start: date, end: date) -> list
     return lines
 
 
+def _window_lines(summary: dict[str, Any], zh: bool) -> list[str]:
+    n, missing = summary["observed_rides"], summary["missing_details"]
+    if summary["status"] == "complete":
+        first = (
+            f"所选日期本机共 {n} 趟，未保存详情 {missing} 趟。"
+            if zh
+            else f"Local period total: {n} rides, {missing} without saved details."
+        )
+    else:
+        why = ("、" if zh else ", ").join(
+            TRACK_REVIEW_REASONS[key][int(zh)] for key in summary["reasons"]
+        )
+        first = (
+            f"范围未查全（{why}），仅核对了 {n} 趟，缺详情总数未知。"
+            if zh
+            else f"Partial review ({why}). Checked {n} rides. Total missing details unknown."
+        )
+    counts = [
+        f"{TRACK_REVIEW_STATES[key][int(zh)]} {count}"
+        for key, count in summary["counts"].items()
+        if key != "missing_detail" or missing is None
+    ]
+    if saved := summary["preserved_after_simplification"]:
+        counts.append(
+            f"其中 {saved} 趟保住了简化前的轨迹" if zh else f"{saved} kept before simplification"
+        )
+    return [first, ("，" if zh else ", ").join(counts)] if counts else [first]
+
+
 def _recorded_trips(payload: dict[str, Any]) -> str:
     query, data = _object(payload.get("query")), _object(payload.get("data"))
     quality, evidence = _object(payload.get("quality")), _object(payload.get("evidence"))
@@ -866,6 +897,18 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
             lines.append(line)
         if dict(counts) != data.get("counts_on_page"):
             return ""
+        summary = None
+        if "track_summary" in data:
+            summary = track_summary_view(data["track_summary"], dict(counts), has_more)
+            if summary is None or "cursor" in query:
+                return ""
+            if summary["status"] == "complete" and (
+                missing != 0
+                or quality.get("has_unplaced_endings") is not False
+                or quality.get("skipped_conflicting_times_this_page") != 0
+            ):
+                return ""
+            lines[1:1] = _window_lines(summary, zh)
         if has_more:
             lines.append("另有本地记录可翻页。" if zh else "Another local page is available.")
         if quality.get("has_unplaced_endings") is True or quality.get(
@@ -876,7 +919,9 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
                 if zh
                 else "Missing or conflicting times can leave some rides outside the date result."
             )
-        if quality.get("all_observed_lists_complete") is not True or missing != 0:
+        if summary is None and (
+            quality.get("all_observed_lists_complete") is not True or missing != 0
+        ):
             lines.append("月份覆盖尚不完整。" if zh else "Month coverage is incomplete or unknown.")
         lines.append(
             "本页只说明已保存的内容，云端目前能否补取需另行核实。"

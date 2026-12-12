@@ -208,6 +208,12 @@ async def test_saved_track_review_freezes_end_dates_and_rechecks_the_next_page(
         "2026-10-12",
         "end",
     )
+    report = data["track_summary"]
+    assert report["observed_rides"] == 2 and report["pages_read"] == 2
+    assert report["counts"] == {"two_samples": 1, "missing_detail": 1}
+    assert report["status"] == "partial" and report["missing_details"] is None
+    assert "unclosed_dates" in report["reasons"]
+    assert "reminder" not in data
     assert data["counts_on_page"] == {"two_samples": 1}
     assert data["track_availability"][0]["saved_valid_points"] == 2 and data["has_more"]
     assert "trail" not in json.dumps(data) and "10.001" not in json.dumps(data)
@@ -223,6 +229,7 @@ async def test_saved_track_review_freezes_end_dates_and_rechecks_the_next_page(
     )
     assert (
         answer is not None
+        and "缺详情总数未知" in answer["text"]
         and "简化原因未确认" in answer["text"]
         and "另有本地记录" in answer["text"]
     )
@@ -241,7 +248,7 @@ async def test_saved_track_review_freezes_end_dates_and_rechecks_the_next_page(
         _period_now=NOW + timedelta(days=180),
     )
     assert not error and later["data"]["counts_on_page"] == {"missing_detail": 1}
-    assert not later["data"]["has_more"]
+    assert not later["data"]["has_more"] and "track_summary" not in later["data"]
     for invalid in (
         {"preservation_days": 7, "cursor": data["next_cursor"]},
         {"preservation_days": 7, "start_date": "2026-10-06"},

@@ -18,7 +18,9 @@ from .exceptions import EnvelopeCode, ErrorKind
 from .models import Battery, VehicleSnapshot
 from .parsing import boolean
 from .polling_policy import DAY_OBSERVATION_MAX_AGE
+from .ride_archive import MAX_PAGE
 from .ride_models import GeometryKind
+from .track_review import MAX_EXAMPLES, MAX_REVIEW_PAGES
 from .travel import opaque_id
 from .travel_statistics import energy_change
 
@@ -70,6 +72,18 @@ TRACK_REVIEW_STATES = {
     "invalid": ("invalid track", "轨迹格式无效"),
     "unknown": ("unknown track shape", "轨迹结构未知"),
     "unclassified": ("detail awaiting classification", "已保存详情，轨迹待分类"),
+}
+TRACK_REVIEW_REASONS = {
+    "missing_month": ("missing month", "缺月表"),
+    "incomplete_month": ("incomplete month", "月份未查全"),
+    "unknown_month": ("unknown month coverage", "月份覆盖未知"),
+    "unclosed_dates": ("dates still open at observation", "回执未覆盖完整日期"),
+    "unplaced_endings": ("uncertain end dates", "结束日期不确定"),
+    "conflicting_times": ("conflicting ride times", "行程时间冲突"),
+    "page_limit": ("page limit", "达到页数上限"),
+    "time_limit": ("time limit", "达到时间上限"),
+    "archive_changed": ("archive changed", "档案已变化"),
+    "interrupted": ("read interrupted", "读取中断"),
 }
 REASONS = {
     "adjacent_month_not_observed",
@@ -886,6 +900,69 @@ def _saved_track_row(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def track_summary_view(value: object, page: dict[str, int], more: bool) -> dict[str, Any] | None:
+    """Fail closed on a conflicting total. Expose only counts and three safe references."""
+    row = mapping(value)
+    counts, reasons = row.get("counts"), row.get("reasons")
+    n, pages = row.get("observed_rides"), row.get("pages_read")
+    missing, retained = row.get("missing_details"), row.get("preserved_after_simplification")
+    examples = row.get("missing_examples")
+    if (
+        not isinstance(counts, dict)
+        or not isinstance(reasons, list)
+        or len(reasons) > len(TRACK_REVIEW_REASONS)
+        or any(not isinstance(r, str) or r not in TRACK_REVIEW_REASONS for r in reasons)
+        or len(set(reasons)) != len(reasons)
+        or any(
+            k not in TRACK_REVIEW_STATES or type(v) is not int or v < 1 for k, v in counts.items()
+        )
+        or type(pages) is not int
+        or not 1 <= pages <= MAX_REVIEW_PAGES
+        or type(n) is not int
+        or n != sum(counts.values())
+        or n > MAX_PAGE * pages
+        or any(counts.get(k, 0) < number for k, number in page.items())
+        or (not more and (counts != page or pages != 1))
+        or (more and not reasons and (pages == 1 or n <= sum(page.values())))
+        or (
+            not reasons and (type(missing) is not int or missing != counts.get("missing_detail", 0))
+        )
+        or (reasons and missing is not None)
+        or type(retained) is not int
+        or not 0 <= retained <= counts.get("sampled_unverified", 0)
+        or not isinstance(examples, list)
+        or len(examples) != min(MAX_EXAMPLES, counts.get("missing_detail", 0))
+    ):
+        return None
+    status = "complete" if not reasons else "partial" if n else "insufficient_evidence"
+    if row.get("status") != status:
+        return None
+    safe_examples = []
+    for item in examples:
+        example = mapping(item)
+        ride = opaque_id(example.get("ride_id"))
+        month = example.get("query_month")
+        ended = timestamp(example.get("ended_at"))
+        if (
+            not ride
+            or not ended
+            or not isinstance(month, str)
+            or not re.fullmatch(r"20[0-9]{2}(0[1-9]|1[0-2])", month)
+        ):
+            return None
+        safe_examples.append({"ride_id": ride, "query_month": month, "ended_at": ended})
+    return {
+        "status": status,
+        "observed_rides": n,
+        "pages_read": pages,
+        "counts": counts,
+        "missing_details": missing,
+        "preserved_after_simplification": retained,
+        "reasons": reasons,
+        "missing_examples": safe_examples,
+    }
+
+
 def trips_view(
     response: dict[str, Any], rides: list[dict[str, Any]], *, track_review: bool = False
 ) -> AssistantView:
@@ -910,6 +987,11 @@ def trips_view(
         if response.get("counts_on_page") != counts:
             raise AssistantError("local_data_missing")
         content: dict[str, Any] = {"track_availability": saved, "counts_on_page": counts}
+        if "track_summary" in response:
+            summary = track_summary_view(response["track_summary"], counts, cursor is not None)
+            if summary is None:
+                raise AssistantError("local_data_missing")
+            content["track_summary"] = summary
     else:
         content = {
             "rides": [

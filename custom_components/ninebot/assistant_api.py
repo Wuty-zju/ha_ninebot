@@ -60,6 +60,8 @@ PROMPT = (
     "metrics and coverage. Include the returned map_url verbatim as a clickable Markdown link. "
     "For saved trip totals and sync progress use get_sync_health. For individual "
     "preserved or missing routes use get_recorded_trips with projection=track_availability. "
+    "Use track_summary for window counts. Only complete reviews establish local totals. "
+    "When partial, give the observed subset and reasons. Do not promise cloud recovery. "
     "Distinguish all saved trips from the discovered trips in the synchronization plan. "
     "Capabilities report local cache/archive readiness, not hardware support, measurements "
     "or proof of recorded trips. A false cached_status means no successful local status receipt. "

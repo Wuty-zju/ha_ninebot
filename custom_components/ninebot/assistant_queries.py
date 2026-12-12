@@ -85,6 +85,7 @@ from .ride_comparison import (
     current_ride_selection,
 )
 from .statistics_actions import METRICS, UNITS
+from .track_review import PRESERVATION_AGE
 
 MAX_RIDE_BYTES = 2 * 1024
 MAX_VEHICLES = 20
@@ -540,7 +541,7 @@ async def _vehicle_query(
             ):
                 raise AssistantError("invalid_arguments")
             today = (period_now or now).astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
-            first = today - timedelta(days=180)
+            first = today - timedelta(days=PRESERVATION_AGE)
             last = first + timedelta(days=args["preservation_days"] - 1)
         elif "start_date" in args and "end_date" in args:
             first, last = (date.fromisoformat(args[key]) for key in ("start_date", "end_date"))
@@ -566,9 +567,19 @@ async def _vehicle_query(
             basis = recorded_date_basis(data.get("date_basis"), args.get("departures_only", False))
         except ValueError as err:
             raise AssistantError("invalid_arguments") from err
-        response, attempts = await _action(
-            hass, scope, "get_recorded_trips", data, retry_busy=False
-        )
+        if review and "cursor" not in data:
+            # Keep the public tool and follow-up dates unchanged. Only the
+            # local Action takes a whole-window view. An AI call cannot notify.
+            response, attempts = await _action(
+                hass,
+                scope,
+                "review_track_window",
+                {k: data[k] for k in ("start_date", "end_date", "sort", "limit")},
+            )
+            if "track_summary" not in response:
+                raise AssistantError("local_data_missing")
+        else:
+            response, attempts = await _action(hass, scope, "get_recorded_trips", data)
         row_key = "track_availability" if review else "rides"
         rides = response.get(row_key)
         if not isinstance(rides, list) or any(not isinstance(row, dict) for row in rides):
