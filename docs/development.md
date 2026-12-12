@@ -21,6 +21,7 @@ Read [AGENTS](../AGENTS.md), record the base SHA and reproduce the reported beha
 | Archive and transfer | `ride_archive`, `account_archive`, `archive_transfer`, `archive_evidence`, `archive_options` | Schema, ownership, merge, retention, upload/download and backup tests |
 | Integrity and repair | `object_checks`, `archive_audit`, `local_reconstruction`, `startup_recovery` | Corruption, raw replay, reference and recovery tests |
 | Local history and maps | `recorded_actions`, `history_websocket`, `archive_browse`, `frontend/` | Service/authorization tests, Node tests and synthetic browser fixtures |
+| [Track review in 2.3.10](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/history.md#saved-track-review) | `track_review`, `track_reminders`, `recorded_actions` | Check cross-page totals, changing archives, revoked access and reminder deduplication after reload |
 | Optional Assistant API | `assistant`, `assistant_api`, `assistant_ask`, `assistant_policy`, `assistant_queries`, `assistant_views`, `assistant_limits` | Account consent, active-user/ownership guards, native AI Task evidence queries, local Action queries, safe projections, read admission/cancellation and installed native API/MCP canaries |
 | Documentation and releases | `docs/`, `scripts/`, `.github/workflows/` | Link/diagram checks, release-policy and package tests |
 
