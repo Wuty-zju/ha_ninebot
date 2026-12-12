@@ -24,7 +24,8 @@ class RideReportCursor:
         for ride in rides:
             if not completed_report(ride, received_at):
                 continue
-            key = ride_key(ride.ride_id or "")
+            assert ride.ride_id is not None
+            key = ride.ride_id
             previous_ride = valid.get(key)
             if previous_ride and fingerprint(previous_ride) != fingerprint(ride):
                 conflicting.add(key)
@@ -33,7 +34,8 @@ class RideReportCursor:
             (ride for key, ride in valid.items() if key not in conflicting),
             key=lambda ride: (ride.ended_at, ride.ride_id or ""),
         )[-SEEN_LIMIT:]
-        latest = {ride_key(ride.ride_id or ""): fingerprint(ride) for ride in ordered}
+        reports = [(ride_key(ride.ride_id or ""), ride) for ride in ordered]
+        latest = {key: fingerprint(ride) for key, ride in reports}
         previous = self.previous
         baseline = (
             self.identity is None
@@ -42,15 +44,18 @@ class RideReportCursor:
             or not timedelta(0) <= received_at - self.received_at <= timedelta(hours=1)
         )
         self.identity, self.received_at = identity, received_at
-        self.previous = dict(
-            list(({**previous, **latest} if not baseline else latest).items())[-SEEN_LIMIT:]
-        )
         if baseline:
+            self.previous = latest
             return ()
+
+        # Keep every current ride ahead of omitted rows when the window fills.
+        # Updating a dict in place would leave re-observed rides at their old positions.
+        omitted = {key: value for key, value in previous.items() if key not in latest}
+        self.previous = dict(list((omitted | latest).items())[-SEEN_LIMIT:])
         return tuple(
-            ("reported" if ride_key(ride.ride_id or "") not in previous else "updated", ride)
-            for ride in ordered
+            ("reported" if key not in previous else "updated", ride)
+            for key, ride in reports
             if ride.ended_at is not None
             and ride.ended_at >= received_at - LATE_WINDOW
-            and previous.get(ride_key(ride.ride_id or "")) != latest[ride_key(ride.ride_id or "")]
+            and previous.get(key) != latest[key]
         )

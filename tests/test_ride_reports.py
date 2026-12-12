@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from custom_components.ninebot.raw import Endpoint
+from custom_components.ninebot.ride_events import SEEN_LIMIT
 from custom_components.ninebot.ride_models import Ride
 from custom_components.ninebot.ride_reports import RideReportCursor
 
@@ -82,3 +83,21 @@ def test_conflicting_missing_future_old_and_power_only_never_create_trip_events(
         (ride("archive", NOW - timedelta(days=5)),), now + timedelta(seconds=3), (1, 1, 5)
     )
     assert not cursor.observe((new,), now + timedelta(hours=2), (1, 1, 6))
+
+
+def test_backfill_cannot_evict_a_current_ride_and_repeat_its_notification():
+    cursor = RideReportCursor()
+    current = ride("current", NOW)
+    older = tuple(
+        ride(f"older-{i}", NOW - timedelta(minutes=60 + i)) for i in range(SEEN_LIMIT - 1)
+    )
+    later = ride("later", NOW + timedelta(minutes=1))
+    assert not cursor.observe((current,), NOW, (1, 1, 1))
+    assert not cursor.observe((*older, current), NOW, (1, 1, 2))
+    assert cursor.observe((*older[1:], current, later), later.ended_at, (1, 1, 3)) == (
+        ("reported", later),
+    )
+    assert len(cursor.previous) == SEEN_LIMIT
+    assert not cursor.observe((later, current), later.ended_at, (1, 1, 4))
+    revised = replace(current, energy_raw=75)
+    assert cursor.observe((later, revised), later.ended_at, (1, 1, 5)) == (("updated", revised),)
