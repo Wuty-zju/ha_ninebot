@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Şarj raporunu al",
+      "description": "Son gözlemlenen şarjı inceleyin. Tüketim ölçümü için Wh veya kWh cinsinden özel bir birikimli sayaç gerekir.",
+      "fields": {
+        "device_id": {
+          "name": "Araç"
+        },
+        "meter_entity_id": {
+          "name": "Prizin toplam enerjisi"
+        },
+        "dedicated": {
+          "name": "Bu priz yalnızca bu araç için"
+        },
+        "ended_at": {
+          "name": "Makbuzdaki bitiş zamanını doğrula (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Yolculuk menzilini kontrol et",
       "description": "Yolculuk mesafesini ve yedek mesafeyi aracın bildirdiği hassas menzille karşılaştırır.",

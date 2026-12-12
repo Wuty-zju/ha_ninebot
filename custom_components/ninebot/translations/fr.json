@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Obtenir le bilan de charge",
+      "description": "Consultez la dernière charge observée. La consommation mesurée nécessite un compteur dédié en Wh ou kWh.",
+      "fields": {
+        "device_id": {
+          "name": "Véhicule"
+        },
+        "meter_entity_id": {
+          "name": "Énergie cumulée de la prise"
+        },
+        "dedicated": {
+          "name": "Prise réservée à ce véhicule"
+        },
+        "ended_at": {
+          "name": "Vérifier la fin de charge du reçu (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Vérifier l’autonomie pour le trajet",
       "description": "Compare la distance du trajet et la marge avec l’autonomie précise indiquée par le véhicule.",

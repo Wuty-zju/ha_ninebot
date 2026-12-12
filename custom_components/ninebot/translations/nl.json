@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Laadrapport ophalen",
+      "description": "Bekijk de laatst waargenomen laadsessie. Voor gemeten verbruik is een eigen cumulatieve meter in Wh of kWh nodig.",
+      "fields": {
+        "device_id": {
+          "name": "Voertuig"
+        },
+        "meter_entity_id": {
+          "name": "Meterstand van het stopcontact"
+        },
+        "dedicated": {
+          "name": "Alleen dit voertuig gebruikt dit stopcontact"
+        },
+        "ended_at": {
+          "name": "Eindtijd van het laadbewijs controleren (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Bereik voor de rit controleren",
       "description": "Vergelijk de ritafstand en reserve met het nauwkeurige bereik dat het voertuig heeft gemeld.",

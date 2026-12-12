@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Pobierz raport ładowania",
+      "description": "Sprawdź ostatnie zaobserwowane ładowanie. Pomiar zużycia wymaga osobnego licznika energii w Wh lub kWh.",
+      "fields": {
+        "device_id": {
+          "name": "Pojazd"
+        },
+        "meter_entity_id": {
+          "name": "Łączna energia gniazda"
+        },
+        "dedicated": {
+          "name": "Gniazdo tylko dla tego pojazdu"
+        },
+        "ended_at": {
+          "name": "Porównaj czas zakończenia ładowania (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Sprawdź zasięg na trasę",
       "description": "Porównuje długość trasy i zapas z dokładnym zasięgiem zgłoszonym przez pojazd.",

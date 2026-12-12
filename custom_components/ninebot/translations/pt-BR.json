@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Consultar relatório de recarga",
+      "description": "Consulte a última recarga observada. A medição exige um medidor exclusivo de energia acumulada em Wh ou kWh.",
+      "fields": {
+        "device_id": {
+          "name": "Veículo"
+        },
+        "meter_entity_id": {
+          "name": "Energia acumulada da tomada"
+        },
+        "dedicated": {
+          "name": "Tomada exclusiva deste veículo"
+        },
+        "ended_at": {
+          "name": "Conferir a hora final do recibo (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Verificar a autonomia para o trajeto",
       "description": "Compara a distância do trajeto e a reserva com a autonomia precisa informada pelo veículo.",

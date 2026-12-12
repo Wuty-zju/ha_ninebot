@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Consultar el informe de carga",
+      "description": "Consulta la última carga observada. El consumo medido requiere un contador acumulativo exclusivo en Wh o kWh.",
+      "fields": {
+        "device_id": {
+          "name": "Vehículo"
+        },
+        "meter_entity_id": {
+          "name": "Energía acumulada del enchufe"
+        },
+        "dedicated": {
+          "name": "Solo este vehículo usa el enchufe"
+        },
+        "ended_at": {
+          "name": "Verificar la hora final del recibo (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Comprobar la autonomía del trayecto",
       "description": "Compara la distancia del trayecto y la reserva con la autonomía precisa indicada por el vehículo.",

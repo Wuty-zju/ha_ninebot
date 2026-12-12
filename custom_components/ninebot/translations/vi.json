@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Xem báo cáo sạc",
+      "description": "Xem lần sạc gần nhất được ghi nhận. Cần công tơ tích lũy riêng theo Wh hoặc kWh để đo điện năng.",
+      "fields": {
+        "device_id": {
+          "name": "Xe"
+        },
+        "meter_entity_id": {
+          "name": "Điện năng tích lũy của ổ cắm"
+        },
+        "dedicated": {
+          "name": "Ổ cắm chỉ dùng cho xe này"
+        },
+        "ended_at": {
+          "name": "Đối chiếu thời gian kết thúc trên biên nhận (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Kiểm tra tầm hoạt động cho chuyến đi",
       "description": "So sánh quãng đường chuyến đi và phần dự phòng với tầm hoạt động chính xác do xe báo cáo.",

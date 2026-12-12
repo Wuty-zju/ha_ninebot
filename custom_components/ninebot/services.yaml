@@ -1,3 +1,25 @@
+get_charge_report:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+    meter_entity_id:
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: energy
+    dedicated:
+      default: false
+      selector:
+        boolean:
+    ended_at:
+      advanced: true
+      selector:
+        text:
+
 check_charge_target:
   fields:
     device_id:

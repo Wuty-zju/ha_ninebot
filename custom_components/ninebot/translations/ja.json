@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "充電レポートを取得",
+      "description": "直近の充電記録を確認します。消費電力量の計測には専用コンセントの積算電力量（Wh または kWh）が必要です。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "meter_entity_id": {
+          "name": "コンセントの積算電力量"
+        },
+        "dedicated": {
+          "name": "この車両専用のコンセント"
+        },
+        "ended_at": {
+          "name": "記録の終了時刻を照合（ISO 8601）"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "走行距離と航続距離を確認",
       "description": "予定の走行距離と余裕分を、車両が報告した精密推定航続距離と比較します。",

@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Ladebericht abrufen",
+      "description": "Zeigt den letzten vollständig erfassten Ladevorgang. Der Stromverbrauch erfordert einen separaten kumulativen Zähler in Wh oder kWh.",
+      "fields": {
+        "device_id": {
+          "name": "Fahrzeug"
+        },
+        "meter_entity_id": {
+          "name": "Zählerstand der Steckdose"
+        },
+        "dedicated": {
+          "name": "Nur dieses Fahrzeug nutzt die Steckdose"
+        },
+        "ended_at": {
+          "name": "Endzeit des Belegs abgleichen (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Reichweite für die Fahrt prüfen",
       "description": "Vergleicht die Fahrtstrecke und die Reserve mit der vom Fahrzeug gemeldeten präzisen Reichweite.",

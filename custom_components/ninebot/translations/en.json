@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Get charging session report",
+      "description": "Check the last observed charge. Only a dedicated cumulative Wh or kWh meter can supply measured plug energy.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "meter_entity_id": {
+          "name": "Cumulative plug energy"
+        },
+        "dedicated": {
+          "name": "This plug serves only this vehicle"
+        },
+        "ended_at": {
+          "name": "Match the receipt end time (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Check trip range",
       "description": "Compare the trip distance and reserve with the vehicle's reported precise range.",

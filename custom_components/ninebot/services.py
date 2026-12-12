@@ -901,6 +901,7 @@ async def async_check_trip_range(hass: HomeAssistant, call: ServiceCall) -> dict
 @callback
 def async_register_actions(hass: HomeAssistant) -> None:
     """Actions remain available in editors when no account is loaded."""
+    from .charge_report import CHARGE_REPORT_SCHEMA, async_charge_report
     from .commute_calendar import CALENDAR_SCHEMA, async_calendar_summary
     from .history_actions import HISTORY_SCHEMA, async_history_query
     from .household_statistics import HOUSEHOLD_SCHEMA, async_household_statistics
@@ -914,6 +915,13 @@ def async_register_actions(hass: HomeAssistant) -> None:
     from .statistics_export import IMPORT_SCHEMA, async_import_statistics
     from .sync_actions import SYNC_SCHEMA, async_sync_history
 
+    hass.services.async_register(
+        DOMAIN,
+        "get_charge_report",
+        partial(async_charge_report, hass),
+        schema=CHARGE_REPORT_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
     hass.services.async_register(
         DOMAIN,
         "check_charge_target",

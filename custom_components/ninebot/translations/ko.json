@@ -1084,6 +1084,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "충전 보고서 조회",
+      "description": "마지막으로 관측한 충전 기록을 확인합니다. 실측 사용량에는 전용 콘센트의 누적 전력량계(Wh 또는 kWh)가 필요합니다.",
+      "fields": {
+        "device_id": {
+          "name": "차량"
+        },
+        "meter_entity_id": {
+          "name": "콘센트 누적 전력량"
+        },
+        "dedicated": {
+          "name": "이 차량 전용 콘센트"
+        },
+        "ended_at": {
+          "name": "기록 종료 시각 일치 확인(ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "주행 거리와 주행 가능 거리 비교",
       "description": "이동 거리와 예비 거리를 차량이 보고한 정밀 주행 가능 거리와 비교합니다.",
