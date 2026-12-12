@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.11
+
+- Run [Get charging session report](docs/guide.md#charge-session) to see the last observed charging duration and change in battery level alongside the electricity measured at a dedicated plug.
+- Add the optional [Home Assistant template](blueprints/template/ninebot/charge_session.yaml) and [dashboard card](examples/home-charging/session.yaml). The card shows how closely the meter readings cover the charge. Shared loads, resets and gaps leave the energy value empty.
+- Existing charging receipts and automations keep their fields. This report reads local Recorder history on demand and adds no vehicle polling.
+
 ## 2.3.10
 
 - Check rides reaching 180 days with the updated [archive review script](docs/history.md#saved-track-review). It counts missing details across local pages and lists up to three rides to check first.
