@@ -770,7 +770,16 @@ def test_statistics_workflow_uses_selected_metric_and_preserves_help_citation(tu
     stats = {"tool": "ninebot__get_statistics", "error": False, "result": _partial_statistics()}
     help_receipt = _help_receipt("unknown missing zero")
     sync_receipt = {
-        "data": {"state": "waiting_budget"},
+        "query": {"as_of": "2026-11-14T12:00:00Z"},
+        "data": {
+            "state": "waiting_budget",
+            "next_request_at": "2026-11-14T12:01:00Z",
+            "request_policy": {
+                "basis": "paced_account_requests",
+                "configured_requests_per_hour": 60,
+                "minimum_interval_s": 60,
+            },
+        },
         "evidence": {
             "source_kind": "account_archive",
             "operation": "sync_status",
@@ -796,9 +805,40 @@ def test_statistics_workflow_uses_selected_metric_and_preserves_help_citation(tu
     answer = turn.response()["answer"]
     assert answer["request_ids"] == [receipt["request_id"]]
     assert "Ride count: unknown" in answer["text"] and "Duration: 0 s" not in answer["text"]
+    assert "ride list is incomplete" in answer["text"]
+    assert "60 requests/hour" in answer["text"] and "20:01:00+08:00" in answer["text"]
+    assert "earliest" in answer["text"]
     assert "`waiting_budget`" in answer["text"] and "underlying cause unverified" in answer["text"]
     assert "incomplete evidence" in answer["text"]
     assert any(match["citation"] in answer["text"] for match in help_receipt["data"]["matches"])
+
+    sync_receipt["data"].update(state="waiting_retry", retry_at="2026-11-14T12:05:00Z")
+    retry = turn.response()["answer"]["text"]
+    assert "waiting to retry" in retry and "20:05:00+08:00" in retry
+    assert "requests/hour" not in retry
+    stats["result"]["vehicle_ref"] = "other-vehicle"
+    assert turn.response()["answer"]["request_ids"] == []
+
+
+@pytest.mark.parametrize(
+    "received,closed,expected",
+    [
+        ("2026-11-13T15:59:59Z", False, "before_period"),
+        ("2026-11-14T11:29:59Z", False, "stale"),
+        ("2026-11-14T11:30:00Z", False, "current"),
+        ("2026-11-14T11:30:00Z", True, "awaiting_close"),
+        ("2026-11-14T12:00:01Z", False, "clock_conflict"),
+    ],
+)
+def test_missing_metric_preserves_the_observation_window(received, closed, expected):
+    view = statistics_view(
+        {"received_at": received, "date": "2026-11-14", "period_closed": closed},
+        daily=True,
+        now=datetime(2026, 11, 15 if closed else 14, 12, tzinfo=UTC),
+        metric="ride_count",
+    )
+    assert view.quality["observation"] == expected
+    assert view.data["ride_count"] is None
 
 
 def test_auth_required_displays_safe_error_without_an_upstream_diagnosis(turn):

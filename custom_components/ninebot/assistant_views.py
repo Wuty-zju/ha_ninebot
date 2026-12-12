@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from .archive_browse import DATE_BASES
 from .archive_timeline import SELECTION_BASIS
@@ -502,13 +503,77 @@ def status_view(
     )
 
 
+def _observation_window(
+    row: dict[str, Any], received: str | None, daily: bool, now: datetime
+) -> str:
+    """Date coverage and age are independent of the presence of a metric."""
+    if not received:
+        return "unobserved"
+    observed = datetime.fromisoformat(received)
+    if observed > now:
+        return "clock_conflict"
+    closed = row.get("period_closed")
+    if daily:
+        day = row.get("date")
+        sampled = observed.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date().isoformat()
+        if isinstance(day, str):
+            if sampled < day:
+                return "before_period"
+            if sampled == day and closed is True:
+                return "awaiting_close"
+    elif closed is True and row.get("observed_after_period_end") is not True:
+        return "awaiting_close"
+    if closed is True:
+        return "historical"
+    if closed is False:
+        if (now - observed).total_seconds() > DAY_OBSERVATION_MAX_AGE:
+            return "stale"
+        return "current"
+    return "unverified"
+
+
 def statistics_period_complete(quality: dict[str, Any], source: object) -> bool:
     """Closing a day needs its ride window; closing a month needs a later observation."""
-    if quality.get("period_closed") is not True:
+    if (
+        quality.get("period_closed") is not True
+        or not timestamp(quality.get("received_at"))
+        or quality.get("observation", "historical") != "historical"
+    ):
         return False
     if source == "account_archive":
         return quality.get("ride_window_complete") is True
     return source == "server_month_summary" and quality.get("observed_after_period_end") is True
+
+
+def statistic_diagnosis(
+    quality: dict[str, Any], source: object, metric: str, value: object
+) -> dict[str, str]:
+    """Keep a measured zero, a running total and an unobserved interval distinct."""
+    timing = quality.get("observation", "unverified")
+    complete = statistics_period_complete(quality, source)
+    metric_state = mapping(mapping(quality.get("metrics")).get(metric))
+    if numeric(value) is None:
+        result = "unknown"
+    elif complete and metric_state == {"status": "available", "reason": "available"}:
+        result = "verified_zero" if value == 0 else "verified"
+    elif timing == "current" and metric_state.get("status") == "available":
+        result = "observed_zero" if value == 0 else "observed"
+    else:
+        result = "unverified"
+    if complete:
+        coverage = "complete"
+    elif timing in ("unobserved", "clock_conflict", "unverified"):
+        coverage = "unverified"
+    elif (
+        timing in ("before_period", "awaiting_close")
+        or quality.get("ride_window_complete") is False
+    ):
+        coverage = "incomplete"
+    elif quality.get("period_closed") is False:
+        coverage = "open"
+    else:
+        coverage = "unverified"
+    return {"observation": timing, "coverage": coverage, "value_state": result}
 
 
 def weekly_activity_view(
@@ -797,26 +862,24 @@ def statistics_view(
     values = {name: numeric(row.get(name)) for name in units}
     received = timestamp(row.get("received_at"))
     availability = mapping(row.get("availability"))
-    old_open_observation = bool(
-        row.get("period_closed") is not True
-        and received
-        and (now - datetime.fromisoformat(received)).total_seconds() > DAY_OBSERVATION_MAX_AGE
-    )
-    provisional_closed_month = bool(
-        not daily
-        and row.get("period_closed") is True
-        and row.get("observed_after_period_end") is not True
-    )
+    observation = _observation_window(row, received, daily, now)
     metrics = {}
     for name, value in values.items():
         reason = availability.get(name, "available" if value is not None else "not_reported")
+        if (
+            not daily
+            and name == "energy_intensity_wh_per_km"
+            and value is None
+            and numeric(row.get("distance_km")) == 0
+        ):
+            reason = "zero_distance"
         metrics[name] = {
             "status": "missing"
             if value is None
             else "stale"
-            if old_open_observation
+            if observation == "stale"
             else "partial"
-            if provisional_closed_month
+            if observation not in ("current", "historical")
             else "available",
             "reason": choice(reason, REASONS, "unknown_reason"),
         }
@@ -825,6 +888,7 @@ def statistics_view(
         quality={
             "metrics": metrics,
             "received_at": received,
+            "observation": observation,
             "period_closed": flag(row.get("period_closed")),
             "ride_window_complete": flag(row.get("ride_window_complete")) if daily else None,
             "observed_after_period_end": flag(row.get("observed_after_period_end")),
@@ -1078,38 +1142,42 @@ def archive_counts_view(value: object) -> dict[str, int] | None:
     return counts
 
 
+# These are the public states emitted by HistoryProgress/HistoryState.
+SYNC_STATES = {
+    "not_started",
+    "disabled",
+    "paused",
+    "discovering",
+    "preserving",
+    "verifying",
+    "incremental",
+    "waiting_budget",
+    "waiting_retry",
+    "waiting_connection",
+    "vehicle_not_present",
+    "needs_login",
+    "storage_full",
+    "storage_error",
+    "complete",
+    "with_gaps",
+    "tracks_limited",
+    "reconciled",
+    "idle",
+    "querying",
+    "discover",
+    "preserve",
+    "verify",
+    "synced",
+}
+
+
 def sync_view(response: dict[str, Any]) -> AssistantView:
-    # These are the public states emitted by HistoryProgress/HistoryState.
-    states = {
-        "not_started",
-        "disabled",
-        "paused",
-        "discovering",
-        "preserving",
-        "verifying",
-        "incremental",
-        "waiting_budget",
-        "waiting_retry",
-        "waiting_connection",
-        "vehicle_not_present",
-        "needs_login",
-        "storage_full",
-        "storage_error",
-        "complete",
-        "with_gaps",
-        "tracks_limited",
-        "reconciled",
-        "idle",
-        "querying",
-        "discover",
-        "preserve",
-        "verify",
-        "synced",
-    }
     health = mapping(response.get("details"))
     return AssistantView(
         data={
-            "state": choice(response.get("sync_state") or response.get("state"), states, "unknown"),
+            "state": choice(
+                response.get("sync_state") or response.get("state"), SYNC_STATES, "unknown"
+            ),
             "phase": choice(
                 response.get("sync_phase"), {"discovering", "preserving", "incremental"}, "unknown"
             ),
