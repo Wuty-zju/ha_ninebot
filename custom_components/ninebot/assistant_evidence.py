@@ -713,6 +713,7 @@ def _statistics(
         or end is None
         or start > end
         or query.get("business_timezone") != "Asia/Shanghai"
+        or not isinstance(source, str)
         or (source, coverage)
         not in (
             ("account_archive", "business_day_projection"),
@@ -739,7 +740,8 @@ def _statistics(
         if (
             not isinstance(status, str)
             or status not in STATUS
-            or not _matches(CODE, reason)
+            or not isinstance(reason, str)
+            or not CODE.fullmatch(reason)
             or metric not in data
             or metric not in _object(data.get("units"))
             or data["units"][metric] != unit
@@ -757,16 +759,18 @@ def _statistics(
             observed = local_time(quality.get("received_at"))
             if zh:
                 period = str(start) if start == end else f"{start} 至 {end}"
-                basis = "本地行程档案" if source == "account_archive" else "本地保存的月度汇总"
+                source_label = (
+                    "本地行程档案" if source == "account_archive" else "本地保存的月度汇总"
+                )
                 if (
                     metric == "distance_km"
                     and evidence.get("distance_basis") == "server_daily_chart"
                 ):
-                    basis = "本地保存的日图里程"
+                    source_label = "本地保存的日图里程"
                 reading = displayed if value is not None else "未知"
                 return (
                     f"**{period} · {METRIC_ZH[metric]} {reading}**（上海时间）\n\n"
-                    f"{explanation}\n\n{basis} · 最近观测 {observed or '无记录'}"
+                    f"{explanation}\n\n{source_label} · 最近观测 {observed or '无记录'}"
                 )
             return (
                 f"{lines[0]}\n\n{name}: {displayed} ({status}, `{reason}`). {explanation}\n\n"
