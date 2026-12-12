@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "เลือกวันที่สิ้นสุดแล้ว 1–31 วันตามเวลาเซี่ยงไฮ้โดยเรียงตามวันที่ หากเกินขีดจำกัดการอ่านคลังข้อมูล ให้ลดช่วงวันที่"
     },
+    "track_review_range": {
+      "message": "เลือก 1–31 วัน การเตือนใช้กับการเดินทางที่ครบ 180 วันในวันนี้หรือใน 30 วันข้างหน้า"
+    },
     "recorded_range": {
       "message": "เลือกวันที่ตามลำดับไม่เกินห้าปี หากเกินขีดจำกัดการอ่านให้ลดช่วงเวลา"
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "ตรวจสอบเส้นทางที่บันทึกไว้",
+      "description": "ตรวจในเครื่องตามวันสิ้นสุดเวลาเซี่ยงไฮ้ จำกัดจำนวนเฉพาะหน้าแรก",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "วันที่เริ่มต้น",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "วันที่สิ้นสุด",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "แจ้งเมื่อมีการเดินทางที่ขาดรายละเอียดเพิ่ม",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Choisissez entre 1 et 31 jours révolus à Shanghai, dans l’ordre chronologique. Raccourcissez la période si la limite de lecture des archives est dépassée."
     },
+    "track_review_range": {
+      "message": "Choisissez de 1 à 31 jours. Les rappels concernent les trajets qui atteignent 180 jours aujourd’hui ou dans les 30 prochains jours."
+    },
     "recorded_range": {
       "message": "Choisir jusqu’à cinq ans, dans l’ordre chronologique. Réduire la période si la limite de lecture est dépassée."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Vérifier les trajets enregistrés",
+      "description": "Vérification locale par date d’arrivée à Shanghai. La limite concerne la première page.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Date de début",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Date de fin",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Signaler les nouveaux détails manquants",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

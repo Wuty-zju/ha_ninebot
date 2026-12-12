@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "上海時間で終了済みの日を、日付順に1〜31日選択してください。アーカイブの読み取り上限を超えた場合は期間を短くしてください。"
     },
+    "track_review_range": {
+      "message": "1～31 日間を選択してください。通知の対象は今日から 30 日後までに 180 日が経過する走行です。"
+    },
     "recorded_range": {
       "message": "日付順に最大5年間を選択してください。読み取り上限を超えた場合は期間を短くしてください。"
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "保存済みの経路を確認",
+      "description": "上海時間の走行終了日でローカル記録を確認します。件数制限は最初のページだけに適用されます。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "詳細が未保存の走行が増えたら通知",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

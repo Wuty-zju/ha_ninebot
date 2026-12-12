@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "按先后顺序选择 1–31 个已经结束的上海日期。超出档案读取上限时，请缩短日期范围。"
     },
+    "track_review_range": {
+      "message": "请选择连续 1 至 31 天。开启提醒时，所选行程须在今天或接下来 30 天内满 180 天。"
+    },
     "recorded_range": {
       "message": "按先后顺序选择最多五年的日期；超出读取预算时请缩小范围。"
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "车辆"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "复查本地行程轨迹",
+      "description": "按上海时间的行程结束日检查，最多 31 天。返回条数只影响首页。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "start_date": {
+          "name": "开始日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "结束日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "本次最多返回行程数",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "排序",
+          "description": "asc：最早优先；desc：最新优先。继续分页时保持相同方向。"
+        },
+        "notify": {
+          "name": "提醒新增未保存详情的行程",
+          "description": "仅限管理员或 HA 自动化。完整检查后通过 HA 通知中心提醒，不含车辆或行程信息。"
         }
       }
     },

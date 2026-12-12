@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Chọn từ 1 đến 31 ngày đã kết thúc theo giờ Thượng Hải theo thứ tự thời gian. Rút ngắn khoảng ngày nếu vượt giới hạn đọc dữ liệu lưu trữ."
     },
+    "track_review_range": {
+      "message": "Chọn 1–31 ngày. Chỉ nhắc các chuyến tròn 180 ngày hôm nay hoặc trong 30 ngày tới."
+    },
     "recorded_range": {
       "message": "Chọn tối đa năm năm theo thứ tự ngày. Thu hẹp khoảng thời gian nếu vượt giới hạn đọc."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Kiểm tra lộ trình đã lưu",
+      "description": "Kiểm tra cục bộ theo ngày kết thúc giờ Thượng Hải. Giới hạn chỉ áp dụng cho trang đầu.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Ngày bắt đầu",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Ngày kết thúc",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Thông báo khi có thêm chuyến thiếu chi tiết",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

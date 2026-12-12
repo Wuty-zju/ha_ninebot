@@ -904,7 +904,12 @@ def async_register_actions(hass: HomeAssistant) -> None:
     from .commute_calendar import CALENDAR_SCHEMA, async_calendar_summary
     from .history_actions import HISTORY_SCHEMA, async_history_query
     from .household_statistics import HOUSEHOLD_SCHEMA, async_household_statistics
-    from .recorded_actions import RECORDED_SCHEMA, async_first_ride_date, async_recorded_query
+    from .recorded_actions import (
+        RECORDED_SCHEMA,
+        TRACK_REVIEW_SCHEMA,
+        async_first_ride_date,
+        async_recorded_query,
+    )
     from .statistics_actions import STATISTICS_SCHEMA, async_statistics_query
     from .statistics_export import IMPORT_SCHEMA, async_import_statistics
     from .sync_actions import SYNC_SCHEMA, async_sync_history
@@ -952,6 +957,14 @@ def async_register_actions(hass: HomeAssistant) -> None:
         "get_recorded_trips",
         partial(async_recorded_query, hass),
         schema=RECORDED_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        "review_track_window",
+        partial(async_recorded_query, hass),
+        schema=TRACK_REVIEW_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
 

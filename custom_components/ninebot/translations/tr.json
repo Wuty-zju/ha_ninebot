@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Şanghay saatine göre tamamlanmış 1–31 günü tarih sırasıyla seçin. Arşiv okuma sınırı aşılırsa tarih aralığını kısaltın."
     },
+    "track_review_range": {
+      "message": "1–31 gün seçin. Hatırlatmalar bugün veya önümüzdeki 30 gün içinde 180 günü dolduran yolculuklar içindir."
+    },
     "recorded_range": {
       "message": "Tarih sırasıyla en fazla beş yıl seçin. Okuma sınırı aşılırsa aralığı daraltın."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Kayıtlı rotaları incele",
+      "description": "Şanghay saatine göre bitiş tarihlerini yerel olarak denetler. Sınır yalnızca ilk sayfa içindir.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Başlangıç tarihi",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Bitiş tarihi",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Yeni eksik ayrıntıları bildir",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

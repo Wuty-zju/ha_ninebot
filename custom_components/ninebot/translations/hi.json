@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "शंघाई समय के अनुसार 1 से 31 पूरे हो चुके दिन क्रम से चुनें। संग्रह पढ़ने की सीमा पार होने पर अवधि कम करें।"
     },
+    "track_review_range": {
+      "message": "1 से 31 दिन चुनें। सूचनाएँ उन यात्राओं के लिए हैं जो आज या अगले 30 दिनों में 180 दिन पुरानी होंगी।"
+    },
     "recorded_range": {
       "message": "तिथि क्रम में अधिकतम पाँच वर्ष चुनें। पढ़ने की सीमा पार होने पर अवधि घटाएँ।"
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "सहेजे गए मार्ग जाँचें",
+      "description": "शंघाई समय में यात्रा समाप्ति की तारीख से स्थानीय जाँच। सीमा केवल पहले पृष्ठ पर लागू होती है।",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "आरंभ तिथि",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "अंतिम तिथि",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "नए छूटे हुए विवरण की सूचना दें",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

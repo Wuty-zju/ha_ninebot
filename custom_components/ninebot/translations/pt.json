@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Escolha entre 1 e 31 dias já terminados no horário de Xangai, por ordem cronológica. Encurte o período se o limite de leitura do arquivo for ultrapassado."
     },
+    "track_review_range": {
+      "message": "Escolha 1 a 31 dias. Os avisos aplicam-se a viagens que fazem 180 dias hoje ou nos próximos 30 dias."
+    },
     "recorded_range": {
       "message": "Escolha até cinco anos por ordem cronológica. Reduza o intervalo se ultrapassar o limite de leitura."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Verificar percursos guardados",
+      "description": "Consulta local por data de chegada em Xangai. O limite só se aplica à primeira página.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Data inicial",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Data final",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Avisar se faltarem novos detalhes",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

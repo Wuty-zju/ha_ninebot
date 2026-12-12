@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "اختر فترة مرتبة من يوم واحد إلى 31 يومًا مكتملًا بتوقيت شنغهاي. قلّل الفترة إذا تجاوزت حد قراءة الأرشيف."
     },
+    "track_review_range": {
+      "message": "اختر من يوم إلى 31 يومًا. يقتصر التذكير على الرحلات التي يبلغ عمرها 180 يومًا اليوم أو خلال الثلاثين يومًا القادمة."
+    },
     "recorded_range": {
       "message": "اختر حتى خمس سنوات بترتيب التاريخ. ضيّق النطاق إذا تم تجاوز حد القراءة."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "مراجعة المسارات المحفوظة",
+      "description": "مراجعة محلية حسب تاريخ انتهاء الرحلة بتوقيت شنغهاي. ينطبق الحد على الصفحة الأولى فقط.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "تاريخ البداية",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "تاريخ النهاية",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "التنبيه عند ظهور رحلات جديدة بلا تفاصيل",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Wybierz od 1 do 31 zakończonych dni w strefie czasowej Szanghaju w kolejności chronologicznej. Skróć okres w razie przekroczenia limitu odczytu archiwum."
     },
+    "track_review_range": {
+      "message": "Wybierz od 1 do 31 dni. Powiadomienia dotyczą tras, które osiągną wiek 180 dni dziś lub w ciągu 30 dni."
+    },
     "recorded_range": {
       "message": "Wybierz do pięciu lat w kolejności dat. Zmniejsz zakres po przekroczeniu limitu odczytu."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Sprawdź zapisane trasy",
+      "description": "Lokalna kontrola według dnia zakończenia jazdy w Szanghaju. Limit dotyczy pierwszej strony.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Data początkowa",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Data końcowa",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Powiadom o nowych brakach szczegółów",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },
