@@ -186,6 +186,47 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 例如，两次充电状态转折相隔 48 分钟，电量从 42% 到 80%，小票记录 48 分钟和 +38 个百分点。通知模板可使用 `receipt.observed_duration_s`、`receipt.start_percent`、`receipt.end_percent`、`receipt.change_percentage_points`。缺少任一端的电量时，变化量留空。轮询只能确定观察到转折的时间，实际插拔时刻可能略早。重启、换车或状态采集中断后，从下一段完整观测重新计数。
 
+<a id="charge-session"></a>
+
+### 这一次充电用了多少电？
+
+**2.3.11 预览版** · 在账号选项中开启车辆事件。等 HA 观察到一次充电开始和停止，在 **开发者工具 → 动作** 运行 **九号 → 查询单次充电报告**（`ninebot.get_charge_report`），选择车辆。如果还要看插座实测用电，选择累计电量传感器（Wh 或 kWh），确认这个插座只供该车充电。两辆车轮流使用同一插座时，保留默认的未勾选状态。
+
+报告分别显示主电池电量（SOC）和插座用电。例如车辆在 90 秒内从 20% 升至 23%，电量增加 **3 个百分点**。插座在开始后 5 秒读到 200 Wh，结束前 5 秒读到 242 Wh，实测结果为 **80 秒内用电 0.042 kWh**。首尾各 5 秒没有计入。仅凭这两个数无法确定充电损耗或电池容量。
+
+| 发生了什么 | 报告如何显示 |
+|---|---|
+| 停止后重新充电 | 每次完整观测单独生成小票。再次开始充电时，动作清空上一对读数。重启、重载、车辆归属变化或状态观测中断时，未完成的记录不拼接。`no_complete_session` 表示内存中没有匹配的小票。 |
+| 缺一端电量 | 缺失的电量和变化量留空，仍可看到时长和核实过的插座用电。 |
+| 未选插座、共用或用途不明 | 只显示车辆记录，跳过电表查询。 |
+| 断报、读数过稀或不可用 | 用电量留空，请核对 Recorder 中的插座历史。两条有效的累计值相同可以确认用电为零。 |
+| 电表归零、回退或中途换单位 | 不跨断点相减，即使随后又涨过原值。[家充月卡](#home-charging-comparison)另按每小时的统计序列核算。 |
+
+`session` 保留充电小票中的字段，`outlet` 提供 `status` 和 `kwh`。实测成功时还会给出源单位、读数条数、首末时间、两端偏差和最长间隔。自动化可传入小票中带时区的 `ended_at`，防止延迟执行时误取另一轮数据。动作只查询本次加载后保留的最近一对完整观测，无需刷新九号云端。
+
+**添加卡片** · [导入单次充电模板蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.11%2Fblueprints%2Ftemplate%2Fninebot%2Fcharge_session.yaml)，在 `template:` 列表中加入下例。按实际导入路径填写 `path`，将两个实体替换为对应的**车辆状态事件**和**插座累计电量**。只有专用插座才填写 `dedicated: true`。
+
+```yaml
+template:
+  - use_blueprint:
+      path: Wuty-zju/charge_session.yaml
+      input:
+        vehicle_event: event.my_bike_vehicle_event
+        meter_entity_id: sensor.garage_plug_energy
+        dedicated: false
+    name: Ninebot last charging session
+    unique_id: ninebot_last_charging_session
+```
+
+重新加载模板实体，在仪表盘手动添加[原生 Markdown 卡片](../examples/home-charging/session_zh.yaml)。下次收到完整的 `ninebot_charge_receipt` 时更新。新一轮充电期间，卡片仍显示上次报告的时间和读数。添加第二辆车时请另取名称和唯一 ID，并修改卡片中的传感器 ID。只对有权查看车辆和插座数据的用户开放报告传感器。
+
+<details>
+<summary>怎样判断插座读数是否足够</summary>
+
+在充电观测时段内，Recorder 至少需要两条按时间排列的真实读数。首尾偏差分别不得超过 2 分钟或总时长的四分之一，取较小值。相邻读数超过 5 分钟、读数无效或单次超过 24 小时，用电量留空。请使用单位一致的累计电量传感器（`total` 或 `total_increasing`）。不沿用上一次读数填补边界，也不按功率估算。若 Recorder 较迟写入，可以在下一轮充电前重新运行动作。
+
+</details>
+
 <a id="ride-activity-log"></a>
 
 ### 在活动里看骑行与充电手账

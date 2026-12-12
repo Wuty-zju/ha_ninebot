@@ -186,6 +186,47 @@ Turn on vehicle events in the account options to receive a receipt when Home Ass
 
 For example, two charging transitions observed 48 minutes apart, from 42% to 80%, produce a 48-minute receipt with a change of +38 percentage points. Use `receipt.observed_duration_s`, `receipt.start_percent`, `receipt.end_percent` and `receipt.change_percentage_points` in your notification template. A missing level leaves the change empty. Connecting or unplugging can precede the next poll. Following a restart, ownership change or interrupted status stream, receipts resume with the next fully observed session.
 
+<a id="charge-session"></a>
+
+### How much electricity did one charge use?
+
+**2.3.11 preview** · Enable vehicle events for the account. After Home Assistant observes charging start and stop, run **Ninebot → Get charging session report** (`ninebot.get_charge_report`) in **Developer tools → Actions**. Choose the vehicle. For a wall reading, select a cumulative energy **sensor** in Wh or kWh and confirm the plug served only this vehicle. Leave the switch off for a shared plug, even if both vehicles belong to you.
+
+The report separates the main battery level (SOC) from electricity drawn at the wall. For example, a change from 20% to 23% in 90 seconds is **+3 percentage points**. If the plug recorded 200 Wh five seconds after the start and 242 Wh five seconds before the end, the measured result is **0.042 kWh over 80 seconds**. The two five-second margins remain outside the measurement. Neither charging losses nor battery capacity can be derived from these two figures alone.
+
+| What happened | What the report shows |
+|---|---|
+| Charging stopped and restarted | Each fully observed pair has its own receipt. A new start clears the previous pair from the Action. A restart, reload, lost ownership or a break in status observations discards an unfinished pair. `no_complete_session` means there is no matching receipt in memory. |
+| A battery level is missing | The missing level and change stay empty. Duration and verified plug usage are independent. |
+| No plug, shared plug or unknown load | Vehicle observations only. The Action skips the meter query. |
+| Missing, unavailable or sparse readings | No kWh total. Check Recorder history for the plug. Two valid readings with the same cumulative value can confirm zero. |
+| The meter fell, reset or changed units | No subtraction across the break. A later increase cannot repair the gap. The [monthly dashboard](#home-charging-comparison) uses a separate hourly series. |
+
+`session` contains the receipt fields above. `outlet` includes `status` and `kwh`. A measured interval also reports its source unit, reading count, first and last timestamps, offsets and longest gap. Automations can pass the receipt’s `ended_at` including its time zone to match that session. The Action reads the latest completed pair since setup. It does not start a cloud refresh.
+
+**Add a card** · [Import the template blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.11%2Fblueprints%2Ftemplate%2Fninebot%2Fcharge_session.yaml). Add the following item to your `template:` list. Use the imported file path and replace both entity IDs. Choose the **vehicle state event** and a cumulative energy meter. Set `dedicated` to `true` only for an exclusive plug.
+
+```yaml
+template:
+  - use_blueprint:
+      path: Wuty-zju/charge_session.yaml
+      input:
+        vehicle_event: event.my_bike_vehicle_event
+        meter_entity_id: sensor.garage_plug_energy
+        dedicated: false
+    name: Ninebot last charging session
+    unique_id: ninebot_last_charging_session
+```
+
+Reload template entities. Paste the [native Markdown card](../examples/home-charging/session.yaml) into a manual dashboard card. It updates on the next complete `ninebot_charge_receipt` and shows the date of the last report, including during a later charge. For another vehicle, use a distinct name and unique ID, then update the sensor ID in the card. Grant access to the resulting sensor only to people allowed to see both data sources.
+
+<details>
+<summary>How the plug interval is checked</summary>
+
+Recorder must contain at least two actual updates inside the observed session, in time order. Each edge must be within two minutes or one quarter of the duration, whichever is shorter. Gaps over five minutes, invalid readings and sessions longer than 24 hours suppress the energy value. Use a `total` or `total_increasing` energy sensor with one consistent unit. The Action never fills gaps with a previous state or a power estimate. A late Recorder update can be checked by running the Action again before the next charge.
+
+</details>
+
 <a id="ride-activity-log"></a>
 
 ### Keep a ride and charging log in Activity
