@@ -1,19 +1,27 @@
 # Roadmap / 开发方向
 
-| Channel | What you can use |
-|---|---|
-| Stable | Account-isolated vehicle readings, a resumable local ride archive, trip maps, household day/week reports and an optional Assist/MCP API. [Stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · [2.3.0 changes](../CHANGELOG.md#230) |
-| 2.3.x previews | [2.3.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.1) added motorcycle detail routing. [2.3.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.2) fixed the archive sidebar’s first map load. [2.3.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.3) and [2.3.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.4) improved page reuse, restart recovery and live-read latency during history sync. [2.3.5](guide.md#household-calendar-month) adds closed calendar months to household ride totals. [2.3.6](guide.md#home-charging-comparison) pairs those totals with the household charging plug on a native dashboard. [2.3.7](history.md#portable-rides) adds offline exports from the map. |
+[Stable installation / 正式版安装](../README.md#installation) · [中文安装](../README_zh.md#安装) · [Release notes / 版本记录](https://github.com/Wuty-zju/ha_ninebot/releases)
 
-日常安装选[正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。2.3.1 至 2.3.4 的预览分别改进了电摩详情、侧栏首次加载底图，以及多车同步期间的续跑、去重与实时响应。2.3.5 支持按上海自然月查多车里程、耗电和加权平均能耗。2.3.6 在原生仪表盘上对照同月的行程耗电和插座实测用电。[家充对照](guide_zh.md#home-charging-comparison) · [家庭月报](guide_zh.md#household-calendar-month) · [按版本查看变更](https://github.com/Wuty-zju/ha_ninebot/releases)
+## 2.3 releases / 版本对照
+
+The stable installer follows [Latest](https://github.com/Wuty-zju/ha_ninebot/releases/latest). Each preview includes the preceding changes. Use the guide for the version you install.
+
+默认安装跟随正式版。预览版按顺序包含此前改进，可按下表找到所需功能的起始版本。
+
+| Version / 版本 | What changed | 使用变化 |
+|---|---|---|
+| [2.3.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.0) · Stable | Multi-vehicle replay, ride receipts, day and week totals and account-based statistics. | 多车同图回看、骑行小票、家庭日周汇总及按账号接续的统计。 |
+| [2.3.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.1) · Preview | Improved trip detail requests for motorcycles. | 调整电动摩托车的行程详情请求。 |
+| [2.3.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.2) | Fixed first map load in the archive sidebar. | 修复档案侧栏首次打开时的底图加载。 |
+| [2.3.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.3) · [2.3.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.4) | Reuse verified pages, resume interrupted details and keep live reads responsive. | 复用已核验的月页，续取中断的详情，减少后台同步对实时查询的影响。 |
+| [2.3.5](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.5) | Compare distance, energy and weighted Wh/km for a [closed calendar month](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide.md#household-calendar-month). | 按[上海自然月](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide_zh.md#household-calendar-month)汇总多车里程、耗电和加权平均能耗。 |
+| [2.3.6](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.6) | Put [plug readings and ride energy](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide.md#home-charging-comparison) side by side. | [家充仪表盘](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide_zh.md#home-charging-comparison)分别显示插座用电和行程耗电，标出缺数和共用插座。 |
+| [2.3.7](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.7) · [2.3.8](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.8) | [Export up to five rides](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history.md#portable-rides), read them offline and distinguish overlapping routes. | [离线文件](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history_zh.md#portable-rides)最多包含五趟，精确轨迹单独勾选。重叠路线可按编号选择。 |
+| [2.3.9](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.9) | Prevent repeated event notifications during delayed updates and backfill. Look up offline rides and home charging in [Assistant help](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/assistant.md). | 减少迟到和补录数据造成的重复通知。[助手](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/assistant_zh.md)可查离线行程与家充对照的操作说明。 |
 
 <a id="next-candidates"></a>
-
-## Offline replay
-
-2.3.8 gives each exported ride a heading and keeps every measurement visible in a static document preview. Overlapping routes, their details and the focus returned to the map use the same ride identity. [Offline rides](history.md#portable-rides)
-
-2.3.8 的离线文件按车次列出全部读数。回放页可按编号区分重叠路线，关闭详情后可从同一车次继续操作。[离线行程](history_zh.md#portable-rides)
+<a id="next-in-23x"></a>
+<a id="offline-replay"></a>
 
 ## Maintenance alongside features
 

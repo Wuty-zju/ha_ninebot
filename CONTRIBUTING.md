@@ -15,7 +15,7 @@ Start with a problem a user can observe. For a bug, include the installed Core a
 | Branch | Purpose | Delivery |
 |---|---|---|
 | Short-lived topic | Focused implementation or documentation based on `dev` | Open a PR to `dev` with the relevant evidence. |
-| `dev` | Integrated development | Publish a useful numeric 2.2.x preview from its reviewed head. |
+| `dev` | Integrated development | Publish a reviewed preview from the branch tip. Use a numeric version and mark the GitHub release as a prerelease. |
 | `main` | Accepted stable code and public-facing documentation | Promote a tested candidate, or apply an isolated stable fix and merge back into `dev`. |
 | `release/<version>`, when needed | Stabilization while the next cycle advances | Promote the frozen candidate with a normal merge. |
 
