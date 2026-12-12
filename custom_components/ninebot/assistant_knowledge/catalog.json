@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.3.1",
-  "source_version": "2.3.5",
+  "corpus_version": "1.4.0",
+  "source_version": "2.3.8",
   "entries": [
     {
       "id": "statistics_missing",
@@ -2102,7 +2102,7 @@
         "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-10",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -2141,11 +2141,13 @@
             "轨迹留存",
             "哪些旧行程",
             "服务器简化",
-            "缺详情"
+            "缺详情",
+            "行程快满180天",
+            "哪些行程即将到期"
           ]
         }
       },
-      "content_sha256": "3eab7821ab7618596d0daead5b0b873ec9bf2b026bad046fe820cf5c6275fdb0"
+      "content_sha256": "0a0522c4444e71abdb432f08ee6ca2951a4fb9470ffe79ce55380dd7d2e85da0"
     },
     {
       "id": "recorded_home_charging_cost",
@@ -2240,6 +2242,96 @@
         }
       },
       "content_sha256": "1a90bfea8fa036959f360aef87dc31c59c6131192fa630d1da9356f03102523b"
+    },
+    {
+      "id": "home_charging_dashboard",
+      "applicable_versions": {
+        "min_inclusive": "2.3.6",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-10",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "4ee5df4f14345c17a278d4f8447af771d1f4c557",
+        "sha256": "2e16f3b7b9e4fe5917b938f2d8bae910298d34db33712b615e1fbbe27462cb2a",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/4ee5df4f14345c17a278d4f8447af771d1f4c557/docs/guide.md#home-charging-comparison"
+      },
+      "translations": {
+        "en": {
+          "title": "Compare ride energy with the plug on a Home Assistant dashboard",
+          "text": "Import the home charging script blueprint and select the vehicles and cumulative plug meter. Use the household charging month template blueprint to create the report sensor, then add the guide’s Markdown card. It shows last month’s ride energy in Wh beside metered kWh, using Shanghai dates. A missing day leaves the monthly plug total empty. A shared plug shows all loads together. Measuring charging losses also requires the energy delivered to the batteries.",
+          "keywords": [
+            "dashboard charging comparison",
+            "compare ride energy and plug electricity",
+            "charging month template",
+            "household charging dashboard",
+            "shared plug readings",
+            "wall meter comparison"
+          ]
+        },
+        "zh-Hans": {
+          "title": "在仪表盘上对照行程耗电和插座用电",
+          "text": "导入家充脚本蓝图，选车辆和插座的累计电能传感器。用家庭家充月报模板蓝图建立月报传感器，再添加指南中的 Markdown 卡片。两侧按上海时间的上个自然月展示行程耗电（Wh）与插座实测用电（kWh）。缺一天完整读数就留空插座全月总量。共用插座展示全部负载。测量充电损耗还需要知道实际充入电池的能量。",
+          "keywords": [
+            "原生仪表盘",
+            "对比行程耗电和插座用电",
+            "实测用电",
+            "家充对照卡片",
+            "共用插座",
+            "家庭家充月报"
+          ]
+        }
+      },
+      "content_sha256": "abb66f8ef56d1e6d86bb3f1a2c9c1430716cffe1822b58381cda0e11bc6fc931"
+    },
+    {
+      "id": "offline_rides_iphone",
+      "applicable_versions": {
+        "min_inclusive": "2.3.8",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-10",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "b2f96643026379b48ce9889ad85b3e20504c0a69",
+        "sha256": "9d90fb1c8e8feb21d6e43b1d8d051b293f76cba015de578416e07aeb3c27e004",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/b2f96643026379b48ce9889ad85b3e20504c0a69/docs/history.md#portable-rides"
+      },
+      "translations": {
+        "en": {
+          "title": "Open exported rides offline on an iPhone",
+          "text": "On the ride map choose Offline copy → Export selected rides. Save the HTML in Files → On My iPhone. Open it offline to read each ride’s distance, duration and energy and find the heading marked Selected at export. For the interactive map, load the standalone replay page in Safari while connected, then select Open exported rides. Choose the numbered vehicle and ride at an overlapping marker. Precise tracks are included only when selected at export.",
+          "keywords": [
+            "iPhone offline rides",
+            "open exported rides offline",
+            "portable HTML",
+            "Files on my iPhone",
+            "Safari offline replay",
+            "map export",
+            "selected at export"
+          ]
+        },
+        "zh-Hans": {
+          "title": "在 iPhone 上离线打开导出的行程",
+          "text": "在行程地图的「离线副本」中选「导出所选行程」，把 HTML 存入「文件 → 我的 iPhone」。断网后轻点文件即可逐趟读里程、时长和耗电，标有「导出时选中」的是原来选的车次。需要交互地图时，先在能连到本地服务时用 Safari 加载独立回放页，再选「打开导出的行程」。路线重叠可按车辆和行程编号选择。精确轨迹需要在导出时另行勾选。",
+          "keywords": [
+            "手机离线打开行程",
+            "iPhone 离线",
+            "离线打开导出的行程",
+            "导出所选行程",
+            "离线副本",
+            "文件查看器",
+            "打开导出的行程"
+          ]
+        }
+      },
+      "content_sha256": "955dcab6d0222cb8269251cee29f2f56cee03be7be3ec40dd24e165baf34ff0f"
     }
   ],
   "procedures": [

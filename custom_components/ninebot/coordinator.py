@@ -449,20 +449,27 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             )
         return False
 
+    def event_receipt_identity(self, sn: str, group: str) -> tuple[int, int, int] | None:
+        """Identify an accepted group read across runtime and vehicle ownership changes."""
+        revision = self._committed.get((sn, group), 0)
+        if revision <= 0:
+            return None
+        return self._generation, self._ownership.get(sn, 0), revision
+
     def status_observation(self, sn: str) -> "StatusObservation | None":
         """Only a committed successful receipt can establish a transition."""
         snapshot = self.data.get(sn)
-        revision = self._committed.get((sn, "status"), 0)
+        identity = self.event_receipt_identity(sn, "status")
         if (
             snapshot is None
             or not self.fresh(sn, "status")
             or snapshot.status_freshness.error is not None
             or snapshot.status_freshness.succeeded_at is None
-            or revision <= 0
+            or identity is None
         ):
             return None
         return StatusObservation(
-            (self._generation, self._ownership.get(sn, 0), revision),
+            identity,
             snapshot.status_freshness.succeeded_at,
             (
                 snapshot.status.powered,

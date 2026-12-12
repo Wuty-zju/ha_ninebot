@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.9
+
+- Ignore delayed vehicle and ride reports that arrive after a newer observation. A historical backfill can no longer evict a ride still in the current report and repeat its notification. Genuine changes to the ride still produce an update.
+- Ask [Assistant](docs/assistant.md) how to read exported rides offline or compare ride energy with a charging plug. Both topics link to the English and Chinese guides.
+- Find the first release with each feature in the [2.3 release table](docs/roadmap.md). The setup instructions now show the order of the two history switches.
+
 ## 2.3.8
 
 - Read every exported ride’s measurements in a static preview, navigate by ride heading and find the original map selection. [Offline rides on iPhone](docs/history.md#portable-rides)

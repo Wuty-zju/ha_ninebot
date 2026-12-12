@@ -144,8 +144,10 @@ class NinebotRideEvent(NinebotObservedEvent):
 
     def _observe_reports(self) -> None:
         snapshot = self.snapshot
+        identity = self.coordinator.event_receipt_identity(self.sn, "travel")
         if (
-            snapshot is None
+            identity is None
+            or snapshot is None
             or snapshot.travel is None
             or not self.coordinator.fresh(self.sn, "travel")
             or snapshot.travel_freshness.error is not None
@@ -160,7 +162,7 @@ class NinebotRideEvent(NinebotObservedEvent):
         for kind, ride in self._reports.observe(
             records,
             snapshot.travel_freshness.succeeded_at,
-            (self.coordinator._generation, self.coordinator._ownership.get(self.sn, 0)),
+            identity,
         ):
             self._trigger_event(kind, {**self._ride_data(ride), "source": "cloud_travel_report"})
             self.async_write_ha_state()
