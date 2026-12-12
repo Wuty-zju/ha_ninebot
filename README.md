@@ -19,7 +19,7 @@ Each Ninebot account has its own vehicles, permissions and local ride archive. L
 | Choose a release | What you can do |
 |---|---|
 | [Stable](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · Everyday use | Compare vehicles on [one map](docs/history.md#choose-the-right-view), automate ride receipts and check daily or weekly household totals. |
-| [Preview 2.3.11](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.11) · Early access | See [one charging session](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.11/docs/guide.md#charge-session) or a [whole month](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.11/docs/guide.md#home-charging-comparison), check [rides approaching 180 days](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.11/docs/history.md#saved-track-review) and [open rides offline](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.11/docs/history.md#portable-rides). [Changes by version](docs/roadmap.md) |
+| [Preview 2.3.12](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.12) · Early access | Ask [why a reading stopped yesterday](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.12/docs/assistant.md#data-diagnosis). See [one charging session](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.12/docs/guide.md#charge-session) or a [whole month](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.12/docs/guide.md#home-charging-comparison), check [rides approaching 180 days](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.12/docs/history.md#saved-track-review) and [open rides offline](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.12/docs/history.md#portable-rides). [Changes by version](docs/roadmap.md) |
 
 ## What you can do
 

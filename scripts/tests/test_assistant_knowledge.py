@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 54)
-        self.assertEqual(catalog["corpus_version"], "1.6.0")
-        self.assertEqual(catalog["source_version"], "2.3.11")
+        self.assertEqual(len(catalog["entries"]), 55)
+        self.assertEqual(catalog["corpus_version"], "1.7.0")
+        self.assertEqual(catalog["source_version"], "2.3.12")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -343,6 +343,17 @@ class KnowledgeTests(unittest.TestCase):
                 for version in ("2.1.0", "2.1.22", "2.1.23", "2.4.0"):
                     old = k.search_help(query, language, version, include_procedures=True)
                     self.assertFalse(identifiers & {row["source_id"] for row in old["matches"]})
+
+    def test_data_diagnosis_distinguishes_stale_observations_from_sync_and_coverage(self):
+        for question, source in (
+            ("为什么数据停在昨天", "observation_timing"),
+            ("stale battery level", "observation_timing"),
+            ("为什么统计未知", "statistics_missing"),
+            ("同步等待额度", "sync_budget"),
+            ("waiting_retry", "sync_budget"),
+        ):
+            result = k.search_help(question, "zh-Hans", "2.3.12")
+            self.assertEqual(result["matches"][0]["source_id"], source, question)
 
     def test_statistics_check_query_keeps_the_specific_checklist_first(self):
         for language in ("en", "zh-Hans"):
