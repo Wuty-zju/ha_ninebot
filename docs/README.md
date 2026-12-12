@@ -4,14 +4,11 @@
 
 [English overview](../README.md) · [中文首页](../README_zh.md)
 
-| Release | Where to start |
-|---|---|
-| **Latest stable** | [Download the release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · [Version history](../CHANGELOG.md) |
-| **2.3 documentation** | [Account and archive upgrades](migration.md#upgrade-from-22-to-23) · [Household totals](guide.md#household-ride-totals) · [家庭用车合计](guide_zh.md#household-ride-totals) |
-
-For improvements shipping in a 2.3.x preview, check the [release and roadmap table](roadmap.md). Each entry links to its tag. 试用预览版前可先核对该版本的实际改动。
-
-For an installation on v2.2.0, use the [English handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) or the [Chinese handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md).
+| Version / 版本 | English | 简体中文 |
+|---|---|---|
+| [Stable / 正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest) | [2.3.0 setup](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide.md) · [Upgrade from 2.2](migration.md#upgrade-from-22-to-23) | [2.3.0 安装](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide_zh.md) · [从 2.2 升级](migration_zh.md#upgrade-from-22-to-23) |
+| [2.3.x previews / 预览版](roadmap.md) | [Monthly dashboard](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide.md#home-charging-comparison) · [Offline rides](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history.md#portable-rides) · [Assistant](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/assistant.md) | [月度仪表盘](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide_zh.md#home-charging-comparison) · [离线行程](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history_zh.md#portable-rides) · [助手](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/assistant_zh.md) |
+| 2.2.0 | [Archived handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) | [历史手册](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md) |
 
 | I want to… | English | 简体中文 |
 |---|---|---|

@@ -14,9 +14,12 @@ English · [简体中文](README_zh.md)
 
 </div>
 
-Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
+Each Ninebot account has its own vehicles, permissions and local ride archive. Live readings follow the vehicle’s reports. You can browse saved rides locally.
 
-Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. This guide covers the 2.3 feature set, including multi-vehicle replay, ride receipts and native statistics that follow an account when you add it again. [Stable and preview changes](docs/roadmap.md) · [Map and archive](docs/history.md#choose-the-right-view)
+| Choose a release | What you can do |
+|---|---|
+| [Stable](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · Everyday use | Compare vehicles on [one map](docs/history.md#choose-the-right-view), automate ride receipts and check daily or weekly household totals. |
+| [Preview 2.3.9](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.9) · Early access | Check [monthly household totals](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide.md#household-calendar-month), compare them with a [metered charging plug](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide.md#home-charging-comparison) or [take rides offline](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history.md#portable-rides). [Changes by version](docs/roadmap.md) |
 
 ## What you can do
 
@@ -64,6 +67,8 @@ In **Settings → Marketplace → ⋮ → Add from link**, connect GitHub if pro
 
 Download `ninebot.zip` from [the latest stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest). Extract it into `<config>/custom_components/ninebot/` with `manifest.json` directly in that directory. Restart Home Assistant and add Ninebot from **Devices & services**. The release includes `SHA256SUMS`.
 
+**Trying a preview?** Back up Home Assistant first. If your installer does not list the version you want, use `ninebot.zip` from that release and follow the manual steps above. Keep existing accounts in place. After restarting, check the installed version and open a saved ride.
+
 <!-- ha-marketplace:exclude-end -->
 
 ### Upgrading from 2.2
@@ -76,9 +81,9 @@ The 2.0 refactor introduced a new account model and moved some functions to nati
 
 ## Add your accounts
 
-Open **Settings → Devices & services → Add integration → Ninebot** and sign in. Each account gets its own entry. On a new account, **Balanced** controls polling. Vehicle location and eligible controls have separate settings. In **Configure**, choose which vehicles can receive commands.
+Sign in under **Settings → Devices & services → Add integration → Ninebot**. A new account uses **Balanced** polling, shows location and enables controls for eligible vehicles verified at sign-in. In **Configure**, you can turn off location or controls independently and choose which vehicles may receive commands.
 
-For a route library, turn on **automatic history scanning** and **automatic detail synchronization**. The ride calendar and Assistant have their own switches. Leave battery ratings blank until you know the nominal voltage and capacity. [Defaults and options](docs/guide.md#options)
+**Build a route library.** In **Configure**, turn on **Automatically sync trip details**, then **Automatically scan trip history**. Both start off. From HA 2026.11, the second option appears after you enable the first. The ride calendar and Assistant have separate switches. Battery ratings can stay blank. [Defaults and options](docs/guide.md#options)
 
 <a id="your-ride-history-on-a-map"></a>
 
