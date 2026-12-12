@@ -7,7 +7,7 @@ from typing import Any
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, PlatformNotReady
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.translation import async_get_translations
@@ -31,8 +31,9 @@ PARALLEL_UPDATES = 0
 class NinebotRideCalendar(NinebotEntity, CalendarEntity):
     """Completed observations, not scheduled rides or a complete cloud history."""
 
-    def __init__(self, entry: NinebotConfigEntry, sn: str) -> None:
+    def __init__(self, entry: NinebotConfigEntry, sn: str, uid_origin: str) -> None:
         super().__init__(entry, sn, "ride_calendar", "calendar", "travel")
+        self._uid_origin = uid_origin
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._labels: dict[str, str] = {}
         self._last_available: bool | None = None
@@ -196,7 +197,7 @@ class NinebotRideCalendar(NinebotEntity, CalendarEntity):
             if ride.started_at is None or ride.ended_at is None or ride.ended_at > now:
                 continue
             identity = hashlib.sha256(
-                f"{self.entry.entry_id}\0{self.sn}\0{ride.ride_id}".encode()
+                f"{self._uid_origin}\0{self.sn}\0{ride.ride_id}".encode()
             ).hexdigest()
             events.append(
                 CalendarEvent(
@@ -215,4 +216,15 @@ async def async_setup_entry(
 ) -> None:
     if not entry.options.get(CONF_CALENDAR, True):
         return
-    async_setup_dynamic(hass, entry, add, lambda sn: [NinebotRideCalendar(entry, sn)])
+    origin = entry.entry_id
+    statistics = entry.runtime_data.coordinator.statistics
+    if isinstance(statistics, ArchiveStatistics) and statistics.archive_ready:
+        try:
+            origin = await statistics.archive.async_calendar_origin(entry.entry_id)
+        except ArchiveError as err:
+            statistics.record_error(err)
+            # A full archive without an origin can still serve the current entry.
+            # If the lookup itself failed, retry instead of guessing a new UID.
+            if err.kind is not ArchiveFailure.CAPACITY:
+                raise PlatformNotReady("Local ride calendar identity unavailable") from err
+    async_setup_dynamic(hass, entry, add, lambda sn: [NinebotRideCalendar(entry, sn, origin)])

@@ -9,6 +9,7 @@ when a subsequent incomplete month response omits previously observed rides.
 import asyncio
 import hashlib
 import os
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -110,6 +111,7 @@ MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MIN_FREE_BYTES = 32 * 1024 * 1024
 V8_SCHEMA_HEADROOM_PAGES = 16
 V8_ROLLBACK_RECEIPT = "schema8_rollback"
+LOCAL_CALENDAR_ORIGIN = "local_calendar_uid_origin"
 MAX_PENDING = 16
 MAX_PAGE = 100
 MAX_DEPARTURE_PROFILE_RIDES = 500
@@ -384,13 +386,42 @@ class RideArchive:
             self._space_checked_at = time.monotonic()
         return self._connection
 
+    async def async_calendar_origin(self, entry_id: str) -> str:
+        """Pin this host's existing event namespace once per retained account."""
+
+        def resolve() -> str:
+            db = self._db()
+
+            def read() -> tuple | None:
+                return db.execute(
+                    "SELECT value FROM meta WHERE key=?", (LOCAL_CALENDAR_ORIGIN,)
+                ).fetchone()
+
+            row = read()
+            if row is None:
+                # A legacy calendar already used the active entry. Recorder history
+                # cannot tell us which older entries exposed calendar events.
+                if self.write_paused:
+                    return entry_id
+                with self._db(write=True):
+                    db.execute(
+                        "INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)",
+                        (LOCAL_CALENDAR_ORIGIN, entry_id),
+                    )
+                    row = read()
+            if row and isinstance(row[0], str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", row[0]):
+                return row[0]
+            return entry_id
+
+        return await self._run(resolve)
+
     async def async_export_archive(
         self, target: Path, vehicles: tuple[str, ...] | None = None
     ) -> None:
         """Consistent private snapshot on the account's existing SQL actor."""
         from .archive_transfer import snapshot
 
-        await self._run(lambda: snapshot(self._db(), target, vehicles, compact_months=True))
+        await self._run(lambda: snapshot(self._db(), target, vehicles, portable=True))
 
     async def async_merge_archive(
         self,

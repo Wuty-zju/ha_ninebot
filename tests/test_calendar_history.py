@@ -1,5 +1,6 @@
 """Real local archive and standard HA calendar API, with no cloud collection."""
 
+import hashlib
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock, patch
@@ -9,11 +10,14 @@ from homeassistant.components.calendar import CalendarEntity
 from homeassistant.components.calendar.const import DATA_COMPONENT
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.ninebot.account_archive import async_recorder_entries
 from custom_components.ninebot.adapters import travel
 from custom_components.ninebot.archive_runtime import ArchiveStatistics
 from custom_components.ninebot.calendar import NinebotRideCalendar
 from custom_components.ninebot.compat import update_calendar_listeners
+from custom_components.ninebot.const import CONF_CALENDAR
 from custom_components.ninebot.demand import Need, entity_context
 from custom_components.ninebot.exceptions import NinebotAuthError
 from custom_components.ninebot.models import VehicleProfile
@@ -149,6 +153,39 @@ async def test_offline_cold_start_calendar_and_latest_across_old_months(
         app_client.async_get_travel.assert_not_awaited()
         app_client.async_get_trip_detail.assert_not_awaited()
         app_client.async_control.assert_not_awaited()
+
+
+async def test_retained_calendar_pins_active_entry_across_readditions(hass, entry, app_client):
+    await seed(hass, entry)
+    # These entries left Recorder series. Neither proves which calendar was used.
+    for old in ("previous-a", "previous-b"):
+        await async_recorder_entries(hass, entry.unique_id, old)
+    expected = [
+        hashlib.sha256(f"{entry.entry_id}\0{SN}\0{ride_id}".encode()).hexdigest()
+        for ride_id in ("one", "two")
+    ]
+    with patch("custom_components.ninebot.coordinator.NinebotCoordinator._schedule_refresh"):
+        seen_entries = set()
+        for index in range(3):
+            if index:
+                await hass.config_entries.async_remove(entry.entry_id)
+                await hass.async_block_till_done()
+                entry = MockConfigEntry(
+                    domain="ninebot",
+                    version=2,
+                    unique_id=entry.unique_id,
+                    data={**entry.data, "session_key": str(index) * 32},
+                    options={CONF_CALENDAR: True, "enable_coordinates": False},
+                )
+                entry.add_to_hass(hass)
+            assert entry.entry_id not in seen_entries
+            seen_entries.add(entry.entry_id)
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            entity = calendar(hass)
+            events = await entity.async_get_events(hass, START, START + timedelta(days=1))
+            assert [event.uid for event in events] == expected
+            assert entity.entry.entry_id == entry.entry_id
 
 
 async def test_archive_revisions_update_entities_without_live_replay_or_unrelated_queries(

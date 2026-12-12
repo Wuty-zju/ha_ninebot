@@ -526,6 +526,12 @@ initial_view: dayGridMonth
 
 The read-only calendar shows valid past ride times/metrics from local storage. It does not fetch missing months/details or write Recorder. Its current state may be `off` when only past rides exist; browse dates rather than attributes. Complete-list withdrawals can remove current selections while preserving evidence; partial omissions retain known rides. Queries are bounded to five years, 5,000 rides and 8 MiB. Newer HA can subscribe to changed calendar ranges; older supported HA can navigate/read normally.
 
+<a id="retained-calendar"></a>
+
+**Removing and adding an account again.** Keep the local history database when you remove the account. After signing back in to the same account, enable **Ride calendar** again. Once the calendar has saved its identity in a writable archive, each previously recorded ride keeps its Home Assistant event ID, even after several removals. Check the calendar selected on your dashboard if Home Assistant created a new entity.
+
+The first setup with this change preserves the IDs in use at that point. It cannot identify earlier subscriptions or remove copies already imported into a personal calendar. Deleting the archive starts a new calendar identity. A Ninebot archive import keeps the destination’s identity. [ICS downloads](#export-ride-calendar) keep their own IDs.
+
 Trip Event state is the timestamp of the most recent report/update/completion event, not last-ride end. Completion requires at least two independent successful travel observations with the relevant ride facts unchanged for at least ten minutes; startup/re-enable sets a baseline and does not replay historical rides. IDs are durably deduplicated; later corrections can emit a report-update event, but never repeat the completion event. Unknown before the first new event is expected. Restored event timestamps never trigger automations; rides during downtime can be missed.
 
 A native `type: map` card with the location tracker and `hours_to_show: 24` displays positions recorded by Home Assistant. Open the bundled history map to play a trip saved in the account archive.
