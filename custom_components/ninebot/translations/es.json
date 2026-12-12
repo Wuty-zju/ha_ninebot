@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Elige de 1 a 31 días completos de Shanghái en orden cronológico. Acorta el intervalo si se supera el límite de lectura del archivo."
     },
+    "track_review_range": {
+      "message": "Elige de 1 a 31 días. Los avisos se aplican a viajes que cumplen 180 días hoy o en los próximos 30 días."
+    },
     "recorded_range": {
       "message": "Elegir hasta cinco años en orden cronológico. Reducir el intervalo si se supera el límite de lectura."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Revisar rutas guardadas",
+      "description": "Consulta local por fecha de llegada en Shanghái. El límite solo afecta a la primera página.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Fecha inicial",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Fecha final",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Avisar si faltan nuevos detalles",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

@@ -2,8 +2,9 @@ blueprint:
   name: Ninebot rides approaching 180 days
   description: >-
     Review one vehicle's saved tracks as their end dates approach 180 days.
-    Reads up to 100 local rides per call. Results separate a missing detail,
-    a server-simplified route and the best geometry already saved.
+    Requires Ninebot 2.3.10 or later. Check track_summary.status before using
+    track_summary.missing_details. The ride list shows the first 100 matches.
+    No cloud requests or automatic downloads.
   domain: script
   homeassistant:
     min_version: 2026.1.0
@@ -22,9 +23,17 @@ blueprint:
           max: 31
           step: 1
           mode: box
+    notify:
+      name: Remind me about new missing details
+      description: >-
+        Optional. An administrator or scheduled HA automation can send a generic
+        notification after a complete review. This script runs only when called.
+      default: false
+      selector:
+        boolean:
     on_report:
       name: Action when the report is ready
-      description: Optional. Use report.counts_on_page and report.pagination in a local automation.
+      description: Optional. Use report.track_summary for the period and report.counts_on_page for the list.
       default: []
       selector:
         action:
@@ -37,13 +46,12 @@ sequence:
       shanghai_date: "{{ (utcnow() + timedelta(hours=8)).date().isoformat() }}"
       start_date: "{{ (as_datetime(shanghai_date) - timedelta(days=180)).date().isoformat() }}"
       end_date: "{{ (as_datetime(start_date) + timedelta(days=(days | int) - 1)).date().isoformat() }}"
-  - action: ninebot.get_recorded_trips
+  - action: ninebot.review_track_window
     data:
       device_id: !input vehicle
       start_date: "{{ start_date }}"
       end_date: "{{ end_date }}"
-      date_basis: end
-      projection: track_availability
+      notify: !input notify
       limit: 100
     response_variable: report
   - sequence: !input on_report

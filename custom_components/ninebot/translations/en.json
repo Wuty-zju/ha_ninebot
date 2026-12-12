@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Choose 1–31 completed Shanghai dates in order. Narrow the range if the archive read limit is exceeded."
     },
+    "track_review_range": {
+      "message": "Choose 1–31 dates. For reminders, select rides reaching 180 days today or in the next 30 days."
+    },
     "recorded_range": {
       "message": "Choose up to five years, in date order. If a read budget is exceeded, narrow the range."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Review saved tracks",
+      "description": "Check up to 31 Shanghai end dates in the local archive. The limit only changes the first page.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Remind me of new missing details",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

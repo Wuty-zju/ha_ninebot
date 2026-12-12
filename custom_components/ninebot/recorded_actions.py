@@ -1,4 +1,4 @@
-"""Read-only local date queries for ride pages and departure reports."""
+"""Local ride reports and the explicitly requested track reminder."""
 
 import hashlib
 import json
@@ -8,26 +8,34 @@ from functools import partial
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.util import dt as dt_util
 
-from .archive_browse import DATE_BASES, RecordedPage, first_observation_day, recorded_date_basis
+from .archive_browse import (
+    DATE_BASES,
+    RecordedCursor,
+    RecordedPage,
+    first_observation_day,
+    recorded_date_basis,
+)
 from .archive_runtime import ArchiveStatistics
 from .archive_timeline import MAX_TIMELINE_DAYS, SELECTION_BASIS
 from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE
 from .history_actions import cursor_value
 from .ride_archive import MAX_DEPARTURE_PROFILE_RIDES, ArchiveError, ArchiveFailure
-from .ride_models import GeometryKind, Ride
+from .ride_models import Ride
 from .services import (
-    assert_query_scope,
-    async_check_history_access,
+    action_scope_guard,
     bounded_integer,
     iso,
     resolve_vehicle,
     ride_response,
     validation_error,
 )
+from .track_reminders import async_check_reminder_access, async_remind
+from .track_review import MAX_REVIEW_DAYS, PRESERVATION_AGE, TrackReview, async_review, track_state
 
 MAX_DEPARTURE_PROFILE_DAYS = 31
 
@@ -61,6 +69,18 @@ RECORDED_SCHEMA = vol.Schema(
         ),
         vol.Optional("date_basis"): vol.In(DATE_BASES),
         vol.Optional("departures_only", default=False): bool,
+    }
+)
+
+
+TRACK_REVIEW_SCHEMA = vol.Schema(
+    {
+        vol.Required("device_id"): str,
+        vol.Required("start_date"): business_date,
+        vol.Required("end_date"): business_date,
+        vol.Optional("limit", default=100): partial(bounded_integer, maximum=100),
+        vol.Optional("sort", default="asc"): vol.In(("asc", "desc")),
+        vol.Optional("notify", default=False): bool,
     }
 )
 
@@ -182,19 +202,7 @@ def _track_availability(page: RecordedPage) -> dict[str, Any]:
         if ride.ride_id is None or (status := statuses.get(ride.ride_id)) is None:
             raise validation_error("calendar_unavailable")
         kind = status.geometry_kind
-        if not status.detail_saved:
-            availability = "missing_detail"
-        elif kind is None:
-            availability = "unclassified"
-        elif kind == GeometryKind.SAMPLED_UNVERIFIED:
-            if status.scan_complete is not True:
-                availability = "partial_scan"
-            elif status.valid_points == 2:
-                availability = "two_samples"
-            else:
-                availability = kind.value
-        else:
-            availability = kind.value
+        availability = track_state(status)
         counts[availability] = counts.get(availability, 0) + 1
         rides.append(
             {
@@ -218,7 +226,9 @@ def _track_availability(page: RecordedPage) -> dict[str, Any]:
 async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     # Internal callers may bypass the registered service schema defaults.
     sort = call.data.get("sort", "asc")
-    projection = call.data.get("projection", "rides")
+    window = call.service == "review_track_window"
+    notify = window and call.data.get("notify") is True
+    projection = "track_availability" if window else call.data.get("projection", "rides")
     track_status = projection == "track_availability"
     profile = projection == "departure_profile"
     hourly = projection in ("departure_hours", "departure_profile")
@@ -235,8 +245,14 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
         raise validation_error("recorded_range") from None
     entry, sn = resolve_vehicle(hass, call.data["device_id"], require_live=False)
     co = entry.runtime_data.coordinator
-    generation, ownership = co._generation, co._ownership.get(sn, 0)
-    await async_check_history_access(hass, call, entry.entry_id)
+    check = action_scope_guard(hass, call, entry, sn, POLICY_READ)
+
+    async def validate() -> None:
+        if notify:
+            await async_check_reminder_access(hass, call)
+        await check()
+
+    await validate()
     statistics = co.statistics
     if not isinstance(statistics, ArchiveStatistics) or not statistics.archive_ready:
         raise validation_error("calendar_unavailable")
@@ -246,12 +262,17 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
     days = (end_date - start_date).days + 1
     max_days = MAX_DEPARTURE_PROFILE_DAYS if profile else MAX_TIMELINE_DAYS
     range_error = "departure_profile_range" if profile else "recorded_range"
+    if window:
+        max_days, range_error = MAX_REVIEW_DAYS, "track_review_range"
     if not 1 <= days <= max_days:
         raise validation_error(range_error)
     zone = ZoneInfo(BUSINESS_TIMEZONE)
     start = datetime.combine(start_date, time(), zone)
     end = datetime.combine(end_date + timedelta(days=1), time(), zone)
     now = dt_util.utcnow()
+    oldest = now.astimezone(zone).date() - timedelta(days=PRESERVATION_AGE)
+    if notify and not oldest <= start_date <= end_date < oldest + timedelta(days=MAX_REVIEW_DAYS):
+        raise validation_error(range_error)
     if profile and end > now:
         raise validation_error(range_error)
     cursor = None
@@ -262,14 +283,20 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
         cursor = co.recorded_cursors.get(token, now)
         if cursor is None:
             raise validation_error("history_cursor")
-    try:
-        page = await statistics.archive.async_recorded_page(
+    months = []
+    month = first_observation_day(start_date, basis).replace(day=1)
+    while month <= end_date:
+        months.append(month.strftime("%Y%m"))
+        month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+    async def read(after: RecordedCursor | None, limit: int) -> RecordedPage:
+        return await statistics.archive.async_recorded_page(
             sn,
             start,
             end,
             now,
-            limit=MAX_DEPARTURE_PROFILE_RIDES if profile else call.data["limit"],
-            cursor=cursor,
+            limit=limit,
+            cursor=after,
             sort=sort,
             date_basis=basis,
             check_departure_coverage=basis == "departure",
@@ -277,6 +304,30 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
             include_track_status=track_status,
             departure_profile=profile,
         )
+
+    review: TrackReview | None = None
+    notice: dict[str, Any] | None = None
+
+    async def scan() -> TrackReview:
+        return await async_review(
+            read, validate, limit=call.data["limit"], months=months, end_date=end_date, now=now
+        )
+
+    try:
+        if notify:
+            # Concurrent runs of two scripts must not both announce the same ride.
+            async with entry.runtime_data.track_review_lock:
+                await validate()
+                review = await scan()
+                notice = await async_remind(hass, entry.entry_id, sn, review, oldest, validate)
+                page = review.first
+        elif window:
+            review = await scan()
+            page = review.first
+        else:
+            page = await read(
+                cursor, MAX_DEPARTURE_PROFILE_RIDES if profile else call.data["limit"]
+            )
     except ValueError:
         raise validation_error(range_error) from None
     except ArchiveError as err:
@@ -286,15 +337,7 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
         raise validation_error(
             range_error if err.kind is ArchiveFailure.BUDGET else "calendar_unavailable"
         ) from None
-    await async_check_history_access(hass, call, entry.entry_id)
-    assert_query_scope(hass, call.data["device_id"], entry.entry_id, sn, False, require_live=False)
-    if generation != co._generation or ownership != co._ownership.get(sn, 0):
-        raise validation_error("query_unavailable")
-    months = []
-    month = first_observation_day(start_date, basis).replace(day=1)
-    while month <= end_date:
-        months.append(month.strftime("%Y%m"))
-        month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+    await validate()
     if profile:
         return _departure_profile(page, start_date, end_date, months, now, zone)
     stored = {row.month for row in page.months}
@@ -311,6 +354,10 @@ async def async_recorded_query(hass: HomeAssistant, call: ServiceCall) -> dict[s
         readings = {"departure_hours": _hour_counts(page, zone)}
     elif track_status:
         readings = _track_availability(page)
+        if review is not None:
+            readings["track_summary"] = review.summary()
+        if notice is not None:
+            readings["reminder"] = notice
     elif projection == "calendar_events":
         readings = {
             "events": [

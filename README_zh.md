@@ -19,7 +19,7 @@
 | 选择版本 | 适合的用法 |
 |---|---|
 | [正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · 日常使用 | 在[同一张地图](docs/history_zh.md#选择展示方式)比较多车行程，用骑行小票触发自动化，按日或周汇总家庭用车。 |
-| [预览版 2.3.9](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.9) · 提前试用 | 查看[家庭月报](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide_zh.md#household-calendar-month)，对照[家充插座实测用电](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide_zh.md#home-charging-comparison)，或[导出行程离线查看](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history_zh.md#portable-rides)。[各版变化](docs/roadmap.md) |
+| [预览版 2.3.10](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.10) · 提前试用 | 复查[快满 180 天的行程](docs/history_zh.md#saved-track-review)，查看[家庭月报](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/guide_zh.md#household-calendar-month)，对照[家充插座实测用电](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/guide_zh.md#home-charging-comparison)，或[导出行程离线查看](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/history_zh.md#portable-rides)。[各版变化](docs/roadmap.md) |
 
 ## 可以做什么
 

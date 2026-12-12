@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Виберіть від 1 до 31 завершеного дня за часом Шанхая в хронологічному порядку. Зменште період, якщо перевищено ліміт читання архіву."
     },
+    "track_review_range": {
+      "message": "Виберіть від 1 до 31 дня. Сповіщення доступні для поїздок, яким сьогодні або протягом 30 днів виповниться 180 днів."
+    },
     "recorded_range": {
       "message": "Виберіть до п’яти років у порядку дат. Якщо перевищено ліміт читання, скоротіть діапазон."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Перевірити збережені маршрути",
+      "description": "Локальна перевірка за датою завершення за часом Шанхая. Ліміт лише для першої сторінки.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Початкова дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Кінцева дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Сповіщати про нові поїздки без подробиць",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

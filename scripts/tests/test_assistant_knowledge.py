@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 52)
-        self.assertEqual(catalog["corpus_version"], "1.4.0")
-        self.assertEqual(catalog["source_version"], "2.3.8")
+        self.assertEqual(len(catalog["entries"]), 53)
+        self.assertEqual(catalog["corpus_version"], "1.5.0")
+        self.assertEqual(catalog["source_version"], "2.3.10")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -843,6 +843,11 @@ class KnowledgeTests(unittest.TestCase):
                     self.assertNotIn(topic, {item["source_id"] for item in prior})
         match = k.search_help("哪些行程快满180天了？", "zh-Hans", "2.3.8")["matches"][0]
         self.assertEqual(match["source_id"], "track_preservation_window")
+        for lang, phrase in (("zh-Hans", "180天缺口提醒"), ("en", "track reminders 180 days")):
+            hits = k.search_help(phrase, lang, "2.3.10")["matches"]
+            self.assertEqual(hits[0]["source_id"], "track_window_review")
+            self.assertIn("missing_details", hits[0]["text"])
+            self.assertNotIn("track_preservation_window", {hit["source_id"] for hit in hits})
 
     def test_versioned_household_guide_topics(self):
         for language, query, release, previous, topic, required in (

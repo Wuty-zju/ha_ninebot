@@ -149,7 +149,7 @@ response_variable: sync
 
 ### 查看即将满 180 天的行程轨迹
 
-部分较早的云端详情只剩起终点。要看哪些路线已经保存在本机，可以导入[行程轨迹保全检查脚本](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.79%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml)，选择一辆车后运行。默认查看从今天起七个上海日期内满 180 天的行程，按行程结束日计算。180 天用于安排检查，某趟还能取到多少点以实际响应为准。
+部分较早的云端详情只剩起终点。要看哪些路线已经保存在本机，可以导入[行程轨迹保全检查脚本](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.10%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml)，选择一辆车后运行。默认查看从今天起七个上海日期内满 180 天的行程，按行程结束日计算。180 天用于安排检查，某趟还能取到多少点以实际响应为准。
 
 | 本机档案 | 如何读结果 |
 |---|---|
@@ -158,7 +158,19 @@ response_variable: sync
 | 已存多点轨迹 | `sampled_unverified` 附有效点数。之后收到简化响应时，`latest_simplified` 会单独标出，先前保留的较好轨迹仍可用。 |
 | 详情只有单点、空轨迹、无效点、尚未扫完或等待分类 | 按实际情况分别返回。这些行程的详情已经保存。 |
 
-在 HA 动作中使用 `ninebot.get_recorded_trips`，将 `projection` 设为 `track_availability`，也可自行选择日期。默认按结束日筛选，每页只读本机档案，不含坐标。`counts_on_page` 只统计当前页；若 `pagination.has_more` 为真，用相同参数和 `next_cursor` 继续查。空页先核对月份覆盖。翻页期间档案变化导致游标失效时，从第一页重读即可。整个检查不消耗云端额度。
+**使用 2.3.10 及以上版本时，先看 `track_summary`。** 在 HA 动作中运行 `ninebot.review_track_window`，选一辆车和连续 1–31 个上海日期，按行程结束日复查。也可以重新导入上面的脚本。旧脚本仍沿用原有行为。整个检查不取云端详情，不返回坐标。
+
+| 汇总状态 | 怎样看结果 |
+|---|---|
+| `complete` | `observed_rides` 和 `missing_details` 是本机所选时段的行程数和缺详情数。例如首页缺 97 趟、次页再缺 1 趟，汇总为 98 趟。云端能否补回仍需另查。 |
+| `partial` | `counts` 仅统计已检查的行程，`missing_details` 留空。可从 `reasons` 查看缺页、结束时间不确定或读取受限等原因。 |
+| `insufficient_evidence` | 没查到有效记录，日期覆盖也不完整。先核对月份，再判断这段时间是否骑过车。 |
+
+`missing_examples` 最多列出三趟待查行程。`preserved_after_simplification` 表示后来收到简化详情、本机仍保留多点轨迹的行程数。复查最多读取 20 个本地页面，读取预算为 3 秒。档案变化时最多从头重读一次。达到上限可缩短日期范围。
+
+要逐趟查看，`limit` 决定首页大小，`counts_on_page` 只统计当前页。用 `ninebot.get_recorded_trips` 继续翻页，选择 `projection: track_availability`，沿用起止日期、排序，把 `next_cursor` 填进 `cursor`。档案变化导致游标失效时重新复查。
+
+**新增缺口提醒默认关闭。** 管理员或 HA 自动化可开启脚本中的提醒开关，或传入 `notify: true`。提醒只适用于今天或接下来 30 天内满 180 天的行程。复查完整且出现新的未保存详情时，每辆车合并发送一条不含车次信息的 HA 通知。首次运行包含已有缺口。提醒记录保存在本机，重启后仍去重，后续完整复查时移除已补齐或过期的记录。脚本按调用执行，运行时间和是否补取详情由你决定。
 
 ### 正确理解进度
 

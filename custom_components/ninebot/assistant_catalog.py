@@ -366,8 +366,9 @@ QUERY_SPECS = (
         "an empty page or the first timed departure. A page is not a period total. "
         "Use returned ride_id and query_month for details. For saved route quality set "
         "projection=track_availability; use end dates or pass preservation_days (1–31) "
-        "alone for rides reaching 180 days in that many Shanghai dates. For the next page "
-        "use the receipt dates. Two samples alone do not establish cloud simplification.",
+        "alone for rides reaching 180 days in that many Shanghai dates. Use track_summary "
+        "on the first page for window counts, only final if complete. Reuse receipt dates "
+        "for individual pages. Two samples alone do not establish cloud simplification.",
         vol.Schema(
             {
                 **VEHICLE,

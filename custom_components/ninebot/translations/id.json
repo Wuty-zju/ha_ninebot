@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Pilih 1–31 hari yang telah berlalu menurut waktu Shanghai dengan urutan tanggal yang benar. Perpendek rentang jika batas pembacaan arsip terlampaui."
     },
+    "track_review_range": {
+      "message": "Pilih 1–31 hari. Pengingat berlaku untuk perjalanan yang berusia 180 hari hari ini atau dalam 30 hari ke depan."
+    },
     "recorded_range": {
       "message": "Pilih hingga lima tahun sesuai urutan tanggal. Persempit rentang jika batas pembacaan terlampaui."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Periksa rute tersimpan",
+      "description": "Periksa arsip lokal berdasarkan tanggal selesai di Shanghai. Batas hanya untuk halaman pertama.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Tanggal mulai",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Tanggal akhir",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Beri tahu jika ada detail baru yang belum tersimpan",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

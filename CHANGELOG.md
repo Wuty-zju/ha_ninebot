@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.10
+
+- Check rides reaching 180 days with the updated [archive review script](docs/history.md#saved-track-review). It counts missing details across local pages and lists up to three rides to check first.
+- Opt into a single Home Assistant reminder when a vehicle has new missing details. Complete checks retire filled gaps and remember prior alerts across restarts.
+- Ask [Ninebot Assistant](docs/assistant.md#review-track-preservation) about the full date range. An incomplete review shows what was checked and what is still unknown.
+
 ## 2.3.9
 
 - Ignore delayed vehicle and ride reports that arrive after a newer observation. A historical backfill can no longer evict a ride still in the current report and repeat its notification. Genuine changes to the ride still produce an update.

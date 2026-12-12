@@ -31,6 +31,7 @@ class RuntimeData:
     standard_entities_enabled: int = 0
     configured_controls_enabled: int = 0
     events: RideEventPipeline | None = None
+    track_review_lock: Lock = field(default_factory=Lock)
     statistics_import_lock: Lock = field(default_factory=Lock)
     statistics_import_pending: int = 0
     identities: IdentityStore | None = None

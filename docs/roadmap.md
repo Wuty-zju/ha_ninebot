@@ -18,6 +18,7 @@ The stable installer follows [Latest](https://github.com/Wuty-zju/ha_ninebot/rel
 | [2.3.6](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.6) | Put [plug readings and ride energy](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide.md#home-charging-comparison) side by side. | [家充仪表盘](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide_zh.md#home-charging-comparison)分别显示插座用电和行程耗电，标出缺数和共用插座。 |
 | [2.3.7](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.7) · [2.3.8](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.8) | [Export up to five rides](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history.md#portable-rides), read them offline and distinguish overlapping routes. | [离线文件](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/history_zh.md#portable-rides)最多包含五趟，精确轨迹单独勾选。重叠路线可按编号选择。 |
 | [2.3.9](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.9) | Prevent repeated event notifications during delayed updates and backfill. Look up offline rides and home charging in [Assistant help](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/assistant.md). | 减少迟到和补录数据造成的重复通知。[助手](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/assistant_zh.md)可查离线行程与家充对照的操作说明。 |
+| [2.3.10](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.10) | Review [all local pages](history.md#saved-track-review) for rides approaching 180 days and opt into reminders about new gaps. | 复查[快满 180 天的行程](history_zh.md#saved-track-review)，跨页核对本地详情，按需提醒新增缺口。 |
 
 <a id="next-candidates"></a>
 <a id="next-in-23x"></a>

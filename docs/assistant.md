@@ -228,7 +228,9 @@ Statistics accept `today`, `yesterday`, `this_month`, `last_month`, `YYYY-MM-DD`
 
 ### Which of my tracks are reaching 180 days?
 
-Choose a vehicle and ask, “Which rides reach 180 days in the next week, and which details are still missing?” The trip-records permission for that vehicle is sufficient. `get_recorded_trips` with `preservation_days: 7` resolves the window in Shanghai time and returns one local page ordered by the ride’s end-date selection. For another page, reuse its explicit dates, projection and sort with `next_cursor`. To look up a known interval, give `projection: track_availability` and both dates directly.
+Choose a vehicle and ask, “Which rides reach 180 days in the next week, and which details are still missing?” The trip-records permission for that vehicle is sufficient. `get_recorded_trips` with `preservation_days: 7` resolves the window in Shanghai time and selects rides by end date. For another page, reuse its explicit dates, projection and sort with `next_cursor`. To look up a known interval, give `projection: track_availability` and both dates directly.
+
+From 2.3.10, the first result includes a local period summary alongside the individual rides. Ask “How many are missing details across all pages?” A complete review gives the total. A partial review names the gap and reports only what was observed. Assistant reads never send reminders or download details.
 
 The answer distinguishes a missing detail, a saved pair of samples, and a track explicitly simplified by the service. A saved longer route can coexist with a later simplified response. The report reads the local index without coordinates or cloud requests. A ride’s age helps plan a review. Its current availability on the server can be confirmed only by a separate cloud read. [Track preservation and coverage](history.md#saved-track-review)
 

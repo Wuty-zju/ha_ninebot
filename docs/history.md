@@ -149,7 +149,7 @@ Existing `start`/`continue`/`status`/`cancel` range jobs remain supported (up to
 
 ### Review rides approaching 180 days
 
-Some older cloud details contain just a start and an end. To see which routes you have already preserved, import the [ride archive review script](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.79%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml), choose one vehicle and run it. The default report covers rides turning 180 days old today or during the next six Shanghai dates. The age is a planning reference; availability depends on the response for that ride.
+Some older cloud details contain just a start and an end. To see which routes you have already preserved, import the [ride archive review script](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.10%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml), choose one vehicle and run it. The default report covers rides turning 180 days old today or during the next six Shanghai dates. The age is a planning reference; availability depends on the response for that ride.
 
 | What the local archive contains | What the report shows |
 |---|---|
@@ -158,7 +158,19 @@ Some older cloud details contain just a start and an end. To see which routes yo
 | Sampled geometry is already saved | `sampled_unverified`, with its valid point count. A later simplified response is shown separately in `latest_simplified`. |
 | A saved detail has one point, an empty or invalid route, an incomplete scan or no classification yet | The report returns the corresponding condition. A saved detail can exist in all of these cases. |
 
-Automations can use `ninebot.get_recorded_trips` with `projection: track_availability` for any supported date range. It defaults to the ride’s end date and returns one local page, without coordinates. `counts_on_page` covers just that page. If `pagination.has_more` is true, repeat the same query with `next_cursor`. Open the coverage section before treating an empty page as evidence for the whole period. If the archive changes between pages and a cursor expires, restart at the first page. The review spends no cloud quota.
+**In 2.3.10 or later, read `track_summary` first.** Choose one vehicle and 1–31 Shanghai end dates with `ninebot.review_track_window`, or import the updated script above. Existing copies keep their original behavior until you reimport. Neither path fetches cloud details or returns coordinates.
+
+| Report | How to use it |
+|---|---|
+| `complete` | `observed_rides` and `missing_details` cover the local period. For example, if page one has 97 gaps and page two has one more, the answer is 98. Cloud availability remains unknown. |
+| `partial` | `counts` covers only the rides inspected. `missing_details` is null. Check `reasons` for incomplete months, uncertain end dates or a read limit. |
+| `insufficient_evidence` | No usable rides and incomplete evidence. Verify the relevant months before concluding that no rides occurred. |
+
+`missing_examples` gives up to three ride references. `preserved_after_simplification` counts rides that still have a sampled route despite a later simplified response. The review reads up to 20 local pages with a three-second budget and can restart once after an archive change. Narrow the dates if a limit is reached.
+
+To list individual rides, `limit` controls the first page and `counts_on_page` describes that page alone. Continue with `ninebot.get_recorded_trips` using `projection: track_availability`, the same dates and sort, and `cursor` set to `next_cursor`. Restart the review if the archive changed.
+
+**Optional reminders.** Enable the script’s reminder switch or pass `notify: true` as an administrator or from an HA automation. Include only rides turning 180 days old today or in the next 30 Shanghai dates. Each complete run posts one generic HA notification per vehicle with newly missing details. The first run includes existing gaps. The private reminder list survives restarts. Later complete runs retire filled gaps and expired entries. The script runs when called. You choose when to run it and whether to request any details separately.
 
 ### Read progress correctly
 

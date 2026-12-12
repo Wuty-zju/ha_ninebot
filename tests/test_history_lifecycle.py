@@ -399,7 +399,7 @@ async def test_full_worker_two_vehicles_restart_retry_and_incremental(hass, tmp_
                 "custom_components.ninebot.recorded_actions.resolve_vehicle",
                 return_value=(entry, sn),
             ),
-            patch("custom_components.ninebot.recorded_actions.assert_query_scope"),
+            patch("custom_components.ninebot.services.assert_query_scope"),
         ):
             response = await async_recorded_query(hass, call)
         assert {ride["ride_id"] for ride in response["rides"]} == expected

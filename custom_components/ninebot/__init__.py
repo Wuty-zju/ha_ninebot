@@ -68,6 +68,7 @@ from .services import async_register_actions
 from .session import SessionManager, session_uid
 from .statistics_store import TravelStatisticsStore
 from .storage import ModelStorage
+from .track_reminders import async_remove_reminders
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -370,6 +371,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> 
         )
         await remove_store(models.async_remove)
         await remove_store(lambda: RideEventPipeline.async_remove_store(hass, entry.entry_id))
+        await remove_store(lambda: async_remove_reminders(hass, entry.entry_id))
         issue = f"entry_cleanup_{entry.entry_id}"
         if failed:
             ir.async_create_issue(

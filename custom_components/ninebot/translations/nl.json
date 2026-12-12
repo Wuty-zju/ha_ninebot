@@ -978,6 +978,9 @@
     "departure_profile_range": {
       "message": "Kies 1–31 afgelopen kalenderdagen in Shanghai in chronologische volgorde. Verkort de periode als de leeslimiet van het archief wordt overschreden."
     },
+    "track_review_range": {
+      "message": "Kies 1 tot 31 dagen. Voor meldingen moeten de ritten vandaag of binnen 30 dagen 180 dagen oud worden."
+    },
     "recorded_range": {
       "message": "Kies maximaal vijf jaar in datumvolgorde. Verklein het bereik als de leeslimiet is overschreden."
     },
@@ -1309,6 +1312,35 @@
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        }
+      }
+    },
+    "review_track_window": {
+      "name": "Opgeslagen ritten controleren",
+      "description": "Lokale controle op einddatum in Shanghai. De limiet geldt alleen voor de eerste pagina.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Begindatum",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Einddatum",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Melden als er nieuwe ritdetails ontbreken",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
         }
       }
     },

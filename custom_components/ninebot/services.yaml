@@ -106,6 +106,41 @@ get_household_statistics:
       selector:
         text:
 
+review_track_window:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+    start_date:
+      required: true
+      example: "2026-09-01"
+      selector:
+        date:
+    end_date:
+      required: true
+      example: "2026-09-30"
+      selector:
+        date:
+    limit:
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    sort:
+      default: asc
+      selector:
+        select:
+          options:
+            - asc
+            - desc
+    notify:
+      default: false
+      selector:
+        boolean:
 get_recorded_trips:
   fields:
     device_id:
