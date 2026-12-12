@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.6.0",
-  "source_version": "2.3.11",
+  "corpus_version": "1.7.0",
+  "source_version": "2.3.12",
   "entries": [
     {
       "id": "statistics_missing",
@@ -40,11 +40,13 @@
             "今日",
             "昨日",
             "零值",
-            "统计"
+            "统计",
+            "统计未知",
+            "统计为何未知"
           ]
         }
       },
-      "content_sha256": "70f17e2ade4ef00f6733557bcd6017357de769d381d63144e45f79df6f8ea7c8",
+      "content_sha256": "01e29b864604eb65ed872e5bbb258cea8a7fee085a8333eb8cae36cd7244c81f",
       "procedure_id": "SK05"
     },
     {
@@ -119,7 +121,9 @@
             "waiting",
             "retry",
             "request",
-            "retry_later"
+            "retry_later",
+            "waiting_budget",
+            "waiting_retry"
           ]
         },
         "zh-Hans": {
@@ -134,7 +138,7 @@
           ]
         }
       },
-      "content_sha256": "f88519475caf260ad068f9548952c608a92ddde85d1419714be188060b090e4c",
+      "content_sha256": "ea50785d5d24040343c64e4167b9f2e159d57ab44ed838d2e7b9487be4ec2b20",
       "procedure_id": "SK06"
     },
     {
@@ -2019,7 +2023,7 @@
         "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-12",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -2048,11 +2052,11 @@
             "两辆车平均能耗",
             "日图里程",
             "加权平均能耗",
-            "为什么家庭平均能耗和日图里程算出来不一样"
+            "家庭平均能耗和日图里程算出来不一样"
           ]
         }
       },
-      "content_sha256": "662747b05178c46fbbccea59a3602bac6133be028634149a1b7bcd23331ce488"
+      "content_sha256": "37969dca1619e065b2cb3bfa8bbb40c47f7ec0051686de93faeb8fab25e8a5f6"
     },
     {
       "id": "shared_sampled_areas",
@@ -2450,6 +2454,55 @@
         }
       },
       "content_sha256": "799905741ab2a3b3e7f676f7e35d5f105ccd6723e53162a5590e851f991d3a21"
+    },
+    {
+      "id": "observation_timing",
+      "applicable_versions": {
+        "min_inclusive": "2.3.12",
+        "max_exclusive": "2.4.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-12",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "79d63178979f00d59f085609843fdd2e1926d0c0",
+        "sha256": "2f5c80a4389c7d8a3d410a828868547ec86cf9831acbdae547db31228679d2ee",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/79d63178979f00d59f085609843fdd2e1926d0c0/docs/assistant.md#data-diagnosis"
+      },
+      "translations": {
+        "en": {
+          "title": "Why did my data stop yesterday?",
+          "text": "If a reading seems stuck on yesterday's value, check which group is stale. Main battery level comes from vehicle status. Today's daily ride totals need a local observation today within the last 30 minutes. A previous-day receipt cannot confirm zero today. A local sync wait alone cannot explain missing data.",
+          "keywords": [
+            "stale",
+            "stuck",
+            "last successful update",
+            "observation time",
+            "stopped updating",
+            "outdated",
+            "before_period",
+            "awaiting_close"
+          ]
+        },
+        "zh-Hans": {
+          "title": "为什么数据停在昨天？",
+          "text": "先核对所问指标的最近成功观测时间。主电池电量看车辆状态。今天的日统计需要当天且 30 分钟内的本地观测。昨天的记录无法确认今天骑了零趟。仅凭同步排队也无法确定缺数原因。",
+          "keywords": [
+            "数据停在昨天",
+            "停留在昨天",
+            "数据过期",
+            "电量不更新",
+            "观测过期",
+            "数据陈旧",
+            "上次成功",
+            "最后更新",
+            "停止更新"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "abe835e2e64d8eb589112a09de9499c68d9114b5f4b0bc82ff2968bbb0bb4c63"
     }
   ],
   "procedures": [

@@ -258,6 +258,26 @@ A closed day uses its verified ride window. A closed month uses a server summary
 
 The map reads precise geometry through the separate authorized dashboard path. Use the card to replay a saved route or compare whole rides. [Ride archive and map](history.md)
 
+<a id="data-diagnosis"></a>
+
+### Why did my data stop yesterday?
+
+Select a vehicle and identify the reading, trip metric or sync state. Each has its own clock. A November 5 observation at 23:50 cannot confirm the ride count for November 6, even if the battery level just updated.
+
+| Ask | What Assistant checks | How to read the result |
+|---|---|---|
+| Why is the battery level from yesterday? | `get_vehicle_status` shows the last successful update for vehicle status, battery and profile separately. Main battery level comes from vehicle status. | A stale value describes an earlier reading. A later attempt may have left that reading unchanged. |
+| Why is today's ride count unknown? | `explain_statistics` checks the local observation for the requested date and metric. | Today's daily statistics need an observation today within the last 30 minutes. A finished day needs an observation after it ended. |
+| Why is there mileage but no energy for yesterday? | The daily chart can supply distance independently. Count, duration and energy depend on rides ending that day and their respective fields. | Incomplete lists or missing fields can leave energy unknown. The first day of a month also uses the previous month's records. |
+| Were there really zero rides yesterday? | Check that the local ride window covers the closed period. | Complete coverage can confirm zero. A zero so far today can change. Average energy per kilometre is undefined at zero distance. |
+| Why is history waiting for budget? | `get_sync_health` reads the vehicle's sync state and account schedule. | `waiting_budget` means local pacing. At 60 requests per hour, month and detail requests share a minimum interval of 60 seconds. `waiting_retry` indicates a retry delay. |
+
+`next_request_at` is the earliest time a request could run. Check progress again after that time. A queue can delay work. This timestamp cannot establish a balance, cloud permissions or the cause of a missing day.
+
+A statistics grant is enough to check a metric. Without sync access, Assistant reports that it skipped the sync check. A `not_authorized` error stops the read. Confirm the selected vehicle and current grants. These checks leave cloud polling, sync jobs and retry schedules unchanged.
+
+From 2.3.12, a single-metric check reports `evidence.diagnosis` with `observation`, `coverage`, `value_state` and `sync_check`. For example, `verified_zero` confirms a closed-period zero and `observed_zero` describes a running value. See `quality.metric.reason` for the recorded reason.
+
 ## Versioned help
 
 Ask “How do I open exported rides offline on my iPhone?” for the Files and Safari instructions. Ask “How do I compare ride energy and plug electricity on my dashboard?” for the two blueprints, the card and the meaning of a missing meter day. Once Ninebot is enabled for your conversation agent, these questions read only the bundled guides. [Offline rides](history.md#portable-rides) · [Home charging dashboard](guide.md#home-charging-comparison)

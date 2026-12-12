@@ -744,6 +744,7 @@ async def test_composite_tool_cannot_join_permissions_across_cars(hass, assistan
         )
     assert not error and receipt["quality"]["partial"]
     assert "sync_health_outside_grant" in receipt["warnings"]
+    assert receipt["evidence"]["diagnosis"]["sync_check"] == "outside_grant"
     assert [step["tool"] for step in receipt["data"]["steps"]] == [
         "ninebot__get_statistics",
         "ninebot__search_help",
@@ -1098,6 +1099,11 @@ async def test_cached_status_keeps_zero_false_stale_and_excludes_private_fields(
     assert not error and stale["data"]["battery_soc_percent"] == 0
     assert stale["quality"]["metrics"]["battery_soc_percent"]["status"] == "stale"
     assert stale["quality"]["groups"]["status"]["received_at"] == NOW.isoformat()
+    overview = render_evidence_answer(
+        [{"tool": "ninebot__get_vehicle_status", "error": False, "result": stale}]
+    )
+    assert "Status · stale" in overview["text"] and "Battery ·" in overview["text"]
+    assert "private-pack-serial" not in overview["text"]
 
     for metric, expected in (("battery_soc_percent", "0 %"), ("charging", "no")):
         narrowed, error = await query(hass, assistant, "get_vehicle_status", metric=metric)
@@ -2706,6 +2712,7 @@ def test_projection_quality_closed_periods_and_invalid_values():
     }
     view = statistics_view(old, daily=False, now=NOW)
     assert view.data["distance_km"] == 0
+    assert view.quality["metrics"]["energy_intensity_wh_per_km"]["reason"] == "zero_distance"
     assert view.quality["metrics"]["distance_km"]["status"] == "available"
     assert view.data["duration_s"] is view.data["energy_wh"] is None
     assert (
@@ -2853,6 +2860,17 @@ async def test_statistics_check_uses_real_local_statistics_health_and_cited_chec
     steps = result["data"]["steps"]
     assert steps[0]["result"]["data"] == {"ride_count": count, "units": {"ride_count": None}}
     assert result["evidence"]["outcome"] == ("metric_verified" if verified else "coverage_review")
+    diagnosis = result["evidence"]["diagnosis"]
+    assert (
+        diagnosis["value_state"]
+        == {
+            "yesterday": "verified",
+            "2026-10-05": "verified_zero",
+            "today": "observed_zero",
+            "2026-09": "unknown",
+        }[period]
+    )
+    assert diagnosis["sync_check"] == ("not_needed" if verified else "observed")
     if verified:
         assert [step["tool"] for step in steps] == ["ninebot__get_statistics"]
         assert action.await_count == 1
@@ -2860,8 +2878,9 @@ async def test_statistics_check_uses_real_local_statistics_health_and_cited_chec
         answer = render_evidence_answer(
             [{"tool": "ninebot__explain_statistics", "error": False, "result": result}]
         )
-        assert f"Ride count: {count}" in answer["text"]
-        assert "underlying cause" not in answer["text"]
+        assert f"行程次数 {count}" in answer["text"]
+        assert ("零值已核实" in answer["text"]) == (count == 0)
+        assert "无法确定" not in answer["text"]
         assert hass.data[LIMITS_KEY].active == 0
         return
     assert [step["tool"] for step in steps] == [

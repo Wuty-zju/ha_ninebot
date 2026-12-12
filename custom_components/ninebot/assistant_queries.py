@@ -56,7 +56,7 @@ from .assistant_views import (
     numeric,
     riding_days_view,
     safe_label,
-    statistics_period_complete,
+    statistic_diagnosis,
     statistics_view,
     status_view,
     sync_view,
@@ -445,10 +445,10 @@ async def _vehicle_query(
         if "distance_km" in args and metric != "precise_range_km":
             raise AssistantError("invalid_arguments")
         groups = ("profile", "status", "battery") if metric is None else STATUS_GROUPS[metric]
+        query["language"] = args.get("language") or (
+            "zh-Hans" if hass.config.language.startswith("zh") else "en"
+        )
         if metric is not None:
-            query["language"] = args.get("language") or (
-                "zh-Hans" if hass.config.language.startswith("zh") else "en"
-            )
             query["metric"] = metric
         if "distance_km" in args:
             plan = {"distance_km": args["distance_km"], "reserve_km": args.get("reserve_km", 0)}
@@ -663,7 +663,11 @@ async def _vehicle_query(
             "minimum_interval_s": request_interval(budget),
             "basis": "paced_account_requests",
         }
-        return view, {"local_action_attempts": attempts}
+        return view, {
+            "language": args.get("language")
+            or ("zh-Hans" if hass.config.language.startswith("zh") else "en"),
+            "local_action_attempts": attempts,
+        }
     raise AssistantError("unsupported_capability")
 
 
@@ -678,9 +682,11 @@ async def _explain_statistics(
     steps: list[dict[str, Any]] = []
     help_data: dict[str, Any] = {}
     metric_verified = False
+    diagnosis = {"observation": "unverified", "coverage": "unverified", "value_state": "unknown"}
+    sync_check = "not_checked" if may_read_sync else "outside_grant"
     for key, arguments in (
         ("get_statistics", {"vehicle_ref": scope.vehicle_ref, "period": period, "metric": metric}),
-        ("get_sync_health", {"vehicle_ref": scope.vehicle_ref}),
+        ("get_sync_health", {"vehicle_ref": scope.vehicle_ref, "language": args["language"]}),
         (
             "search_help",
             {
@@ -705,17 +711,18 @@ async def _explain_statistics(
         if error and result["error"]["code"] == "not_authorized":
             raise AssistantError("not_authorized")
         steps.append({"tool": f"ninebot__{key}", "error": error, "result": result})
+        if key == "get_sync_health":
+            sync_check = "unavailable" if error else "observed"
         if error:
             if "retry_after_seconds" in result["error"]:
                 break
         elif key == "get_statistics":
-            quality = result["quality"]
-            metric_verified = (
-                quality["metrics"][metric] == {"status": "available", "reason": "available"}
-                and quality["received_at"] is not None
-                and statistics_period_complete(quality, result["evidence"]["source_kind"])
+            diagnosis = statistic_diagnosis(
+                result["quality"], result["evidence"]["source_kind"], metric, result["data"][metric]
             )
+            metric_verified = diagnosis["value_state"] in ("verified", "verified_zero")
             if metric_verified:
+                sync_check = "not_needed"
                 break
         elif key == "search_help":
             help_data = result["data"]
@@ -749,6 +756,7 @@ async def _explain_statistics(
             "source_kind": "local_statistics_check",
             "workflow": "statistics-check-v2",
             "outcome": "metric_verified" if metric_verified else "coverage_review",
+            "diagnosis": {**diagnosis, "sync_check": sync_check},
         },
         warnings=warnings,
     ), {
@@ -756,6 +764,7 @@ async def _explain_statistics(
         "resolved_period": period,
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
+        "language": args["language"],
     }
 
 

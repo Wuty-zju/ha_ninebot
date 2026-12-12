@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.12
+
+- Ask the [Assistant](docs/assistant.md#data-diagnosis) when vehicle status, battery data and the profile last updated. A later unsuccessful attempt leaves the last successful observation intact.
+- Check a statistic for a specific day or month. Answers distinguish a confirmed zero from a running total, stale data and gaps in the ride list.
+- With sync access, see the account's request interval and earliest eligible time. The Assistant keeps retry delays and permission limits separate from data coverage.
+
 ## 2.3.11
 
 - Run [Get charging session report](docs/guide.md#charge-session) to see the last observed charging duration and change in battery level alongside the electricity measured at a dedicated plug.
