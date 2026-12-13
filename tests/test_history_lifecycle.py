@@ -424,7 +424,8 @@ async def test_full_worker_two_vehicles_restart_retry_and_incremental(hass, tmp_
             180,
             30,
         )
-        calendar = NinebotRideCalendar(entry, sn)
+        origin = await statistics.archive.async_calendar_origin(entry.entry_id)
+        calendar = NinebotRideCalendar(entry, sn, origin)
         calendar._attr_name = "Synthetic rides"
         start = datetime(2026, 10, 1, tzinfo=UTC)
         events = await calendar.async_get_events(hass, start, start + timedelta(days=2))

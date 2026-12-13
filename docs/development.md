@@ -19,6 +19,7 @@ Read [AGENTS](../AGENTS.md), record the base SHA and reproduce the reported beha
 | History acquisition | `bootstrap`, `history_plan`, `preservation`, `incremental_runs`, `history_store` | Pagination, coverage, retry, budget and restart tests |
 | Day/month statistics | `daily_sync`, `travel_statistics`, `period_statistics`, `ride_presentation` | Daily-index repair, period completeness and rollover tests |
 | Archive and transfer | `ride_archive`, `account_archive`, `archive_transfer`, `archive_evidence`, `archive_options` | Schema, ownership, merge, retention, upload/download and backup tests |
+| [Ride calendar identity](history.md#retained-calendar) | `calendar`, `ride_archive`, `archive_transfer` | Check the original event ID after two account replacements, a fresh start after removal with history disabled, and local identity after an archive import. |
 | Integrity and repair | `object_checks`, `archive_audit`, `local_reconstruction`, `startup_recovery` | Corruption, raw replay, reference and recovery tests |
 | Local history and maps | `recorded_actions`, `history_websocket`, `archive_browse`, `frontend/` | Service/authorization tests, Node tests and synthetic browser fixtures |
 | [Track review in 2.3.10](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/history.md#saved-track-review) | `track_review`, `track_reminders`, `recorded_actions` | Check cross-page totals, changing archives, revoked access and reminder deduplication after reload |

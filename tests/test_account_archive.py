@@ -28,6 +28,7 @@ from custom_components.ninebot.archive_transfer import pack, readonly, snapshot,
 from custom_components.ninebot.models import VehicleProfile
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import (
+    LOCAL_CALENDAR_ORIGIN,
     MIN_FREE_BYTES,
     ArchiveError,
     ArchiveFailure,
@@ -176,12 +177,19 @@ async def test_default_removal_retains_and_same_account_readdition_reuses(hass, 
 async def test_opt_out_deletes_only_own_account(hass, entry):
     first = await populated(account_path(hass, UID))
     other = await populated(account_path(hass, "other"), uid="other")
+    assert await first.async_calendar_origin(entry.entry_id) == entry.entry_id
+    assert await other.async_calendar_origin("other-entry") == "other-entry"
     await first.async_close()
     await other.async_close()
     hass.config_entries.async_update_entry(entry, options={CONF_RETAIN_ARCHIVE: False})
     await async_remove_entry(hass, entry)
     assert not first.path.parent.exists()
     assert other.path.exists()
+    fresh = await populated(first.path)
+    try:
+        assert await fresh.async_calendar_origin("new-entry") == "new-entry"
+    finally:
+        await fresh.async_close()
 
 
 @pytest.mark.parametrize("retain", [True, False])
@@ -551,6 +559,42 @@ async def test_merge_preserves_best_geometry_and_latest_receipt(
         await simple.async_close()
 
 
+async def test_calendar_origin_is_local_and_independent_of_ride_revisions(tmp_path):
+    source = await populated(tmp_path / "source" / "rides.sqlite3")
+    target = await populated(tmp_path / "target" / "rides.sqlite3", identity="new")
+    try:
+        end = NOW + timedelta(hours=1)
+        before = await source.async_timeline(SN, NOW, end)
+        assert len(before.records) == 1
+        assert await source.async_calendar_origin("original") == "original"
+        assert await source.async_timeline(SN, NOW, end) == before
+        await source.async_prepare_backup()
+        try:
+            assert await source.async_calendar_origin("replacement") == "original"
+        finally:
+            source.resume_after_backup()
+
+        exported = tmp_path / "portable.sqlite3"
+        await source.async_export_archive(exported)
+        with closing(readonly(exported)) as db:
+            assert not db.execute(
+                "SELECT 1 FROM meta WHERE key=?", (LOCAL_CALENDAR_ORIGIN,)
+            ).fetchone()
+
+        target.write_paused = True
+        try:
+            assert await target.async_calendar_origin("read-only") == "read-only"
+        finally:
+            target.write_paused = False
+        assert await target.async_calendar_origin("destination") == "destination"
+        # A full local snapshot can contain another host's entry. Never adopt it.
+        assert (await target.async_merge_archive(source.path))["rides"] == 1
+        assert await target.async_calendar_origin("replacement") == "destination"
+    finally:
+        await target.async_close()
+        await source.async_close()
+
+
 async def test_vehicle_subset_roundtrip_does_not_leak_other_vehicle(tmp_path):
     actor = await populated(tmp_path / "source" / "rides.sqlite3")
     try:
@@ -558,8 +602,10 @@ async def test_vehicle_subset_roundtrip_does_not_leak_other_vehicle(tmp_path):
             (VehicleProfile("Other", "Other", "Model"),), NOW + timedelta(seconds=1), complete=False
         )
         await actor.async_record_month("Other", month("other", "Other"), NOW)
+        await actor.async_calendar_origin("source-entry")
         exported = tmp_path / "subset.sqlite3"
         await actor.async_export_archive(exported, (vehicle_key(SN),))
+        assert b"source-entry" not in exported.read_bytes()
         db = readonly(exported)
         try:
             validate(actor, db)
@@ -618,6 +664,9 @@ async def test_backup_fence_blocks_import(tmp_path):
         exported = tmp_path / "export.sqlite3"
         await actor.async_export_archive(exported)
         await actor.async_prepare_backup()
+        with pytest.raises(ArchiveError) as blocked:
+            await actor.async_calendar_origin("transient")
+        assert blocked.value.kind is ArchiveFailure.BUSY
         with pytest.raises(ArchiveError):
             await actor.async_merge_archive(exported)
     finally:
