@@ -156,6 +156,8 @@ async def test_offline_cold_start_calendar_and_latest_across_old_months(
 
 
 async def test_retained_calendar_pins_active_entry_across_readditions(hass, entry, app_client):
+    # A fresh login does not inherit per-entry storage flags written during setup.
+    login_data = dict(entry.data)
     await seed(hass, entry)
     # These entries left Recorder series. Neither proves which calendar was used.
     for old in ("previous-a", "previous-b"):
@@ -174,7 +176,7 @@ async def test_retained_calendar_pins_active_entry_across_readditions(hass, entr
                     domain="ninebot",
                     version=2,
                     unique_id=entry.unique_id,
-                    data={**entry.data, "session_key": str(index) * 32},
+                    data={**login_data, "session_key": str(index) * 32},
                     options={CONF_CALENDAR: True, "enable_coordinates": False},
                 )
                 entry.add_to_hass(hass)
