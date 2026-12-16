@@ -38,6 +38,7 @@ from .http_policy import retry_after_seconds as retry_after_seconds
 from .native_control import COMMANDS, MAX_ROUTES, ControlRoute, control_failure, control_route
 from .parsing import JsonScalar
 from .passport import DEFAULT_RENEWAL_PROFILE, SessionRenewal
+from .renewal_history import RenewalHistory
 from .vehicle_cache import (
     BusinessLine,
     cache_business_lines,
@@ -117,13 +118,14 @@ class NinecliClient:
         timeout: float = CLI_TIMEOUT,
         expected_uid: str | None = None,
         renewal_profile: str = DEFAULT_RENEWAL_PROFILE,
+        renewal_history: RenewalHistory | None = None,
     ) -> None:
         self.config_dir = config_dir
         self._session = session
         self._timeout = timeout
         # Login candidates have no established owner and must never rotate a live session.
         self._renewal = (
-            SessionRenewal(config_dir, expected_uid, session, renewal_profile)
+            SessionRenewal(config_dir, expected_uid, session, renewal_profile, renewal_history)
             if expected_uid
             else None
         )
@@ -288,6 +290,9 @@ class NinecliClient:
             async with self._lock:
                 # A subprocess creation may have resolved after the first stop.
                 await self._stop()
+
+    def renewal_diagnostics(self) -> dict[str, Any] | None:
+        return self._renewal.diagnostics() if self._renewal and not self._closed else None
 
     async def async_set_renewal_profile(self, profile: str) -> None:
         async with self._lock:

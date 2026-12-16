@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "현재 상태/배터리/주행 간격: {polling_setting}. 충전 및 차량 활동에 따라 조정합니다.",
-          "renewal_profile": "현재 갱신 주기는 유효 기간이 30일일 때 약 {renewal_cycle_days}일입니다.",
+          "renewal_profile": "현재 갱신 주기는 유효 기간이 30일일 때 약 {renewal_cycle_days}일입니다.\n만료 시각 · {credential_expires}\n다음 갱신 가능 시각 · {renewal_next}\n마지막 자동 갱신 · {renewal_automatic}\n마지막 수동 갱신 · {renewal_manual}",
           "configure_assistant": "어시스턴트가 접근할 수 있는 차량, 데이터, 기록 작업을 선택하세요.",
           "renew_credentials_once": "이번 저장에만 적용됩니다. 계정의 모든 차량이 한 번의 갱신을 공유합니다. 결과는 Home Assistant 알림에서 확인하세요.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "기간과 겹치는 주행",
         "departure": "기간 내 시작한 주행",
         "end": "기간 내 종료한 주행"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "성공",
+        "temporary_failure": "일시적 실패",
+        "rate_limited": "요청 한도 도달",
+        "reauth_required": "다시 로그인 필요",
+        "failed": "실패",
+        "next_request": "다음 일반 요청 시"
       }
     }
   }

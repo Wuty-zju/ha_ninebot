@@ -106,6 +106,7 @@
         "tests/test_archive_options.py",
         "custom_components/ninebot/native_history.py",
         "custom_components/ninebot/passport.py",
+        "custom_components/ninebot/renewal_history.py",
         "tests/test_passport.py",
         "custom_components/ninebot/history_crypto.py",
         "custom_components/ninebot/client.py",

@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Інтервали стану/батареї/поїздок: {polling_setting}. Враховуються заряджання й активність.",
-          "renewal_profile": "Поточний інтервал для 30-денного сеансу — близько {renewal_cycle_days} дн.",
+          "renewal_profile": "Поточний інтервал для 30-денного сеансу — близько {renewal_cycle_days} дн.\nДійсні до · {credential_expires}\nНаступне поновлення можливе з · {renewal_next}\nОстаннє автоматичне поновлення · {renewal_automatic}\nОстаннє ручне оновлення · {renewal_manual}",
           "configure_assistant": "Виберіть транспорт, дані й завдання історії, до яких помічник матиме доступ.",
           "renew_credentials_once": "Лише під час цього збереження. Поновлення діє для всіх транспортних засобів облікового запису. Перегляньте результат у сповіщеннях Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "Перетинаються з періодом",
         "departure": "Почалися в цей період",
         "end": "Завершилися в цей період"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Успішно",
+        "temporary_failure": "Тимчасова помилка",
+        "rate_limited": "Досягнуто ліміту запитів",
+        "reauth_required": "Увійдіть знову",
+        "failed": "Помилка",
+        "next_request": "Наступний звичайний запит"
       }
     }
   }

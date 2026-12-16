@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "ช่วงสถานะ/แบตเตอรี่/การเดินทาง: {polling_setting} ปรับตามการชาร์จและกิจกรรม",
-          "renewal_profile": "รอบปัจจุบันประมาณทุก {renewal_cycle_days} วัน สำหรับเซสชันที่มีอายุ 30 วัน",
+          "renewal_profile": "รอบปัจจุบันประมาณทุก {renewal_cycle_days} วัน สำหรับเซสชันที่มีอายุ 30 วัน\nหมดอายุ · {credential_expires}\nเวลาที่คาดว่าจะเริ่มต่ออายุครั้งถัดไป · {renewal_next}\nต่ออายุอัตโนมัติล่าสุด · {renewal_automatic}\nรีเฟรชด้วยตนเองล่าสุด · {renewal_manual}",
           "configure_assistant": "เลือกยานพาหนะ ข้อมูล และงานเกี่ยวกับประวัติที่ผู้ช่วยเข้าถึงได้",
           "renew_credentials_once": "มีผลเฉพาะการบันทึกครั้งนี้ ต่ออายุครั้งเดียวสำหรับรถทุกคันในบัญชี ดูผลในการแจ้งเตือนของ Home Assistant",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "เกิดขึ้นในช่วงที่เลือก",
         "departure": "เริ่มต้นในช่วงที่เลือก",
         "end": "สิ้นสุดในช่วงที่เลือก"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "สำเร็จ",
+        "temporary_failure": "ล้มเหลวชั่วคราว",
+        "rate_limited": "ถึงขีดจำกัดคำขอ",
+        "reauth_required": "กรุณาเข้าสู่ระบบอีกครั้ง",
+        "failed": "ล้มเหลว",
+        "next_request": "คำขอปกติครั้งถัดไป"
       }
     }
   }

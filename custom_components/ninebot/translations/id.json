@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Interval status/baterai/perjalanan: {polling_setting}. Menyesuaikan pengisian dan aktivitas.",
-          "renewal_profile": "Target saat ini: sekitar setiap {renewal_cycle_days} hari untuk sesi 30 hari.",
+          "renewal_profile": "Target saat ini: sekitar setiap {renewal_cycle_days} hari untuk sesi 30 hari.\nBerlaku hingga · {credential_expires}\nPerkiraan awal perpanjangan berikutnya · {renewal_next}\nPerpanjangan otomatis terakhir · {renewal_automatic}\nPembaruan manual terakhir · {renewal_manual}",
           "configure_assistant": "Pilih kendaraan, data, dan tugas riwayat yang dapat diakses asisten.",
           "renew_credentials_once": "Hanya berlaku saat menyimpan kali ini. Semua kendaraan di akun menggunakan satu perpanjangan. Lihat hasilnya di notifikasi Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "Berlangsung dalam rentang waktu",
         "departure": "Dimulai dalam rentang waktu",
         "end": "Berakhir dalam rentang waktu"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Berhasil",
+        "temporary_failure": "Gagal sementara",
+        "rate_limited": "Batas permintaan tercapai",
+        "reauth_required": "Masuk kembali",
+        "failed": "Gagal",
+        "next_request": "Permintaan rutin berikutnya"
       }
     }
   }

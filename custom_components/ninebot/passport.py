@@ -35,6 +35,7 @@ from .native_history import (
     read_account,
     read_session,
 )
+from .renewal_history import RenewalHistory, RenewalResult
 from .vehicle_cache import cache_io
 
 _PATH = "/v3/user/refresh"
@@ -141,7 +142,7 @@ async def _exchange(http: aiohttp.ClientSession, access: str, refresh: str) -> d
 
 def _commit(
     directory: Path, lease: HistorySession, previous: dict[str, Any], data: dict[str, Any]
-) -> float:
+) -> tuple[float, int]:
     """Publish only the credential fields. No upstream profile can replace the owner."""
     for key in ("uuid", "business_uid", "region"):
         if key in data and (
@@ -178,11 +179,11 @@ def _commit(
         os.replace(candidate, directory / "tokens.json")
     finally:
         candidate.unlink(missing_ok=True)
-    return expires
+    return expires, int(now)
 
 
 class SessionRenewal:
-    """One per loaded account. Only deadlines and failure counters survive a request."""
+    """One account's renewal deadlines and outcomes, without retaining credentials."""
 
     def __init__(
         self,
@@ -190,11 +191,15 @@ class SessionRenewal:
         uid: str,
         http: aiohttp.ClientSession,
         profile: str = DEFAULT_RENEWAL_PROFILE,
+        history: RenewalHistory | None = None,
     ) -> None:
         self._directory = directory
         self._uid = uid
         self._http = http
         self._window = RENEWAL_WINDOWS[profile]
+        self._history = history or RenewalHistory()
+        self._expires: float | None = None
+        self._saved: int | None = None
         self._check_at = 0.0
         self._safe_until = 0.0
         self._read_during_backoff = False
@@ -210,13 +215,39 @@ class SessionRenewal:
         self._window = RENEWAL_WINDOWS[profile]
         self._check_at = 0
 
+    def _deadline(self, expires: float) -> float:
+        deadline = expires - self._window
+        # Short grants may already be inside the window when issued.
+        if self._saved is not None and 0 < self._saved < self._safe_until:
+            return max(deadline, (self._saved + self._safe_until) / 2)
+        return deadline
+
     def _schedule(self, expires: float, saved: object) -> None:
+        self._expires = expires
+        self._saved = saved if type(saved) is int else None
         self._safe_until = expires - _RENEW_BEFORE
-        self._check_at = expires - self._window
-        # Shorter grants can already be inside the selected window at issue.
-        # Leave half the usable lifetime before asking again, never past the guard.
-        if type(saved) is int and 0 < saved < self._safe_until:
-            self._check_at = max(self._check_at, (saved + self._safe_until) / 2)
+        self._check_at = self._deadline(expires)
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Report the next eligible request, never an independent timer."""
+        if self._reauth:
+            return self._history.snapshot(expires=self._expires, schedule="reauth_required")
+        now = time.time()
+        delay = self._retry_at - time.monotonic()
+        due = self._check_at or (self._deadline(self._expires) if self._expires else 0)
+        if self._rejected or not self._expires:
+            due = 0
+        if delay > 0 and now + delay > due:
+            return self._history.snapshot(
+                expires=self._expires, eligible=now + delay, schedule="retry_wait"
+            )
+        if not due and not self._retry_at:
+            return self._history.snapshot()
+        return self._history.snapshot(
+            expires=self._expires,
+            eligible=due or None,
+            schedule="scheduled" if due > now else "next_request",
+        )
 
     async def ensure(
         self,
@@ -250,6 +281,7 @@ class SessionRenewal:
             lease, tokens = await cache_io(read_account, self._directory, self._uid)
         except UnsupportedHistoryRegion:
             # Other regions retain their existing native client routing.
+            self._expires = None
             if expired or rejected is not None:
                 raise NinebotAuthError() from None
             if manual:
@@ -258,22 +290,23 @@ class SessionRenewal:
             return
         if rejected is not None and rejected.fingerprint != lease.fingerprint:
             raise NinebotError(ErrorKind.BUSY)
-        if not self._rejected:
-            try:
-                self._schedule(_expiry(tokens.get("accessTokenValidity")), tokens.get("saved_at"))
-            except NinebotError:
-                self._safe_until = self._check_at = 0
-            if not manual and time.time() < self._check_at:
-                return
+        try:
+            self._schedule(_expiry(tokens.get("accessTokenValidity")), tokens.get("saved_at"))
+        except NinebotError:
+            self._expires = None
+            self._safe_until = self._check_at = 0
+        if not self._rejected and not manual and time.time() < self._check_at:
+            return
         await stop()
         # A rotating refresh token may already have been consumed at cancellation.
         try:
-            await async_drain(asyncio.create_task(self._rotate(lease, tokens)))
+            await async_drain(asyncio.create_task(self._rotate(lease, tokens, manual=manual)))
         except NinebotError:
             if not (can_read and self._read_during_backoff and time.time() < self._safe_until):
                 raise
 
-    async def _rotate(self, lease: HistorySession, tokens: dict[str, Any]) -> None:
+    async def _rotate(self, lease: HistorySession, tokens: dict[str, Any], *, manual: bool) -> None:
+        previous = self._expires
         self._read_during_backoff = False
         try:
             refresh = tokens.get("refresh_token")
@@ -282,7 +315,7 @@ class SessionRenewal:
             ):
                 raise NinebotAuthError()
             data = await _exchange(self._http, lease.access_token, str(refresh))
-            expires = await cache_io(_commit, self._directory, lease, tokens, data)
+            expires, saved = await cache_io(_commit, self._directory, lease, tokens, data)
         except NinebotError as err:
             # Only repeated, structured Passport rejections count. Never parse
             # proxy text or promote a generic 502, timeout or rate limit to auth.
@@ -298,6 +331,9 @@ class SessionRenewal:
                     self._check_at = max(self._check_at, tomorrow)
             if isinstance(err, NinebotAuthError) or self._rejections >= 2:
                 self._reauth = True
+                await self._history.async_record(
+                    manual=manual, at=time.time(), result=RenewalResult.REAUTH, previous=previous
+                )
                 failure = NinebotAuthError()
                 failure.context = err.context
                 failure.at_endpoint(Endpoint.REFRESH)
@@ -309,14 +345,30 @@ class SessionRenewal:
                 and err.retry_after is None
             )
             self._failures += 1
+            if err.retry_after is not None:
+                outcome = RenewalResult.LIMITED
+            elif err.kind in (ErrorKind.CONNECTION, ErrorKind.SERVICE):
+                outcome = RenewalResult.TEMPORARY
+            else:
+                outcome = RenewalResult.FAILED
             delay = min(900, 60 * 2 ** min(4, self._failures - 1))
             err.retry_after = max(delay, err.retry_after or 0)
             self._retry_at = time.monotonic() + err.retry_after
             err.at_endpoint(Endpoint.REFRESH)
             err.at_phase(FailurePhase.AUTH_REFRESH)
+            await self._history.async_record(
+                manual=manual, at=time.time(), result=outcome, previous=previous
+            )
             raise
-        self._schedule(expires, int(time.time()))
+        self._schedule(expires, saved)
         self._rejected = False
         self._rotated_at = time.monotonic()
         self._failures = self._rejections = 0
         self._retry_at = 0
+        await self._history.async_record(
+            manual=manual,
+            at=time.time(),
+            result=RenewalResult.SUCCESS,
+            previous=previous,
+            renewed=expires,
+        )

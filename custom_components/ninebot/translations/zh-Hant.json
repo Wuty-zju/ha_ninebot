@@ -125,7 +125,7 @@
           "retain_history_database": "刪除帳號時保留歷史與軌跡；重新新增同一帳號後自動恢復。取消後，下次刪除帳號會刪除受管檔案與復原副本。",
           "manage_archive": "選擇帳號與車輛匯出，或上傳檔案套件進行校驗與合併。檔案包含私人位置與軌跡，請妥善保管。",
           "polling_profile": "目前狀態／電池／行程目標週期：{polling_setting}。依充電和車輛活動自動調整。",
-          "renewal_profile": "目前續期目標週期：約 {renewal_cycle_days} 天（以 30 天有效期為例）。",
+          "renewal_profile": "目前續期目標週期：約 {renewal_cycle_days} 天（以 30 天有效期為例）。\n目前憑證到期時間 · {credential_expires}\n預計下次續期時段 · {renewal_next}\n上次自動續期 · {renewal_automatic}\n上次手動更新 · {renewal_manual}",
           "configure_assistant": "選擇助理可以存取的車輛、資料與歷史任務。",
           "renew_credentials_once": "僅本次儲存生效，同一帳號下的車輛共用一次更新。結果請查看 Home Assistant 通知。",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "與日期範圍重疊",
         "departure": "在日期範圍內出發",
         "end": "在日期範圍內結束"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "成功",
+        "temporary_failure": "暫時失敗",
+        "rate_limited": "服務限流",
+        "reauth_required": "需要重新登入",
+        "failed": "失敗",
+        "next_request": "下次一般請求"
       }
     }
   }

@@ -918,8 +918,27 @@ async def test_renew_only_on_committed_save_and_never_on_reload(hass, entry, app
 async def test_diagnostics_without_runtime_or_installed_package(hass, entry):
     from importlib.metadata import PackageNotFoundError
 
+    from custom_components.ninebot.renewal_history import renewal_store
+
+    await renewal_store(hass, entry.entry_id).async_save(
+        {
+            "automatic": {
+                "attempted_at": 1800000000,
+                "result": "success",
+                "secret": "private",
+                "renewed_expires_at": {"access": "private"},
+            },
+            "manual": {"attempted_at": 1800000001, "result": "private"},
+            "current_expires_at": 1800000002,
+        }
+    )
     with patch("custom_components.ninebot.diagnostics.version", side_effect=PackageNotFoundError):
         result = await async_get_config_entry_diagnostics(hass, entry)
+    history = result["session_renewal"]
+    assert history["automatic"]["result"] == "success"
+    assert history["automatic"]["renewed_expires_at"] is None
+    assert history["manual"] is history["current_expires_at"] is None
+    assert "private" not in json.dumps(history)
     assert result["runtime_available"] is False
     assert result["ninecli_version"] is None
     assert result["entry_state"] == entry.state.value

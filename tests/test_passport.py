@@ -4,6 +4,7 @@ import asyncio
 import json
 import stat
 import time
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import aiohttp
@@ -14,6 +15,7 @@ from aiohttp.test_utils import TestServer
 from custom_components.ninebot import passport
 from custom_components.ninebot.client import NinecliClient
 from custom_components.ninebot.exceptions import Endpoint, ErrorKind, NinebotAuthError, NinebotError
+from custom_components.ninebot.renewal_history import RenewalHistory, renewal_store
 
 pytestmark = pytest.mark.usefixtures("socket_enabled")
 UID = "synthetic-business"
@@ -129,12 +131,23 @@ async def test_rejected_or_invalid_response_never_overwrites_or_repeats(
             await client.async_get_status("one")
         assert first.value.context.endpoint is Endpoint.REFRESH
         assert first.value.kind is kind
+        snapshot = client.renewal_diagnostics()
+        assert snapshot["manual"] is None
+        assert "synthetic" not in json.dumps(snapshot)
+        if kind is ErrorKind.AUTH:
+            assert snapshot["schedule"] == snapshot["automatic"]["result"] == "reauth_required"
+            assert snapshot["next_eligible_at"] is None
+        else:
+            assert snapshot["schedule"] == "retry_wait"
+            assert snapshot["automatic"]["renewed_expires_at"] is None
         assert "synthetic-secret" not in str(first.value.context.diagnostics())
         if status == 429:
             assert first.value.retry_after == 180
+            assert snapshot["automatic"]["result"] == "rate_limited"
         with pytest.raises(NinebotError) as second:
             await client.async_get_battery("two")
         assert isinstance(second.value, NinebotAuthError) == (kind is ErrorKind.AUTH)
+        assert client.renewal_diagnostics()["automatic"] == snapshot["automatic"]
         client._request_locked.assert_not_awaited()
         await client.async_close()
     assert calls == 1 and account.read_bytes() == before
@@ -206,10 +219,12 @@ async def test_change_window_and_concurrent_manual_request_share_one_rotation(
         client._request_locked = AsyncMock(return_value={})
         await client.async_get_status("one")
         await client.async_set_renewal_profile(earlier)
+        assert client.renewal_diagnostics()["schedule"] == "next_request"
         exchange.assert_not_awaited()
         await client.async_get_battery("two")
         exchange.assert_awaited_once()
         await asyncio.gather(client.async_renew_credentials(), client.async_get_status("one"))
+        assert client.renewal_diagnostics()["manual"] is None
         exchange.assert_awaited_once()
         assert client._request_locked.await_count == 3
         await client.async_close()
@@ -234,11 +249,14 @@ async def test_manual_renewal_bypasses_schedule_but_not_rate_limits_or_short_gra
         client._renewal._retry_at = 0
         await asyncio.gather(client.async_renew_credentials(), client.async_renew_credentials())
         assert exchange.await_count == 2
+        client_schedule = client.renewal_diagnostics()["next_eligible_at"]
+        assert client_schedule is not None
         await client.async_close()
         fresh = NinecliClient(account.parent, http, expected_uid=UID, renewal_profile="faster")
         fresh._request_locked = AsyncMock(return_value={})
         await fresh.async_get_status("two")
         assert exchange.await_count == 2
+        assert fresh.renewal_diagnostics()["next_eligible_at"] == client_schedule
         await fresh.async_close()
 
 
@@ -255,6 +273,11 @@ async def test_early_refusal_waits_without_counting_as_expired(account, monkeypa
         client._renewal._retry_at = 0
         await client.async_get_status("two")
         assert client._renewal._check_at > time.time() + 23 * 3600
+        snapshot = client.renewal_diagnostics()
+        assert snapshot["schedule"] == "scheduled"
+        assert datetime.fromisoformat(snapshot["next_eligible_at"]).timestamp() == int(
+            client._renewal._check_at
+        )
         assert client._renewal._rejections == 0
         exchange.assert_awaited_once()
         await client.async_close()
@@ -329,3 +352,62 @@ async def test_cancelled_request_finishes_rotation_but_respects_new_login(
     expected = "synthetic-other" if replaced else "synthetic-new"
     assert json.loads(account.read_bytes())["access_token"] == expected
     assert not list(account.parent.glob(".renew-*"))
+
+
+async def test_separate_outcomes_survive_reload_without_additional_requests(
+    hass, entry, account, monkeypatch
+):
+    new_expiry = int(time.time()) + 30 * 86400
+    exchange = AsyncMock(
+        side_effect=[
+            ROTATED,
+            {**ROTATED, "accessTokenValidity": new_expiry * 1000},
+            NinebotError(ErrorKind.CONNECTION),
+        ]
+    )
+    monkeypatch.setattr(passport, "_exchange", exchange)
+    history = await RenewalHistory.async_load(hass, entry.entry_id)
+    async with aiohttp.ClientSession() as http:
+        client = NinecliClient(account.parent, http, expected_uid=UID, renewal_history=history)
+        client._request_locked = AsyncMock(return_value={})
+        await client.async_get_status("one")
+        auto = client.renewal_diagnostics()["automatic"]
+        assert auto["result"] == "success"
+        client._renewal._rotated_at -= 61
+        await client.async_renew_credentials()
+        snapshot = client.renewal_diagnostics()
+        assert snapshot["automatic"] == auto
+        assert snapshot["manual"]["previous_expires_at"] == auto["renewed_expires_at"]
+        assert snapshot["manual"]["renewed_expires_at"] == snapshot["current_expires_at"]
+        assert (
+            snapshot["next_eligible_at"]
+            == datetime.fromtimestamp(new_expiry - 8 * 86400, UTC).isoformat()
+        )
+        assert exchange.await_count == 2
+        client._request_locked.assert_awaited_once()
+        client._renewal._rotated_at -= 61
+        with pytest.raises(NinebotError):
+            await client.async_renew_credentials()
+        assert exchange.await_count == 3
+        await client.async_close()
+    prior = (await RenewalHistory.async_load(hass, entry.entry_id)).snapshot()
+    assert prior["automatic"] == auto
+    assert prior["manual"]["result"] == "temporary_failure"
+    assert prior["manual"]["last_success_at"] == snapshot["manual"]["attempted_at"]
+    assert prior["current_expires_at"] is prior["next_eligible_at"] is None
+    assert "synthetic" not in json.dumps(await renewal_store(hass, entry.entry_id).async_load())
+    assert (await RenewalHistory.async_load(hass, "second")).snapshot()["automatic"] is None
+
+
+async def test_diagnostic_write_failure_does_not_replay_renewal(account, monkeypatch):
+    store = AsyncMock()
+    store.async_save.side_effect = OSError("synthetic")
+    exchange = AsyncMock(return_value=ROTATED)
+    monkeypatch.setattr(passport, "_exchange", exchange)
+    async with aiohttp.ClientSession() as http:
+        renewal = passport.SessionRenewal(account.parent, UID, http, history=RenewalHistory(store))
+        await renewal.ensure(AsyncMock())
+        await renewal.ensure(AsyncMock())
+        assert renewal.diagnostics()["storage_ok"] is False
+        assert renewal.diagnostics()["automatic"]["result"] == "success"
+        exchange.assert_awaited_once()
