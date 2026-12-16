@@ -79,9 +79,12 @@ class RenewalHistory:
             row = data.get(source) if isinstance(data, dict) else None
             if not isinstance(row, dict) or (at := _time(row.get("attempted_at"))) is None:
                 continue
+            raw_result = row.get("result")
+            if not isinstance(raw_result, str):
+                continue
             try:
-                result = RenewalResult(row.get("result"))
-            except (ValueError, TypeError):
+                result = RenewalResult(raw_result)
+            except ValueError:
                 continue
             history._attempts[source] = _Attempt(
                 at,

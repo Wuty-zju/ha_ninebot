@@ -693,9 +693,10 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
         renewal = renewal_profile(options)
         # The form illustrates a 30-day grant. Scheduling uses the actual expiry.
         lead_days = round(RENEWAL_WINDOWS[renewal] / 86400)
+        language = self.context.get("language")
         translations = await async_get_translations(
             self.hass,
-            self.context.get("language") or self.hass.config.language,
+            language if isinstance(language, str) and language else self.hass.config.language,
             "selector",
             {DOMAIN},
         )
