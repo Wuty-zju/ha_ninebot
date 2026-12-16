@@ -65,6 +65,13 @@ from .history_capacity import (
 )
 from .identity import IDENTITY_VERSION
 from .parsing import number
+from .passport import (
+    CONF_RENEWAL_PROFILE,
+    CONF_RENEWAL_REVISION,
+    DEFAULT_RENEWAL_PROFILE,
+    RENEWAL_WINDOWS,
+    renewal_profile,
+)
 from .polling_policy import CONF_POLLING_PROFILE, PRESETS, PollingPolicy
 from .preservation import CONF_PRESERVE
 from .services import resolve_vehicle
@@ -235,6 +242,7 @@ class NinebotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             CONF_CONTROLS: True,
                             CONF_CONTROL_VEHICLES: list(candidate.vehicles),
                             CONF_POLLING_PROFILE: "balanced",
+                            CONF_RENEWAL_PROFILE: DEFAULT_RENEWAL_PROFILE,
                             CONF_RETAIN_ARCHIVE: True,
                             CONF_PRESERVE: False,
                             CONF_AUTO_HISTORY: False,
@@ -607,11 +615,22 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
         vehicles = runtime.coordinator.data if runtime else {}
         if user_input is not None:
             self._pending_options = dict(user_input)
+            # Identical options do not fire HA's update listener. Only the change
+            # in revision signals a committed request, never the stored value.
+            if self._pending_options.pop("renew_credentials_once", False):
+                self._pending_options[CONF_RENEWAL_REVISION] = (
+                    self.config_entry.options.get(CONF_RENEWAL_REVISION, 0) + 1
+                )
             manage_archive = self._pending_options.pop("manage_archive", False)
             configure_model = self._pending_options.pop("configure_model", False)
             configure_assistant = self._pending_options.pop("configure_assistant", False)
             options = self._updated_options()
-            if options.get(CONF_CONTROLS) and not options.get(CONF_CONTROL_VEHICLES):
+            if (
+                CONF_RENEWAL_REVISION in self._pending_options
+                and self.config_entry.state is not ConfigEntryState.LOADED
+            ):
+                errors["renew_credentials_once"] = "renewal_unavailable"
+            elif options.get(CONF_CONTROLS) and not options.get(CONF_CONTROL_VEHICLES):
                 errors[CONF_CONTROL_VEHICLES] = "control_vehicles_required"
             else:
                 if manage_archive:
@@ -662,6 +681,16 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
                             mode=SelectSelectorMode.DROPDOWN,
                         )
                     ),
+                    vol.Required(
+                        CONF_RENEWAL_PROFILE, default=renewal_profile(options)
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=list(RENEWAL_WINDOWS),
+                            translation_key=CONF_RENEWAL_PROFILE,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional("renew_credentials_once", default=False): bool,
                     vol.Optional(
                         CONF_COORDINATES, default=options.get(CONF_COORDINATES, DEFAULT_COORDINATES)
                     ): bool,

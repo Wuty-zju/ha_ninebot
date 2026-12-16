@@ -97,6 +97,8 @@
           "enable_controls": "Enable vehicle controls",
           "control_vehicles": "Vehicles allowed for control",
           "polling_profile": "Update speed",
+          "renewal_profile": "Automatic session renewal",
+          "renew_credentials_once": "Renew credentials once after saving",
           "enable_coordinates": "Show vehicle location",
           "configure_model": "Set rated battery parameters",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Current status/battery/travel targets: {polling_setting}. Vehicles adjust to charging and activity.",
+          "renewal_profile": "Renew during normal requests about 10, 8 or 7 days before expiry. Vehicle updates keep their own schedule.",
           "configure_assistant": "Choose which vehicles, data and history tasks the Assistant can access.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "Select at least one vehicle for remote control.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Choose a vehicle from this account."
+      "assistant_vehicle_unavailable": "Choose a vehicle from this account.",
+      "renewal_unavailable": "Load this account before renewing its credentials."
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "Balanced",
         "slower": "Slower",
         "very_slow": "Very slow"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Faster",
+        "default": "Default",
+        "slower": "Slower"
       }
     },
     "assistant_reads": {

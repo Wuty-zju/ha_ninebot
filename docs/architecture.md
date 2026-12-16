@@ -28,11 +28,15 @@ The diagram follows polled vehicle data and local archive updates. The frontend 
 
 ### Session renewal
 
-On the first account request within seven days and one minute of expiry, `passport.py` stops the managed child under the client lock. The extra minute keeps an in-flight read clear of the pinned client's seven-day refresh window. The adapter follows the [Passport field correction](https://github.com/kxn/ninebot-recon/commit/d0c481901c501ff26a7e70697e3f51fa81647860) for the fixed Beijing endpoint. Explicitly different regions retain their existing routing. Login candidates never rotate an established session.
+`passport.py` schedules renewal from the absolute expiry. A normal account request checks the selected lead time of 10 days, 8 days (default) or 7 days plus one minute. The shortest lead keeps reads clear of the pinned client's seven-day refresh window. For short grants with a known save time, at least half the usable interval before that boundary passes before another scheduled renewal. No periodic worker is needed.
+
+The account options listener acts on an increase in the saved request revision. An unchanged form can request a single renewal. Setup treats the stored revision as its baseline. Cancelling setup, restarting or reloading alone cannot replay a request. A settings change that needs a reload uses the replacement client after checking account and session ownership. Manual requests share the account lock and retry delay and reuse a successful rotation for one minute.
+
+Renewal stops the managed child under the client lock. The adapter follows the [Passport field correction](https://github.com/kxn/ninebot-recon/commit/d0c481901c501ff26a7e70697e3f51fa81647860) for the fixed Beijing endpoint. Explicitly different regions retain their existing routing. Login candidates never rotate an established session.
 
 The client checks the owner, returned identity fields and expiry, then replaces the private token file only if the original session is still current. A cancelled caller waits for any started rotation to finish. A native history 401 or explicit proxy token expiry can recover one eligible read. Commands never replay.
 
-Timeouts and rate limits delay all vehicles on the account together. A direct Passport 401, code 90016, missing renewal credential or repeated direct 90002 responses separated by backoff require sign-in. An isolated proxy 502 carries no such decision. Home Assistant handles reauthentication on the same entry. [User steps](guide.md#session-renewal)
+Temporary failures share an account retry delay. Before the seven-day guard, ordinary reads can continue on a still-valid session after a timeout or service failure. Rate limits, rejected credentials and commands never use that fallback. An early 90002 defers the next automatic attempt by up to a day, bounded by the guard. A direct Passport 401, code 90016, missing renewal credential or two consecutive direct 90002 responses when renewal is required trigger Home Assistant reauthentication. A proxy 502 alone does not. [User steps](guide.md#session-renewal)
 
 ### Protocol adapter
 

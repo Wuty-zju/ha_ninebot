@@ -97,6 +97,8 @@
           "enable_controls": "Włącz sterowanie",
           "control_vehicles": "Dozwolone pojazdy",
           "polling_profile": "Tempo aktualizacji",
+          "renewal_profile": "Automatyczne odnawianie sesji",
+          "renew_credentials_once": "Odnów dane logowania jednorazowo po zapisaniu",
           "enable_coordinates": "Pokaż położenie pojazdu",
           "configure_model": "Ustaw parametry znamionowe",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Interwały stanu/baterii/przejazdów: {polling_setting}. Dostosowują się do ładowania i aktywności.",
+          "renewal_profile": "Sesja odnawia się przy zwykłym żądaniu około 10, 8 lub 7 dni przed wygaśnięciem. Częstotliwość aktualizacji pojazdów pozostaje bez zmian.",
           "configure_assistant": "Wybierz pojazdy, dane i zadania historii dostępne dla asystenta.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "Wybierz co najmniej jeden pojazd do zdalnego sterowania.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Wybierz pojazd z tego konta."
+      "assistant_vehicle_unavailable": "Wybierz pojazd z tego konta.",
+      "renewal_unavailable": "Przed odnowieniem danych logowania wczytaj to konto."
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "Zrównoważone",
         "slower": "Wolniejsze",
         "very_slow": "Bardzo wolne"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Szybciej",
+        "default": "Domyślnie",
+        "slower": "Wolniej"
       }
     },
     "assistant_reads": {

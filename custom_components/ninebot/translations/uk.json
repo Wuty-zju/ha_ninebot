@@ -97,6 +97,8 @@
           "enable_controls": "Увімкнути керування",
           "control_vehicles": "Дозволений транспорт",
           "polling_profile": "Швидкість оновлення",
+          "renewal_profile": "Автоматичне поновлення сеансу",
+          "renew_credentials_once": "Одноразово оновити облікові дані після збереження",
           "enable_coordinates": "Показувати розташування транспорту",
           "configure_model": "Налаштувати номінальні параметри",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Інтервали стану/батареї/поїздок: {polling_setting}. Враховуються заряджання й активність.",
+          "renewal_profile": "Сеанс поновлюється під час звичайного запиту приблизно за 10, 8 або 7 днів до завершення. Частота оновлення даних транспорту не змінюється.",
           "configure_assistant": "Виберіть транспорт, дані й завдання історії, до яких помічник матиме доступ.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "Виберіть хоча б один транспортний засіб для дистанційного керування.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Виберіть транспортний засіб цього облікового запису."
+      "assistant_vehicle_unavailable": "Виберіть транспортний засіб цього облікового запису.",
+      "renewal_unavailable": "Перед оновленням облікових даних завантажте цей обліковий запис."
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "Збалансовано",
         "slower": "Повільніше",
         "very_slow": "Дуже повільно"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Швидше",
+        "default": "За замовчуванням",
+        "slower": "Повільніше"
       }
     },
     "assistant_reads": {

@@ -97,6 +97,8 @@
           "enable_controls": "تفعيل التحكم",
           "control_vehicles": "المركبات المسموح بها",
           "polling_profile": "سرعة التحديث",
+          "renewal_profile": "تجديد الجلسة تلقائيًا",
+          "renew_credentials_once": "تجديد بيانات الدخول مرة واحدة بعد الحفظ",
           "enable_coordinates": "إظهار موقع المركبة",
           "configure_model": "ضبط المعلمات الاسمية",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "فترات الحالة/البطارية/الرحلات: {polling_setting}. تتكيف مع الشحن والنشاط.",
+          "renewal_profile": "تُجدّد الجلسة مع الطلبات العادية قبل انتهاء صلاحيتها بنحو 10 أو 8 أو 7 أيام دون تغيير وتيرة تحديث المركبات.",
           "configure_assistant": "اختر المركبات والبيانات ومهام السجل التي يمكن للمساعد الوصول إليها.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "اختر مركبة واحدة على الأقل للتحكم عن بُعد.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "اختر مركبة من هذا الحساب."
+      "assistant_vehicle_unavailable": "اختر مركبة من هذا الحساب.",
+      "renewal_unavailable": "حمّل الحساب أولًا لتجديد بيانات الدخول."
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "متوازنة",
         "slower": "أبطأ",
         "very_slow": "بطيئة جدًا"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "أسرع",
+        "default": "افتراضي",
+        "slower": "أبطأ"
       }
     },
     "assistant_reads": {

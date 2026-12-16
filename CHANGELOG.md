@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.14
+
+- Choose [how early to renew](docs/guide.md#session-renewal) for each account. The default starts eight days before expiry and leaves vehicle polling unchanged.
+- Request one renewal when saving account settings. Home Assistant reports the result and clears the checkbox for the next visit.
+- Keep eligible reads working after a temporary early renewal failure. All vehicles share retry delays and respect rate limits.
+
 ## 2.3.13
 
 - Renew the account session before the client's automatic refresh can interrupt vehicle updates. Concurrent vehicle and trip requests share one renewal.

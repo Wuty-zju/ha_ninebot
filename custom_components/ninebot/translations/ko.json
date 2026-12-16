@@ -97,6 +97,8 @@
           "enable_controls": "차량 제어 활성화",
           "control_vehicles": "제어 허용 차량",
           "polling_profile": "업데이트 속도",
+          "renewal_profile": "로그인 세션 자동 갱신",
+          "renew_credentials_once": "저장 후 로그인 인증 정보를 한 번 갱신",
           "enable_coordinates": "차량 위치 표시",
           "configure_model": "정격 매개변수 설정",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "현재 상태/배터리/주행 간격: {polling_setting}. 충전 및 차량 활동에 따라 조정합니다.",
+          "renewal_profile": "일반 요청 시 만료 약 10일, 8일 또는 7일 전에 갱신합니다. 차량 업데이트 주기는 바뀌지 않습니다.",
           "configure_assistant": "어시스턴트가 접근할 수 있는 차량, 데이터, 기록 작업을 선택하세요.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "원격 제어할 차량을 하나 이상 선택하세요.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "이 계정의 차량을 선택하세요."
+      "assistant_vehicle_unavailable": "이 계정의 차량을 선택하세요.",
+      "renewal_unavailable": "먼저 계정을 불러온 후 인증 정보를 갱신하세요."
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "균형",
         "slower": "느리게",
         "very_slow": "매우 느리게"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "빠르게",
+        "default": "기본값",
+        "slower": "느리게"
       }
     },
     "assistant_reads": {

@@ -65,9 +65,19 @@ Each entry represents **one account** and owns a separate archive. Add another N
 
 The entry title uses the reported `username：account` when available and preserves any title you have set. Use **Reconfigure** to update that account. [Login troubleshooting](#login-fails-before-the-account-is-added)
 
-<a id="session-renewal"></a>
+### Session renewal
 
-**Keeping the account connected.** From 2.3.13, eligible accounts renew their session automatically during a normal request. All vehicles on the account share the renewal. During a network interruption or rate limit, allow the integration to retry. Repeated manual refreshes cannot shorten the wait.
+Open **Settings → Devices & services → Ninebot → Configure** on the account. Under **Automatic session renewal**, choose how early to renew. All vehicles on that account share one request. Vehicle update speed stays the same.
+
+| Setting | Start checking for renewal | Example for a 30-day session |
+|---|---|---|
+| Faster | 10 days before expiry | Around day 20 |
+| Default | 8 days before expiry | Around day 22 |
+| Slower | 7 days and 1 minute before expiry | Just before day 23 |
+
+The first normal request in the window triggers renewal. The actual expiry comes from the service. Shorter sessions can have a shorter lead time. Existing accounts use **Default** until you choose another setting.
+
+To refresh now, select **Renew credentials once after saving** and finish the setup steps. Check Home Assistant notifications for the result. The box clears on the next visit. A recent successful renewal covers requests made within a minute. Saving again cannot bypass a retry delay or rate limit.
 
 If Home Assistant asks you to sign in again, open **Settings → Devices & services → Ninebot → Reauthenticate** on the existing account and use the same account as before. Keep the entry to preserve your device settings and local history.
 

@@ -185,6 +185,103 @@ async def test_early_expiration_recovers_a_read_once_but_never_replays_post(acco
         await client.async_close()
 
 
+def _valid_for(account, days):
+    tokens = json.loads(account.read_bytes())
+    tokens["accessTokenValidity"] = str(int((time.time() + days * 86400) * 1000))
+    tokens["saved_at"] = int(time.time() - (30 - days) * 86400)
+    account.write_text(json.dumps(tokens))
+
+
+@pytest.mark.parametrize(
+    ("remaining", "initial", "earlier"), [(9, "default", "faster"), (7.5, "slower", "default")]
+)
+async def test_change_window_and_concurrent_manual_request_share_one_rotation(
+    account, monkeypatch, remaining, initial, earlier
+):
+    _valid_for(account, remaining)
+    exchange = AsyncMock(return_value=ROTATED)
+    monkeypatch.setattr(passport, "_exchange", exchange)
+    async with aiohttp.ClientSession() as http:
+        client = NinecliClient(account.parent, http, expected_uid=UID, renewal_profile=initial)
+        client._request_locked = AsyncMock(return_value={})
+        await client.async_get_status("one")
+        await client.async_set_renewal_profile(earlier)
+        exchange.assert_not_awaited()
+        await client.async_get_battery("two")
+        exchange.assert_awaited_once()
+        await asyncio.gather(client.async_renew_credentials(), client.async_get_status("one"))
+        exchange.assert_awaited_once()
+        assert client._request_locked.await_count == 3
+        await client.async_close()
+
+
+async def test_manual_renewal_bypasses_schedule_but_not_rate_limits_or_short_grant(
+    account, monkeypatch
+):
+    _valid_for(account, 25)
+    short = {**ROTATED, "accessTokenValidity": int((time.time() + 8 * 86400) * 1000)}
+    exchange = AsyncMock(side_effect=[NinebotError(ErrorKind.SERVICE, retry_after=300), short])
+    monkeypatch.setattr(passport, "_exchange", exchange)
+    async with aiohttp.ClientSession() as http:
+        client = NinecliClient(account.parent, http, expected_uid=UID, renewal_profile="faster")
+        client._request_locked = AsyncMock(return_value={})
+        for request in (client.async_renew_credentials, lambda: client.async_get_status("one")):
+            with pytest.raises(NinebotError) as blocked:
+                await request()
+            assert 290 < blocked.value.retry_after <= 300
+        exchange.assert_awaited_once()
+        client._request_locked.assert_not_awaited()
+        client._renewal._retry_at = 0
+        await asyncio.gather(client.async_renew_credentials(), client.async_renew_credentials())
+        assert exchange.await_count == 2
+        await client.async_close()
+        fresh = NinecliClient(account.parent, http, expected_uid=UID, renewal_profile="faster")
+        fresh._request_locked = AsyncMock(return_value={})
+        await fresh.async_get_status("two")
+        assert exchange.await_count == 2
+        await fresh.async_close()
+
+
+async def test_early_refusal_waits_without_counting_as_expired(account, monkeypatch):
+    _valid_for(account, 9)
+    refusal = NinebotError(ErrorKind.SERVICE)
+    refusal.observe_response(200, {"error": {"upstream_code": 90002}})
+    exchange = AsyncMock(side_effect=refusal)
+    monkeypatch.setattr(passport, "_exchange", exchange)
+    async with aiohttp.ClientSession() as http:
+        client = NinecliClient(account.parent, http, expected_uid=UID, renewal_profile="faster")
+        client._request_locked = AsyncMock(return_value={})
+        await client.async_get_status("one")
+        client._renewal._retry_at = 0
+        await client.async_get_status("two")
+        assert client._renewal._check_at > time.time() + 23 * 3600
+        assert client._renewal._rejections == 0
+        exchange.assert_awaited_once()
+        await client.async_close()
+
+
+async def test_early_timeout_allows_only_safe_reads_until_rejection(account, monkeypatch):
+    _valid_for(account, 7.5)
+    exchange = AsyncMock(side_effect=NinebotError(ErrorKind.CONNECTION))
+    monkeypatch.setattr(passport, "_exchange", exchange)
+    expired = NinebotAuthError()
+    expired.observe_response(401, {"error": {"code": "token_expired"}})
+    async with aiohttp.ClientSession() as http:
+        client = NinecliClient(account.parent, http, expected_uid=UID)
+        client._request_locked = AsyncMock(side_effect=[{}, {}, expired])
+        await client.async_get_status("one")
+        await client.async_get_battery("two")
+        with pytest.raises(NinebotError):
+            await client._request("POST", "/synthetic")
+        with pytest.raises(NinebotError):
+            await client.async_get_status("one")
+        with pytest.raises(NinebotError):
+            await client.async_get_status("two")
+        assert client._request_locked.await_count == 3
+        exchange.assert_awaited_once()
+        await client.async_close()
+
+
 async def test_account_or_region_mismatch_sends_no_credentials(account, monkeypatch):
     exchange = AsyncMock()
     monkeypatch.setattr(passport, "_exchange", exchange)
