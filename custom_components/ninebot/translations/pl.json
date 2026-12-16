@@ -98,7 +98,6 @@
           "control_vehicles": "Dozwolone pojazdy",
           "polling_profile": "Tempo aktualizacji",
           "renewal_profile": "Automatyczne odnawianie sesji",
-          "renew_credentials_once": "Odnów dane logowania jednorazowo po zapisaniu",
           "enable_coordinates": "Pokaż położenie pojazdu",
           "configure_model": "Ustaw parametry znamionowe",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Skonfiguruj Ninebot Assistant",
+          "renew_credentials_once": "Odnów dane logowania jednorazowo po zapisaniu",
           "debug_mode": "Pokaż encje diagnostyczne"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Interwały stanu/baterii/przejazdów: {polling_setting}. Dostosowują się do ładowania i aktywności.",
-          "renewal_profile": "Sesja odnawia się przy zwykłym żądaniu około 10, 8 lub 7 dni przed wygaśnięciem. Częstotliwość aktualizacji pojazdów pozostaje bez zmian.",
+          "renewal_profile": "Aktualny cel dla sesji 30-dniowej: mniej więcej co {renewal_cycle_days} dni.",
           "configure_assistant": "Wybierz pojazdy, dane i zadania historii dostępne dla asystenta.",
+          "renew_credentials_once": "Tylko przy tym zapisie. Odnowienie dotyczy wszystkich pojazdów na koncie. Wynik znajdziesz w powiadomieniach Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "Szybciej",
-        "default": "Domyślnie",
-        "slower": "Wolniej"
+        "faster": "Szybciej · około 10 dni przed wygaśnięciem",
+        "default": "Domyślnie · około 8 dni przed wygaśnięciem",
+        "slower": "Wolniej · około 7 dni przed wygaśnięciem"
       }
     },
     "assistant_reads": {

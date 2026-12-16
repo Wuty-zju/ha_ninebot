@@ -98,7 +98,6 @@
           "control_vehicles": "अनुमत वाहन",
           "polling_profile": "अपडेट की गति",
           "renewal_profile": "सत्र का अपने आप नवीनीकरण",
-          "renew_credentials_once": "सहेजने के बाद एक बार लॉगिन क्रेडेंशियल रीफ़्रेश करें",
           "enable_coordinates": "वाहन का स्थान दिखाएँ",
           "configure_model": "निर्धारित मान सेट करें",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistant कॉन्फ़िगर करें",
+          "renew_credentials_once": "सहेजने के बाद एक बार लॉगिन क्रेडेंशियल रीफ़्रेश करें",
           "debug_mode": "निदान एंटिटी दिखाएँ"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "स्थिति/बैटरी/यात्रा अंतराल: {polling_setting}। चार्जिंग और गतिविधि के अनुसार बदलते हैं।",
-          "renewal_profile": "सामान्य अनुरोध के दौरान सत्र की अवधि समाप्त होने से लगभग 10, 8 या 7 दिन पहले नवीनीकरण होता है। वाहन अपडेट की आवृत्ति नहीं बदलती।",
+          "renewal_profile": "30 दिन के सत्र के लिए मौजूदा लक्ष्य लगभग हर {renewal_cycle_days} दिन है।",
           "configure_assistant": "चुनें कि असिस्टेंट किन वाहनों, डेटा और इतिहास के कार्यों तक पहुँच सकता है।",
+          "renew_credentials_once": "केवल इस बार सहेजने पर खाते के सभी वाहनों के लिए एक बार नवीनीकरण होगा। परिणाम Home Assistant की सूचनाओं में देखें।",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "तेज़",
-        "default": "डिफ़ॉल्ट",
-        "slower": "धीमा"
+        "faster": "तेज़ · समाप्ति से लगभग 10 दिन पहले",
+        "default": "डिफ़ॉल्ट · समाप्ति से लगभग 8 दिन पहले",
+        "slower": "धीमा · समाप्ति से लगभग 7 दिन पहले"
       }
     },
     "assistant_reads": {

@@ -98,7 +98,6 @@
           "control_vehicles": "제어 허용 차량",
           "polling_profile": "업데이트 속도",
           "renewal_profile": "로그인 세션 자동 갱신",
-          "renew_credentials_once": "저장 후 로그인 인증 정보를 한 번 갱신",
           "enable_coordinates": "차량 위치 표시",
           "configure_model": "정격 매개변수 설정",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistant 구성",
+          "renew_credentials_once": "저장 후 로그인 인증 정보를 한 번 갱신",
           "debug_mode": "진단 엔티티 표시"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "현재 상태/배터리/주행 간격: {polling_setting}. 충전 및 차량 활동에 따라 조정합니다.",
-          "renewal_profile": "일반 요청 시 만료 약 10일, 8일 또는 7일 전에 갱신합니다. 차량 업데이트 주기는 바뀌지 않습니다.",
+          "renewal_profile": "현재 갱신 주기는 유효 기간이 30일일 때 약 {renewal_cycle_days}일입니다.",
           "configure_assistant": "어시스턴트가 접근할 수 있는 차량, 데이터, 기록 작업을 선택하세요.",
+          "renew_credentials_once": "이번 저장에만 적용됩니다. 계정의 모든 차량이 한 번의 갱신을 공유합니다. 결과는 Home Assistant 알림에서 확인하세요.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "빠르게",
-        "default": "기본값",
-        "slower": "느리게"
+        "faster": "빠르게 · 만료 약 10일 전",
+        "default": "기본값 · 만료 약 8일 전",
+        "slower": "느리게 · 만료 약 7일 전"
       }
     },
     "assistant_reads": {

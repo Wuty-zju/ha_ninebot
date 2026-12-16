@@ -223,6 +223,28 @@ async def test_storage_failure_rolls_back_session_and_config(hass, entry, flow_m
     assert dict(entry.data) == old_data
 
 
+@pytest.mark.parametrize(
+    ("profile", "days", "assistant"),
+    [("faster", "20", True), ("default", "22", False), ("slower", "23", True)],
+)
+async def test_account_options_show_renewal_example_separately_from_polling(
+    hass, entry, flow_manager, profile, days, assistant
+):
+    hass.config_entries.async_update_entry(
+        entry, options={"polling_profile": "faster", "renewal_profile": profile}
+    )
+    with patch(
+        "custom_components.ninebot.config_flow.native_api_supported", return_value=assistant
+    ):
+        form = await hass.config_entries.options.async_init(entry.entry_id)
+    fields = [key.schema for key in form["data_schema"].schema]
+    assert ("configure_assistant" in fields) is assistant
+    assert fields[-2:] == ["renew_credentials_once", "debug_mode"]
+    assert form["data_schema"]({})["renew_credentials_once"] is False
+    assert form["description_placeholders"]["renewal_cycle_days"] == days
+    assert form["description_placeholders"]["polling_setting"] == "30/30/600 s"
+
+
 async def test_options_defaults_are_safe(hass, entry, flow_manager):
     form = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(

@@ -98,7 +98,6 @@
           "control_vehicles": "Дозволений транспорт",
           "polling_profile": "Швидкість оновлення",
           "renewal_profile": "Автоматичне поновлення сеансу",
-          "renew_credentials_once": "Одноразово оновити облікові дані після збереження",
           "enable_coordinates": "Показувати розташування транспорту",
           "configure_model": "Налаштувати номінальні параметри",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Налаштувати Ninebot Assistant",
+          "renew_credentials_once": "Одноразово оновити облікові дані після збереження",
           "debug_mode": "Показувати діагностичні сутності"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Інтервали стану/батареї/поїздок: {polling_setting}. Враховуються заряджання й активність.",
-          "renewal_profile": "Сеанс поновлюється під час звичайного запиту приблизно за 10, 8 або 7 днів до завершення. Частота оновлення даних транспорту не змінюється.",
+          "renewal_profile": "Поточний інтервал для 30-денного сеансу — близько {renewal_cycle_days} дн.",
           "configure_assistant": "Виберіть транспорт, дані й завдання історії, до яких помічник матиме доступ.",
+          "renew_credentials_once": "Лише під час цього збереження. Поновлення діє для всіх транспортних засобів облікового запису. Перегляньте результат у сповіщеннях Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "Швидше",
-        "default": "За замовчуванням",
-        "slower": "Повільніше"
+        "faster": "Швидше · приблизно за 10 днів до завершення",
+        "default": "За замовчуванням · приблизно за 8 днів до завершення",
+        "slower": "Повільніше · приблизно за 7 днів до завершення"
       }
     },
     "assistant_reads": {

@@ -98,7 +98,6 @@
           "control_vehicles": "Xe được phép điều khiển",
           "polling_profile": "Tốc độ cập nhật",
           "renewal_profile": "Tự động gia hạn phiên",
-          "renew_credentials_once": "Làm mới thông tin đăng nhập một lần sau khi lưu",
           "enable_coordinates": "Hiển thị vị trí xe",
           "configure_model": "Cấu hình thông số định mức",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Cấu hình Ninebot Assistant",
+          "renew_credentials_once": "Làm mới thông tin đăng nhập một lần sau khi lưu",
           "debug_mode": "Hiển thị thực thể chẩn đoán"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Chu kỳ trạng thái/pin/chuyến đi: {polling_setting}. Điều chỉnh theo sạc và hoạt động.",
-          "renewal_profile": "Gia hạn trong yêu cầu thông thường khoảng 10, 8 hoặc 7 ngày trước khi hết hạn. Tần suất cập nhật xe không thay đổi.",
+          "renewal_profile": "Chu kỳ hiện tại khoảng {renewal_cycle_days} ngày nếu phiên có hiệu lực 30 ngày.",
           "configure_assistant": "Chọn phương tiện, dữ liệu và tác vụ lịch sử mà trợ lý có thể truy cập.",
+          "renew_credentials_once": "Chỉ áp dụng cho lần lưu này. Tất cả xe trong tài khoản dùng chung một lần gia hạn. Xem kết quả trong thông báo của Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "Nhanh hơn",
-        "default": "Mặc định",
-        "slower": "Chậm hơn"
+        "faster": "Nhanh hơn · khoảng 10 ngày trước khi hết hạn",
+        "default": "Mặc định · khoảng 8 ngày trước khi hết hạn",
+        "slower": "Chậm hơn · khoảng 7 ngày trước khi hết hạn"
       }
     },
     "assistant_reads": {

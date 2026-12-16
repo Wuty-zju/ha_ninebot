@@ -656,11 +656,15 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
                     SelectOptionDict(value=sn, label=snapshot.profile.name if snapshot else sn)
                 )
         policy = PollingPolicy.from_options(options)
+        renewal = renewal_profile(options)
+        # The form illustrates a 30-day grant. Scheduling uses the actual expiry.
+        lead_days = round(RENEWAL_WINDOWS[renewal] / 86400)
         return self.async_show_form(
             step_id="init",
             errors=errors,
             description_placeholders={
-                "polling_setting": (f"{policy.status}/{policy.battery}/{policy.travel} s")
+                "polling_setting": f"{policy.status}/{policy.battery}/{policy.travel} s",
+                "renewal_cycle_days": str(30 - lead_days),
             },
             data_schema=vol.Schema(
                 {
@@ -681,16 +685,13 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
                             mode=SelectSelectorMode.DROPDOWN,
                         )
                     ),
-                    vol.Required(
-                        CONF_RENEWAL_PROFILE, default=renewal_profile(options)
-                    ): SelectSelector(
+                    vol.Required(CONF_RENEWAL_PROFILE, default=renewal): SelectSelector(
                         SelectSelectorConfig(
                             options=list(RENEWAL_WINDOWS),
                             translation_key=CONF_RENEWAL_PROFILE,
                             mode=SelectSelectorMode.DROPDOWN,
                         )
                     ),
-                    vol.Optional("renew_credentials_once", default=False): bool,
                     vol.Optional(
                         CONF_COORDINATES, default=options.get(CONF_COORDINATES, DEFAULT_COORDINATES)
                     ): bool,
@@ -720,6 +721,7 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
                         if native_api_supported()
                         else {}
                     ),
+                    vol.Optional("renew_credentials_once", default=False): bool,
                     vol.Optional(CONF_DEBUG, default=options.get(CONF_DEBUG, False)): bool,
                 }
             ),

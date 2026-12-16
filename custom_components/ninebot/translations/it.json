@@ -98,7 +98,6 @@
           "control_vehicles": "Veicoli autorizzati",
           "polling_profile": "Velocità di aggiornamento",
           "renewal_profile": "Rinnovo automatico della sessione",
-          "renew_credentials_once": "Rinnova le credenziali una volta dopo il salvataggio",
           "enable_coordinates": "Mostra posizione del veicolo",
           "configure_model": "Configura parametri nominali",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Configura Ninebot Assistant",
+          "renew_credentials_once": "Rinnova le credenziali una volta dopo il salvataggio",
           "debug_mode": "Mostra entità diagnostiche"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Intervalli stato/batteria/viaggi: {polling_setting}. Si adattano a ricarica e attività.",
-          "renewal_profile": "Il rinnovo avviene durante una normale richiesta circa 10, 8 o 7 giorni prima della scadenza. La frequenza di aggiornamento dei veicoli resta invariata.",
+          "renewal_profile": "Intervallo previsto per una sessione di 30 giorni: circa {renewal_cycle_days} giorni.",
           "configure_assistant": "Scegli a quali veicoli, dati e attività della cronologia può accedere l’assistente.",
+          "renew_credentials_once": "Solo per questo salvataggio. Il rinnovo vale per tutti i veicoli dell’account. Controlla l’esito nelle notifiche di Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "Più veloce",
-        "default": "Predefinito",
-        "slower": "Più lento"
+        "faster": "Più veloce · circa 10 giorni prima della scadenza",
+        "default": "Predefinito · circa 8 giorni prima della scadenza",
+        "slower": "Più lento · circa 7 giorni prima della scadenza"
       }
     },
     "assistant_reads": {

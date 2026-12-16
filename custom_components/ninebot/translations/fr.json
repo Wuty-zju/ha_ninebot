@@ -98,7 +98,6 @@
           "control_vehicles": "Véhicules autorisés",
           "polling_profile": "Fréquence de mise à jour",
           "renewal_profile": "Renouvellement automatique de la session",
-          "renew_credentials_once": "Renouveler les identifiants une fois après l’enregistrement",
           "enable_coordinates": "Afficher la position du véhicule",
           "configure_model": "Configurer les valeurs nominales",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Configurer Ninebot Assistant",
+          "renew_credentials_once": "Renouveler les identifiants une fois après l’enregistrement",
           "debug_mode": "Afficher les entités de diagnostic"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Intervalles état/batterie/trajets : {polling_setting}. Ils suivent la charge et l’activité.",
-          "renewal_profile": "La session est renouvelée lors d’une requête normale environ 10, 8 ou 7 jours avant expiration. La fréquence des mises à jour des véhicules reste inchangée.",
+          "renewal_profile": "Pour une session de 30 jours, le renouvellement est prévu tous les {renewal_cycle_days} jours environ.",
           "configure_assistant": "Choisissez les véhicules, les données et les tâches liées à l’historique auxquels l’assistant peut accéder.",
+          "renew_credentials_once": "Uniquement pour cet enregistrement. Le renouvellement s’applique à tous les véhicules du compte. Consultez le résultat dans les notifications de Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "Plus rapide",
-        "default": "Par défaut",
-        "slower": "Plus lent"
+        "faster": "Plus rapide · environ 10 jours avant expiration",
+        "default": "Par défaut · environ 8 jours avant expiration",
+        "slower": "Plus lent · environ 7 jours avant expiration"
       }
     },
     "assistant_reads": {
