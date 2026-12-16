@@ -56,6 +56,7 @@ export async function checkPortableRides(browser, origin) {
     assert.doesNotMatch(await readFile(scalar, 'utf8'), /synthetic-|202609|202608|longitude|latitude/);
     await opt.check();
     const precise = await downloaded('precise');
+    assert.equal(await opt.isChecked(), false);
     await inspection.goto(pathToFileURL(precise).href);
     const b = await getFile();
     assert.equal(b.active, a.active);

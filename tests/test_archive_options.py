@@ -9,7 +9,7 @@ import sqlite3
 import tempfile
 import threading
 import zipfile
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -85,7 +85,7 @@ async def test_native_export_download_upload_and_confirm(
         record = manifest["accounts"][0]
         database = tmp_path / "schema6.sqlite3"
         database.write_bytes(members[record["file"]])
-        with sqlite3.connect(database) as db:
+        with closing(sqlite3.connect(database)) as db, db:
             db.execute("DROP TABLE archive_evidence")
             set_legacy_version(db, 6)
         members[record["file"]] = database.read_bytes()

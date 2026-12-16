@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Architecture](architecture.md) · [Contributing](../CONTRIBUTING.md)
 
-This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/development.md).
+This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/development.md).
 
 For frontend work, the [archive panel](history.md#local-archive-replay) and [synthetic replay example](history.md#standalone-replay) share the card’s selection and playback logic. Reuse the same two synthetic rides when checking account changes, late reads and revoked GPS permissions. The [statistics receipt contract](assistant.md#compound-statistics) describes multi-field follow-ups.
 
@@ -22,9 +22,11 @@ Read [AGENTS](../AGENTS.md), record the base SHA and reproduce the reported beha
 | [Ride calendar identity](history.md#retained-calendar) | `calendar`, `ride_archive`, `archive_transfer` | Check the original event ID after two account replacements, a fresh start after removal with history disabled, and local identity after an archive import. |
 | Integrity and repair | `object_checks`, `archive_audit`, `local_reconstruction`, `startup_recovery` | Corruption, raw replay, reference and recovery tests |
 | Local history and maps | `recorded_actions`, `history_websocket`, `archive_browse`, `frontend/` | Service/authorization tests, Node tests and synthetic browser fixtures |
-| [Track review in 2.3.10](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/history.md#saved-track-review) | `track_review`, `track_reminders`, `recorded_actions` | Check cross-page totals, changing archives, revoked access and reminder deduplication after reload |
-| [Charging session in 2.3.11](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.11/docs/guide.md#charge-session) | `vehicle_events`, `event`, `charge_report` and the `charge_session` template | Exercise the status cursor, scoped Action and card with missing SOC, interrupted observations, a shared plug, a counter reset and revoked read access |
-| [Assistant diagnosis in 2.3.12](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.12/docs/assistant.md#data-diagnosis) | `assistant_queries`, `assistant_views`, `assistant_diagnosis`, `assistant_evidence` | Compare a closed zero with a running zero, a stale day and a list gap. With only statistics access, assert that no sync read occurs. Check the next eligible request separately from retry delays. |
+| [Track review](history.md#saved-track-review) | `track_review`, `track_reminders`, `recorded_actions` | Check cross-page totals, changing archives, revoked access and reminder deduplication after reload |
+| [Charging session](guide.md#charge-session) | `vehicle_events`, `event`, `charge_report` and the `charge_session` template | Exercise the status cursor, scoped Action and card with missing SOC, interrupted observations, a shared plug, a counter reset and revoked read access |
+| [Assistant diagnosis](assistant.md#data-diagnosis) | `assistant_queries`, `assistant_views`, `assistant_diagnosis`, `assistant_evidence` | Compare a closed zero with a running zero, a stale day and a list gap. With only statistics access, assert that no sync read occurs. Check the next eligible request separately from retry delays. |
+| Household month and metering | `household_month`, `household_statistics`, `blueprints/`, `examples/home-charging/` | Compare a closed month with a partial one, missing energy, a shared meter and a reset. Check the time zone for each report. |
+| Portable rides | `portable_rides`, `history_websocket`, `frontend/ride-selection-export.js` | Open a synthetic dual-vehicle export offline. Check grouping, focus, withdrawn access and the per-export coordinate choice. |
 | Optional Assistant API | `assistant`, `assistant_api`, `assistant_ask`, `assistant_policy`, `assistant_queries`, `assistant_views`, `assistant_limits` | Account consent, active-user/ownership guards, native AI Task evidence queries, local Action queries, safe projections, read admission/cancellation and installed native API/MCP canaries |
 | Documentation and releases | `docs/`, `scripts/`, `.github/workflows/` | Link/diagram checks, release-policy and package tests |
 
@@ -161,7 +163,7 @@ See [native review](#native-task-review-panel) and [task notices](#task-notices)
 
 ### Versioned public help
 
-The bilingual catalog records each topic or checklist with its applicability interval, source commit, anchor and content digest. When behavior changes, keep the old topic's source and close its interval at the first new version. Check both versions and the upper boundary. Test common searches against the candidate manifest version and include a query with no applicable match.
+The bilingual catalog records each topic or checklist with its applicability interval, source commit, anchor and content digest. When behavior changes, keep the old topic's source and close its interval at the first new version. Check both versions and the upper boundary. Keep superseded topics and retired API routes out of current answers. The manifest regression queries every active title from the reviewed source version in both languages. Test the new upper bound with an unsupported version and keep immutable sources reachable.
 
 ```sh
 python -m scripts.check_assistant_knowledge --verify-sources
@@ -218,11 +220,18 @@ New maintenance previews use the next available numeric version with the GitHub 
 
 A stable release summarizes the full version cycle and compares against the previous final version. An RC marked as a regular GitHub Release or Latest retains its RC version identity and is excluded from that stable baseline. Preview and candidate notes compare against the preceding published version. Link installation and usage details to the matching README language; keep the development timeline in [the version history](releases/2.0.md).
 
+**Before a stable promotion**
+
+1. Freeze the integration on `dev`. Compare the version and package inputs to the last stable tag. Check the latest preview as a second upgrade source.
+2. On a disposable installation, write synthetic rides with the previous package. Open the same archive with the new package, replay a simplified update and restart. Compare the original geometry, updated measurements and calendar identity.
+3. Review the bilingual upgrade notes and pinned blueprint links. Use a full Checks run on the frozen inputs and inspect the scoped PR results. Keep the native API check separate from the two pinned pytest environments.
+4. After promotion, verify the `main` tip and its tree against the approved candidate. Prepare the stable artifact with publication off. Review package membership, checksums, release comparison and language links before publishing.
+
 ### Packaged publication workflow
 
 Run **Publish packaged release** from `main`, providing channel (`preview`, `candidate` or `stable`), version, source branch, full candidate SHA and bilingual notes. RC and stable publication also requires the ID of a successful full **Checks** dispatch. `publish=false` prepares artifacts for inspection; `publish=true` creates a draft, verifies its assets, then publishes it. The candidate must pass Core lint, Release policy, Documentation, HACS and Hassfest. The maintained workflow reads candidate Git objects and checks the source tip again before publication.
 
-The publisher verifies the selected run belongs to this repository, ran the maintained Checks workflow, completed both pinned HA suites and the frontend tests, and used identical runtime/test/CI/dependency Git inputs. Its run ID, source SHA and input digest are included in the publication report. The digest covers runtime, HA/frontend tests, installation/selection code, the four execution workflows (Checks, Runtime, history browser and history profile), `.github/ci.json` and dependency declarations. Only the manifest version is excluded from that behavior digest; all other manifest values remain inputs. Version/package/HACS checks still run on the candidate. Issue templates and publication/documentation-only workflows keep their own lightweight checks. Publication/documentation tools keep their own current-SHA lint and policy tests; a change confined to those tools can reuse unchanged HA/frontend evidence. Selected Runtime regressions cannot stand in for this evidence.
+The publisher verifies the selected run belongs to this repository, ran the maintained Checks workflow, completed both pinned HA suites and the frontend tests, and used identical runtime/test/CI/dependency Git inputs. Its run ID, source SHA and input digest are included in the publication report. The digest covers runtime, HA/frontend tests, blueprints, examples, installation/selection code, the four execution workflows (Checks, Runtime, history browser and history profile), `.github/ci.json` and dependency declarations. Only the manifest version is excluded from that behavior digest; all other manifest values remain inputs. Version/package/HACS checks still run on the candidate. Issue templates and publication/documentation-only workflows keep their own lightweight checks. Publication/documentation tools keep their own current-SHA lint and policy tests; a change confined to those tools can reuse unchanged HA/frontend evidence. Selected Runtime regressions cannot stand in for this evidence.
 
 Same-repository topic PRs and normal `dev` → `main` / `main` → `dev` promotions can reuse a successful full dispatch with matching Git inputs. Fork PRs always use the scoped plan. Before opening a release topic PR, freeze and validate its head once; a later change to behavior inputs requires fresh evidence. If no matching evidence is available, the existing regression plan runs. Lint, documentation, HACS, Hassfest and source-tip gates still run for the promoted SHA. History browser/profile workflows also support explicit manual dispatch for changes to their own commands or dependencies.
 
@@ -260,7 +269,7 @@ python scripts/render_architecture.py --check
 
 Documentation CI validates local links/anchors, paired language outlines, NOTICE references, asset hashes and generated SVGs. Review English/Chinese meaning and rendering alongside these checks.
 
-Five architecture diagrams cover data flow, history acquisition, controls, archive lifecycle and Assistant authorization. The renderer in `scripts/render_architecture.py` generates English and Chinese light and dark variants. Edit the source, regenerate and inspect the affected images in both palettes. GitHub `<picture>` sources select the dark variant; the light image is the portable fallback. CI checks every source path, theme parity and text contrast. See [GitHub theme-aware images](https://github.blog/changelog/2022-08-15-specify-theme-context-for-images-in-markdown-ga/).
+Six architecture diagrams cover data flow, history acquisition, controls, archive lifecycle, Assistant authorization and task confirmation. The renderer in `scripts/render_architecture.py` generates English and Chinese light and dark variants. Edit the source, regenerate and inspect the affected images in both palettes. GitHub `<picture>` sources select the dark variant; the light image is the portable fallback. CI checks every source path, theme parity and text contrast. See [GitHub theme-aware images](https://github.blog/changelog/2022-08-15-specify-theme-context-for-images-in-markdown-ga/).
 
 `python scripts/docs_preview.py` provides a loopback synthetic frontend preview, including `/branding`. The [asset manifest](assets/manifest.json) records the existing synthetic captures and their source digests. Keep product screenshots separate from architecture diagrams; README currently uses diagrams only.
 
@@ -281,11 +290,11 @@ Home Assistant 2026.3+ looks in the installed integration for brand images. Mark
 
 ## Marketplace catalog preparation
 
-Marketplace and HACS use the same [default integration catalog](https://github.com/hacs/default/blob/master/integration). Until its entry is included, users install Ninebot through the repository link. The core domain `ninebot` and the published package are the same for both store paths. The `CN` metadata describes the verified service region and is used by the old HACS country filter. Marketplace currently ignores that field, so keep the mainland China service note visible in both READMEs. [Catalog requirements](https://contributors.home-assistant.io/marketplace/guides/catalog/) · [Repository metadata](https://contributors.home-assistant.io/marketplace/reference/hacs-json/)
+Marketplace and HACS use the same [default integration catalog](https://github.com/hacs/default/blob/master/integration). Until its entry is included, users install Ninebot through the repository link. The core domain `ninebot` and the published package are the same for both store paths. The `CN` metadata describes the verified service region and is used by the old HACS country filter. The README states the region where sign-in was verified. Check the current Marketplace metadata rules before changing the catalog entry. [Catalog requirements](https://contributors.home-assistant.io/marketplace/guides/catalog/) · [Repository metadata](https://contributors.home-assistant.io/marketplace/reference/hacs-json/)
 
 1. Verify the public repository's description, topics, enabled issues, license and manifest. Run HACS validation with every check enabled, and run Hassfest on the candidate.
 2. Verify the package from a full GitHub release. The tagged tree contains `hacs.json`, the matching integration manifest and all brand files. Check the ZIP contents, uploaded asset digest and restart behavior. The README's `ha-marketplace:exclude` markers hide GitHub install directions while leaving service requirements visible.
-3. Continue [the existing catalog request](https://github.com/hacs/default/pull/6217) once its release and CI links are ready. The single changed file is `integration`, with one repository entry in case-insensitive alphabetical order. Use the official checklist, permit maintainer edits on the personal fork, and let the upstream checks run.
+3. Check [the existing catalog request](https://github.com/hacs/default/pull/6217) and the latest maintainer guidance before submitting updates. Reuse the original review unless maintainers request a replacement. The single changed file is `integration`, with one repository entry in case-insensitive alphabetical order. Use the official checklist, permit maintainer edits on the personal fork, and let the upstream checks run.
 4. After review and merge, verify the next catalog refresh finds `Wuty-zju/ha_ninebot`. Test Marketplace search with an account that has never added the repository from a link. Check the catalog icon, the version offered, and its package count.
 
 简体中文：同一份目录控制 Marketplace 和旧 HACS 的默认搜索。申请时核对正式版标签与品牌图片、完整安装包、仓库公开信息、HACS 全量校验和 Hassfest。按审核员要求在 #6217 继续复审，合入及目录同步后再验证无自定义仓库的首次安装。

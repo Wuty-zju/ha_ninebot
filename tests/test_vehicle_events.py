@@ -1,5 +1,6 @@
 """Status transitions from existing successful receipts; no extra API polling."""
 
+import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock, patch
@@ -17,6 +18,7 @@ from custom_components.ninebot.exceptions import ErrorKind, NinebotError
 from custom_components.ninebot.services import TRIP_RANGE_SCHEMA
 from custom_components.ninebot.vehicle_events import (
     EVENT_CHARGE_RECEIPT,
+    ChargeSession,
     StatusEventCursor,
     StatusObservation,
 )
@@ -435,6 +437,7 @@ def test_charge_meter_requires_stable_units_real_edges_and_continuous_counter():
     assert measure(reading(0, 7.1, "kWh"), reading(90, 7.52, "kWh"))["kwh"] == 0.42
     for invalid, status in (
         (measure(first), "missing_readings"),
+        (measure(first, {"state": "220"}, last), "invalid_reading"),
         (measure(reading(-1, 190), reading(60, 200), last), "missing_boundary"),
         (measure(first, reading(30, 210), reading(91, 260)), "missing_boundary"),
         (measure(first, reading(306, 300), duration=310), "reading_gap"),
@@ -511,3 +514,57 @@ async def test_charge_report_uses_live_pair_and_rechecks_access(
     freezer.tick(timedelta(seconds=1))
     await report(hass, entry, app_client, {"charging": 0, "dump_energy": 24})
     assert (await query())["session"] is None
+
+
+async def test_charge_report_waits_for_recorder_and_only_reads_the_observed_interval():
+    from custom_components.ninebot import charge_report
+
+    hass = Mock()
+    hass.config.components = set()
+    session = ChargeSession(observation(1), observation(2, seconds=90))
+    meter = "sensor.plug"
+    attrs = {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "Wh",
+    }
+    first = State(meter, "200", attrs, last_updated=NOW)
+    last = State(meter, "242", attrs, last_updated=session.end.received_at)
+    recorder = Mock()
+    commit = asyncio.get_running_loop().create_future()
+    recorder.async_get_commit_future.return_value = commit
+    recorder.async_add_executor_job = AsyncMock(side_effect=lambda worker, *args: worker(*args))
+    with (
+        patch.object(charge_report.dt_util, "utcnow", return_value=NOW + timedelta(minutes=2)),
+        patch.object(charge_report, "get_instance", return_value=recorder),
+        patch.object(
+            charge_report.history, "get_significant_states", return_value={meter: [first, last]}
+        ) as read,
+    ):
+
+        async def outlet(start, end):
+            pair = ChargeSession(observation(1, seconds=start), observation(2, seconds=end))
+            return await charge_report._outlet(hass, meter, pair)
+
+        assert (await outlet(90, 0))["status"] == "clock_conflict"
+        assert (await outlet(0, 150))["status"] == "clock_conflict"
+        assert (await outlet(-86400, 90))["status"] == "window_too_long"
+        assert (await outlet(0, 90))["status"] == "recorder_unavailable"
+        read.assert_not_called()
+        hass.config.components.add("recorder")
+        pending = asyncio.create_task(outlet(0, 90))
+        await asyncio.sleep(0)
+        read.assert_not_called()
+        commit.set_result(None)
+        assert (await pending)["kwh"] == 0.042
+        tick = timedelta(microseconds=1)
+        read.assert_called_once_with(
+            hass,
+            NOW - tick,
+            session.end.received_at + tick,
+            [meter],
+            include_start_time_state=False,
+            significant_changes_only=False,
+        )
+        read.side_effect = OSError("recorder offline")
+        assert await outlet(0, 90) == {"status": "recorder_unavailable", "kwh": None}

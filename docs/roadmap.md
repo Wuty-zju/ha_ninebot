@@ -2,6 +2,12 @@
 
 [Stable installation / 正式版安装](../README.md#installation) · [中文安装](../README_zh.md#安装) · [Release notes / 版本记录](https://github.com/Wuty-zju/ha_ninebot/releases)
 
+## 2.4 scope / 版本范围
+
+2.4 brings the 2.3 previews together. The release keeps the account archive, vehicle identities and existing permissions. Start with the [upgrade checklist](migration.md#upgrade-from-23-to-24) and [cycle summary](../CHANGELOG.md#240). The ride map and reviewable Assistant tasks retain their individual preview labels.
+
+2.4 汇集下表各次预览改动，沿用账号档案、车辆身份和已有授权。升级后可依次核对[账号续期](guide_zh.md#session-renewal)、[轨迹保全](history_zh.md#saved-track-review)、[家庭月报](guide_zh.md#household-calendar-month)和[助手诊断](assistant_zh.md#data-diagnosis)。行程地图和助手历史任务仍保留各自的试用标识。[升级清单](migration_zh.md#upgrade-from-23-to-24)
+
 ## 2.3 releases / 版本对照
 
 The stable installer follows [Latest](https://github.com/Wuty-zju/ha_ninebot/releases/latest). Each preview includes the preceding changes. Use the guide for the version you install.
@@ -10,8 +16,8 @@ The stable installer follows [Latest](https://github.com/Wuty-zju/ha_ninebot/rel
 
 | Version / 版本 | What changed | 使用变化 |
 |---|---|---|
-| [2.3.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.0) · Stable | Multi-vehicle replay, ride receipts, day and week totals and account-based statistics. | 多车同图回看、骑行小票、家庭日周汇总及按账号接续的统计。 |
-| [2.3.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.1) · Preview | Improved trip detail requests for motorcycles. | 调整电动摩托车的行程详情请求。 |
+| [2.3.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.0) · Stable baseline | Multi-vehicle replay, ride receipts, day and week totals and account-based statistics. | 多车同图回看、骑行小票、家庭日周汇总及按账号接续的统计。 |
+| [2.3.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.1) · Preview | Improved trip detail requests for motorcycles with [#413](https://github.com/Wuty-zju/ha_ninebot/pull/413) by [yang605256182](https://github.com/yang605256182). | 调整电动摩托车的行程详情请求。 |
 | [2.3.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.2) | Fixed first map load in the archive sidebar. | 修复档案侧栏首次打开时的底图加载。 |
 | [2.3.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.3) · [2.3.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.4) | Reuse verified pages, resume interrupted details and keep live reads responsive. | 复用已核验的月页，续取中断的详情，减少后台同步对实时查询的影响。 |
 | [2.3.5](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.5) | Compare distance, energy and weighted Wh/km for a [closed calendar month](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide.md#household-calendar-month). | 按[上海自然月](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.9/docs/guide_zh.md#household-calendar-month)汇总多车里程、耗电和加权平均能耗。 |
@@ -34,6 +40,7 @@ The stable installer follows [Latest](https://github.com/Wuty-zju/ha_ninebot/rel
 
 | Area | Trigger and check |
 |---|---|
+| Account renewal | Compare automatic and manual outcomes at the next natural window. An observed change in expiry confirms renewal. A manual success cannot verify automatic scheduling. |
 | Acquisition | When status feels slow or a month is read twice, replay the two-vehicle month boundary and the large synthetic archive. Count cloud reads, time status queueing and local list reads, then interrupt and resume one detail. Preserve the best stored track. [Acquisition design](architecture.md#historical-acquisition) |
 | Data semantics | Check a new vehicle reading against its endpoint, unit, observation time and a fixture. Missing data, zero and unsupported equipment have different meanings. Absolute point speed, the fourth track sample and per-point time still need evidence. [Source data](architecture.md#raw-evidence-and-normalized-models) |
 | Assist and maps | Recheck the requesting user’s access when returning a result or opening a route. Use actual Recorder timestamps for time-based playback. Verify focus and spoken ride selection on an iPhone when a device is available. [Assistant](assistant.md) · [Map](history.md#add-the-history-map) |

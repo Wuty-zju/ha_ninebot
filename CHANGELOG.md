@@ -2,6 +2,18 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.4.0
+
+Changes since [v2.3.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.0) include the [2.3.1–2.3.16 previews](docs/roadmap.md) and the following release fixes.
+
+- **Account continuity.** Share renewal across vehicles, choose the renewal window and compare automatic and manual results in [account options](docs/guide.md#session-renewal). Changing profiles preserves an early refusal delay for the same session. Retained archives preserve ride calendar event IDs.
+- **History.** Route supported motorcycle detail queries using the vehicle’s business line ([#413](https://github.com/Wuty-zju/ha_ninebot/pull/413)). Reuse verified pages and eligible empty months, resume interrupted detail work and protect better geometry. Delayed updates no longer repeat recent event notifications.
+- **Maps and exports.** Open the archive sidebar directly, check [tracks approaching 180 days](docs/history.md#saved-track-review) across local pages and take up to five rides [offline](docs/history.md#portable-rides). A changing archive drops invalid continuations. Each export asks separately for precise coordinates.
+- **Energy.** See distance, Wh and weighted Wh/km for a [closed household month](docs/guide.md#household-calendar-month). Compare [one charge](docs/guide.md#charge-session) or an entire month with meter readings. Ride energy and wall electricity stay separate.
+- **Assistant.** [Diagnose stale readings](docs/assistant.md#data-diagnosis), coverage gaps and verified zeroes using the vehicle’s current permissions. Bilingual help covers renewal records and checks topic availability against the packaged version.
+
+[Upgrade from 2.3](docs/migration.md#upgrade-from-23-to-24) · [中文升级指南](docs/migration_zh.md#upgrade-from-23-to-24)
+
 ## 2.3.16
 
 - Check the current expiry and the next [renewal window](docs/guide.md#session-renewal) in account settings. Automatic renewals and manual refreshes each show their latest time and result.

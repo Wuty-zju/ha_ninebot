@@ -1,6 +1,7 @@
 """Real authenticated HA WebSocket contract, synthetic local archive only."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -583,3 +584,39 @@ async def test_portable_file_uses_local_membership_and_rechecks_access(replay_lo
     with patch.object(ws, "check_user_history_access", side_effect=[None, ws.Unauthorized]):
         assert (await request(4, include_track=True))["error"]["code"] == "unauthorized"
     assert not app_client.mock_calls
+
+
+async def test_portable_track_requires_one_authorized_complete_geometry_across_pages():
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.ninebot import portable_rides as portable
+
+    def page(version, trail, **changes):
+        ride = parse_ride({"trail": trail}, "202610", source=Endpoint.TRIP_DETAIL)
+        return (
+            SimpleNamespace(
+                ride=replace(ride, track_quality=replace(ride.track_quality, **changes)),
+                local_payload_faults=(),
+                geometry_version=version,
+            ),
+            None,
+        )
+
+    async def export(*pages, current=lambda: True):
+        with patch.object(portable, "cached_detail", AsyncMock(side_effect=pages)):
+            return await portable.async_portable_geometry(Mock(), "car", "ride", "202610", current)
+
+    first = page("original", "121,30,1,0", raw_point_count=2, valid_point_count=2)
+    later = page("new", "122,31,1,0", raw_point_count=2, valid_point_count=2)
+    with patch.object(portable, "MAX_TRACK_POINTS", 1):
+        with pytest.raises(HomeAssistantError, match="incomplete or changed"):
+            await export(first, later)
+        with pytest.raises(HomeAssistantError, match="detail changed"):
+            await export(first, later, current=Mock(side_effect=[True, False]))
+    with pytest.raises(portable.PortableTrackTooLarge):
+        await export(page("long", "121,30,1,0", raw_point_count=5001))
+    with pytest.raises(HomeAssistantError, match="could not be verified"):
+        await export(page("partial", "121,30,1,0", scan_complete=False))
+    with pytest.raises(HomeAssistantError, match="coverage changed"):
+        await export(first)
+    assert await export(page("missing", "", raw_point_count=None)) is None

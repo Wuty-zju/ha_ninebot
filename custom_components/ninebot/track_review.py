@@ -3,7 +3,7 @@
 import asyncio
 from collections import Counter
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -153,16 +153,20 @@ async def async_review(
         except ArchiveError as err:
             if review is None:
                 raise
-            if err.kind is ArchiveFailure.CURSOR and not restarted:
-                await validate()
-                cursor = None
-                restarted = True
-                continue
-            if err.kind not in (ArchiveFailure.CURSOR, ArchiveFailure.BUSY, ArchiveFailure.BUDGET):
+            if err.kind is ArchiveFailure.CURSOR:
+                # Keep the partial observation if the restart runs out of time
+                # or pages, but never offer a continuation from a stale revision.
+                review.first = replace(review.first, next_cursor=None)
+                review.reasons.append("archive_changed")
+                if not restarted:
+                    await validate()
+                    cursor = None
+                    restarted = True
+                    continue
+                return review
+            if err.kind not in (ArchiveFailure.BUSY, ArchiveFailure.BUDGET):
                 raise
-            review.reasons.append(
-                "archive_changed" if err.kind is ArchiveFailure.CURSOR else "interrupted"
-            )
+            review.reasons.append("interrupted")
             return review
         await validate()
         if cursor is None:

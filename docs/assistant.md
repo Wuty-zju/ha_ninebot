@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -279,6 +279,8 @@ A statistics grant is enough to check a metric. Without sync access, Assistant r
 From 2.3.12, a single-metric check reports `evidence.diagnosis` with `observation`, `coverage`, `value_state` and `sync_check`. For example, `verified_zero` confirms a closed-period zero and `observed_zero` describes a running value. See `quality.metric.reason` for the recorded reason.
 
 ## Versioned help
+
+**Try asking “Where can I check the last automatic renewal?”** Assistant uses the [renewal guide](guide.md#session-renewal) for the installed version. Check the actual timestamps in account options or in the downloaded diagnostics. Automatic and manual attempts have separate records. Keep your account, credentials and diagnostics file out of the conversation.
 
 Ask “How do I open exported rides offline on my iPhone?” for the Files and Safari instructions. Ask “How do I compare ride energy and plug electricity on my dashboard?” for the two blueprints, the card and the meaning of a missing meter day. Once Ninebot is enabled for your conversation agent, these questions read only the bundled guides. [Offline rides](history.md#portable-rides) · [Home charging dashboard](guide.md#home-charging-comparison)
 

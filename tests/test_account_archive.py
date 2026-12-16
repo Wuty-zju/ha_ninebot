@@ -43,6 +43,34 @@ UID = "synthetic-business"
 SN = "SyntheticSN"
 
 
+def test_legacy_cleanup_preserves_unmanaged_files_and_refuses_symlinks(tmp_path):
+    from custom_components.ninebot import archive_lifecycle
+
+    entry_id = "synthetic-old-entry"
+    directory = (
+        tmp_path / ".storage/ninebot/archives" / hashlib.sha256(entry_id.encode()).hexdigest()
+    )
+    directory.mkdir(parents=True)
+    database = directory / "rides.sqlite3"
+    database.write_bytes(b"legacy")
+    unrelated = directory / "owner-notes"
+    unrelated.write_bytes(b"private")
+    with pytest.raises(ArchiveError):
+        archive_lifecycle._remove(tmp_path, entry_id)
+    assert database.exists() and unrelated.read_bytes() == b"private"
+    elsewhere = tmp_path / "other-account"
+    unrelated.rename(elsewhere)
+    journal = directory / "rides.sqlite3-wal"
+    journal.symlink_to(elsewhere)
+    with pytest.raises(ArchiveError):
+        archive_lifecycle._remove(tmp_path, entry_id)
+    assert database.exists() and journal.is_symlink()
+    journal.unlink()
+    journal.touch()
+    archive_lifecycle._remove(tmp_path, entry_id)
+    assert not directory.exists() and elsewhere.read_bytes() == b"private"
+
+
 @pytest.mark.parametrize("stage", ["limit", "pragma", "corrupt"])
 def test_readonly_setup_failure_closes_connection(tmp_path, stage):
     path = tmp_path / "candidate.sqlite3"
@@ -201,7 +229,7 @@ async def test_schema8_migration_keeps_fresh_rollback_without_reimport(hass, ent
     older = canonical.with_name("rides.schema8-" + "a" * 64 + ".sqlite3")
     previous = await populated(older, identity="only-in-older-copy")
     await previous.async_close()
-    with sqlite3.connect(older) as db:
+    with closing(sqlite3.connect(older)) as db, db:
         set_legacy_version(db, 8)
 
     current = RideArchive(canonical, owner_key(UID))
@@ -217,7 +245,7 @@ async def test_schema8_migration_keeps_fresh_rollback_without_reimport(hass, ent
         await current.async_record_month(SN, travel(body, "202610"), at, "0.1.7", raw=raw)
     finally:
         await current.async_close()
-    with sqlite3.connect(canonical) as db:
+    with closing(sqlite3.connect(canonical)) as db, db:
         set_legacy_version(db, 8)
     digest = hashlib.sha256(canonical.read_bytes()).hexdigest()
     fresh = canonical.with_name(f"rides.schema8-{digest}.sqlite3")
@@ -228,7 +256,7 @@ async def test_schema8_migration_keeps_fresh_rollback_without_reimport(hass, ent
         await async_prepare_account(hass, UID, 100 * 1024 * 1024)
     assert [call.args[0] for call in copied.call_args_list] == [older]
     assert not older.exists() and fresh.exists()
-    with sqlite3.connect(canonical) as db:
+    with closing(sqlite3.connect(canonical)) as db, db:
         assert db.execute("SELECT count(*) FROM month_payloads").fetchone() == (0,)
         assert db.execute("SELECT id FROM rides ORDER BY id").fetchall() == [
             ("only-in-older-copy",),
@@ -252,7 +280,7 @@ async def test_schema8_migration_keeps_fresh_rollback_without_reimport(hass, ent
         canonical.unlink()
         await async_prepare_account(hass, UID, 100 * 1024 * 1024)
         assert not fresh.exists()
-        with sqlite3.connect(canonical) as db:
+        with closing(sqlite3.connect(canonical)) as db, db:
             assert db.execute("SELECT id FROM rides").fetchall() == [("ride",)]
 
 
@@ -262,7 +290,7 @@ async def test_schema8_full_archive_skips_only_the_published_rollback(hass, tmp_
     canonical = account_path(hass, UID)
     actor = await populated(canonical)
     await actor.async_close()
-    with sqlite3.connect(canonical) as db:
+    with closing(sqlite3.connect(canonical)) as db, db:
         set_legacy_version(db, 8)
         db.commit()
         db.execute("VACUUM")
@@ -297,7 +325,7 @@ async def test_schema8_full_archive_skips_only_the_published_rollback(hass, tmp_
     replacement.replace(rollback)
     await async_prepare_account(hass, UID, 100 * 1024 * 1024)
     assert not rollback.exists()
-    with sqlite3.connect(canonical) as db:
+    with closing(sqlite3.connect(canonical)) as db, db:
         assert db.execute("SELECT id FROM rides ORDER BY id").fetchall() == [
             ("replacement-ride",),
             ("ride",),
@@ -310,26 +338,26 @@ async def test_failed_schema8_migration_does_not_seal_a_replacement_on_retry(has
     canonical = account_path(hass, UID)
     actor = await populated(canonical)
     await actor.async_close()
-    with sqlite3.connect(canonical) as db:
+    with closing(sqlite3.connect(canonical)) as db, db:
         set_legacy_version(db, 8)
 
     with patch.object(month_payloads, "SCHEMA", (*month_payloads.SCHEMA, "INVALID DDL")):
         with pytest.raises(ArchiveError):
             await async_prepare_account(hass, UID, 100 * 1024 * 1024)
     [rollback] = list(canonical.parent.glob("rides.schema8-*.sqlite3"))
-    with sqlite3.connect(canonical) as db:
+    with closing(sqlite3.connect(canonical)) as db, db:
         assert db.execute("PRAGMA user_version").fetchone() == (8,)
 
     replacement = canonical.with_name("replacement.sqlite3")
     independent = await populated(replacement, identity="retry-ride")
     await independent.async_close()
-    with sqlite3.connect(replacement) as db:
+    with closing(sqlite3.connect(replacement)) as db, db:
         set_legacy_version(db, 8)
     replacement.replace(rollback)
 
     await async_prepare_account(hass, UID, 100 * 1024 * 1024)
     assert not rollback.exists()
-    with sqlite3.connect(canonical) as db:
+    with closing(sqlite3.connect(canonical)) as db, db:
         assert db.execute("SELECT id FROM rides ORDER BY id").fetchall() == [
             ("retry-ride",),
             ("ride",),
@@ -351,7 +379,7 @@ async def test_unsafe_schema8_migration_preserves_the_active_archive(
     path = account_path(hass, UID)
     archive = await populated(path)
     await archive.async_close()
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         set_legacy_version(db, 8)
     before = path.read_bytes()
     digest = hashlib.sha256(before).hexdigest()
@@ -392,12 +420,12 @@ async def test_unproven_schema8_rollback_remains_a_candidate(hass, tmp_path, mon
     path = account_path(hass, UID)
     archive = await populated(path)
     await archive.async_close()
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         set_legacy_version(db, 8)
     await async_prepare_account(hass, UID, 100 * 1024 * 1024)
     [rollback] = list(path.parent.glob("rides.schema8-*.sqlite3"))
     if fault == "bad-receipt":
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute("UPDATE meta SET value='unverified' WHERE key='schema8_rollback'")
     elif fault == "sidecar":
         rollback.with_name(rollback.name + "-journal").touch()
@@ -421,7 +449,7 @@ async def test_damaged_primary_and_foreign_sources_stay_out_of_automatic_restore
     path.parent.mkdir(parents=True)
     path.write_bytes(b"synthetic unreadable archive")
     damaged = path.with_name("recovery.sqlite3")
-    with sqlite3.connect(damaged) as db:
+    with closing(sqlite3.connect(damaged)) as db, db:
         db.execute("CREATE TABLE unrelated (value TEXT)")
 
     sources = path.parent.parent.parent / "archives"
@@ -429,7 +457,7 @@ async def test_damaged_primary_and_foreign_sources_stay_out_of_automatic_restore
     await foreign.async_close()
     unowned = sources / ("b" * 64) / "rides.sqlite3"
     unowned.parent.mkdir()
-    with sqlite3.connect(unowned) as db:
+    with closing(sqlite3.connect(unowned)) as db, db:
         db.execute("CREATE TABLE unrelated (value TEXT)")
     (sources / "unknown").mkdir()
     (path.parent / "retired" / "unknown").mkdir(parents=True)
@@ -888,7 +916,7 @@ async def test_cleanup_consolidates_b105_layout_and_schema6_only_ride(hass, entr
     for index, path in enumerate(paths):
         actor = await populated(path, identity=f"source-{index}")
         await actor.async_close()
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute("DROP TABLE archive_evidence")
             set_legacy_version(db, 6)
     await async_prepare_account(hass, UID, 100 * 1024 * 1024)
@@ -975,7 +1003,7 @@ async def test_superseded_detail_originals_survive_without_source_databases(tmp_
         second = tmp_path / "second.sqlite3"
         await source.async_export_archive(second)
         await target.async_merge_archive(second)
-        with sqlite3.connect(target.path) as db:
+        with closing(sqlite3.connect(target.path)) as db, db:
             assert (
                 db.execute("SELECT count(*) FROM archive_evidence WHERE kind='detail'").fetchone()[
                     0

@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.3.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -279,6 +279,8 @@ response_variable: next_answer
 从 2.3.12 起，单项排查的 `evidence.diagnosis` 分别记录观测时效（`observation`）、周期覆盖（`coverage`）、数值核实情况（`value_state`）及同步检查（`sync_check`）。`verified_zero` 表示周期零值已核实，`observed_zero` 只表示截至观测时为零。具体缺项看 `quality.metric.reason`。
 
 ## 版本化帮助
+
+**示例问题 · 如何看上次自动续期？** 助手可从与集成版本匹配的[续期指南](guide_zh.md#session-renewal)说明查看方法。实际时间要在账号配置或下载的诊断中核对。自动续期与手动刷新分开记录。无需向模型提供账号、凭据或诊断文件。
 
 问“iPhone 怎么离线打开导出的行程？”可查到「文件」和 Safari 各自的打开方式。问“怎么在仪表盘上对比行程耗电和插座用电？”可查到两份蓝图、卡片配置，以及缺一天插座读数时怎么读月报。为对话代理启用 Ninebot 后，这两类问题只查随集成分发的指南。[离线行程](history_zh.md#portable-rides) · [家充对照卡片](guide_zh.md#home-charging-comparison)
 

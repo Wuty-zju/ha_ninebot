@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -158,7 +158,9 @@ Some older cloud details contain just a start and an end. To see which routes yo
 | Sampled geometry is already saved | `sampled_unverified`, with its valid point count. A later simplified response is shown separately in `latest_simplified`. |
 | A saved detail has one point, an empty or invalid route, an incomplete scan or no classification yet | The report returns the corresponding condition. A saved detail can exist in all of these cases. |
 
-**In 2.3.10 or later, read `track_summary` first.** Choose one vehicle and 1–31 Shanghai end dates with `ninebot.review_track_window`, or import the updated script above. Existing copies keep their original behavior until you reimport. Neither path fetches cloud details or returns coordinates.
+**Read `track_summary` first.** If the archive changes during paging, the review restarts once. A remaining `archive_changed` reason marks a partial result. The missing total and the obsolete `next_cursor` are empty. Run the same review after synchronization settles.
+
+Choose one vehicle and 1–31 Shanghai end dates with `ninebot.review_track_window`, or import the updated script above. Existing copies keep their original behavior until you reimport. Neither path fetches cloud details or returns coordinates.
 
 | Report | How to use it |
 |---|---|
@@ -304,7 +306,7 @@ The panel shows 20 rides per page and keeps the five most recent pages in memory
 
 On the dashboard history map or the **Ninebot Ride Archive** sidebar, select a ride and use the comparison control to add up to four more. Focus the ride you want to open first. Under ride details, open **Offline copy** and choose **Export selected rides**. Open the downloaded HTML to see every ride’s distance, duration and energy, including the ride that was selected at export. These readings are visible with scripting off.
 
-The file contains distance, duration and energy, with local vehicle numbers and the same ride numbers as the map. Vehicle names, archive identifiers and travel dates stay on the server. **Include precise tracks** starts unchecked. Selecting it adds locally saved coordinates after a fresh access check for every selected vehicle. The limit is 5,000 source samples per ride. A missing energy reading stays unrecorded. A simplified route with only its start and end shows two separate points. A downloaded copy remains available to whoever holds it.
+The file contains distance, duration and energy, with local vehicle numbers and the same ride numbers as the map. Vehicle names, archive identifiers and travel dates stay on the server. **Include precise tracks** applies to one export. It resets when the request starts, including when you need to retry. Selecting it adds locally saved coordinates after a fresh access check for every selected vehicle. The limit is 5,000 source samples per ride. A missing energy reading stays unrecorded. A simplified route with only its start and end shows two separate points. A downloaded copy remains available to whoever holds it.
 
 For interactive comparison, choose **Open exported rides** in the [standalone replay page](#standalone-replay) and select that HTML file. It restores the selected ride and map numbers. All file reading and replay take place on your device.
 
@@ -340,7 +342,7 @@ Diagnostic entities can appear in Recorder. Use explicit Recorder filters to exc
 
 ## Query Actions
 
-Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [2.3 action schemas](../custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
+Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [2.4 action schemas](../custom_components/ninebot/services.yaml) and [2.3.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/custom_components/ninebot/services.yaml).
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|

@@ -77,9 +77,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 55)
-        self.assertEqual(catalog["corpus_version"], "1.7.0")
-        self.assertEqual(catalog["source_version"], "2.3.12")
+        self.assertEqual(len(catalog["entries"]), 56)
+        self.assertEqual(catalog["corpus_version"], "1.8.0")
+        self.assertEqual(catalog["source_version"], "2.3.16")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -87,6 +87,29 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(set(entry["translations"]), {"en", "zh-Hans"})
             self.assertEqual(k.content_hash(entry), entry["content_sha256"])
             self.assertIn(entry["source"]["commit"], entry["source"]["url"])
+
+    def test_packaged_version_keeps_the_reviewed_bilingual_topics_searchable(self):
+        manifest = Path(k.__file__).with_name("manifest.json")
+        installed = json.loads(manifest.read_text())["version"]
+        catalog = k.load_catalog()
+        # Use the reviewed baseline independently of the candidate version.
+        baseline = k.release_tuple(catalog["source_version"])
+        active = [
+            row
+            for row in catalog["entries"]
+            if k.release_tuple(row["applicable_versions"]["min_inclusive"])
+            <= baseline
+            < k.release_tuple(row["applicable_versions"]["max_exclusive"])
+        ]
+        retired = {old for row in active for old in row["supersedes"]}
+        self.assertTrue(active)
+        for row in active:
+            if row["id"] in retired:
+                continue
+            for language, translation in row["translations"].items():
+                with self.subTest(topic=row["id"], language=language, version=installed):
+                    result = k.search_help(translation["title"], language, installed)
+                    self.assertIn(row["id"], [item["source_id"] for item in result["matches"]])
 
     def test_current_guides_describe_the_clock_export_and_departure_check(self):
         for query, language, version, topic, phrase in (
@@ -269,7 +292,7 @@ class KnowledgeTests(unittest.TestCase):
                 self.assertEqual(first["source_id"], "history_archive_counts")
                 self.assertEqual(first["procedure_id"], "SK06")
                 self.assertIn("docs/history.md#read-progress-correctly", first["citation"])
-                for version in ("2.2.4", "2.4.0"):
+                for version in ("2.2.4", "2.5.0"):
                     older = k.search_help(query, language, version)
                     self.assertNotIn(
                         "history_archive_counts", [m["source_id"] for m in older["matches"]]
@@ -320,7 +343,7 @@ class KnowledgeTests(unittest.TestCase):
         for entry in entries:
             self.assertEqual(
                 entry["applicable_versions"],
-                {"min_inclusive": "2.1.24", "max_exclusive": "2.4.0"},
+                {"min_inclusive": "2.1.24", "max_exclusive": "2.5.0"},
             )
             self.assertEqual(
                 entry["source"],
@@ -340,7 +363,7 @@ class KnowledgeTests(unittest.TestCase):
                     match["citation"],
                     f"[Source]({entry['source']['url']}) (KB {result['corpus_version']})",
                 )
-                for version in ("2.1.0", "2.1.22", "2.1.23", "2.4.0"):
+                for version in ("2.1.0", "2.1.22", "2.1.23", "2.5.0"):
                     old = k.search_help(query, language, version, include_procedures=True)
                     self.assertFalse(identifiers & {row["source_id"] for row in old["matches"]})
 
@@ -371,7 +394,7 @@ class KnowledgeTests(unittest.TestCase):
         self.assertEqual([row["source_id"] for row in result["matches"]], [topic["id"]])
         self.assertEqual(result["matches"][0]["title"], topic["translations"]["zh-Hans"]["title"])
         self.assertEqual([row["id"] for row in result["procedures"]], ["SK04"])
-        self.assertEqual(k.search_help(query, "en", "2.4.0")["matches"], [])
+        self.assertEqual(k.search_help(query, "en", "2.5.0")["matches"], [])
 
     def test_support_topics_keep_existing_empty_history_and_login_help(self):
         for language in ("en", "zh-Hans"):
@@ -421,7 +444,7 @@ class KnowledgeTests(unittest.TestCase):
             match = result["matches"][0]
             self.assertEqual(
                 match["applicable_versions"],
-                {"min_inclusive": "2.1.26", "max_exclusive": "2.4.0"},
+                {"min_inclusive": "2.1.26", "max_exclusive": "2.5.0"},
             )
             self.assertEqual(
                 match["source"],
@@ -433,7 +456,7 @@ class KnowledgeTests(unittest.TestCase):
                 },
             )
             self.assertEqual(match["citation"], f"[Source]({url}) (KB {result['corpus_version']})")
-            for version in ("2.1.25", "2.4.0"):
+            for version in ("2.1.25", "2.5.0"):
                 with self.subTest(version=version, language=language):
                     self.assertEqual(
                         k.search_help("control_routing", language, version)["matches"], []
@@ -548,7 +571,7 @@ class KnowledgeTests(unittest.TestCase):
                     self.assertTrue(match["source"]["url"].endswith("#check-mcp-api-selection"))
                     self.assertLessEqual(len(json.dumps(result, ensure_ascii=False).encode()), 4096)
 
-        for version in ("2.0.0", "2.1.0", "2.1.21", "2.4.0"):
+        for version in ("2.0.0", "2.1.0", "2.1.21", "2.5.0"):
             with self.subTest(version=version):
                 result = k.search_help("all_llm_apis", "en", version)
                 self.assertEqual(result["matches"], [])
@@ -628,12 +651,12 @@ class KnowledgeTests(unittest.TestCase):
                             f"[Source]({url}) (KB {result['corpus_version']})",
                         )
                         self.assertEqual(
-                            k.search_help(prefix + name, language, "2.4.0")["matches"], []
+                            k.search_help(prefix + name, language, "2.5.0")["matches"], []
                         )
 
     def test_unrelated_query_and_unsupported_version_do_not_guess(self):
         self.assertEqual(k.search_help("zzzz_unrelated", "en", "2.1.1")["matches"], [])
-        for version in ("2.0.0", "2.4.0", "3.0.0"):
+        for version in ("2.0.0", "2.5.0", "3.0.0"):
             self.assertEqual(k.search_help("unknown", "en", version)["matches"], [])
         with self.assertRaises(k.KnowledgeUnavailable):
             k.search_help("unknown", "en", "not-a-version")
@@ -749,7 +772,7 @@ class KnowledgeTests(unittest.TestCase):
     def test_both_modes_bound_deduplicate_and_respect_versions(self):
         for enabled in (False, True):
             for language in ("en", "zh-Hans"):
-                for version in ("2.1.1", "2.1.2", "2.2.0", "2.3.0", "2.4.0"):
+                for version in ("2.1.1", "2.1.2", "2.2.0", "2.3.0", "2.4.0", "2.5.0"):
                     with self.subTest(enabled=enabled, language=language, version=version):
                         result = k.search_help(
                             "waiting budget sync gaps details",
@@ -763,11 +786,11 @@ class KnowledgeTests(unittest.TestCase):
                         )
                         ids = [row["id"] for row in result["procedures"]]
                         self.assertEqual(len(ids), len(set(ids)))
-                        if not enabled or version == "2.4.0":
+                        if not enabled or version == "2.5.0":
                             self.assertEqual(ids, [])
-                        if version == "2.4.0":
+                        if version == "2.5.0":
                             self.assertEqual(result["matches"], [])
-                        if enabled and version != "2.4.0":
+                        if enabled and version != "2.5.0":
                             self.assertEqual(ids.count("SK06"), 1)
                         if version == "2.1.1":
                             self.assertFalse(set(ids) & {"SK09", "SK10"})
@@ -1186,7 +1209,7 @@ class KnowledgeTests(unittest.TestCase):
             ("allowed_tools", ["engine_start"]),
             ("max_calls", True),
             ("max_calls", 100),
-            ("applicable_versions", {"min_inclusive": "2.2.0", "max_exclusive": "2.4.0"}),
+            ("applicable_versions", {"min_inclusive": "2.2.0", "max_exclusive": "2.5.0"}),
         ):
             catalog = copy.deepcopy(k.load_catalog())
             procedure = catalog["procedures"][0]
