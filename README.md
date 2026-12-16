@@ -19,7 +19,7 @@ Each Ninebot account has its own vehicles, permissions and local ride archive. L
 | Choose a release | What you can do |
 |---|---|
 | [Stable](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · Everyday use | Compare vehicles on [one map](docs/history.md#choose-the-right-view), automate ride receipts and check daily or weekly household totals. |
-| [Preview 2.3.13](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.13) · Early access | Keep your vehicles connected with [automatic session renewal](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/guide.md#session-renewal) and retain [ride calendar IDs](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/history.md#retained-calendar) after adding an account again. Ask [why a reading stopped yesterday](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/assistant.md#data-diagnosis), review [one charge](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/guide.md#charge-session) or [open rides offline](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/history.md#portable-rides). [Changes by version](docs/roadmap.md) |
+| [Preview 2.3.14](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.14) · Early access | [Choose when to renew](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.14/docs/guide.md#session-renewal) for each account or renew once when saving settings. Ask [why a reading stopped yesterday](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.14/docs/assistant.md#data-diagnosis), review [one charge](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.14/docs/guide.md#charge-session) or [open rides offline](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.14/docs/history.md#portable-rides). [Changes by version](docs/roadmap.md) |
 
 ## What you can do
 
