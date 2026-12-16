@@ -2,7 +2,7 @@
 
 [简体中文](guide_zh.md) · [Documentation](README.md) · [History and maps](history.md)
 
-This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide.md).
+This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide.md).
 
 ## Requirements
 
@@ -51,7 +51,7 @@ Download [`ninebot.zip` from the latest stable release](https://github.com/Wuty-
 
 ## Update an installed integration
 
-1. Back up HA. Choose the intended release in **Settings → Updates**, in HACS, or from GitHub for a manual install. Marketplace and HACS require opting into pre-releases.
+1. Back up HA. Choose the intended release in **Settings → Updates**, in HACS, or from GitHub for a manual install. Enable pre-releases only if you want to install a preview.
 2. For a manual update, replace the Ninebot integration folder with the complete package. Follow the HA restart prompt.
 3. Confirm the running version and vehicle on **Devices & services → Ninebot**. Reload dashboard clients after updating the bundled card. Continue using the existing account entry and archive.
 
@@ -78,6 +78,8 @@ Open **Settings → Devices & services → Ninebot → Configure** on the accoun
 The first normal request in the window triggers renewal. The actual expiry comes from the service. Shorter sessions can have a shorter lead time. Existing accounts use **Default** until you choose another setting.
 
 Under the selector, check the current expiry, the next renewal window and the time and result of the last automatic and manual attempts. Times use the Home Assistant time zone. Reopen the form for a fresh snapshot. A dash means no observation is available. The integration starts tracking attempts with 2.3.16.
+
+**The window opened but no renewal appears.** Check for the next regular account request. If the service declines an early renewal, Ninebot can defer another automatic attempt while the current session remains safe to use. Changing profiles preserves that delay for the current session. If HA requests reauthentication, sign in to the same account.
 
 To check what changed, open the account menu and select **Download diagnostics**. In `session_renewal`, compare `previous_expires_at` and `renewed_expires_at` under `automatic` or `manual`. Times in the file use UTC. A failed attempt keeps the last successful time in `last_success_at`. For example, if a manual refresh succeeds after an automatic failure, the automatic record still shows the failure. The two records survive a restart and are cleared when you remove the account.
 
@@ -168,6 +170,8 @@ Open **Settings → Devices & services → Ninebot → Configure**.
 | Keep local history database (Beta) | On | Retain account history on removal and reconnect it on same-account sign-in. |
 | Nominal battery parameters | Off | Voltage and capacity start empty, can be filled independently or cleared, and produce rated energy only when both are present. A failed save keeps the edit pending and reports a storage Repair; save again after resolving it. Retired low-confidence SOC estimators remain removed. |
 | Configure Ninebot Assistant (per-vehicle setup in 2.2.9+) | Off, no vehicle access | Enable Assistant for the account, then choose allowed reads and history task access for each vehicle. [Setup and privacy](assistant.md) |
+| [Automatic session renewal](#session-renewal) | Default, 8 days early for a normal session | The first regular request in the window renews the account for all its vehicles. |
+| Renew credentials once after saving | Unchecked | Applies to this save only. See the HA notification and renewal history. |
 | Show diagnostic entities | Off | Bounded parsed current information for investigation; no extra polling or public raw-data dump. |
 
 On HA 2026.11+, allowed vehicles appear when controls are enabled; automatic history scan, capacity and request-budget fields appear when automatic detail synchronization is enabled. Hidden settings retain their previously saved values. Earlier HA versions show the same fields directly. Archive management and retention remain available independently.
@@ -212,7 +216,7 @@ For example, two charging transitions observed 48 minutes apart, from 42% to 80%
 
 ### How much electricity did one charge use?
 
-**2.3.11 preview** · Enable vehicle events for the account. After Home Assistant observes charging start and stop, run **Ninebot → Get charging session report** (`ninebot.get_charge_report`) in **Developer tools → Actions**. Choose the vehicle. For a wall reading, select a cumulative energy **sensor** in Wh or kWh and confirm the plug served only this vehicle. Leave the switch off for a shared plug, even if both vehicles belong to you.
+Enable vehicle events for the account. After Home Assistant observes charging start and stop, run **Ninebot → Get charging session report** (`ninebot.get_charge_report`) in **Developer tools → Actions**. Choose the vehicle. For a wall reading, select a cumulative energy **sensor** in Wh or kWh and confirm the plug served only this vehicle. Leave the switch off for a shared plug, even if both vehicles belong to you.
 
 The report separates the main battery level (SOC) from electricity drawn at the wall. For example, a change from 20% to 23% in 90 seconds is **+3 percentage points**. If the plug recorded 200 Wh five seconds after the start and 242 Wh five seconds before the end, the measured result is **0.042 kWh over 80 seconds**. The two five-second margins remain outside the measurement. Neither charging losses nor battery capacity can be derived from these two figures alone.
 
@@ -294,7 +298,7 @@ If the charger has a dedicated energy-monitoring plug, add its cumulative kWh re
 
 ### Last month’s charging cost
 
-Select the cumulative Wh or kWh sensor of the plug dedicated to your charger. If the plug also has a cumulative monetary sensor, select it and enter the currency used throughout the month. It can record time-of-use rates and credits. With a single tariff you can leave the cost sensor empty and enter the price per kWh. Import the blueprint, save the script and run it as a Home Assistant administrator. The reporting month follows your Home Assistant time zone. [Import the charging cost blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.80%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
+Select the cumulative Wh or kWh sensor of the plug dedicated to your charger. If the plug also has a cumulative monetary sensor, select it and enter the currency used throughout the month. It can record time-of-use rates and credits. With a single tariff you can leave the cost sensor empty and enter the price per kWh. Import the blueprint, save the script and run it as a Home Assistant administrator. The reporting month follows your Home Assistant time zone. [Import the charging cost blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.6%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
 
 | Cost source | Example for 0.28 kWh at the socket | Result |
 |---|---|---|

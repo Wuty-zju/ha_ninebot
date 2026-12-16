@@ -2,7 +2,7 @@
 
 [English](guide.md) · [文档入口](README.md) · [历史与地图](history_zh.md)
 
-本页对应 2.3 系列。使用 v2.2.0 时，可查阅[随该版本发布的指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md)。
+本文对应 2.4 系列。仍在使用 2.3.0 时，请查阅[随该版本发布的指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide_zh.md)。
 
 ## 环境要求
 
@@ -80,6 +80,8 @@
 进入窗口后的首次正常请求会触发续期。实际有效期由服务端决定，短期凭据会相应缩短提前量。已有账号升级后使用默认档，手动调整后沿用所选档位。
 
 在档位下方可以查看当前凭据到期时间、预计下次续期窗口，以及上次自动续期和手动刷新的时间与结果。时间采用 Home Assistant 时区。重新打开配置页可查看最新记录。集成从 2.3.16 开始记录，尚无数据时显示「—」。
+
+**下次续期时间到了，仍没有新记录？** 窗口开始后，账号的下一次常规请求才会触发续期。若服务端暂时拒绝提前续期，集成会在凭据仍能安全使用的时段内推迟自动重试。切换档位会保留本次会话的等待时间。收到 HA 重新认证提示时，请登录原账号。
 
 要核对有效期变化，打开账号菜单，选择 **下载诊断**。在 `session_renewal` 的 `automatic`（自动）和 `manual`（手动）中，分别对照 `previous_expires_at` 与 `renewed_expires_at`。文件中的时间采用 UTC。失败时，`last_success_at` 保留该方式上次成功的时间。例如自动续期失败后手动刷新成功，仍可查到自动续期失败的记录。两条记录在重启后保留，删除账号时清除。
 
@@ -170,6 +172,8 @@ sections:
 | 保留本地历史数据库（Beta） | 开启 | 移除账号后保留历史，重新登录同账号接回。 |
 | 额定参数 | 关闭 | 额定电压/容量默认留空，可分别填写或清空；两项齐全才计算额定能量。保存失败会保留待保存状态并提示存储修复，处理后可重新保存；不恢复退役的低信电量估算。 |
 | 配置 Ninebot 助手（2.2.9 起支持逐车配置） | 助手关闭，车辆默认无权限 | 为账号启用助手，再为每辆车选择允许读取的数据和历史任务权限。[设置与隐私](assistant_zh.md) |
+| [登录凭据自动续期](#session-renewal) | 默认档，常规会话提前 8 天 | 同账号各车共用，进入窗口后的常规请求触发。 |
+| 保存后立即刷新一次登录凭据 | 未勾选 | 只对本次保存生效。结果出现在 HA 通知和续期记录中。 |
 | 显示诊断实体 | 关闭 | 有界当前解析信息，不额外轮询、不公开完整 raw。 |
 
 HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步历史详情后显示自动扫描、容量和请求额度。隐藏字段保留此前保存的设置。旧版 HA 直接显示这些字段；档案管理与删除账号后保留选项始终可用。
@@ -214,7 +218,7 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 ### 这一次充电用了多少电？
 
-**2.3.11 预览版** · 在账号选项中开启车辆事件。等 HA 观察到一次充电开始和停止，在 **开发者工具 → 动作** 运行 **九号 → 查询单次充电报告**（`ninebot.get_charge_report`），选择车辆。如果还要看插座实测用电，选择累计电量传感器（Wh 或 kWh），确认这个插座只供该车充电。两辆车轮流使用同一插座时，保留默认的未勾选状态。
+在账号选项中开启车辆事件。等 HA 观察到一次充电开始和停止，在 **开发者工具 → 动作** 运行 **九号 → 查询单次充电报告**（`ninebot.get_charge_report`），选择车辆。如果还要看插座实测用电，选择累计电量传感器（Wh 或 kWh），确认这个插座只供该车充电。两辆车轮流使用同一插座时，保留默认的未勾选状态。
 
 报告分别显示主电池电量（SOC）和插座用电。例如车辆在 90 秒内从 20% 升至 23%，电量增加 **3 个百分点**。插座在开始后 5 秒读到 200 Wh，结束前 5 秒读到 242 Wh，实测结果为 **80 秒内用电 0.042 kWh**。首尾各 5 秒没有计入。仅凭这两个数无法确定充电损耗或电池容量。
 
@@ -296,7 +300,7 @@ response_variable: trip_range
 
 ### 上月在家充电花了多少钱
 
-选择充电器独用插座的累计 Wh 或 kWh 传感器。使用峰谷电价时，可以再选同一插座的累计电费传感器，填写整月使用的币种。使用固定电价时，留空电费传感器并填写每度电的价格。导入蓝图、保存脚本后，用 HA 管理员账号运行。结算月份按 Home Assistant 时区计算。[导入充电费用蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.80%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder 统计](https://www.home-assistant.io/actions/recorder.get_statistics/)
+选择充电器独用插座的累计 Wh 或 kWh 传感器。使用峰谷电价时，可以再选同一插座的累计电费传感器，填写整月使用的币种。使用固定电价时，留空电费传感器并填写每度电的价格。导入蓝图、保存脚本后，用 HA 管理员账号运行。结算月份按 Home Assistant 时区计算。[导入充电费用蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.6%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder 统计](https://www.home-assistant.io/actions/recorder.get_statistics/)
 
 | 费用来源 | 同样是插座供电 0.28 度 | 回执 |
 |---|---|---|

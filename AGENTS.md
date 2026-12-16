@@ -19,4 +19,4 @@ Start ordinary changes from `dev`. Identify the public contract, the smallest re
 
 For independent changes, assign separate worktrees and file ownership. One integrator owns shared contracts, version and publication. A good handoff names the commit, what the user observes, the verification and any open question. Trace existing registry identity, cache ownership and cancellation paths before replacing them. [Contribution and release process](CONTRIBUTING.md)
 
-Update the relevant guide in both languages, retain public section links, and pin changed retrieval material to a committed source revision. Runtime resources must be present in the packaged ZIP. [Documentation and validation](docs/development.md)
+Update the relevant guide in both languages, retain public section links, and pin changed retrieval material to a committed source revision. For a version change, check the [help catalog and release boundaries](docs/development.md#versioned-public-help) against the candidate manifest. Verify installation from the packaged ZIP. Blueprint and example edits can affect runtime test inputs. [Documentation and validation](docs/development.md)

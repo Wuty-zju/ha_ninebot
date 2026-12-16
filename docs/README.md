@@ -2,13 +2,13 @@
 
 # Ninebot documentation / 文档入口
 
-[English overview](../README.md) · [中文首页](../README_zh.md)
+[English overview](../README.md) · [中文首页](../README_zh.md) · [Latest release / 最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 | Version / 版本 | English | 简体中文 |
 |---|---|---|
-| [Stable / 正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest) | [2.3.0 setup](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide.md) · [Upgrade from 2.2](migration.md#upgrade-from-22-to-23) | [2.3.0 安装](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide_zh.md) · [从 2.2 升级](migration_zh.md#upgrade-from-22-to-23) |
-| [2.3.x previews / 预览版](roadmap.md) | [Renewal settings and history](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/guide.md#session-renewal) · [Calendar IDs](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/history.md#retained-calendar) · [One charge](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/guide.md#charge-session) · [Track review](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/history.md#saved-track-review) · [Monthly dashboard](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/guide.md#home-charging-comparison) · [Offline rides](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/history.md#portable-rides) · [Data diagnosis](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/assistant.md#data-diagnosis) | [续期设置与记录](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/guide_zh.md#session-renewal) · [日历事件 ID](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/history_zh.md#retained-calendar) · [单次充电](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/guide_zh.md#charge-session) · [轨迹复查](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/history_zh.md#saved-track-review) · [月度仪表盘](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/guide_zh.md#home-charging-comparison) · [离线行程](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/history_zh.md#portable-rides) · [数据诊断](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.16/docs/assistant_zh.md#data-diagnosis) |
-| 2.2.0 | [Archived handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) | [历史手册](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md) |
+| 2.4 · This branch / 当前分支 | [Upgrade from 2.3](migration.md#upgrade-from-23-to-24) · [Renewal](guide.md#session-renewal) · [Track review](history.md#saved-track-review) | [从 2.3 升级](migration_zh.md#upgrade-from-23-to-24) · [账号续期](guide_zh.md#session-renewal) · [轨迹复查](history_zh.md#saved-track-review) |
+| [2.3.x](roadmap.md) | [2.3.0 handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/README.md) · [Preview history](roadmap.md) | [2.3.0 使用指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide_zh.md) · [逐版记录](roadmap.md) |
+| 2.2.0 | [Archived handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) | [历史手册](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) |
 
 | I want to… | English | 简体中文 |
 |---|---|---|
