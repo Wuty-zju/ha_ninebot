@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.13
+
+- Renew the account session before the client's automatic refresh can interrupt vehicle updates. Concurrent vehicle and trip requests share one renewal.
+- Back off together during temporary failures. If the session needs a new login, use [Reauthenticate](docs/guide.md#session-renewal) on the existing account.
+- Keep [ride calendar event IDs](docs/history.md#retained-calendar) when you retain the local archive and add the same account again.
+
 ## 2.3.12
 
 - Ask the [Assistant](docs/assistant.md#data-diagnosis) when vehicle status, battery data and the profile last updated. A later unsuccessful attempt leaves the last successful observation intact.

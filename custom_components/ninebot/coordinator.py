@@ -168,6 +168,7 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
         self._scheduled_intervals: dict[tuple[str, str], int] = {}
         self._stopping = False
         self._authenticated = False
+        self._reauth_pending = False
         self._control_pending = 0
         self._control_followups: dict[str, asyncio.Task[None]] = {}
         self.seat_unlock_feedback: set[str] = set()
@@ -185,7 +186,8 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             return
         self.polling = policy
         self.interval = policy.status
-        self.update_interval = timedelta(seconds=policy.status)
+        if not self._reauth_pending:
+            self.update_interval = timedelta(seconds=policy.status)
         self.activity.clear()
         for sn in self.data:
             for group in ("status", "battery", "travel"):
@@ -1574,7 +1576,7 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
         if task:
             self._active.add(task)
         try:
-            if self._stopping:
+            if self._stopping or self._reauth_pending:
                 return self.data
             if (
                 self.realtime.running
@@ -1631,6 +1633,8 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             return dict(self.data)
         except NinebotAuthError as err:
             self._invalidate_auth()
+            self._reauth_pending = True
+            self.update_interval = None
             raise ConfigEntryAuthFailed("auth") from err
         finally:
             if task:
@@ -1696,8 +1700,12 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
 
     def _manual_auth_failure(self) -> ConfigEntryAuthFailed:
         """Manual I/O bypasses the coordinator's automatic reauth handler."""
-        self._invalidate_auth()
         error = ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth")
+        if self._reauth_pending:
+            return error
+        self._reauth_pending = True
+        self.update_interval = None
+        self._invalidate_auth()
         self.async_set_update_error(error)
         self._schedule_validity_check()
         if self.config_entry:

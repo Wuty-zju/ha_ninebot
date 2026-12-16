@@ -26,6 +26,14 @@ The diagram follows polled vehicle data and local archive updates. The frontend 
 
 `client.py` manages a local loopback child with a random Bearer token. Passwords go in the local HTTP request body, not process arguments or ConfigEntry. Arbitrary upstream host overrides are not exposed. Tokens/config files remain local secrets; same-user and privileged host processes are inside the trust boundary. Unload cancels tasks/subscriptions/readback and drains/closes the account resources. Client closure interrupts the current child, then waits for the serialized operation and reaps any child whose creation completed during shutdown. Concurrent close callers share that cleanup; cancellation does not release session resources early. Late startup, decoded-response and discovery results are rejected after closure.
 
+### Session renewal
+
+On the first account request within seven days and one minute of expiry, `passport.py` stops the managed child under the client lock. The extra minute keeps an in-flight read clear of the pinned client's seven-day refresh window. The adapter follows the [Passport field correction](https://github.com/kxn/ninebot-recon/commit/d0c481901c501ff26a7e70697e3f51fa81647860) for the fixed Beijing endpoint. Explicitly different regions retain their existing routing. Login candidates never rotate an established session.
+
+The client checks the owner, returned identity fields and expiry, then replaces the private token file only if the original session is still current. A cancelled caller waits for any started rotation to finish. A native history 401 or explicit proxy token expiry can recover one eligible read. Commands never replay.
+
+Timeouts and rate limits delay all vehicles on the account together. A direct Passport 401, code 90016, missing renewal credential or repeated direct 90002 responses separated by backoff require sign-in. An isolated proxy 502 carries no such decision. Home Assistant handles reauthentication on the same entry. [User steps](guide.md#session-renewal)
+
 ### Protocol adapter
 
 `backend.py` defines `NinebotBackend` and `BackendResult` with endpoint, source version, request/receipt timing and revision. `NinecliBackend` uses the precisely pinned managed serve client for ongoing live queries. Vehicle business-route initialization has a controlled native CLI exception. Explicit historical month/page reads use the reviewed encrypted `native_history.py` adapter with the existing account session. The same client serializes native token/cache writes. SOC, ACC and vehicle position share one status response. Pack voltage, temperature and measured charging power share one battery response. Dashboards and Assist can read those observations from the coordinator. [Published command and endpoint list](https://pypi.org/project/ninecli/0.1.7/)
