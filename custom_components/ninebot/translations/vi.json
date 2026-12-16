@@ -97,6 +97,8 @@
           "enable_controls": "Bật điều khiển xe",
           "control_vehicles": "Xe được phép điều khiển",
           "polling_profile": "Tốc độ cập nhật",
+          "renewal_profile": "Tự động gia hạn phiên",
+          "renew_credentials_once": "Làm mới thông tin đăng nhập một lần sau khi lưu",
           "enable_coordinates": "Hiển thị vị trí xe",
           "configure_model": "Cấu hình thông số định mức",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Chu kỳ trạng thái/pin/chuyến đi: {polling_setting}. Điều chỉnh theo sạc và hoạt động.",
+          "renewal_profile": "Gia hạn trong yêu cầu thông thường khoảng 10, 8 hoặc 7 ngày trước khi hết hạn. Tần suất cập nhật xe không thay đổi.",
           "configure_assistant": "Chọn phương tiện, dữ liệu và tác vụ lịch sử mà trợ lý có thể truy cập.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "Chọn ít nhất một xe để điều khiển từ xa.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Chọn phương tiện thuộc tài khoản này."
+      "assistant_vehicle_unavailable": "Chọn phương tiện thuộc tài khoản này.",
+      "renewal_unavailable": "Hãy tải tài khoản này trước khi làm mới thông tin đăng nhập."
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "Cân bằng",
         "slower": "Chậm hơn",
         "very_slow": "Rất chậm"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Nhanh hơn",
+        "default": "Mặc định",
+        "slower": "Chậm hơn"
       }
     },
     "assistant_reads": {

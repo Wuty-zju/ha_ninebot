@@ -37,7 +37,7 @@ from .http_policy import rate_limit_delay
 from .http_policy import retry_after_seconds as retry_after_seconds
 from .native_control import COMMANDS, MAX_ROUTES, ControlRoute, control_failure, control_route
 from .parsing import JsonScalar
-from .passport import SessionRenewal
+from .passport import DEFAULT_RENEWAL_PROFILE, SessionRenewal
 from .vehicle_cache import (
     BusinessLine,
     cache_business_lines,
@@ -116,12 +116,17 @@ class NinecliClient:
         *,
         timeout: float = CLI_TIMEOUT,
         expected_uid: str | None = None,
+        renewal_profile: str = DEFAULT_RENEWAL_PROFILE,
     ) -> None:
         self.config_dir = config_dir
         self._session = session
         self._timeout = timeout
         # Login candidates have no established owner and must never rotate a live session.
-        self._renewal = SessionRenewal(config_dir, expected_uid, session) if expected_uid else None
+        self._renewal = (
+            SessionRenewal(config_dir, expected_uid, session, renewal_profile)
+            if expected_uid
+            else None
+        )
         self._lock = asyncio.Lock()
         self._process: asyncio.subprocess.Process | None = None
         self._base = ""
@@ -284,8 +289,22 @@ class NinecliClient:
                 # A subprocess creation may have resolved after the first stop.
                 await self._stop()
 
+    async def async_set_renewal_profile(self, profile: str) -> None:
+        async with self._lock:
+            if self._renewal is not None and not self._closed:
+                self._renewal.set_profile(profile)
+
+    async def async_renew_credentials(self) -> None:
+        """Use the same queue as the vehicles, without sending a vehicle request."""
+        if self._renewal is None:
+            raise NinebotError(ErrorKind.CLOSED)
+        async with self._operation(manual=True, read_only=False):
+            pass
+
     @asynccontextmanager
-    async def _operation(self) -> AsyncIterator[None]:
+    async def _operation(
+        self, *, manual: bool = False, read_only: bool = True
+    ) -> AsyncIterator[None]:
         """One queue/lock/lifecycle for REST requests and native cache refresh."""
         if self._closed:
             raise NinebotError(ErrorKind.CLOSED)
@@ -302,7 +321,7 @@ class NinecliClient:
             if self._closed:
                 raise NinebotError(ErrorKind.CLOSED)
             if self._renewal is not None:
-                await self._renewal.ensure(self._stop)
+                await self._renewal.ensure(self._stop, manual=manual, read_only=read_only)
                 if self._closed:
                     raise NinebotError(ErrorKind.CLOSED)
             yield
@@ -380,7 +399,7 @@ class NinecliClient:
         retry: bool = True,
         control: tuple[str, str] | None = None,
     ) -> Any:
-        async with self._operation():
+        async with self._operation(read_only=method == "GET" and control is None):
             loop = asyncio.get_running_loop()
             deadline = loop.time() + self._timeout
             try:

@@ -97,6 +97,8 @@
           "enable_controls": "Ativar controles",
           "control_vehicles": "Veículos autorizados",
           "polling_profile": "Velocidade de atualização",
+          "renewal_profile": "Renovação automática da sessão",
+          "renew_credentials_once": "Renovar as credenciais uma vez após salvar",
           "enable_coordinates": "Mostrar localização do veículo",
           "configure_model": "Configurar parâmetros nominais",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Intervalos de estado/bateria/viagens: {polling_setting}. Adaptam-se à carga e atividade.",
+          "renewal_profile": "A sessão é renovada em uma solicitação normal cerca de 10, 8 ou 7 dias antes de expirar. A frequência de atualização dos veículos permanece igual.",
           "configure_assistant": "Escolha os veículos, os dados e as tarefas do histórico que o assistente pode acessar.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "Selecione pelo menos um veículo para controle remoto.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Escolha um veículo desta conta."
+      "assistant_vehicle_unavailable": "Escolha um veículo desta conta.",
+      "renewal_unavailable": "Carregue esta conta antes de renovar as credenciais."
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "Equilibrada",
         "slower": "Mais lenta",
         "very_slow": "Muito lenta"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Mais rápida",
+        "default": "Padrão",
+        "slower": "Mais lenta"
       }
     },
     "assistant_reads": {

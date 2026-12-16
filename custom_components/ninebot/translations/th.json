@@ -97,6 +97,8 @@
           "enable_controls": "เปิดใช้การควบคุมรถ",
           "control_vehicles": "รถที่อนุญาต",
           "polling_profile": "ความเร็วในการอัปเดต",
+          "renewal_profile": "ต่ออายุเซสชันอัตโนมัติ",
+          "renew_credentials_once": "ต่ออายุข้อมูลเข้าสู่ระบบหนึ่งครั้งหลังบันทึก",
           "enable_coordinates": "แสดงตำแหน่งรถ",
           "configure_model": "ตั้งค่าพิกัดแบตเตอรี่",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "ช่วงสถานะ/แบตเตอรี่/การเดินทาง: {polling_setting} ปรับตามการชาร์จและกิจกรรม",
+          "renewal_profile": "ต่ออายุเมื่อมีคำขอตามปกติประมาณ 10, 8 หรือ 7 วันก่อนหมดอายุ โดยไม่เปลี่ยนความถี่ในการอัปเดตรถ",
           "configure_assistant": "เลือกยานพาหนะ ข้อมูล และงานเกี่ยวกับประวัติที่ผู้ช่วยเข้าถึงได้",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "เลือกยานพาหนะอย่างน้อยหนึ่งคันสำหรับการควบคุมระยะไกล",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "เลือกยานพาหนะจากบัญชีนี้"
+      "assistant_vehicle_unavailable": "เลือกยานพาหนะจากบัญชีนี้",
+      "renewal_unavailable": "โปรดโหลดบัญชีนี้ก่อนต่ออายุข้อมูลเข้าสู่ระบบ"
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "สมดุล",
         "slower": "ช้าลง",
         "very_slow": "ช้ามาก"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "เร็วขึ้น",
+        "default": "ค่าเริ่มต้น",
+        "slower": "ช้าลง"
       }
     },
     "assistant_reads": {

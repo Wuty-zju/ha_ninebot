@@ -97,6 +97,8 @@
           "enable_controls": "車両操作を有効化",
           "control_vehicles": "操作を許可する車両",
           "polling_profile": "更新速度",
+          "renewal_profile": "ログインセッションの自動更新",
+          "renew_credentials_once": "保存後にログイン認証情報を一度だけ更新する",
           "enable_coordinates": "車両の位置を表示",
           "configure_model": "定格パラメーターを設定",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "現在の状態／バッテリー／走行の間隔：{polling_setting}。充電と車両の活動に応じて調整します。",
+          "renewal_profile": "通常のリクエスト時に、有効期限の約 10 日前、8 日前、7 日前にそれぞれ更新します。車両の更新頻度は変わりません。",
           "configure_assistant": "アシスタントがアクセスできる車両、データ、履歴タスクを選択します。",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "遠隔操作を許可する車両を1台以上選択してください。",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "このアカウントの車両を選択してください。"
+      "assistant_vehicle_unavailable": "このアカウントの車両を選択してください。",
+      "renewal_unavailable": "認証情報を更新する前にこのアカウントを読み込んでください。"
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "バランス",
         "slower": "遅い",
         "very_slow": "非常に遅い"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "早め",
+        "default": "標準",
+        "slower": "遅め"
       }
     },
     "assistant_reads": {

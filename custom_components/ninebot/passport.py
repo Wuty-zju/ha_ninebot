@@ -10,7 +10,7 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -43,6 +43,15 @@ _URL = "https://api-passport-bj.ninebot.com" + _PATH
 _CLIENT_KEY = "e177176a-3b3e-1513-e26e-d1123034cb66"
 # 0.1.7 switches to its legacy refresh at seven days. Cover an in-flight read.
 _RENEW_BEFORE = 7 * 86400 + 60
+CONF_RENEWAL_PROFILE = "renewal_profile"
+CONF_RENEWAL_REVISION = "renewal_revision"
+DEFAULT_RENEWAL_PROFILE = "default"
+RENEWAL_WINDOWS = {"faster": 10 * 86400, "default": 8 * 86400, "slower": _RENEW_BEFORE}
+
+
+def renewal_profile(options: Mapping[str, Any]) -> str:
+    value = options.get(CONF_RENEWAL_PROFILE)
+    return value if isinstance(value, str) and value in RENEWAL_WINDOWS else DEFAULT_RENEWAL_PROFILE
 
 
 def _expiry(value: object) -> float:
@@ -175,11 +184,20 @@ def _commit(
 class SessionRenewal:
     """One per loaded account. Only deadlines and failure counters survive a request."""
 
-    def __init__(self, directory: Path, uid: str, http: aiohttp.ClientSession) -> None:
+    def __init__(
+        self,
+        directory: Path,
+        uid: str,
+        http: aiohttp.ClientSession,
+        profile: str = DEFAULT_RENEWAL_PROFILE,
+    ) -> None:
         self._directory = directory
         self._uid = uid
         self._http = http
+        self._window = RENEWAL_WINDOWS[profile]
         self._check_at = 0.0
+        self._safe_until = 0.0
+        self._read_during_backoff = False
         self._rejected = False
         self._retry_at = 0.0
         self._failures = 0
@@ -187,19 +205,46 @@ class SessionRenewal:
         self._reauth = False
         self._rotated_at: float | None = None
 
+    def set_profile(self, profile: str) -> None:
+        """Recompute on the next request without clearing a server cooldown."""
+        self._window = RENEWAL_WINDOWS[profile]
+        self._check_at = 0
+
+    def _schedule(self, expires: float, saved: object) -> None:
+        self._safe_until = expires - _RENEW_BEFORE
+        self._check_at = expires - self._window
+        # Shorter grants can already be inside the selected window at issue.
+        # Leave half the usable lifetime before asking again, never past the guard.
+        if type(saved) is int and 0 < saved < self._safe_until:
+            self._check_at = max(self._check_at, (saved + self._safe_until) / 2)
+
     async def ensure(
         self,
         stop: Callable[[], Awaitable[None]],
         *,
         expired: bool = False,
         rejected: HistorySession | None = None,
+        manual: bool = False,
+        read_only: bool = False,
     ) -> None:
         """Caller owns the client lock until any started rotation has drained."""
         if self._reauth:
             raise NinebotAuthError()
+        if expired or rejected is not None:
+            self._rejected = True
+        can_read = read_only and not manual and not self._rejected
         if (delay := self._retry_at - time.monotonic()) > 0:
+            if can_read and self._read_during_backoff and time.time() < self._safe_until:
+                return
             raise NinebotError(ErrorKind.SERVICE, retry_after=delay)
-        if not expired and rejected is None and not self._rejected and time.time() < self._check_at:
+        if not self._rejected and not manual and time.time() < self._check_at:
+            return
+        if (
+            manual
+            and not self._rejected
+            and self._rotated_at is not None
+            and time.monotonic() - self._rotated_at < 60
+        ):
             return
         try:
             lease, tokens = await cache_io(read_account, self._directory, self._uid)
@@ -207,24 +252,29 @@ class SessionRenewal:
             # Other regions retain their existing native client routing.
             if expired or rejected is not None:
                 raise NinebotAuthError() from None
+            if manual:
+                raise NinebotError(ErrorKind.PLATFORM) from None
             self._check_at = float("inf")
             return
         if rejected is not None and rejected.fingerprint != lease.fingerprint:
             raise NinebotError(ErrorKind.BUSY)
-        if rejected is not None or expired:
-            self._rejected = True
         if not self._rejected:
             try:
-                self._check_at = _expiry(tokens.get("accessTokenValidity")) - _RENEW_BEFORE
+                self._schedule(_expiry(tokens.get("accessTokenValidity")), tokens.get("saved_at"))
             except NinebotError:
-                self._check_at = 0
-            if time.time() < self._check_at:
+                self._safe_until = self._check_at = 0
+            if not manual and time.time() < self._check_at:
                 return
         await stop()
         # A rotating refresh token may already have been consumed at cancellation.
-        await async_drain(asyncio.create_task(self._rotate(lease, tokens)))
+        try:
+            await async_drain(asyncio.create_task(self._rotate(lease, tokens)))
+        except NinebotError:
+            if not (can_read and self._read_during_backoff and time.time() < self._safe_until):
+                raise
 
     async def _rotate(self, lease: HistorySession, tokens: dict[str, Any]) -> None:
+        self._read_during_backoff = False
         try:
             refresh = tokens.get("refresh_token")
             if not _credential(refresh) or (
@@ -236,10 +286,16 @@ class SessionRenewal:
         except NinebotError as err:
             # Only repeated, structured Passport rejections count. Never parse
             # proxy text or promote a generic 502, timeout or rate limit to auth.
-            if err.context.upstream_code == 90002:
+            early = not self._rejected and time.time() < self._safe_until
+            if err.context.upstream_code == 90002 and not early:
                 self._rejections += 1
             else:
                 self._rejections = 0
+                if early and err.context.upstream_code == 90002:
+                    # An early refusal may depend on how much lifetime is left.
+                    # Keep the normal deadline for manual-only attempts.
+                    tomorrow = min(self._safe_until, time.time() + 86400)
+                    self._check_at = max(self._check_at, tomorrow)
             if isinstance(err, NinebotAuthError) or self._rejections >= 2:
                 self._reauth = True
                 failure = NinebotAuthError()
@@ -247,6 +303,11 @@ class SessionRenewal:
                 failure.at_endpoint(Endpoint.REFRESH)
                 failure.at_phase(FailurePhase.AUTH_REFRESH)
                 raise failure from None
+            self._read_during_backoff = (
+                early
+                and err.kind in (ErrorKind.CONNECTION, ErrorKind.SERVICE)
+                and err.retry_after is None
+            )
             self._failures += 1
             delay = min(900, 60 * 2 ** min(4, self._failures - 1))
             err.retry_after = max(delay, err.retry_after or 0)
@@ -254,7 +315,7 @@ class SessionRenewal:
             err.at_endpoint(Endpoint.REFRESH)
             err.at_phase(FailurePhase.AUTH_REFRESH)
             raise
-        self._check_at = expires - _RENEW_BEFORE
+        self._schedule(expires, int(time.time()))
         self._rejected = False
         self._rotated_at = time.monotonic()
         self._failures = self._rejections = 0

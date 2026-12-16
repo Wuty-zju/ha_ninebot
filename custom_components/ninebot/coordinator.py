@@ -10,6 +10,7 @@ from functools import partial
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
@@ -1696,6 +1697,34 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
         return any(
             self.control_decision(sn, candidate).allowed
             for candidate in ((action,) if action else CONTROL_ACTIONS)
+        )
+
+    async def async_renew_credentials(self) -> None:
+        """Report only explicit requests. Automatic renewal stays silent."""
+        if self._reauth_pending or self._stopping or not self.config_entry:
+            return
+        chinese = self.hass.config.language.startswith("zh")
+        try:
+            await self.client.async_renew_credentials()
+        except NinebotAuthError:
+            self._manual_auth_failure()
+            return
+        except NinebotError as err:
+            if self._stopping or err.kind is ErrorKind.CLOSED:
+                return
+            LOGGER.debug("Manual session renewal did not complete (%s)", err.kind.value)
+            message = (
+                "本次未能刷新登录凭据。设置已保存，请稍后再试。"
+                if chinese
+                else "Could not renew the session. Your settings are saved. Try again later."
+            )
+        else:
+            message = "登录凭据已更新。" if chinese else "Your sign-in credentials are up to date."
+        persistent_notification.async_create(
+            self.hass,
+            message,
+            title="Ninebot",
+            notification_id=f"ninebot_renewal_{self.config_entry.entry_id}",
         )
 
     def _manual_auth_failure(self) -> ConfigEntryAuthFailed:

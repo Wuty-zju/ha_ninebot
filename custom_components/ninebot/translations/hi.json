@@ -97,6 +97,8 @@
           "enable_controls": "वाहन नियंत्रण सक्षम करें",
           "control_vehicles": "अनुमत वाहन",
           "polling_profile": "अपडेट की गति",
+          "renewal_profile": "सत्र का अपने आप नवीनीकरण",
+          "renew_credentials_once": "सहेजने के बाद एक बार लॉगिन क्रेडेंशियल रीफ़्रेश करें",
           "enable_coordinates": "वाहन का स्थान दिखाएँ",
           "configure_model": "निर्धारित मान सेट करें",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -123,6 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "स्थिति/बैटरी/यात्रा अंतराल: {polling_setting}। चार्जिंग और गतिविधि के अनुसार बदलते हैं।",
+          "renewal_profile": "सामान्य अनुरोध के दौरान सत्र की अवधि समाप्त होने से लगभग 10, 8 या 7 दिन पहले नवीनीकरण होता है। वाहन अपडेट की आवृत्ति नहीं बदलती।",
           "configure_assistant": "चुनें कि असिस्टेंट किन वाहनों, डेटा और इतिहास के कार्यों तक पहुँच सकता है।",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
@@ -223,7 +226,8 @@
       "control_vehicles_required": "रिमोट नियंत्रण के लिए कम से कम एक वाहन चुनें।",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "इस खाते का कोई वाहन चुनें।"
+      "assistant_vehicle_unavailable": "इस खाते का कोई वाहन चुनें।",
+      "renewal_unavailable": "लॉगिन क्रेडेंशियल रीफ़्रेश करने से पहले खाता लोड करें।"
     }
   },
   "entity": {
@@ -1474,6 +1478,13 @@
         "balanced": "संतुलित",
         "slower": "धीमी",
         "very_slow": "बहुत धीमी"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "तेज़",
+        "default": "डिफ़ॉल्ट",
+        "slower": "धीमा"
       }
     },
     "assistant_reads": {
