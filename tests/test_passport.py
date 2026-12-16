@@ -101,6 +101,7 @@ async def test_concurrent_vehicles_and_reload_share_one_refresh(account, monkeyp
         (503, {"code": 90002}, ErrorKind.SERVICE),
         (401, {}, ErrorKind.AUTH),
         (200, {"resultCode": "90016"}, ErrorKind.AUTH),
+        (200, {"code": 0, "data": []}, ErrorKind.PROTOCOL),
         (200, {"code": False, "data": ROTATED}, ErrorKind.PROTOCOL),
         (200, {"code": 0, "data": {**ROTATED, "accessTokenValidity": 0}}, ErrorKind.PROTOCOL),
         (200, {"code": 0, "data": {**ROTATED, "uuid": "foreign"}}, ErrorKind.AUTH),
@@ -316,7 +317,13 @@ async def test_account_or_region_mismatch_sends_no_credentials(account, monkeypa
         with pytest.raises(NinebotAuthError):
             await passport.SessionRenewal(account.parent, "foreign", http).ensure(AsyncMock())
         account.write_text(json.dumps({**json.loads(account.read_bytes()), "region": "other"}))
-        await passport.SessionRenewal(account.parent, UID, http).ensure(AsyncMock())
+        unsupported = passport.SessionRenewal(account.parent, UID, http)
+        await unsupported.ensure(AsyncMock())
+        with pytest.raises(NinebotError) as refused:
+            await unsupported.ensure(AsyncMock(), manual=True)
+        assert refused.value.kind == ErrorKind.PLATFORM
+        with pytest.raises(NinebotAuthError):
+            await unsupported.ensure(AsyncMock(), expired=True)
     exchange.assert_not_awaited()
 
 
@@ -415,3 +422,22 @@ async def test_diagnostic_write_failure_does_not_replay_renewal(account, monkeyp
         assert renewal.diagnostics()["storage_ok"] is False
         assert renewal.diagnostics()["automatic"]["result"] == "success"
         exchange.assert_awaited_once()
+
+
+async def test_damaged_diagnostics_do_not_block_account_startup(hass, monkeypatch):
+    from custom_components.ninebot import renewal_history
+
+    store = AsyncMock()
+    monkeypatch.setattr(renewal_history, "renewal_store", lambda *_: store)
+    store.async_load.side_effect = OSError("unreadable")
+    snapshot = (await RenewalHistory.async_load(hass, "synthetic")).snapshot()
+    assert not snapshot["storage_ok"] and snapshot["automatic"] is None
+    store.async_load.side_effect = None
+    store.async_load.return_value = {
+        "automatic": {"attempted_at": time.time(), "result": ["invalid"]},
+        "manual": {"attempted_at": time.time(), "result": "success", "token": "never-report"},
+    }
+    recovered = (await RenewalHistory.async_load(hass, "synthetic")).snapshot()
+    assert recovered["automatic"] is None and recovered["manual"]["result"] == "success"
+    assert "never-report" not in json.dumps(recovered)
+    store.async_save.assert_not_called()
