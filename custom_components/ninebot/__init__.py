@@ -258,7 +258,7 @@ async def async_update_options(hass: HomeAssistant, entry: NinebotConfigEntry) -
         await hass.config_entries.async_reload(entry.entry_id)
         return
     async with runtime.options_update_lock:
-        if getattr(entry, "runtime_data", None) is not runtime:
+        if not hasattr(entry, "runtime_data") or entry.runtime_data is not runtime:
             return
         options, data = dict(entry.options), dict(entry.data)
         changed = {
