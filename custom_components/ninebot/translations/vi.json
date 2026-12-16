@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Chu kỳ trạng thái/pin/chuyến đi: {polling_setting}. Điều chỉnh theo sạc và hoạt động.",
-          "renewal_profile": "Chu kỳ hiện tại khoảng {renewal_cycle_days} ngày nếu phiên có hiệu lực 30 ngày.",
+          "renewal_profile": "Chu kỳ hiện tại khoảng {renewal_cycle_days} ngày nếu phiên có hiệu lực 30 ngày.\nHết hạn · {credential_expires}\nThời điểm có thể gia hạn tiếp theo · {renewal_next}\nLần gia hạn tự động gần nhất · {renewal_automatic}\nLần làm mới thủ công gần nhất · {renewal_manual}",
           "configure_assistant": "Chọn phương tiện, dữ liệu và tác vụ lịch sử mà trợ lý có thể truy cập.",
           "renew_credentials_once": "Chỉ áp dụng cho lần lưu này. Tất cả xe trong tài khoản dùng chung một lần gia hạn. Xem kết quả trong thông báo của Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "Diễn ra trong khoảng thời gian",
         "departure": "Bắt đầu trong khoảng thời gian",
         "end": "Kết thúc trong khoảng thời gian"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Thành công",
+        "temporary_failure": "Lỗi tạm thời",
+        "rate_limited": "Đã đạt giới hạn yêu cầu",
+        "reauth_required": "Cần đăng nhập lại",
+        "failed": "Thất bại",
+        "next_request": "Yêu cầu định kỳ tiếp theo"
       }
     }
   }

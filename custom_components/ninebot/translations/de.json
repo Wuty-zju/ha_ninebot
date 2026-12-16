@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Aktuelle Intervalle für Status/Batterie/Fahrten: {polling_setting}. Laden und Aktivität passen sie an.",
-          "renewal_profile": "Aktuelles Ziel bei 30 Tagen Gültigkeit: etwa alle {renewal_cycle_days} Tage.",
+          "renewal_profile": "Aktuelles Ziel bei 30 Tagen Gültigkeit: etwa alle {renewal_cycle_days} Tage.\nGültig bis · {credential_expires}\nNächster geplanter Zeitraum ab · {renewal_next}\nLetzte automatische Verlängerung · {renewal_automatic}\nLetzte manuelle Aktualisierung · {renewal_manual}",
           "configure_assistant": "Wähle, auf welche Fahrzeuge, Daten und Verlaufsaufgaben der Assistent zugreifen darf.",
           "renew_credentials_once": "Gilt nur für diesen Speichervorgang und alle Fahrzeuge dieses Kontos. Das Ergebnis erscheint in den Benachrichtigungen von Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "Zeitraum überschneidet sich",
         "departure": "Im Zeitraum begonnen",
         "end": "Im Zeitraum beendet"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Erfolgreich",
+        "temporary_failure": "Vorübergehend fehlgeschlagen",
+        "rate_limited": "Anfragelimit erreicht",
+        "reauth_required": "Erneut anmelden",
+        "failed": "Fehlgeschlagen",
+        "next_request": "Nächste reguläre Anfrage"
       }
     }
   }

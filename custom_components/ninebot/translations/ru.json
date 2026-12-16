@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Интервалы состояния/батареи/поездок: {polling_setting}. Учитываются зарядка и активность.",
-          "renewal_profile": "Текущий интервал для сеанса сроком на 30 дней — около {renewal_cycle_days} дн.",
+          "renewal_profile": "Текущий интервал для сеанса сроком на 30 дней — около {renewal_cycle_days} дн.\nДействует до · {credential_expires}\nСледующее продление возможно с · {renewal_next}\nПоследнее автоматическое продление · {renewal_automatic}\nПоследнее ручное обновление · {renewal_manual}",
           "configure_assistant": "Выберите транспорт, данные и задачи истории, к которым получит доступ помощник.",
           "renew_credentials_once": "Только при этом сохранении. Обновление действует для всех транспортных средств аккаунта. Результат появится в уведомлениях Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "Пересекают период",
         "departure": "Начались в этот период",
         "end": "Завершились в этот период"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Успешно",
+        "temporary_failure": "Временная ошибка",
+        "rate_limited": "Лимит запросов исчерпан",
+        "reauth_required": "Войдите снова",
+        "failed": "Ошибка",
+        "next_request": "Следующий обычный запрос"
       }
     }
   }

@@ -243,6 +243,24 @@ async def test_account_options_show_renewal_example_separately_from_polling(
     assert form["data_schema"]({})["renew_credentials_once"] is False
     assert form["description_placeholders"]["renewal_cycle_days"] == days
     assert form["description_placeholders"]["polling_setting"] == "30/30/600 s"
+    assert form["description_placeholders"]["renewal_automatic"] == "—"
+    assert form["description_placeholders"]["renewal_manual"] == "—"
+
+
+async def test_options_show_saved_outcomes_without_live_client(hass, entry):
+    from custom_components.ninebot.renewal_history import renewal_store
+
+    await renewal_store(hass, entry.entry_id).async_save(
+        {
+            "automatic": {"attempted_at": 1800000000, "result": "success"},
+            "manual": {"attempted_at": 1800003600, "result": "reauth_required"},
+        }
+    )
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    hints = form["description_placeholders"]
+    assert hints["renewal_automatic"].endswith(" · Succeeded")
+    assert hints["renewal_manual"].endswith(" · Sign in again")
+    assert hints["credential_expires"] == hints["renewal_next"] == "—"
 
 
 async def test_options_defaults_are_safe(hass, entry, flow_manager):

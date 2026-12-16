@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Intervallen status/accu/ritten: {polling_setting}. Laden en activiteit passen ze aan.",
-          "renewal_profile": "Huidig doel bij een sessie van 30 dagen: ongeveer elke {renewal_cycle_days} dagen.",
+          "renewal_profile": "Huidig doel bij een sessie van 30 dagen: ongeveer elke {renewal_cycle_days} dagen.\nGeldig tot · {credential_expires}\nVolgende verlenging mogelijk vanaf · {renewal_next}\nLaatste automatische verlenging · {renewal_automatic}\nLaatste handmatige vernieuwing · {renewal_manual}",
           "configure_assistant": "Kies tot welke voertuigen, gegevens en geschiedenistaken de assistent toegang heeft.",
           "renew_credentials_once": "Alleen bij deze keer opslaan. De vernieuwing geldt voor alle voertuigen van dit account. Bekijk het resultaat in de meldingen van Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "Actief tijdens de periode",
         "departure": "Gestart in de periode",
         "end": "Geëindigd in de periode"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Geslaagd",
+        "temporary_failure": "Tijdelijk mislukt",
+        "rate_limited": "Aanvraaglimiet bereikt",
+        "reauth_required": "Opnieuw aanmelden nodig",
+        "failed": "Mislukt",
+        "next_request": "Volgende reguliere aanvraag"
       }
     }
   }

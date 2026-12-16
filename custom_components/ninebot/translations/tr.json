@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Durum/batarya/yolculuk aralıkları: {polling_setting}. Şarj ve etkinliğe göre ayarlanır.",
-          "renewal_profile": "30 günlük oturum için geçerli hedef yaklaşık {renewal_cycle_days} günde bir yenilemedir.",
+          "renewal_profile": "30 günlük oturum için geçerli hedef yaklaşık {renewal_cycle_days} günde bir yenilemedir.\nSon geçerlilik · {credential_expires}\nSonraki yenilemenin en erken zamanı · {renewal_next}\nSon otomatik yenileme · {renewal_automatic}\nSon elle yenileme · {renewal_manual}",
           "configure_assistant": "Asistanın erişebileceği araçları, verileri ve geçmiş görevlerini seçin.",
           "renew_credentials_once": "Yalnızca bu kaydetme işlemi için geçerlidir. Hesaptaki tüm araçlar aynı yenilemeyi kullanır. Sonucu Home Assistant bildirimlerinde görebilirsiniz.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "Bu dönemle kesişenler",
         "departure": "Bu dönemde başlayanlar",
         "end": "Bu dönemde bitenler"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Başarılı",
+        "temporary_failure": "Geçici hata",
+        "rate_limited": "İstek sınırına ulaşıldı",
+        "reauth_required": "Tekrar oturum açın",
+        "failed": "Başarısız",
+        "next_request": "Sonraki normal istek"
       }
     }
   }

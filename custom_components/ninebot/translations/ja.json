@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "現在の状態／バッテリー／走行の間隔：{polling_setting}。充電と車両の活動に応じて調整します。",
-          "renewal_profile": "現在の更新間隔の目安は約 {renewal_cycle_days} 日です（有効期間が 30 日の場合）。",
+          "renewal_profile": "現在の更新間隔の目安は約 {renewal_cycle_days} 日です（有効期間が 30 日の場合）。\n有効期限 · {credential_expires}\n次回の更新開始予定 · {renewal_next}\n前回の自動更新 · {renewal_automatic}\n前回の手動更新 · {renewal_manual}",
           "configure_assistant": "アシスタントがアクセスできる車両、データ、履歴タスクを選択します。",
           "renew_credentials_once": "今回の保存時に限り、アカウント内の全車両に共通の認証情報を一度更新します。結果は Home Assistant の通知で確認できます。",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "期間と重なる走行",
         "departure": "期間内に出発した走行",
         "end": "期間内に終了した走行"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "成功",
+        "temporary_failure": "一時的な失敗",
+        "rate_limited": "リクエスト制限",
+        "reauth_required": "再ログインが必要",
+        "failed": "失敗",
+        "next_request": "次の通常リクエスト時"
       }
     }
   }

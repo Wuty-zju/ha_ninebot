@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "स्थिति/बैटरी/यात्रा अंतराल: {polling_setting}। चार्जिंग और गतिविधि के अनुसार बदलते हैं।",
-          "renewal_profile": "30 दिन के सत्र के लिए मौजूदा लक्ष्य लगभग हर {renewal_cycle_days} दिन है।",
+          "renewal_profile": "30 दिन के सत्र के लिए मौजूदा लक्ष्य लगभग हर {renewal_cycle_days} दिन है।\nमान्यता समाप्ति · {credential_expires}\nअगला संभावित नवीनीकरण · {renewal_next}\nपिछला स्वचालित नवीनीकरण · {renewal_automatic}\nपिछला मैन्युअल रीफ़्रेश · {renewal_manual}",
           "configure_assistant": "चुनें कि असिस्टेंट किन वाहनों, डेटा और इतिहास के कार्यों तक पहुँच सकता है।",
           "renew_credentials_once": "केवल इस बार सहेजने पर खाते के सभी वाहनों के लिए एक बार नवीनीकरण होगा। परिणाम Home Assistant की सूचनाओं में देखें।",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "इस अवधि में जारी",
         "departure": "इस अवधि में शुरू हुईं",
         "end": "इस अवधि में समाप्त हुईं"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "सफल",
+        "temporary_failure": "अस्थायी विफलता",
+        "rate_limited": "अनुरोध सीमा पूरी हुई",
+        "reauth_required": "फिर से साइन इन करें",
+        "failed": "विफल",
+        "next_request": "अगला नियमित अनुरोध"
       }
     }
   }

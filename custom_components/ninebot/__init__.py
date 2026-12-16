@@ -63,6 +63,7 @@ from .registry import (
     async_migrate_entity_ids,
     async_remove_obsolete_entities,
 )
+from .renewal_history import RenewalHistory, renewal_store
 from .ride_archive import ArchiveError, ArchiveFailure
 from .runtime import NinebotConfigEntry, RuntimeData
 from .services import async_register_actions
@@ -126,6 +127,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> b
         async_get_clientsession(hass),
         expected_uid=uid,
         renewal_profile=renewal_profile(entry.options),
+        renewal_history=await RenewalHistory.async_load(hass, entry.entry_id),
     )
     store = ModelStorage(hass, entry.entry_id)
     try:
@@ -373,6 +375,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> 
         if not defer_removal(hass, remove):
             await remove()
         await remove_store(TravelStatisticsStore(hass, entry.entry_id).async_remove)
+        await remove_store(renewal_store(hass, entry.entry_id).async_remove)
         await remove_store(IdentityStore(hass, entry).async_remove)
 
         key = entry.data.get(CONF_SESSION_KEY)

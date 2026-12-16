@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.3.16
+
+- Check the current expiry and the next [renewal window](docs/guide.md#session-renewal) in account settings. Automatic renewals and manual refreshes each show their latest time and result.
+- Compare expiry before and after each attempt in Home Assistant diagnostics. The account keeps the two records across restarts. Viewing them makes no cloud requests.
+
 ## 2.3.15
 
 - See how early each [session renewal](docs/guide.md#session-renewal) option takes effect and the approximate interval for a 30-day session.

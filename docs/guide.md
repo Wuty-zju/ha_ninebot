@@ -77,7 +77,13 @@ Open **Settings → Devices & services → Ninebot → Configure** on the accoun
 
 The first normal request in the window triggers renewal. The actual expiry comes from the service. Shorter sessions can have a shorter lead time. Existing accounts use **Default** until you choose another setting.
 
+Under the selector, check the current expiry, the next renewal window and the time and result of the last automatic and manual attempts. Times use the Home Assistant time zone. Reopen the form for a fresh snapshot. A dash means no observation is available. The integration starts tracking attempts with 2.3.16.
+
+To check what changed, open the account menu and select **Download diagnostics**. In `session_renewal`, compare `previous_expires_at` and `renewed_expires_at` under `automatic` or `manual`. Times in the file use UTC. A failed attempt keeps the last successful time in `last_success_at`. For example, if a manual refresh succeeds after an automatic failure, the automatic record still shows the failure. The two records survive a restart and are cleared when you remove the account.
+
 To refresh now, select **Renew credentials once after saving** near the bottom of the form, just above the diagnostics option. Finish any remaining steps and save. Check Home Assistant notifications for the result. The box clears on the next visit. A recent successful renewal covers requests made within a minute. Saving again cannot bypass a retry delay or rate limit.
+
+Opening settings or downloading diagnostics reads local data only. Reusing a recent success or waiting for a retry leaves both records unchanged.
 
 If Home Assistant asks you to sign in again, open **Settings → Devices & services → Ninebot → Reauthenticate** on the existing account and use the same account as before. Keep the entry to preserve your device settings and local history.
 

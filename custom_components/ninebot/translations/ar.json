@@ -125,7 +125,7 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "فترات الحالة/البطارية/الرحلات: {polling_setting}. تتكيف مع الشحن والنشاط.",
-          "renewal_profile": "الفترة المستهدفة حاليًا: كل {renewal_cycle_days} يومًا تقريبًا لجلسة مدتها 30 يومًا.",
+          "renewal_profile": "الفترة المستهدفة حاليًا: كل {renewal_cycle_days} يومًا تقريبًا لجلسة مدتها 30 يومًا.\nانتهاء الصلاحية · {credential_expires}\nموعد التجديد المتوقع · {renewal_next}\nآخر تجديد تلقائي · {renewal_automatic}\nآخر تحديث يدوي · {renewal_manual}",
           "configure_assistant": "اختر المركبات والبيانات ومهام السجل التي يمكن للمساعد الوصول إليها.",
           "renew_credentials_once": "يسري على عملية الحفظ هذه فقط. تتشارك مركبات الحساب التجديد. راجع إشعارات Home Assistant للاطلاع على النتيجة.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
@@ -1523,6 +1523,16 @@
         "overlap": "خلال الفترة",
         "departure": "بدأت خلال الفترة",
         "end": "انتهت خلال الفترة"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "تم بنجاح",
+        "temporary_failure": "فشل مؤقت",
+        "rate_limited": "تم تقييد الطلبات",
+        "reauth_required": "يلزم تسجيل الدخول مجددًا",
+        "failed": "فشل",
+        "next_request": "الطلب العادي التالي"
       }
     }
   }

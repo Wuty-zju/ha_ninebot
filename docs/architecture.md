@@ -36,6 +36,10 @@ Renewal stops the managed child under the client lock. The adapter follows the [
 
 The client checks the owner, returned identity fields and expiry, then replaces the private token file only if the original session is still current. A cancelled caller waits for any started rotation to finish. A native history 401 or explicit proxy token expiry can recover one eligible read. Commands never replay.
 
+`renewal_history.py` keeps two records per config entry in a private, atomically written Home Assistant Store. The account lock covers the credential replacement and the outcome record. Each source keeps its last attempt, result, last success and expiry before and after a successful rotation. A storage failure leaves the session usable. Removing the account clears this metadata independently of ride retention.
+
+Options and [downloadable diagnostics](https://developers.home-assistant.io/docs/core/integration/diagnostics/) share the same local snapshot. The live schedule uses the observed expiry, short-grant guard, deferred checks and retry delay. An unloaded entry can report past attempts only. A new login, a reused success and a blocked retry do not count as rotations. The snapshot excludes credential values, account identifiers, response bodies and free-form errors.
+
 Temporary failures share an account retry delay. Before the seven-day guard, ordinary reads can continue on a still-valid session after a timeout or service failure. Rate limits, rejected credentials and commands never use that fallback. An early 90002 defers the next automatic attempt by up to a day, bounded by the guard. A direct Passport 401, code 90016, missing renewal credential or two consecutive direct 90002 responses when renewal is required trigger Home Assistant reauthentication. A proxy 502 alone does not. [User steps](guide.md#session-renewal)
 
 ### Protocol adapter

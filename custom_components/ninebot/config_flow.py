@@ -6,6 +6,7 @@ import re
 import secrets
 import time
 import uuid
+from datetime import datetime
 from typing import Any
 
 from homeassistant import config_entries
@@ -29,6 +30,8 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.translation import async_get_translations
+from homeassistant.util import dt as dt_util
 
 from .account import ACCOUNT_METADATA, AUTOMATIC_TITLE, account_update
 from .account_archive import CONF_RETAIN_ARCHIVE
@@ -74,6 +77,7 @@ from .passport import (
 )
 from .polling_policy import CONF_POLLING_PROFILE, PRESETS, PollingPolicy
 from .preservation import CONF_PRESERVE
+from .runtime import async_renewal_snapshot
 from .services import resolve_vehicle
 from .session import SMS_LIFETIME, Candidate, SessionManager, SmsChallenge
 
@@ -595,6 +599,36 @@ class NinebotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return NinebotOptionsFlow()
 
 
+def _renewal_placeholders(snapshot: dict[str, Any], translations: dict[str, str]) -> dict[str, str]:
+    """Format the account snapshot in the HA time zone, without mutable form fields."""
+
+    def label(key: str) -> str:
+        return translations.get(
+            f"component.{DOMAIN}.selector.renewal_result.options.{key}", key.replace("_", " ")
+        )
+
+    def local(value: str | None) -> str:
+        if value is None:
+            return "—"
+        return dt_util.as_local(datetime.fromisoformat(value)).strftime("%Y-%m-%d %H:%M:%S")
+
+    def attempt(source: str) -> str:
+        row = snapshot[source]
+        if not row:
+            return "—"
+        return f"{local(row['attempted_at'])} · {label(row['result'])}"
+
+    schedule = snapshot["schedule"]
+    return {
+        "credential_expires": local(snapshot["current_expires_at"]),
+        "renewal_next": label(schedule)
+        if schedule in ("next_request", "reauth_required")
+        else local(snapshot["next_eligible_at"]),
+        "renewal_automatic": attempt("automatic"),
+        "renewal_manual": attempt("manual"),
+    }
+
+
 class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
     def __init__(self) -> None:
         self._pending_options: dict[str, Any] = {}
@@ -659,12 +693,21 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
         renewal = renewal_profile(options)
         # The form illustrates a 30-day grant. Scheduling uses the actual expiry.
         lead_days = round(RENEWAL_WINDOWS[renewal] / 86400)
+        language = self.context.get("language")
+        translations = await async_get_translations(
+            self.hass,
+            language if isinstance(language, str) and language else self.hass.config.language,
+            "selector",
+            {DOMAIN},
+        )
+        snapshot = await async_renewal_snapshot(self.hass, self.config_entry)
         return self.async_show_form(
             step_id="init",
             errors=errors,
             description_placeholders={
                 "polling_setting": f"{policy.status}/{policy.battery}/{policy.travel} s",
                 "renewal_cycle_days": str(30 - lead_days),
+                **_renewal_placeholders(snapshot, translations),
             },
             data_schema=vol.Schema(
                 {
