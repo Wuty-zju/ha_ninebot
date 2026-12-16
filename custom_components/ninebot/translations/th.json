@@ -98,7 +98,6 @@
           "control_vehicles": "รถที่อนุญาต",
           "polling_profile": "ความเร็วในการอัปเดต",
           "renewal_profile": "ต่ออายุเซสชันอัตโนมัติ",
-          "renew_credentials_once": "ต่ออายุข้อมูลเข้าสู่ระบบหนึ่งครั้งหลังบันทึก",
           "enable_coordinates": "แสดงตำแหน่งรถ",
           "configure_model": "ตั้งค่าพิกัดแบตเตอรี่",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "ตั้งค่า Ninebot Assistant",
+          "renew_credentials_once": "ต่ออายุข้อมูลเข้าสู่ระบบหนึ่งครั้งหลังบันทึก",
           "debug_mode": "แสดงเอนทิตีการวินิจฉัย"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "ช่วงสถานะ/แบตเตอรี่/การเดินทาง: {polling_setting} ปรับตามการชาร์จและกิจกรรม",
-          "renewal_profile": "ต่ออายุเมื่อมีคำขอตามปกติประมาณ 10, 8 หรือ 7 วันก่อนหมดอายุ โดยไม่เปลี่ยนความถี่ในการอัปเดตรถ",
+          "renewal_profile": "รอบปัจจุบันประมาณทุก {renewal_cycle_days} วัน สำหรับเซสชันที่มีอายุ 30 วัน",
           "configure_assistant": "เลือกยานพาหนะ ข้อมูล และงานเกี่ยวกับประวัติที่ผู้ช่วยเข้าถึงได้",
+          "renew_credentials_once": "มีผลเฉพาะการบันทึกครั้งนี้ ต่ออายุครั้งเดียวสำหรับรถทุกคันในบัญชี ดูผลในการแจ้งเตือนของ Home Assistant",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "เร็วขึ้น",
-        "default": "ค่าเริ่มต้น",
-        "slower": "ช้าลง"
+        "faster": "เร็วขึ้น · ประมาณ 10 วันก่อนหมดอายุ",
+        "default": "ค่าเริ่มต้น · ประมาณ 8 วันก่อนหมดอายุ",
+        "slower": "ช้าลง · ประมาณ 7 วันก่อนหมดอายุ"
       }
     },
     "assistant_reads": {

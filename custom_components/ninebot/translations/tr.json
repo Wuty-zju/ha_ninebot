@@ -98,7 +98,6 @@
           "control_vehicles": "İzin verilen araçlar",
           "polling_profile": "Güncelleme hızı",
           "renewal_profile": "Otomatik oturum yenileme",
-          "renew_credentials_once": "Kaydettikten sonra oturum bilgilerini bir kez yenile",
           "enable_coordinates": "Araç konumunu göster",
           "configure_model": "Nominal parametreleri ayarla",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistant’ı yapılandır",
+          "renew_credentials_once": "Kaydettikten sonra oturum bilgilerini bir kez yenile",
           "debug_mode": "Tanılama varlıklarını göster"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Durum/batarya/yolculuk aralıkları: {polling_setting}. Şarj ve etkinliğe göre ayarlanır.",
-          "renewal_profile": "Oturum, süresi dolmadan yaklaşık 10, 8 veya 7 gün önce normal bir istek sırasında yenilenir. Araç güncelleme sıklığı değişmez.",
+          "renewal_profile": "30 günlük oturum için geçerli hedef yaklaşık {renewal_cycle_days} günde bir yenilemedir.",
           "configure_assistant": "Asistanın erişebileceği araçları, verileri ve geçmiş görevlerini seçin.",
+          "renew_credentials_once": "Yalnızca bu kaydetme işlemi için geçerlidir. Hesaptaki tüm araçlar aynı yenilemeyi kullanır. Sonucu Home Assistant bildirimlerinde görebilirsiniz.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "Daha hızlı",
-        "default": "Varsayılan",
-        "slower": "Daha yavaş"
+        "faster": "Daha hızlı · süre dolmadan yaklaşık 10 gün önce",
+        "default": "Varsayılan · süre dolmadan yaklaşık 8 gün önce",
+        "slower": "Daha yavaş · süre dolmadan yaklaşık 7 gün önce"
       }
     },
     "assistant_reads": {

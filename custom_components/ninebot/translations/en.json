@@ -98,7 +98,6 @@
           "control_vehicles": "Vehicles allowed for control",
           "polling_profile": "Update speed",
           "renewal_profile": "Automatic session renewal",
-          "renew_credentials_once": "Renew credentials once after saving",
           "enable_coordinates": "Show vehicle location",
           "configure_model": "Set rated battery parameters",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Configure Ninebot Assistant",
+          "renew_credentials_once": "Renew credentials once after saving",
           "debug_mode": "Show diagnostic entities"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Current status/battery/travel targets: {polling_setting}. Vehicles adjust to charging and activity.",
-          "renewal_profile": "Renew during normal requests about 10, 8 or 7 days before expiry. Vehicle updates keep their own schedule.",
+          "renewal_profile": "Current target: about every {renewal_cycle_days} days for a 30-day session.",
           "configure_assistant": "Choose which vehicles, data and history tasks the Assistant can access.",
+          "renew_credentials_once": "Applies to this save only. All vehicles on the account share the renewal. Check Home Assistant notifications for the result.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "Faster",
-        "default": "Default",
-        "slower": "Slower"
+        "faster": "Faster · About 10 days before expiry",
+        "default": "Default · About 8 days before expiry",
+        "slower": "Slower · About 7 days before expiry"
       }
     },
     "assistant_reads": {

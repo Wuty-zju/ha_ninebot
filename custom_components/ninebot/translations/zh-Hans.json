@@ -98,7 +98,6 @@
           "control_vehicles": "允许控制的车辆",
           "polling_profile": "刷新速度",
           "renewal_profile": "登录凭据自动续期",
-          "renew_credentials_once": "保存后立即刷新一次登录凭据",
           "enable_coordinates": "显示车辆位置",
           "configure_model": "设置电池额定参数",
           "enable_vehicle_events": "启用车辆事件（Beta）",
@@ -110,6 +109,7 @@
           "retain_history_database": "保留本地历史行程信息数据库（Beta）",
           "manage_archive": "导出或导入历史数据库（Beta）",
           "configure_assistant": "配置 Ninebot 助手",
+          "renew_credentials_once": "保存后立即刷新一次登录凭据",
           "debug_mode": "显示诊断实体"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "删除账号时保留历史及轨迹；重新添加同一账号后自动恢复。取消后，下次删除账号会删除受管归档及恢复副本。",
           "manage_archive": "选择账号和车辆导出，或上传归档包校验并合并。文件包含私密位置与轨迹，请妥善保管。",
           "polling_profile": "当前状态／电池／行程目标周期：{polling_setting}。根据充电和车辆活跃状态自动调整。",
-          "renewal_profile": "更快、默认、更慢分别在到期前约 10、8、7 天随正常请求续期。不影响车辆查询频率。",
+          "renewal_profile": "当前续期目标周期：约 {renewal_cycle_days} 天（以 30 天有效期为例）。",
           "configure_assistant": "选择助手可访问的车辆、数据和历史任务。",
+          "renew_credentials_once": "仅本次保存生效，同一账号下的车辆共用一次刷新。结果见 Home Assistant 通知。",
           "debug_mode": "显示有界的当前数据解析视图。可从集成菜单启用调试日志、下载日志和诊断信息。"
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "更快",
-        "default": "默认",
-        "slower": "更慢"
+        "faster": "更快 · 到期前约 10 天",
+        "default": "默认 · 到期前约 8 天",
+        "slower": "更慢 · 到期前约 7 天"
       }
     },
     "assistant_reads": {

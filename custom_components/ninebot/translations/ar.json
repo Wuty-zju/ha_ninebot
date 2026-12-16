@@ -98,7 +98,6 @@
           "control_vehicles": "المركبات المسموح بها",
           "polling_profile": "سرعة التحديث",
           "renewal_profile": "تجديد الجلسة تلقائيًا",
-          "renew_credentials_once": "تجديد بيانات الدخول مرة واحدة بعد الحفظ",
           "enable_coordinates": "إظهار موقع المركبة",
           "configure_model": "ضبط المعلمات الاسمية",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "إعداد Ninebot Assistant",
+          "renew_credentials_once": "تجديد بيانات الدخول مرة واحدة بعد الحفظ",
           "debug_mode": "عرض كيانات التشخيص"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "فترات الحالة/البطارية/الرحلات: {polling_setting}. تتكيف مع الشحن والنشاط.",
-          "renewal_profile": "تُجدّد الجلسة مع الطلبات العادية قبل انتهاء صلاحيتها بنحو 10 أو 8 أو 7 أيام دون تغيير وتيرة تحديث المركبات.",
+          "renewal_profile": "الفترة المستهدفة حاليًا: كل {renewal_cycle_days} يومًا تقريبًا لجلسة مدتها 30 يومًا.",
           "configure_assistant": "اختر المركبات والبيانات ومهام السجل التي يمكن للمساعد الوصول إليها.",
+          "renew_credentials_once": "يسري على عملية الحفظ هذه فقط. تتشارك مركبات الحساب التجديد. راجع إشعارات Home Assistant للاطلاع على النتيجة.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "أسرع",
-        "default": "افتراضي",
-        "slower": "أبطأ"
+        "faster": "أسرع · قبل انتهاء الصلاحية بحوالي 10 أيام",
+        "default": "افتراضي · قبل انتهاء الصلاحية بحوالي 8 أيام",
+        "slower": "أبطأ · قبل انتهاء الصلاحية بحوالي 7 أيام"
       }
     },
     "assistant_reads": {

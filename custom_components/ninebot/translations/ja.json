@@ -98,7 +98,6 @@
           "control_vehicles": "操作を許可する車両",
           "polling_profile": "更新速度",
           "renewal_profile": "ログインセッションの自動更新",
-          "renew_credentials_once": "保存後にログイン認証情報を一度だけ更新する",
           "enable_coordinates": "車両の位置を表示",
           "configure_model": "定格パラメーターを設定",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistantを設定",
+          "renew_credentials_once": "保存後にログイン認証情報を一度だけ更新する",
           "debug_mode": "診断エンティティを表示"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "現在の状態／バッテリー／走行の間隔：{polling_setting}。充電と車両の活動に応じて調整します。",
-          "renewal_profile": "通常のリクエスト時に、有効期限の約 10 日前、8 日前、7 日前にそれぞれ更新します。車両の更新頻度は変わりません。",
+          "renewal_profile": "現在の更新間隔の目安は約 {renewal_cycle_days} 日です（有効期間が 30 日の場合）。",
           "configure_assistant": "アシスタントがアクセスできる車両、データ、履歴タスクを選択します。",
+          "renew_credentials_once": "今回の保存時に限り、アカウント内の全車両に共通の認証情報を一度更新します。結果は Home Assistant の通知で確認できます。",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "早め",
-        "default": "標準",
-        "slower": "遅め"
+        "faster": "早め · 有効期限の約 10 日前",
+        "default": "標準 · 有効期限の約 8 日前",
+        "slower": "遅め · 有効期限の約 7 日前"
       }
     },
     "assistant_reads": {

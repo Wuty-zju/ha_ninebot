@@ -98,7 +98,6 @@
           "control_vehicles": "Toegestane voertuigen",
           "polling_profile": "Updatesnelheid",
           "renewal_profile": "Automatische sessieverlenging",
-          "renew_credentials_once": "Aanmeldgegevens eenmaal vernieuwen na opslaan",
           "enable_coordinates": "Voertuiglocatie tonen",
           "configure_model": "Nominale parameters instellen",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistant configureren",
+          "renew_credentials_once": "Aanmeldgegevens eenmaal vernieuwen na opslaan",
           "debug_mode": "Diagnostische entiteiten tonen"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Intervallen status/accu/ritten: {polling_setting}. Laden en activiteit passen ze aan.",
-          "renewal_profile": "De sessie wordt bij een normaal verzoek ongeveer 10, 8 of 7 dagen voor de vervaldatum verlengd. Het update-interval voor voertuigen blijft gelijk.",
+          "renewal_profile": "Huidig doel bij een sessie van 30 dagen: ongeveer elke {renewal_cycle_days} dagen.",
           "configure_assistant": "Kies tot welke voertuigen, gegevens en geschiedenistaken de assistent toegang heeft.",
+          "renew_credentials_once": "Alleen bij deze keer opslaan. De vernieuwing geldt voor alle voertuigen van dit account. Bekijk het resultaat in de meldingen van Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "Sneller",
-        "default": "Standaard",
-        "slower": "Langzamer"
+        "faster": "Sneller · ongeveer 10 dagen voor de vervaldatum",
+        "default": "Standaard · ongeveer 8 dagen voor de vervaldatum",
+        "slower": "Langzamer · ongeveer 7 dagen voor de vervaldatum"
       }
     },
     "assistant_reads": {

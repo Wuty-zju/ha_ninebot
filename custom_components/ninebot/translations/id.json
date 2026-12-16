@@ -98,7 +98,6 @@
           "control_vehicles": "Kendaraan yang diizinkan",
           "polling_profile": "Kecepatan pembaruan",
           "renewal_profile": "Perpanjangan sesi otomatis",
-          "renew_credentials_once": "Perbarui kredensial sekali setelah menyimpan",
           "enable_coordinates": "Tampilkan lokasi kendaraan",
           "configure_model": "Atur parameter nominal",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -110,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Konfigurasi Ninebot Assistant",
+          "renew_credentials_once": "Perbarui kredensial sekali setelah menyimpan",
           "debug_mode": "Tampilkan entitas diagnostik"
         },
         "data_description": {
@@ -125,8 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Interval status/baterai/perjalanan: {polling_setting}. Menyesuaikan pengisian dan aktivitas.",
-          "renewal_profile": "Sesi diperpanjang saat permintaan biasa sekitar 10, 8, atau 7 hari sebelum kedaluwarsa. Frekuensi pembaruan kendaraan tetap sama.",
+          "renewal_profile": "Target saat ini: sekitar setiap {renewal_cycle_days} hari untuk sesi 30 hari.",
           "configure_assistant": "Pilih kendaraan, data, dan tugas riwayat yang dapat diakses asisten.",
+          "renew_credentials_once": "Hanya berlaku saat menyimpan kali ini. Semua kendaraan di akun menggunakan satu perpanjangan. Lihat hasilnya di notifikasi Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -1482,9 +1483,9 @@
     },
     "renewal_profile": {
       "options": {
-        "faster": "Lebih cepat",
-        "default": "Bawaan",
-        "slower": "Lebih lambat"
+        "faster": "Lebih cepat · sekitar 10 hari sebelum kedaluwarsa",
+        "default": "Bawaan · sekitar 8 hari sebelum kedaluwarsa",
+        "slower": "Lebih lambat · sekitar 7 hari sebelum kedaluwarsa"
       }
     },
     "assistant_reads": {
