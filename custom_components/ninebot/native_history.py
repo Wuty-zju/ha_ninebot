@@ -77,8 +77,8 @@ def _read(path: Path) -> bytes:
     return data
 
 
-def read_session(directory: Path, expected_uid: str) -> HistorySession:
-    """Read only required fields, reject foreign/symlink/oversized sessions."""
+def read_account(directory: Path, expected_uid: str) -> tuple[HistorySession, dict[str, Any]]:
+    """Read both files once and bind the token document to its verified owner."""
     try:
         if directory.is_symlink() or not expected_uid:
             raise ValueError("Session scope")
@@ -102,13 +102,26 @@ def read_session(directory: Path, expected_uid: str) -> HistorySession:
         ):
             raise ValueError("Session identity")
         assert isinstance(uid, str) and isinstance(token, str) and isinstance(device, str)
-        if tokens.get("region", "bj") != "bj" or config.get("regionx", "bj") != "bj":
+        if any(
+            region != "bj"
+            for region in (
+                tokens.get("region", "bj"),
+                config.get("region", "bj"),
+                config.get("regionx", "bj"),
+            )
+        ):
             raise UnsupportedHistoryRegion()
-        return HistorySession(
+        session = HistorySession(
             uid, token, device, hashlib.sha256(config_raw + b"\0" + token_raw).hexdigest()
         )
+        return session, tokens
     except (OSError, ValueError, TypeError, RecursionError):
         raise NinebotAuthError() from None
+
+
+def read_session(directory: Path, expected_uid: str) -> HistorySession:
+    """History only receives its read lease, never the renewal credentials."""
+    return read_account(directory, expected_uid)[0]
 
 
 def validate_page(vehicle: str, month: str, page: int) -> None:

@@ -59,6 +59,14 @@ async def test_manual_auth_failure_updates_entities_and_starts_ui_reauth(hass, e
     with patch.object(entry, "async_start_reauth") as reauth:
         with pytest.raises(ConfigEntryAuthFailed):
             await entry.runtime_data.coordinator.async_refresh_vehicle("SyntheticSN")
+        # Another listener may observe the very same rejected wire request.
+        coordinator = entry.runtime_data.coordinator
+        coordinator._manual_auth_failure()
+        assert coordinator.update_interval is None
+        app_client.reset_mock()
+        await coordinator._async_update_data()
+        app_client.async_list_vehicles.assert_not_awaited()
+        app_client.async_get_status.assert_not_awaited()
         reauth.assert_called_once_with(hass)
     assert hass.states.get(battery).state == "unavailable"
 

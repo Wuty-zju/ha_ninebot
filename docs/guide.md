@@ -63,7 +63,13 @@ Use the account and password from the official App. The setup form currently off
 
 Each entry represents **one account** and owns a separate archive. Add another Ninebot entry for a second account. A physical vehicle shared between accounts can appear as a separate device under each account. Confirm the account when choosing devices for [history](history.md#add-the-history-map), [controls](#controls-and-confirmation) and [Assistant](assistant.md#enable-it).
 
-For expired credentials, use **Reauthenticate** on the existing entry. Use **Reconfigure** to update that account. The entry title uses the reported `username：account` when available and preserves any title you have set. [Login troubleshooting](#login-fails-before-the-account-is-added)
+The entry title uses the reported `username：account` when available and preserves any title you have set. Use **Reconfigure** to update that account. [Login troubleshooting](#login-fails-before-the-account-is-added)
+
+<a id="session-renewal"></a>
+
+**Keeping the account connected.** From 2.3.13, eligible accounts renew their session automatically during a normal request. All vehicles on the account share the renewal. During a network interruption or rate limit, allow the integration to retry. Repeated manual refreshes cannot shorten the wait.
+
+If Home Assistant asks you to sign in again, open **Settings → Devices & services → Ninebot → Reauthenticate** on the existing account and use the same account as before. Keep the entry to preserve your device settings and local history.
 
 ## Entities and data
 

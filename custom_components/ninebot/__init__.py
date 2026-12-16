@@ -120,7 +120,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> b
     if uid != entry.data.get(CONF_BUSINESS_UID):
         raise ConfigEntryAuthFailed("auth")
     ir.async_delete_issue(hass, DOMAIN, f"session_recovery_{entry.entry_id}")
-    client = NinecliClient(manager.path(key), async_get_clientsession(hass))
+    client = NinecliClient(manager.path(key), async_get_clientsession(hass), expected_uid=uid)
     store = ModelStorage(hass, entry.entry_id)
     try:
         await async_prepare_account(hass, uid, history_capacity_mib(entry.options) * 1024 * 1024)

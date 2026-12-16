@@ -12,7 +12,7 @@ Read [AGENTS](../AGENTS.md), record the base SHA and reproduce the reported beha
 
 | Task | Source boundary | Offline evidence |
 |---|---|---|
-| Account setup and authentication | `config_flow`, `account`, `session`, `runtime`, `client` | Config-flow, reauth, session, account-display and options tests |
+| Account setup and authentication | `config_flow`, `account`, `session`, `runtime`, `client`, [`passport`](architecture.md#session-renewal) | Config flow, reauth, account display and options. Use `test_passport.py` for shared renewal, backoff, cancellation and replacement during sign-in. |
 | Current data and entities | `adapters`, `models`, `entity`, platform modules, `registry`, `migration` | Field fixtures, normalization, identity, entity and translation tests |
 | Polling and recovery | `polling_policy`, `polling_activity`, `coordinator`, `realtime`, `demand`, `query_broker`, `backend` | Demand, broker, partial discovery, availability and cancellation tests |
 | Controls and events | `lock`, `control_polling`, `native_control`, `button`, `event`, `ride_reports`, `vehicle_events` | Confirmation, native business routing, replacement command, latch observation and baseline tests |

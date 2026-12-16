@@ -1,0 +1,261 @@
+"""Renew a verified account under the same lock as all ninecli operations.
+
+Passport wire contract adapted from kxn/ninebot-recon d0c4819 (MIT, copyright
+2026 kxn). See licenses/SOURCES.json and licenses/ninebot-recon-MIT.txt.
+"""
+
+import asyncio
+import hashlib
+import json
+import os
+import tempfile
+import time
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import aiohttp
+
+from .async_utils import async_drain
+from .exceptions import (
+    Endpoint,
+    ErrorKind,
+    FailurePhase,
+    NinebotAuthError,
+    NinebotError,
+    upstream_result_code,
+)
+from .http_policy import rate_limit_delay
+from .native_history import (
+    CLIENT_VERSION,
+    MAX_SESSION_BYTES,
+    HistorySession,
+    UnsupportedHistoryRegion,
+    read_account,
+    read_session,
+)
+from .vehicle_cache import cache_io
+
+_PATH = "/v3/user/refresh"
+_URL = "https://api-passport-bj.ninebot.com" + _PATH
+# Public application constant used by the Passport signing convention.
+_CLIENT_KEY = "e177176a-3b3e-1513-e26e-d1123034cb66"
+# 0.1.7 switches to its legacy refresh at seven days. Cover an in-flight read.
+_RENEW_BEFORE = 7 * 86400 + 60
+
+
+def _expiry(value: object) -> float:
+    """Passport and the native token file use absolute Unix milliseconds."""
+    if type(value) is int or isinstance(value, str):
+        digits = str(value)
+        if len(digits) == 13 and digits.isascii() and digits.isdecimal():
+            return int(digits) / 1000
+    raise NinebotError(ErrorKind.PROTOCOL)
+
+
+def _credential(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and 0 < len(value) <= 8192
+        and value.isascii()
+        and value.isprintable()
+        and " " not in value
+    )
+
+
+def _request(access: str, refresh: str, timestamp: str) -> tuple[dict[str, str], dict[str, str]]:
+    body = {"device": "ANDROID", "access_token": access, "refresh_token": refresh}
+    headers = {
+        "App_version": CLIENT_VERSION,
+        "Os": "Android",
+        "Os_language": "zh-hans-cn",
+        "Os_version": "13",
+        "Timestamp": timestamp,
+    }
+    fields = {key.lower(): value for key, value in headers.items()}
+    fields.update(body, clientKey=_CLIENT_KEY, url=_PATH)
+    canonical = "&".join(f"{key}={fields[key]}" for key in sorted(fields))
+    headers["Sign"] = hashlib.sha256(canonical.encode()).hexdigest()
+    headers["Clientid"] = "vehicle_app_prod"
+    headers["Content-Type"] = "application/json; charset=UTF-8"
+    headers["Accept-Encoding"] = "identity"
+    return body, headers
+
+
+async def _exchange(http: aiohttp.ClientSession, access: str, refresh: str) -> dict[str, Any]:
+    body, headers = _request(access, refresh, str(time.time_ns() // 1_000_000))
+    try:
+        async with http.post(
+            _URL,
+            json=body,
+            headers=headers,
+            allow_redirects=False,
+            proxy=None,
+            ssl=True,
+            timeout=aiohttp.ClientTimeout(total=10),
+        ) as response:
+            if response.status == 401:
+                raise NinebotAuthError()
+            if response.status == 429:
+                raise NinebotError(
+                    ErrorKind.SERVICE,
+                    retry_after=rate_limit_delay(
+                        response.headers.get("Retry-After"), datetime.now(UTC)
+                    ),
+                )
+            if response.status != 200:
+                raise NinebotError(ErrorKind.SERVICE)
+            data = bytearray()
+            async for chunk in response.content.iter_chunked(16384):
+                if len(data) + len(chunk) > MAX_SESSION_BYTES:
+                    raise NinebotError(ErrorKind.PROTOCOL)
+                data.extend(chunk)
+            reply = json.loads(data)
+    except (aiohttp.ClientError, TimeoutError):
+        raise NinebotError(ErrorKind.CONNECTION) from None
+    except (ValueError, RecursionError):
+        raise NinebotError(ErrorKind.PROTOCOL) from None
+    if not isinstance(reply, dict):
+        raise NinebotError(ErrorKind.PROTOCOL)
+    code = upstream_result_code(reply.get("resultCode", reply.get("code")))
+    if code is None:
+        raise NinebotError(ErrorKind.PROTOCOL)
+    if code not in (0, 90000):
+        error = NinebotAuthError() if code == 90016 else NinebotError(ErrorKind.SERVICE)
+        error.observe_response(None, {"error": {"upstream_code": code}})
+        raise error
+    if not isinstance(reply.get("data"), dict):
+        raise NinebotError(ErrorKind.PROTOCOL)
+    return reply["data"]
+
+
+def _commit(
+    directory: Path, lease: HistorySession, previous: dict[str, Any], data: dict[str, Any]
+) -> float:
+    """Publish only the credential fields. No upstream profile can replace the owner."""
+    for key in ("uuid", "business_uid", "region"):
+        if key in data and (
+            key not in previous
+            or not isinstance(data[key], (str, int))
+            or str(data[key]) != str(previous[key])
+        ):
+            raise NinebotAuthError()
+    now = time.time()
+    expires = _expiry(data.get("accessTokenValidity"))
+    access = data.get("access_token")
+    refresh = data.get("refresh_token", previous["refresh_token"])
+    if not _credential(access) or not _credential(refresh) or expires <= now + _RENEW_BEFORE:
+        raise NinebotError(ErrorKind.PROTOCOL)
+    tokens = {
+        **previous,
+        "access_token": access,
+        "refresh_token": refresh,
+        "accessTokenValidity": str(data["accessTokenValidity"]),
+        "saved_at": int(now),
+    }
+    raw = json.dumps(tokens, ensure_ascii=False).encode()
+    if len(raw) > MAX_SESSION_BYTES:
+        raise NinebotError(ErrorKind.PROTOCOL)
+    fd, name = tempfile.mkstemp(prefix=".renew-", dir=directory)
+    candidate = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if read_session(directory, lease.uid).fingerprint != lease.fingerprint:
+            raise NinebotError(ErrorKind.BUSY)
+        os.replace(candidate, directory / "tokens.json")
+    finally:
+        candidate.unlink(missing_ok=True)
+    return expires
+
+
+class SessionRenewal:
+    """One per loaded account. Only deadlines and failure counters survive a request."""
+
+    def __init__(self, directory: Path, uid: str, http: aiohttp.ClientSession) -> None:
+        self._directory = directory
+        self._uid = uid
+        self._http = http
+        self._check_at = 0.0
+        self._rejected = False
+        self._retry_at = 0.0
+        self._failures = 0
+        self._rejections = 0
+        self._reauth = False
+        self._rotated_at: float | None = None
+
+    async def ensure(
+        self,
+        stop: Callable[[], Awaitable[None]],
+        *,
+        expired: bool = False,
+        rejected: HistorySession | None = None,
+    ) -> None:
+        """Caller owns the client lock until any started rotation has drained."""
+        if self._reauth:
+            raise NinebotAuthError()
+        if (delay := self._retry_at - time.monotonic()) > 0:
+            raise NinebotError(ErrorKind.SERVICE, retry_after=delay)
+        if not expired and rejected is None and not self._rejected and time.time() < self._check_at:
+            return
+        try:
+            lease, tokens = await cache_io(read_account, self._directory, self._uid)
+        except UnsupportedHistoryRegion:
+            # Other regions retain their existing native client routing.
+            if expired or rejected is not None:
+                raise NinebotAuthError() from None
+            self._check_at = float("inf")
+            return
+        if rejected is not None and rejected.fingerprint != lease.fingerprint:
+            raise NinebotError(ErrorKind.BUSY)
+        if rejected is not None or expired:
+            self._rejected = True
+        if not self._rejected:
+            try:
+                self._check_at = _expiry(tokens.get("accessTokenValidity")) - _RENEW_BEFORE
+            except NinebotError:
+                self._check_at = 0
+            if time.time() < self._check_at:
+                return
+        await stop()
+        # A rotating refresh token may already have been consumed at cancellation.
+        await async_drain(asyncio.create_task(self._rotate(lease, tokens)))
+
+    async def _rotate(self, lease: HistorySession, tokens: dict[str, Any]) -> None:
+        try:
+            refresh = tokens.get("refresh_token")
+            if not _credential(refresh) or (
+                self._rotated_at is not None and time.monotonic() - self._rotated_at < 60
+            ):
+                raise NinebotAuthError()
+            data = await _exchange(self._http, lease.access_token, str(refresh))
+            expires = await cache_io(_commit, self._directory, lease, tokens, data)
+        except NinebotError as err:
+            # Only repeated, structured Passport rejections count. Never parse
+            # proxy text or promote a generic 502, timeout or rate limit to auth.
+            if err.context.upstream_code == 90002:
+                self._rejections += 1
+            else:
+                self._rejections = 0
+            if isinstance(err, NinebotAuthError) or self._rejections >= 2:
+                self._reauth = True
+                failure = NinebotAuthError()
+                failure.context = err.context
+                failure.at_endpoint(Endpoint.REFRESH)
+                failure.at_phase(FailurePhase.AUTH_REFRESH)
+                raise failure from None
+            self._failures += 1
+            delay = min(900, 60 * 2 ** min(4, self._failures - 1))
+            err.retry_after = max(delay, err.retry_after or 0)
+            self._retry_at = time.monotonic() + err.retry_after
+            err.at_endpoint(Endpoint.REFRESH)
+            err.at_phase(FailurePhase.AUTH_REFRESH)
+            raise
+        self._check_at = expires - _RENEW_BEFORE
+        self._rejected = False
+        self._rotated_at = time.monotonic()
+        self._failures = self._rejections = 0
+        self._retry_at = 0

@@ -1,0 +1,234 @@
+"""An isolated Passport peer and synthetic account files only."""
+
+import asyncio
+import json
+import stat
+import time
+from unittest.mock import AsyncMock
+
+import aiohttp
+import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+
+from custom_components.ninebot import passport
+from custom_components.ninebot.client import NinecliClient
+from custom_components.ninebot.exceptions import Endpoint, ErrorKind, NinebotAuthError, NinebotError
+
+pytestmark = pytest.mark.usefixtures("socket_enabled")
+UID = "synthetic-business"
+ROTATED = {
+    "access_token": "synthetic-new",
+    "refresh_token": "synthetic-rotated",
+    "accessTokenValidity": 4102444800000,
+}
+
+
+@pytest.fixture
+def account(tmp_path):
+    (tmp_path / "config.json").write_text('{"device_id":"synthetic-device","region":"bj"}')
+    path = tmp_path / "tokens.json"
+    path.write_text(
+        json.dumps(
+            {
+                "business_uid": UID,
+                "uuid": "synthetic-uuid",
+                "region": "bj",
+                "access_token": "synthetic-access",
+                "refresh_token": "synthetic-refresh",
+                "accessTokenValidity": str(int((time.time() + 7 * 86400) * 1000)),
+                "profile": "local",
+            }
+        )
+    )
+    return path
+
+
+def test_refresh_request_signs_the_same_fields_it_sends():
+    body, headers = passport._request("synthetic-access", "synthetic-refresh", "1797070000000")
+    assert body == {
+        "device": "ANDROID",
+        "access_token": "synthetic-access",
+        "refresh_token": "synthetic-refresh",
+    }
+    # Independent canonical test vector from the pinned recon signing convention.
+    assert headers["Sign"] == "0e022b06467df206ef6d17afcd8122d634335148dc3944ba90cb01c49ee75a7c"
+
+
+@pytest.mark.parametrize("success", [{"code": 0}, {"resultCode": "90000"}])
+async def test_concurrent_vehicles_and_reload_share_one_refresh(account, monkeypatch, success):
+    requests = []
+
+    async def handle(request):
+        requests.append(await request.json())
+        return web.json_response({**success, "data": {**ROTATED, "profile": "unexpected"}})
+
+    app = web.Application()
+    app.router.add_post(passport._PATH, handle)
+    async with TestServer(app) as server, aiohttp.ClientSession() as http:
+        monkeypatch.setattr(passport, "_URL", str(server.make_url(passport._PATH)))
+        client = NinecliClient(account.parent, http, expected_uid=UID)
+        client._stop = AsyncMock()
+        client._request_locked = AsyncMock(return_value={})
+        await asyncio.gather(
+            client.async_get_status("one"),
+            client.async_get_battery("two"),
+            client.async_get_travel("one", "202610"),
+        )
+        client._stop.assert_awaited_once()
+        assert client._request_locked.await_count == 3
+        await client.async_close()
+        fresh = NinecliClient(account.parent, http, expected_uid=UID)
+        fresh._request_locked = AsyncMock(return_value={})
+        await fresh.async_get_status("two")
+        await fresh.async_close()
+    assert len(requests) == 1
+    assert set(requests[0]) == {"device", "access_token", "refresh_token"}
+    saved = json.loads(account.read_bytes())
+    assert saved["access_token"] == ROTATED["access_token"]
+    assert saved["refresh_token"] == ROTATED["refresh_token"]
+    assert saved["business_uid"] == UID and saved["profile"] == "local"
+    assert saved["accessTokenValidity"] == "4102444800000"
+    assert stat.S_IMODE(account.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize(
+    ("status", "reply", "kind"),
+    [
+        (429, {}, ErrorKind.SERVICE),
+        (503, {"code": 90002}, ErrorKind.SERVICE),
+        (401, {}, ErrorKind.AUTH),
+        (200, {"resultCode": "90016"}, ErrorKind.AUTH),
+        (200, {"code": False, "data": ROTATED}, ErrorKind.PROTOCOL),
+        (200, {"code": 0, "data": {**ROTATED, "accessTokenValidity": 0}}, ErrorKind.PROTOCOL),
+        (200, {"code": 0, "data": {**ROTATED, "uuid": "foreign"}}, ErrorKind.AUTH),
+    ],
+)
+async def test_rejected_or_invalid_response_never_overwrites_or_repeats(
+    account, monkeypatch, status, reply, kind
+):
+    calls = 0
+    before = account.read_bytes()
+
+    async def handle(request):
+        nonlocal calls
+        calls += 1
+        return web.json_response(
+            {**reply, "message": "synthetic-secret"},
+            status=status,
+            headers={"Retry-After": "180"},
+        )
+
+    app = web.Application()
+    app.router.add_post(passport._PATH, handle)
+    async with TestServer(app) as server, aiohttp.ClientSession() as http:
+        monkeypatch.setattr(passport, "_URL", str(server.make_url(passport._PATH)))
+        client = NinecliClient(account.parent, http, expected_uid=UID)
+        client._request_locked = AsyncMock()
+        with pytest.raises(NinebotError) as first:
+            await client.async_get_status("one")
+        assert first.value.context.endpoint is Endpoint.REFRESH
+        assert first.value.kind is kind
+        assert "synthetic-secret" not in str(first.value.context.diagnostics())
+        if status == 429:
+            assert first.value.retry_after == 180
+        with pytest.raises(NinebotError) as second:
+            await client.async_get_battery("two")
+        assert isinstance(second.value, NinebotAuthError) == (kind is ErrorKind.AUTH)
+        client._request_locked.assert_not_awaited()
+        await client.async_close()
+    assert calls == 1 and account.read_bytes() == before
+
+
+async def test_only_repeated_direct_90002_after_backoff_starts_reauth(account, monkeypatch):
+    calls = 0
+
+    async def handle(request):
+        nonlocal calls
+        calls += 1
+        return web.json_response({"code": 90002})
+
+    app = web.Application()
+    app.router.add_post(passport._PATH, handle)
+    async with TestServer(app) as server, aiohttp.ClientSession() as http:
+        monkeypatch.setattr(passport, "_URL", str(server.make_url(passport._PATH)))
+        renewal = passport.SessionRenewal(account.parent, UID, http)
+        with pytest.raises(NinebotError) as first:
+            await renewal.ensure(AsyncMock())
+        assert first.value.kind is ErrorKind.SERVICE and first.value.retry_after == 60
+        with pytest.raises(NinebotError) as blocked:
+            await renewal.ensure(AsyncMock())
+        assert blocked.value.retry_after > 0 and calls == 1
+        renewal._retry_at = 0
+        for _ in range(2):
+            with pytest.raises(NinebotAuthError):
+                await renewal.ensure(AsyncMock())
+    assert calls == 2
+
+
+async def test_early_expiration_recovers_a_read_once_but_never_replays_post(account, monkeypatch):
+    account.write_text(
+        json.dumps({**json.loads(account.read_bytes()), "accessTokenValidity": "4102444800000"})
+    )
+    exchange = AsyncMock(return_value=ROTATED)
+    monkeypatch.setattr(passport, "_exchange", exchange)
+    expired = NinebotAuthError()
+    expired.observe_response(401, {"error": {"code": "token_expired"}})
+    async with aiohttp.ClientSession() as http:
+        client = NinecliClient(account.parent, http, expected_uid=UID)
+        client._request_locked = AsyncMock(side_effect=[expired, {"ok": True}, expired])
+        assert await client.async_get_status("one") == {"ok": True}
+        with pytest.raises(NinebotAuthError):
+            await client._request("POST", "/synthetic")
+        assert client._request_locked.await_count == 3
+        exchange.assert_awaited_once()
+        await client.async_close()
+
+
+async def test_account_or_region_mismatch_sends_no_credentials(account, monkeypatch):
+    exchange = AsyncMock()
+    monkeypatch.setattr(passport, "_exchange", exchange)
+    async with aiohttp.ClientSession() as http:
+        with pytest.raises(NinebotAuthError):
+            await passport.SessionRenewal(account.parent, "foreign", http).ensure(AsyncMock())
+        account.write_text(json.dumps({**json.loads(account.read_bytes()), "region": "other"}))
+        await passport.SessionRenewal(account.parent, UID, http).ensure(AsyncMock())
+    exchange.assert_not_awaited()
+
+
+@pytest.mark.parametrize("replaced", [False, True])
+async def test_cancelled_request_finishes_rotation_but_respects_new_login(
+    account, monkeypatch, replaced
+):
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def rotate(*args):
+        entered.set()
+        await release.wait()
+        return ROTATED
+
+    monkeypatch.setattr(passport, "_exchange", rotate)
+    async with aiohttp.ClientSession() as http:
+        client = NinecliClient(account.parent, http, expected_uid=UID)
+        client._request_locked = AsyncMock()
+        pending = asyncio.create_task(client.async_get_status("one"))
+        await asyncio.wait_for(entered.wait(), 3)
+        pending.cancel()
+        if replaced:
+            account.write_text(
+                json.dumps(
+                    {
+                        **json.loads(account.read_bytes()),
+                        **ROTATED,
+                        "access_token": "synthetic-other",
+                    }
+                )
+            )
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        client._request_locked.assert_not_awaited()
+        await client.async_close()
+    expected = "synthetic-other" if replaced else "synthetic-new"
+    assert json.loads(account.read_bytes())["access_token"] == expected
+    assert not list(account.parent.glob(".renew-*"))

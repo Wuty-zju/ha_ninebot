@@ -25,11 +25,19 @@ from . import native_history
 from .adapters import profiles
 from .async_utils import async_drain
 from .const import CLI_TIMEOUT, MAX_RESPONSE_BYTES
-from .exceptions import Endpoint, ErrorKind, FailurePhase, NinebotAuthError, NinebotError
+from .exceptions import (
+    Endpoint,
+    EnvelopeCode,
+    ErrorKind,
+    FailurePhase,
+    NinebotAuthError,
+    NinebotError,
+)
 from .http_policy import rate_limit_delay
 from .http_policy import retry_after_seconds as retry_after_seconds
 from .native_control import COMMANDS, MAX_ROUTES, ControlRoute, control_failure, control_route
 from .parsing import JsonScalar
+from .passport import SessionRenewal
 from .vehicle_cache import (
     BusinessLine,
     cache_business_lines,
@@ -102,11 +110,18 @@ class NinecliClient:
     """One serialized session, bounded requests, and a reaped child process."""
 
     def __init__(
-        self, config_dir: Path, session: aiohttp.ClientSession, *, timeout: float = CLI_TIMEOUT
+        self,
+        config_dir: Path,
+        session: aiohttp.ClientSession,
+        *,
+        timeout: float = CLI_TIMEOUT,
+        expected_uid: str | None = None,
     ) -> None:
         self.config_dir = config_dir
         self._session = session
         self._timeout = timeout
+        # Login candidates have no established owner and must never rotate a live session.
+        self._renewal = SessionRenewal(config_dir, expected_uid, session) if expected_uid else None
         self._lock = asyncio.Lock()
         self._process: asyncio.subprocess.Process | None = None
         self._base = ""
@@ -286,6 +301,10 @@ class NinecliClient:
             acquired = True
             if self._closed:
                 raise NinebotError(ErrorKind.CLOSED)
+            if self._renewal is not None:
+                await self._renewal.ensure(self._stop)
+                if self._closed:
+                    raise NinebotError(ErrorKind.CLOSED)
             yield
         except asyncio.CancelledError:
             if acquired:
@@ -382,6 +401,15 @@ class NinecliClient:
                         try:
                             return await self._request_locked(method, path, body)
                         except NinebotError as err:
+                            if (
+                                method == "GET"
+                                and retry
+                                and not attempt
+                                and self._renewal is not None
+                                and err.context.envelope_code is EnvelopeCode.TOKEN_EXPIRED
+                            ):
+                                await self._renewal.ensure(self._stop, expired=True)
+                                continue
                             if (
                                 method != "GET"
                                 or not retry
@@ -653,16 +681,12 @@ class NinecliClient:
                         try:
                             result = await query(lease)
                         except NinebotAuthError:
-                            # Only HTTP401 requests a refresh, through the Go owner.
-                            # A changed/foreign file must not trigger token writes.
-                            current = await asyncio.to_thread(
-                                native_history.read_session, self.config_dir, expected_uid
-                            )
-                            if current.fingerprint != lease.fingerprint:
-                                raise NinebotError(ErrorKind.BUSY, retryable=True) from None
-                            if attempt:
+                            # A rejected read may retry once with a new, owner-bound lease.
+                            if attempt or self._renewal is None:
                                 raise
-                            await self._request_locked("POST", "/auth/refresh")
+                            await self._renewal.ensure(self._stop, rejected=lease)
+                            if self._closed:
+                                raise NinebotError(ErrorKind.CLOSED) from None
                             continue
                         current = await asyncio.to_thread(
                             native_history.read_session, self.config_dir, expected_uid
