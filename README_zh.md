@@ -19,7 +19,7 @@
 | 选择版本 | 适合的用法 |
 |---|---|
 | [正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · 日常使用 | 在[同一张地图](docs/history_zh.md#选择展示方式)比较多车行程，用骑行小票触发自动化，按日或周汇总家庭用车。 |
-| [预览版 2.3.13](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.13) · 提前试用 | 同一账号下的车辆共享[自动续期](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/guide_zh.md#session-renewal)。保留档案后重新添加账号，沿用[行程日历事件 ID](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/history_zh.md#retained-calendar)。还可询问助手[数据为何停在昨天](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/assistant_zh.md#data-diagnosis)、查看[单次充电](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/guide_zh.md#charge-session)或[离线打开行程](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.13/docs/history_zh.md#portable-rides)。[各版更新](docs/roadmap.md) |
+| [预览版 2.3.14](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.14) · 提前试用 | 按账号选择[自动续期档位](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.14/docs/guide_zh.md#session-renewal)，也可在保存配置后刷新一次登录凭据。询问助手[数据为何停在昨天](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.14/docs/assistant_zh.md#data-diagnosis)、查看[单次充电](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.14/docs/guide_zh.md#charge-session)或[离线打开行程](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.14/docs/history_zh.md#portable-rides)。[各版更新](docs/roadmap.md) |
 
 ## 可以做什么
 
