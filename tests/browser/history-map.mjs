@@ -289,6 +289,13 @@ try {
   assert.ok((await crossMonth.locator('.current-value').allTextContents()).every(value => value === '—'));
   assert.equal(await page.locator('.leaflet-container').count(), 0);
 
+  // A cold sidebar uses the host route loader without mounting another panel.
+  await page.goto(`${origin}/?native=1&cold-panel=1`);
+  await page.locator('ha-map').waitFor();
+  assert.equal(await page.locator('ha-map').count(), 1);
+  assert.equal(await page.locator('ha-panel-lovelace, .leaflet-container').count(), 0);
+  assert.equal(await page.evaluate(() => fixtureDashboardLoads), 1);
+
   // Native capability detection falls through to the one dashboard map.
   await page.goto(`${origin}/?native=1`);
   await page.waitForFunction(() => fixtureCard.routeMap.renderer?.map.tagName === 'HA-MAP' &&

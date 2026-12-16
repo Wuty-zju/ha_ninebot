@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Development](development.md) · [History behavior](history.md)
 
-This guide covers the 2.3 series. For v2.2.0, use the [architecture guide shipped with that release](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/architecture.md).
+This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/architecture.md).
 
 The runtime lives in `custom_components/ninebot`. Trace a reported value from the account's cloud session through normalization to a current entity or the private archive. Trace a query in the opposite direction, starting with the HA user's context and selected vehicle.
 
@@ -25,6 +25,22 @@ The diagram follows polled vehicle data and local archive updates. The frontend 
 `config_flow.py` and `session.py` isolate candidate sessions, validate identity and only then commit the account. Public setup uses a password; the SMS implementation remains dormant pending delivery verification. Current HA chains into account options after creation; older HA selects features after authentication and before the candidate is committed. Reauth/reconfigure keep the established business identity. Each ConfigEntry owns a coordinator, private token/config directory, archive actor and unload lifecycle. Different accounts do not share credentials or historical ownership.
 
 `client.py` manages a local loopback child with a random Bearer token. Passwords go in the local HTTP request body, not process arguments or ConfigEntry. Arbitrary upstream host overrides are not exposed. Tokens/config files remain local secrets; same-user and privileged host processes are inside the trust boundary. Unload cancels tasks/subscriptions/readback and drains/closes the account resources. Client closure interrupts the current child, then waits for the serialized operation and reaps any child whose creation completed during shutdown. Concurrent close callers share that cleanup; cancellation does not release session resources early. Late startup, decoded-response and discovery results are rejected after closure.
+
+### Session renewal
+
+`passport.py` schedules renewal from the absolute expiry. A normal account request checks the selected lead time of 10 days, 8 days (default) or 7 days plus one minute. The shortest lead keeps reads clear of the pinned client's seven-day refresh window. For short grants with a known save time, at least half the usable interval before that boundary passes before another scheduled renewal. No periodic worker is needed.
+
+The account options listener acts on an increase in the saved request revision. An unchanged form can request a single renewal. Setup treats the stored revision as its baseline. Cancelling setup, restarting or reloading alone cannot replay a request. A settings change that needs a reload uses the replacement client after checking account and session ownership. Manual requests share the account lock and retry delay and reuse a successful rotation for one minute.
+
+Renewal stops the managed child under the client lock. The adapter follows the [Passport field correction](https://github.com/kxn/ninebot-recon/commit/d0c481901c501ff26a7e70697e3f51fa81647860) for the fixed Beijing endpoint. Explicitly different regions retain their existing routing. Login candidates never rotate an established session.
+
+The client checks the owner, returned identity fields and expiry, then replaces the private token file only if the original session is still current. A cancelled caller waits for any started rotation to finish. A native history 401 or explicit proxy token expiry can recover one eligible read. Commands never replay.
+
+`renewal_history.py` keeps two records per config entry in a private, atomically written Home Assistant Store. The account lock covers the credential replacement and the outcome record. Each source keeps its last attempt, result, last success and expiry before and after a successful rotation. A storage failure leaves the session usable. Removing the account clears this metadata independently of ride retention.
+
+Options and [downloadable diagnostics](https://developers.home-assistant.io/docs/core/integration/diagnostics/) share the same local snapshot. The live schedule uses the observed expiry, short-grant guard, deferred checks and retry delay. An unloaded entry can report past attempts only. A new login, a reused success and a blocked retry do not count as rotations. The snapshot excludes credential values, account identifiers, response bodies and free-form errors.
+
+Temporary failures share an account retry delay. Before the seven-day guard, ordinary reads can continue on a still-valid session after a timeout or service failure. Rate limits, rejected credentials and commands never use that fallback. An early 90002 defers automatic renewal by up to one day within the safety boundary. The active client keeps this lower bound across profile changes. A replacement grant clears it. The separate server retry delay applies to manual requests too. A direct Passport 401, code 90016, missing renewal credential or two consecutive direct 90002 responses when renewal is required trigger Home Assistant reauthentication. A proxy 502 alone does not. [User steps](guide.md#session-renewal)
 
 ### Protocol adapter
 
@@ -79,9 +95,15 @@ Read [fixture provenance](../tests/fixtures/ninecli/0.1.7/metadata.json) before 
   <img src="assets/architecture/history-en.svg" alt="Month discovery, incremental details, transactional storage and local consumption" width="960">
 </picture>
 
-First discovery, new/current month work, sparse repair, detail preservation and local auditing share a resumable lifecycle rather than a poll per entity. `bootstrap.py`, `history_plan.py`, `incremental_runs.py`, `gap_recovery.py`, `preservation.py` and `history_store.py` persist checkpoints, ID/page membership, budgets and retry state. Real page bodies, receipts, totals and unique IDs are separate from normalized display projections.
+First discovery, current-month reads, repair, preservation and local auditing share a resumable scheduler. `bootstrap.py`, `history_plan.py`, `incremental_runs.py`, `gap_recovery.py`, `preservation.py` and `history_store.py` persist checkpoints, page membership, budgets and retry state. Receipts preserve the original observation time even when a later run reuses the page.
 
-Repeated/empty/schema-invalid pages, changing totals and unverified membership must not become completed history. Old months can be reused only under bounded evidence checks; current/previous months and changed evidence take the normal acquisition path. A partial response does not erase earlier known rows; a complete revised list can withdraw a ride from the current selection while retaining its original evidence. Detail tasks reuse stable payloads and protect better geometry from later simplified responses.
+| Observation | Acquisition decision |
+|---|---|
+| Repeated page, unexpected empty page, invalid schema or conflicting totals | Keep the discovered rows and mark the list incomplete. A verified empty result requires evidence of zero rides. |
+| An older month with complete matching page evidence | Check account, vehicle, contract, age and page membership before advancing discovery locally. The first-discovery shortcut excludes the current and previous month. |
+| A completed month needs reconciliation | Reuse a matching verified page within the accepted day. Regular polling can reuse a verified empty previous month observed after the first week of the new month. Keep polling the current month. |
+| A detail arrives after an interruption | Commit the detail and its checkpoint together. Keep the richer geometry separately when a newer receipt contains only endpoints. |
+| A list changes | A partial result preserves earlier rows. A complete replacement may remove a ride from the current selection while retaining the evidence. |
 
 Current sample freshness, per-metric statistical completeness, page enumeration, root discovery, saved-detail coverage and payload/reference integrity have separate meanings. `last_success` is accepted progress; `last_completed` is task completion. Neither is a universal cloud snapshot certificate.
 
@@ -106,16 +128,18 @@ Timeline, calendar, recorded pages and the latest local ride share a membership 
 | Boundary | Owner and contract |
 |---|---|
 | Local list and detail | `recorded_actions.py` and `archive_browse.py` serve bounded, authorized pages and track chunks. Existing ascending callers keep the account revision fence. Descending cursors are vehicle-catalog scoped and single-use after a successful read. `geometry_version` binds the selected source, parser shape and integrity roles. These versions fence managed updates across reads. |
-| [Track review in 2.3.10](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.10/docs/history.md#saved-track-review) | `ninebot.review_track_window` checks one vehicle’s local archive across pages. It returns the first page and a separate summary. Only a complete review reports the missing total or updates optional reminders. Assistant queries share the read path and cannot send notifications. |
-| [Charging session in 2.3.11](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.11/docs/guide.md#charge-session) | `ninebot.get_charge_report` uses the latest start and stop observed under continuous vehicle ownership since setup. When the user confirms a dedicated plug, the action reads one cumulative sensor through Recorder and rechecks access, ownership and session identity before returning. The dashboard card reads the template sensor, so opening it never repeats the history query. |
-| [Data diagnosis in 2.3.12](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.12/docs/assistant.md#data-diagnosis) | The Assistant checks successful observations separately for vehicle status, battery and profile. A later attempt leaves the last successful observation intact. A statistic uses its own business period and coverage. Sync timing comes from a separate read grant and describes the local scheduler. |
+| [Track review](history.md#saved-track-review) | `ninebot.review_track_window` checks one vehicle’s local archive across pages. It returns the first page and a separate summary. One restart is allowed on a changed snapshot. If the review cannot finish, an invalidated cursor is withheld and the missing total stays unknown. Only a complete review reports the missing total or updates optional reminders. Assistant queries share the read path and cannot send notifications. |
+| [Charging session](guide.md#charge-session) | `ninebot.get_charge_report` uses the latest start and stop observed under continuous vehicle ownership since setup. When the user confirms a dedicated plug, the action reads one cumulative sensor through Recorder and rechecks access, ownership and session identity before returning. The dashboard card reads the template sensor, so opening it never repeats the history query. |
+| [Data diagnosis](assistant.md#data-diagnosis) | The Assistant checks successful observations separately for vehicle status, battery and profile. A later attempt leaves the last successful observation intact. A statistic uses its own business period and coverage. Sync timing comes from a separate read grant and describes the local scheduler. |
+| Household reports | `household_month.py` resolves a closed Shanghai month. Energy and distance need a common basis for weighted Wh/km. Report the contributing vehicles when a total is incomplete. |
+| Offline ride copies | `history_websocket.py` rechecks access to all selected vehicles before returning local data. `portable_rides.py` bounds route samples. `ride-selection-export.js` consumes precise-track consent on submission and discards results from an obsolete selection. |
 | Change notification | `history_websocket.py` sends metadata for one to five device IDs after checking read permission and ownership. It allows eight subscriptions per connection and 64 active or pending total. Commit bursts coalesce. Route geometry stays in Action responses. |
 | Client state | The card owns selection, focus and the sample index. Numbered markers and list controls share that state. In-flight detail reads can share one promise. Session or permission loss clears GPS and invalidates late results. |
 | Renderer | On newer HA frontends, one native map stays mounted while `ha-map.paths` changes and the location interface moves the replay cursor. Older frontends use the bundled Leaflet display without tiles. Check the Canvas redraw hook in `route-renderer.js` when upgrading Leaflet. |
 
 The card and sidebar share HA’s map component. Saved route chunks provide geometry and relative sample colors. The map’s clock reads actual tracker updates from Recorder for each authorized vehicle. It distinguishes an observed moment, a cursor between repeated reports of the same location, a recent earlier observation and a gap. Dragging the clock uses the already loaded window.
 
-In **v2.2.12**, both the focused ride and the selected total use the selected summaries. Keep distance, recorded duration and Wh separate, compute weighted ratios from matching sums and preserve valid zero inputs. Incomplete inputs carry per-metric coverage and no aggregate value. **Keep current ride** drops other selections while keeping the current sample position, playback and map view. [Replay and comparison behavior](history.md#replay-saved-routes)
+Both the focused ride and the selected total use the selected summaries. Keep distance, recorded duration and Wh separate, compute weighted ratios from matching sums and preserve valid zero inputs. Incomplete inputs carry per-metric coverage and no aggregate value. **Keep current ride** drops other selections while keeping the current sample position, playback and map view. [Replay and comparison behavior](history.md#replay-saved-routes)
 
 The [archive panel](history.md#local-archive-replay) obtains authorized HA device IDs from `ninebot/history/vehicles`. A track-authorized subscription guards the displayed account while existing recorded-list and local-detail Actions supply archive pages and geometry. Both the card and panel share selection, playback and whole-ride statistics.
 
@@ -157,6 +181,8 @@ Diagnostics include uncertain-discovery counts, next retry, configured status in
 ## Account archive lifecycle and portability
 
 `account_archive.py` binds `.storage/ninebot/accounts/<SHA256 business UID>/rides.sqlite3` to a verified account, independently of ConfigEntry lifetime. Setup validates the authenticated UID first, then merges matching legacy entry archives on isolated copies and removes their managed files after validated consolidation. A failed migration retains its inputs; it never initializes over an unreadable archive. Entity IDs and Recorder storage are separate from this lifecycle.
+
+When the ride calendar is enabled, `calendar.py` resolves the original entry ID once on the account’s SQLite worker. A writable archive without a binding records the active entry so existing event UIDs stay valid. A stored binding takes precedence on subsequent setups, including read-only access. The event digest still includes the vehicle and ride ID. Browsing performs no identity writes. Local recovery copies preserve the binding, portable exports omit it, and merges keep the destination’s identity. Recorder series cannot establish which calendar a user subscribed to.
 
 `archive_transfer.py` uses SQLite’s backup API on the existing SQL actor. Versioned ZIP manifests identify each account snapshot and its immutable historical evidence by SHA256. Vehicle exports filter every scoped table and remove unselected payloads/job metadata, then VACUUM the private snapshot. Uploads reject extra/duplicate members, traversal, symlinks, oversized content, executable SQLite objects, foreign owners, invalid references and corrupt raw payloads. Schema SQL from an upload is never executed in the destination.
 
@@ -215,7 +241,7 @@ Today mileage declares the DAY dependency used by daily-index repair. History pr
 
 A compatible host selects **Ninebot** in the HA LLM registry or MCP Server. The dedicated MCP URL is `/api/mcp/ninebot`. HA context and each vehicle's operation grants govern discovery, execution and delivery. The API uses cached snapshots and existing local archive Actions. Structured results retain units, freshness, timestamps and coverage.
 
-In **v2.2.12**, `explain_statistics` requires the selected vehicle's statistics grant. A closed, complete reading with supporting evidence ends the plan, including zero. A current-day or otherwise unresolved value can use the public SK05 checklist. Reading local synchronization health requires that vehicle's separate sync-health grant. Evidence reports the missing grant when it limits the explanation. History task approval and execution stay in the existing scheduler and native review flow.
+`explain_statistics` requires the selected vehicle's statistics grant. A closed, complete reading with supporting evidence ends the plan, including zero. A current-day or otherwise unresolved value can use the public SK05 checklist. Reading local synchronization health requires that vehicle's separate sync-health grant. Evidence reports the missing grant when it limits the explanation. History task approval and execution stay in the existing scheduler and native review flow.
 
 For single-metric follow-ups, a receipt carries the HA device reference, metric and absolute business date or month. A monthly receipt includes its last covered date. A metric change reads the same interval, and an extended month-to-date summary requires a new selection. An automation can pass those fields into the next Action. That Action authorizes the anchor again and checks any alternative vehicle before reading. Multiple visible alternatives require selection. The integration stores no conversation transcript. [Follow-up contract](assistant.md#statistics-follow-ups)
 

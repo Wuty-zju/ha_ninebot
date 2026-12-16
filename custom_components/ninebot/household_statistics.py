@@ -13,7 +13,8 @@ from homeassistant.util import dt as dt_util
 from .archive_statistics import StatisticsReader
 from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
-from .parsing import previous_month
+from .household_month import household_window, month_report
+from .parsing import full_month, previous_month
 from .ride_archive import ArchiveError
 from .runtime import NinebotConfigEntry, RuntimeData
 from .services import check_user_history_access, resolve_vehicle, validation_error
@@ -22,7 +23,6 @@ from .statistics_actions import (
     UNITS,
     finite_sum,
     months_between,
-    receipt_window,
     statistics_receipt,
 )
 from .statistics_store import timestamp
@@ -90,7 +90,7 @@ async def _check_access(
             check_user_history_access(hass, scoped, user, entry.entry_id)
 
 
-def _report(
+def _daily_report(
     vehicles: tuple[_Vehicle, ...],
     views: list[StatisticsReader | None],
     window: tuple[date, date],
@@ -136,16 +136,7 @@ def _report(
         finite_sum(paired_distance), finite_sum(paired_energy), basis="returned_unique_rides"
     )
     return {
-        "start_date": window[0].isoformat(),
-        "end_date": window[1].isoformat(),
-        "time_zone": BUSINESS_TIMEZONE,
-        "as_of": now.isoformat(),
-        "source": "local_vehicle_statistics",
         "ride_date_basis": "whole_ride_end_business_date",
-        "period_closed": window[1] < now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date(),
-        "vehicle_count": len(rows),
-        "days_per_vehicle": days,
-        "units": {**UNITS, "energy_intensity_wh_per_km": "Wh/km"},
         "vehicles": rows,
         "totals": {**totals, "energy_intensity_wh_per_km": paired["energy_intensity_wh_per_km"]},
         "known_vehicles": {
@@ -162,7 +153,8 @@ def _report(
 
 async def async_household_statistics(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     now = dt_util.utcnow()
-    window = receipt_window(call.data["period"], now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date())
+    today = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+    window = household_window(call.data["period"], today)
     months = months_between(window[0].strftime("%Y%m"), window[1].strftime("%Y%m"))
     if window[0].day == 1:
         months = (previous_month(months[0]), *months)
@@ -171,6 +163,22 @@ async def async_household_statistics(hass: HomeAssistant, call: ServiceCall) -> 
     if len({vehicle.sn for vehicle in vehicles}) != len(vehicles):
         raise validation_error("household_duplicate_vehicle")
     views = await asyncio.gather(*(vehicle.read(months) for vehicle in vehicles))
-    result = await hass.async_add_executor_job(_report, vehicles, views, window, now)
+    first, last = window
+    if full_month(first, last):
+        selected = [(v.device_id, v.sn, view) for v, view in zip(vehicles, views, strict=True)]
+        result = await hass.async_add_executor_job(month_report, selected, last, now)
+    else:
+        result = await hass.async_add_executor_job(_daily_report, vehicles, views, window, now)
     await _check_access(hass, call, vehicles)
-    return result
+    return {
+        "start_date": first.isoformat(),
+        "end_date": last.isoformat(),
+        "time_zone": BUSINESS_TIMEZONE,
+        "as_of": now.isoformat(),
+        "source": "local_vehicle_statistics",
+        "period_closed": last < today,
+        "vehicle_count": len(vehicles),
+        "days_per_vehicle": (last - first).days + 1,
+        "units": {**UNITS, "energy_intensity_wh_per_km": "Wh/km"},
+        **result,
+    }

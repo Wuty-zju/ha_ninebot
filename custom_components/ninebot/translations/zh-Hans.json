@@ -97,6 +97,7 @@
           "enable_controls": "启用车辆控制",
           "control_vehicles": "允许控制的车辆",
           "polling_profile": "刷新速度",
+          "renewal_profile": "登录凭据自动续期",
           "enable_coordinates": "显示车辆位置",
           "configure_model": "设置电池额定参数",
           "enable_vehicle_events": "启用车辆事件（Beta）",
@@ -108,6 +109,7 @@
           "retain_history_database": "保留本地历史行程信息数据库（Beta）",
           "manage_archive": "导出或导入历史数据库（Beta）",
           "configure_assistant": "配置 Ninebot 助手",
+          "renew_credentials_once": "保存后立即刷新一次登录凭据",
           "debug_mode": "显示诊断实体"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "删除账号时保留历史及轨迹；重新添加同一账号后自动恢复。取消后，下次删除账号会删除受管归档及恢复副本。",
           "manage_archive": "选择账号和车辆导出，或上传归档包校验并合并。文件包含私密位置与轨迹，请妥善保管。",
           "polling_profile": "当前状态／电池／行程目标周期：{polling_setting}。根据充电和车辆活跃状态自动调整。",
+          "renewal_profile": "当前续期目标周期：约 {renewal_cycle_days} 天（以 30 天有效期为例）。\n当前凭据到期时间 · {credential_expires}\n预计下次续期窗口 · {renewal_next}\n上次自动续期 · {renewal_automatic}\n上次手动刷新 · {renewal_manual}",
           "configure_assistant": "选择助手可访问的车辆、数据和历史任务。",
+          "renew_credentials_once": "仅本次保存生效，同一账号下的车辆共用一次刷新。结果见 Home Assistant 通知。",
           "debug_mode": "显示有界的当前数据解析视图。可从集成菜单启用调试日志、下载日志和诊断信息。"
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "请选择至少一辆允许控制的车辆。",
       "archive_invalid": "无法完成归档操作。请核对账号、文件格式、完整性、容量与车辆身份。已完成的账号会保留，可安全重试；原始文件不被替换。",
       "archive_busy": "正在备份，请稍后重试。",
-      "assistant_vehicle_unavailable": "请选择此账号下的车辆。"
+      "assistant_vehicle_unavailable": "请选择此账号下的车辆。",
+      "renewal_unavailable": "请先加载此账号，再刷新登录凭据。"
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "按先后顺序选择 1–31 个已经结束的上海日期。超出档案读取上限时，请缩短日期范围。"
     },
+    "track_review_range": {
+      "message": "请选择连续 1 至 31 天。开启提醒时，所选行程须在今天或接下来 30 天内满 180 天。"
+    },
     "recorded_range": {
       "message": "按先后顺序选择最多五年的日期；超出读取预算时请缩小范围。"
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "同一辆车只需选择一个 Home Assistant 设备。"
+    },
+    "household_period": {
+      "message": "请填写 last_month 或按上海时间已结束的自然月。"
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "查询单次充电报告",
+      "description": "查看最近一次完整观测的充电记录。仅专用插座的累计电量（Wh 或 kWh）用于计算实测用电。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "meter_entity_id": {
+          "name": "插座累计电量"
+        },
+        "dedicated": {
+          "name": "插座仅供这辆车充电"
+        },
+        "ended_at": {
+          "name": "匹配小票结束时间（ISO 8601）"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "核对行程续航",
       "description": "把计划路程和预留里程与车辆上报的精准续航比较。",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "复查本地行程轨迹",
+      "description": "按上海时间的行程结束日检查，最多 31 天。返回条数只影响首页。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "start_date": {
+          "name": "开始日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "结束日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "本次最多返回行程数",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "排序",
+          "description": "asc：最早优先；desc：最新优先。继续分页时保持相同方向。"
+        },
+        "notify": {
+          "name": "提醒新增未保存详情的行程",
+          "description": "仅限管理员或 HA 自动化。完整检查后通过 HA 通知中心提醒，不含车辆或行程信息。"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "浏览已记录行程",
       "description": "仅读取本地历史，不请求云端。",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "家庭行程汇总",
-      "description": "按天或周汇总最多五辆车的本地行程。",
+      "description": "按日、周或已结束的自然月汇总最多五辆车的本地行程。",
       "fields": {
         "device_id": {
           "name": "车辆"
         },
         "period": {
-          "name": "日或周",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "日、周或已结束的月份",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "均衡",
         "slower": "更慢",
         "very_slow": "极慢"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "更快 · 到期前约 10 天",
+        "default": "默认 · 到期前约 8 天",
+        "slower": "更慢 · 到期前约 7 天"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "与日期范围重叠",
         "departure": "在日期范围内出发",
         "end": "在日期范围内结束"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "成功",
+        "temporary_failure": "暂时失败",
+        "rate_limited": "服务限流",
+        "reauth_required": "需要重新登录",
+        "failed": "失败",
+        "next_request": "下次常规请求"
       }
     }
   }

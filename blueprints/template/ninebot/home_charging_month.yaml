@@ -1,0 +1,46 @@
+blueprint:
+  name: Ninebot household charging month
+  description: Show last month's ride energy and plug readings from a Ninebot home charging script with vehicles selected.
+  domain: template
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    report_script:
+      name: Home charging comparison script
+      selector:
+        entity:
+          filter:
+            - domain: script
+
+triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: event_template_reloaded
+  - trigger: template
+    value_template: "{{ (utcnow() + timedelta(hours=8)).day == 1 }}"
+  - trigger: time
+    at: "01:15:00"
+actions:
+  - variables:
+      reporter: !input report_script
+      report: {}
+  - if: "{{ has_value(reporter) }}"
+    then:
+      - action: !input report_script
+        response_variable: report
+        continue_on_error: true
+  - variables:
+      valid: >-
+        {{ report is mapping and report.get('kind') == 'household_charging_month'
+           and report.get('month') == (((utcnow() + timedelta(hours=8)).date().replace(day=1)
+                                        - timedelta(days=1)).strftime('%Y-%m')) }}
+sensor:
+  name: Ninebot home charging month
+  icon: mdi:power-plug
+  availability: "{{ valid }}"
+  state: "{{ report.month if valid else none }}"
+  attributes:
+    rides: "{{ report.rides if valid else {} }}"
+    outlet: "{{ report.outlet if valid else {} }}"
+    days: "{{ report.days if valid else none }}"

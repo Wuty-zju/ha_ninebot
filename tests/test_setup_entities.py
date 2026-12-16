@@ -59,6 +59,14 @@ async def test_manual_auth_failure_updates_entities_and_starts_ui_reauth(hass, e
     with patch.object(entry, "async_start_reauth") as reauth:
         with pytest.raises(ConfigEntryAuthFailed):
             await entry.runtime_data.coordinator.async_refresh_vehicle("SyntheticSN")
+        # Another listener may observe the very same rejected wire request.
+        coordinator = entry.runtime_data.coordinator
+        coordinator._manual_auth_failure()
+        assert coordinator.update_interval is None
+        app_client.reset_mock()
+        await coordinator._async_update_data()
+        app_client.async_list_vehicles.assert_not_awaited()
+        app_client.async_get_status.assert_not_awaited()
         reauth.assert_called_once_with(hass)
     assert hass.states.get(battery).state == "unavailable"
 
@@ -856,11 +864,81 @@ async def test_polling_only_and_noop_updates_reuse_runtime_and_archive(hass, ent
         reload.assert_awaited_once_with(entry.entry_id)
 
 
+async def test_renew_only_on_committed_save_and_never_on_reload(hass, entry, app_client):
+    from custom_components.ninebot.exceptions import NinebotAuthError
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    flow = hass.config_entries.options
+    form = await flow.async_init(entry.entry_id)
+    defaults = form["data_schema"]({})
+    assert defaults["renewal_profile"] == "default"
+    assert defaults["renew_credentials_once"] is False
+    # A mixed save that reloads the entry must use its replacement client.
+    original = entry.runtime_data
+    await flow.async_configure(
+        form["flow_id"], {"renew_credentials_once": True, "enable_coordinates": True}
+    )
+    await hass.async_block_till_done()
+    runtime = entry.runtime_data
+    assert runtime is not original
+    app_client.async_renew_credentials.assert_awaited_once()
+    app_client.async_renew_credentials.reset_mock()
+    form = await flow.async_init(entry.entry_id)
+    await flow.async_configure(
+        form["flow_id"], {"renew_credentials_once": True, "configure_model": True}
+    )
+    flow.async_abort(form["flow_id"])
+    app_client.async_renew_credentials.assert_not_awaited()
+    form = await flow.async_init(entry.entry_id)
+    await flow.async_configure(form["flow_id"], {"renew_credentials_once": True})
+    await hass.async_block_till_done()
+    assert entry.runtime_data is runtime
+    assert "renew_credentials_once" not in entry.options
+    app_client.async_renew_credentials.assert_awaited_once()
+    form = await flow.async_init(entry.entry_id)
+    assert form["data_schema"]({})["renew_credentials_once"] is False
+    await flow.async_configure(form["flow_id"], {"renewal_profile": "faster"})
+    await hass.async_block_till_done()
+    assert entry.runtime_data is runtime
+    app_client.async_set_renewal_profile.assert_awaited_once_with("faster")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.options["renewal_profile"] == "faster"
+    app_client.async_renew_credentials.assert_awaited_once()
+    app_client.async_renew_credentials.side_effect = NinebotAuthError()
+    with patch.object(entry, "async_start_reauth") as reauth:
+        form = await flow.async_init(entry.entry_id)
+        await flow.async_configure(form["flow_id"], {"renew_credentials_once": True})
+        await hass.async_block_till_done()
+        reauth.assert_called_once()
+    assert app_client.async_renew_credentials.await_count == 2
+
+
 async def test_diagnostics_without_runtime_or_installed_package(hass, entry):
     from importlib.metadata import PackageNotFoundError
 
+    from custom_components.ninebot.renewal_history import renewal_store
+
+    await renewal_store(hass, entry.entry_id).async_save(
+        {
+            "automatic": {
+                "attempted_at": 1800000000,
+                "result": "success",
+                "secret": "private",
+                "renewed_expires_at": {"access": "private"},
+            },
+            "manual": {"attempted_at": 1800000001, "result": "private"},
+            "current_expires_at": 1800000002,
+        }
+    )
     with patch("custom_components.ninebot.diagnostics.version", side_effect=PackageNotFoundError):
         result = await async_get_config_entry_diagnostics(hass, entry)
+    history = result["session_renewal"]
+    assert history["automatic"]["result"] == "success"
+    assert history["automatic"]["renewed_expires_at"] is None
+    assert history["manual"] is history["current_expires_at"] is None
+    assert "private" not in json.dumps(history)
     assert result["runtime_available"] is False
     assert result["ninecli_version"] is None
     assert result["entry_state"] == entry.state.value

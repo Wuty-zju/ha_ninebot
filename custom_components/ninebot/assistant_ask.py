@@ -625,7 +625,8 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                     PROMPT + " Multiple vehicles are available. For a vehicle question, list the "
                     "choices and ask the user to select the HA device. For a comparison with exact "
                     "ride and vehicle references, use compare_recorded_trips. For explicitly "
-                    "selected vehicles and a shared day or week, use get_household_statistics. "
+                    "selected vehicles and a shared day, week or closed month, use "
+                    "get_household_statistics. "
                     "For general help, search the guide directly."
                 )
             if COMPARE_RIDES in visible:

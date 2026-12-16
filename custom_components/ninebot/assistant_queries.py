@@ -56,7 +56,7 @@ from .assistant_views import (
     numeric,
     riding_days_view,
     safe_label,
-    statistics_period_complete,
+    statistic_diagnosis,
     statistics_view,
     status_view,
     sync_view,
@@ -70,7 +70,9 @@ from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY, DOMAIN
 from .history_actions import cursor_value
 from .history_budget import configured_budget, request_interval
+from .household_month import ENDED_RIDES, RATE, SERVER_MONTH, household_window
 from .identity import device_sn
+from .parsing import full_month
 from .period_statistics import business_week
 from .recorded_actions import business_date
 from .ride_archive import ArchiveError, ArchiveFailure
@@ -82,7 +84,8 @@ from .ride_comparison import (
     async_ride_selection,
     current_ride_selection,
 )
-from .statistics_actions import METRICS, UNITS, receipt_window
+from .statistics_actions import METRICS, UNITS
+from .track_review import PRESERVATION_AGE
 
 MAX_RIDE_BYTES = 2 * 1024
 MAX_VEHICLES = 20
@@ -442,10 +445,10 @@ async def _vehicle_query(
         if "distance_km" in args and metric != "precise_range_km":
             raise AssistantError("invalid_arguments")
         groups = ("profile", "status", "battery") if metric is None else STATUS_GROUPS[metric]
+        query["language"] = args.get("language") or (
+            "zh-Hans" if hass.config.language.startswith("zh") else "en"
+        )
         if metric is not None:
-            query["language"] = args.get("language") or (
-                "zh-Hans" if hass.config.language.startswith("zh") else "en"
-            )
             query["metric"] = metric
         if "distance_km" in args:
             plan = {"distance_km": args["distance_km"], "reserve_km": args.get("reserve_km", 0)}
@@ -538,7 +541,7 @@ async def _vehicle_query(
             ):
                 raise AssistantError("invalid_arguments")
             today = (period_now or now).astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
-            first = today - timedelta(days=180)
+            first = today - timedelta(days=PRESERVATION_AGE)
             last = first + timedelta(days=args["preservation_days"] - 1)
         elif "start_date" in args and "end_date" in args:
             first, last = (date.fromisoformat(args[key]) for key in ("start_date", "end_date"))
@@ -564,9 +567,19 @@ async def _vehicle_query(
             basis = recorded_date_basis(data.get("date_basis"), args.get("departures_only", False))
         except ValueError as err:
             raise AssistantError("invalid_arguments") from err
-        response, attempts = await _action(
-            hass, scope, "get_recorded_trips", data, retry_busy=False
-        )
+        if review and "cursor" not in data:
+            # Keep the public tool and follow-up dates unchanged. Only the
+            # local Action takes a whole-window view. An AI call cannot notify.
+            response, attempts = await _action(
+                hass,
+                scope,
+                "review_track_window",
+                {k: data[k] for k in ("start_date", "end_date", "sort", "limit")},
+            )
+            if "track_summary" not in response:
+                raise AssistantError("local_data_missing")
+        else:
+            response, attempts = await _action(hass, scope, "get_recorded_trips", data)
         row_key = "track_availability" if review else "rides"
         rides = response.get(row_key)
         if not isinstance(rides, list) or any(not isinstance(row, dict) for row in rides):
@@ -650,7 +663,11 @@ async def _vehicle_query(
             "minimum_interval_s": request_interval(budget),
             "basis": "paced_account_requests",
         }
-        return view, {"local_action_attempts": attempts}
+        return view, {
+            "language": args.get("language")
+            or ("zh-Hans" if hass.config.language.startswith("zh") else "en"),
+            "local_action_attempts": attempts,
+        }
     raise AssistantError("unsupported_capability")
 
 
@@ -665,9 +682,11 @@ async def _explain_statistics(
     steps: list[dict[str, Any]] = []
     help_data: dict[str, Any] = {}
     metric_verified = False
+    diagnosis = {"observation": "unverified", "coverage": "unverified", "value_state": "unknown"}
+    sync_check = "not_checked" if may_read_sync else "outside_grant"
     for key, arguments in (
         ("get_statistics", {"vehicle_ref": scope.vehicle_ref, "period": period, "metric": metric}),
-        ("get_sync_health", {"vehicle_ref": scope.vehicle_ref}),
+        ("get_sync_health", {"vehicle_ref": scope.vehicle_ref, "language": args["language"]}),
         (
             "search_help",
             {
@@ -692,17 +711,18 @@ async def _explain_statistics(
         if error and result["error"]["code"] == "not_authorized":
             raise AssistantError("not_authorized")
         steps.append({"tool": f"ninebot__{key}", "error": error, "result": result})
+        if key == "get_sync_health":
+            sync_check = "unavailable" if error else "observed"
         if error:
             if "retry_after_seconds" in result["error"]:
                 break
         elif key == "get_statistics":
-            quality = result["quality"]
-            metric_verified = (
-                quality["metrics"][metric] == {"status": "available", "reason": "available"}
-                and quality["received_at"] is not None
-                and statistics_period_complete(quality, result["evidence"]["source_kind"])
+            diagnosis = statistic_diagnosis(
+                result["quality"], result["evidence"]["source_kind"], metric, result["data"][metric]
             )
+            metric_verified = diagnosis["value_state"] in ("verified", "verified_zero")
             if metric_verified:
+                sync_check = "not_needed"
                 break
         elif key == "search_help":
             help_data = result["data"]
@@ -736,6 +756,7 @@ async def _explain_statistics(
             "source_kind": "local_statistics_check",
             "workflow": "statistics-check-v2",
             "outcome": "metric_verified" if metric_verified else "coverage_review",
+            "diagnosis": {**diagnosis, "sync_check": sync_check},
         },
         warnings=warnings,
     ), {
@@ -743,6 +764,7 @@ async def _explain_statistics(
         "resolved_period": period,
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
+        "language": args["language"],
     }
 
 
@@ -896,6 +918,7 @@ SERVICE_ERRORS = {
     "query_ride": "local_data_missing",
     "statistics_unavailable": "local_data_missing",
     "household_duplicate_vehicle": "invalid_arguments",
+    "household_period": "invalid_arguments",
     "calendar_unavailable": "local_data_missing",
 }
 
@@ -909,12 +932,15 @@ async def _household_query(
     refs = args["vehicle_refs"]
     scopes = [await async_authorize(hass, context, ref, operation=HOUSEHOLD_TOOL) for ref in refs]
     await async_check_ride_scopes(hass, context, tuple(scopes), track=False)
-    first, last = receipt_window(args["period"], now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date())
+    first, last = household_window(
+        args["period"], now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+    )
+    monthly = full_month(first, last)
     # Freeze this turn's dates before the native action takes its own observation time.
     response = await hass.services.async_call(
         DOMAIN,
         HOUSEHOLD_TOOL,
-        {"device_id": refs, "period": f"{first}/{last}"},
+        {"device_id": refs, "period": first.strftime("%Y-%m") if monthly else f"{first}/{last}"},
         blocking=True,
         return_response=True,
         context=context,
@@ -934,8 +960,9 @@ async def _household_query(
         response.get("source") != "local_vehicle_statistics"
         or response.get("time_zone") != BUSINESS_TIMEZONE
         or response.get("units") != units
-        or response.get("ride_date_basis") != "whole_ride_end_business_date"
+        or response.get("ride_date_basis") != ("per_metric" if monthly else ENDED_RIDES)
         or type(response.get("period_closed")) is not bool
+        or (monthly and not response["period_closed"])
         or type(response.get("days_per_vehicle")) is not int
         or response.get("days_per_vehicle") != days
         or len(rows) != len(vehicles)
@@ -975,7 +1002,7 @@ async def _household_query(
     # When a total is unknown, retain each vehicle’s contribution and coverage.
     known_vehicles = {key: count(known.get(key), len(refs)) for key in METRICS}
     incomplete = [key for key in METRICS if known_vehicles[key] != len(refs)]
-    data = {
+    data: dict[str, Any] = {
         "totals": {key: quantity(totals.get(key)) for key in units},
         "known_vehicles": known_vehicles,
         "energy_intensity_coverage": {
@@ -1010,6 +1037,41 @@ async def _household_query(
             for row in rows
         ],
     }
+    if monthly:
+        basis = mapping(response.get("metric_basis"))
+        if set(basis) != set(units) or any(
+            v not in (SERVER_MONTH, ENDED_RIDES) for v in basis.values()
+        ):
+            raise AssistantError("local_data_missing")
+        data["metric_basis"] = basis
+        data["known_subtotals"] = {
+            k: quantity(mapping(response.get("known_subtotals")).get(k)) for k in METRICS
+        }
+        coverage = data["energy_intensity_coverage"]
+        coverage["matched_vehicles"] = count(paired.get("matched_vehicles"), len(refs))
+        matched = paired.get("matched_device_ids")
+        if (
+            not isinstance(matched, list)
+            or len(matched) != coverage["matched_vehicles"]
+            or matched != [ref for ref in refs if ref in matched]
+        ):
+            raise AssistantError("local_data_missing")
+        coverage["matched_vehicle_refs"] = matched
+        coverage["matched_ride_days"] = (
+            count(paired.get("matched_ride_days"), days * len(refs))
+            if basis[RATE] == ENDED_RIDES
+            else None
+        )
+        coverage[RATE] = quantity(paired.get(RATE))
+        for source, target in zip(rows, data["vehicles"], strict=True):
+            readings = mapping(source.get("measurements_by_basis"))
+            target["measurements_by_basis"] = {
+                b: {k: quantity(mapping(readings.get(b)).get(k)) for k in METRICS}
+                for b in (SERVER_MONTH, ENDED_RIDES)
+            }
+            target["end_date_known_days"] = {
+                k: count(mapping(source.get("known_days")).get(k), days) for k in METRICS
+            }
     return (
         scopes,
         AssistantView(
@@ -1020,7 +1082,7 @@ async def _household_query(
             },
             evidence={
                 "source_kind": "local_household_statistics",
-                "ride_date_basis": "whole_ride_end_business_date",
+                "ride_date_basis": response["ride_date_basis"],
             },
         ),
         {

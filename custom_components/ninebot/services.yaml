@@ -1,3 +1,25 @@
+get_charge_report:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+    meter_entity_id:
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: energy
+    dedicated:
+      default: false
+      selector:
+        boolean:
+    ended_at:
+      advanced: true
+      selector:
+        text:
+
 check_charge_target:
   fields:
     device_id:
@@ -102,10 +124,45 @@ get_household_statistics:
           multiple: true
     period:
       default: last_week
-      example: yesterday
+      example: last_month
       selector:
         text:
 
+review_track_window:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+    start_date:
+      required: true
+      example: "2026-09-01"
+      selector:
+        date:
+    end_date:
+      required: true
+      example: "2026-09-30"
+      selector:
+        date:
+    limit:
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    sort:
+      default: asc
+      selector:
+        select:
+          options:
+            - asc
+            - desc
+    notify:
+      default: false
+      selector:
+        boolean:
 get_recorded_trips:
   fields:
     device_id:

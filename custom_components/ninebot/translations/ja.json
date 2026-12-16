@@ -97,6 +97,7 @@
           "enable_controls": "車両操作を有効化",
           "control_vehicles": "操作を許可する車両",
           "polling_profile": "更新速度",
+          "renewal_profile": "ログインセッションの自動更新",
           "enable_coordinates": "車両の位置を表示",
           "configure_model": "定格パラメーターを設定",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistantを設定",
+          "renew_credentials_once": "保存後にログイン認証情報を一度だけ更新する",
           "debug_mode": "診断エンティティを表示"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "現在の状態／バッテリー／走行の間隔：{polling_setting}。充電と車両の活動に応じて調整します。",
+          "renewal_profile": "現在の更新間隔の目安は約 {renewal_cycle_days} 日です（有効期間が 30 日の場合）。\n有効期限 · {credential_expires}\n次回の更新開始予定 · {renewal_next}\n前回の自動更新 · {renewal_automatic}\n前回の手動更新 · {renewal_manual}",
           "configure_assistant": "アシスタントがアクセスできる車両、データ、履歴タスクを選択します。",
+          "renew_credentials_once": "今回の保存時に限り、アカウント内の全車両に共通の認証情報を一度更新します。結果は Home Assistant の通知で確認できます。",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "遠隔操作を許可する車両を1台以上選択してください。",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "このアカウントの車両を選択してください。"
+      "assistant_vehicle_unavailable": "このアカウントの車両を選択してください。",
+      "renewal_unavailable": "認証情報を更新する前にこのアカウントを読み込んでください。"
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "上海時間で終了済みの日を、日付順に1〜31日選択してください。アーカイブの読み取り上限を超えた場合は期間を短くしてください。"
     },
+    "track_review_range": {
+      "message": "1～31 日間を選択してください。通知の対象は今日から 30 日後までに 180 日が経過する走行です。"
+    },
     "recorded_range": {
       "message": "日付順に最大5年間を選択してください。読み取り上限を超えた場合は期間を短くしてください。"
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "同じ車両には Home Assistant のデバイスを1つだけ選択してください。"
+    },
+    "household_period": {
+      "message": "last_month または上海時間ですでに終了した暦月を指定してください。"
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "充電レポートを取得",
+      "description": "直近の充電記録を確認します。消費電力量の計測には専用コンセントの積算電力量（Wh または kWh）が必要です。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "meter_entity_id": {
+          "name": "コンセントの積算電力量"
+        },
+        "dedicated": {
+          "name": "この車両専用のコンセント"
+        },
+        "ended_at": {
+          "name": "記録の終了時刻を照合（ISO 8601）"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "走行距離と航続距離を確認",
       "description": "予定の走行距離と余裕分を、車両が報告した精密推定航続距離と比較します。",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "保存済みの経路を確認",
+      "description": "上海時間の走行終了日でローカル記録を確認します。件数制限は最初のページだけに適用されます。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "詳細が未保存の走行が増えたら通知",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "記録済みの走行を表示",
       "description": "ローカル履歴のみ読み取り、クラウドに問い合わせません。",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "家族の走行記録の集計",
-      "description": "最大5台の車両について、ローカルの走行記録を日別または週別に集計します。",
+      "description": "最大5台の車両のローカル走行記録を、日、週、または終了した暦月で集計します。",
       "fields": {
         "device_id": {
           "name": "車両"
         },
         "period": {
-          "name": "日または週",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "日、週、または終了した月",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "バランス",
         "slower": "遅い",
         "very_slow": "非常に遅い"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "早め · 有効期限の約 10 日前",
+        "default": "標準 · 有効期限の約 8 日前",
+        "slower": "遅め · 有効期限の約 7 日前"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "期間と重なる走行",
         "departure": "期間内に出発した走行",
         "end": "期間内に終了した走行"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "成功",
+        "temporary_failure": "一時的な失敗",
+        "rate_limited": "リクエスト制限",
+        "reauth_required": "再ログインが必要",
+        "failed": "失敗",
+        "next_request": "次の通常リクエスト時"
       }
     }
   }

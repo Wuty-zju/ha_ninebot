@@ -7,8 +7,11 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from .archive_codec import encoded, stamp
+from .archive_codec import decoded, encoded, restored_month, stamp
+from .const import BUSINESS_TIMEZONE
+from .month_enumeration import recorded_enumeration
 from .parsing import previous_month
 
 MAX_TASKS = 128
@@ -141,6 +144,9 @@ def schedule(
             ).fetchone()
             old = restored(found[0]) if found else None
             if old and old.state in ACTIVE:
+                if source == "manual" and old.source == "recent" and old.state != "querying":
+                    # Keep the lease/backoff; an explicit request must still recheck the source.
+                    put(db, vehicle, replace(old, source="manual", revision=old.revision + 1))
                 continue  # Repeated enqueue cannot overwrite an in-flight claim.
             if source == "recent" and old:
                 if old.state in {"cancelled", "failed"} or (
@@ -164,6 +170,28 @@ def schedule(
             )
 
 
+def _verified_today(db: sqlite3.Connection, vehicle: str, month: str, now: datetime) -> bool:
+    receipt = db.execute(
+        "SELECT observed,data FROM months WHERE vehicle=? AND month=?", (vehicle, month)
+    ).fetchone()
+    if receipt is None:
+        return False
+    observed, data = receipt
+    zone = ZoneInfo(BUSINESS_TIMEZONE)
+    today = now.astimezone(zone).date()
+    if stamp(observed).astimezone(zone).date() != today:
+        return False
+    summary = restored_month(decoded(data)).summary
+    proof = recorded_enumeration(
+        db, vehicle, month, observed, summary.ride_count if summary else None, now.isoformat()
+    )
+    return bool(
+        proof
+        and proof.first_received_at
+        and proof.first_received_at.astimezone(zone).date() == today
+    )
+
+
 def claim(
     db: sqlite3.Connection,
     vehicle: str,
@@ -182,18 +210,35 @@ def claim(
             ),
             key=lambda task: (task.source != "recent", task.created_at, task.month),
         )
-        if not eligible or not reserve():
-            return None
-        task = replace(
-            eligible[0],
-            state="querying",
-            revision=eligible[0].revision + 1,
-            attempts=min(255, eligible[0].attempts + 1),
-            reason=None,
-            next_attempt=now.timestamp() + 120,
-        )
-        put(db, vehicle, task)
-        return task
+        for task in eligible:
+            if task.source == "recent" and _verified_today(db, vehicle, task.month, now):
+                put(
+                    db,
+                    vehicle,
+                    replace(
+                        task,
+                        revision=task.revision + 1,
+                        state="complete",
+                        next_attempt=now.timestamp(),
+                        finished_at=now.isoformat(),
+                        reason=None,
+                        list_complete=True,
+                    ),
+                )
+                continue
+            if not reserve():
+                break
+            task = replace(
+                task,
+                state="querying",
+                revision=task.revision + 1,
+                attempts=min(255, task.attempts + 1),
+                reason=None,
+                next_attempt=now.timestamp() + 120,
+            )
+            put(db, vehicle, task)
+            return task
+    return None
 
 
 def finish(

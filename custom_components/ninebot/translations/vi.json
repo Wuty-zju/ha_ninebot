@@ -97,6 +97,7 @@
           "enable_controls": "Bật điều khiển xe",
           "control_vehicles": "Xe được phép điều khiển",
           "polling_profile": "Tốc độ cập nhật",
+          "renewal_profile": "Tự động gia hạn phiên",
           "enable_coordinates": "Hiển thị vị trí xe",
           "configure_model": "Cấu hình thông số định mức",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Cấu hình Ninebot Assistant",
+          "renew_credentials_once": "Làm mới thông tin đăng nhập một lần sau khi lưu",
           "debug_mode": "Hiển thị thực thể chẩn đoán"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Chu kỳ trạng thái/pin/chuyến đi: {polling_setting}. Điều chỉnh theo sạc và hoạt động.",
+          "renewal_profile": "Chu kỳ hiện tại khoảng {renewal_cycle_days} ngày nếu phiên có hiệu lực 30 ngày.\nHết hạn · {credential_expires}\nThời điểm có thể gia hạn tiếp theo · {renewal_next}\nLần gia hạn tự động gần nhất · {renewal_automatic}\nLần làm mới thủ công gần nhất · {renewal_manual}",
           "configure_assistant": "Chọn phương tiện, dữ liệu và tác vụ lịch sử mà trợ lý có thể truy cập.",
+          "renew_credentials_once": "Chỉ áp dụng cho lần lưu này. Tất cả xe trong tài khoản dùng chung một lần gia hạn. Xem kết quả trong thông báo của Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "Chọn ít nhất một xe để điều khiển từ xa.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Chọn phương tiện thuộc tài khoản này."
+      "assistant_vehicle_unavailable": "Chọn phương tiện thuộc tài khoản này.",
+      "renewal_unavailable": "Hãy tải tài khoản này trước khi làm mới thông tin đăng nhập."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "Chọn từ 1 đến 31 ngày đã kết thúc theo giờ Thượng Hải theo thứ tự thời gian. Rút ngắn khoảng ngày nếu vượt giới hạn đọc dữ liệu lưu trữ."
     },
+    "track_review_range": {
+      "message": "Chọn 1–31 ngày. Chỉ nhắc các chuyến tròn 180 ngày hôm nay hoặc trong 30 ngày tới."
+    },
     "recorded_range": {
       "message": "Chọn tối đa năm năm theo thứ tự ngày. Thu hẹp khoảng thời gian nếu vượt giới hạn đọc."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Chọn một thiết bị Home Assistant cho mỗi xe."
+    },
+    "household_period": {
+      "message": "Chọn last_month hoặc một tháng dương lịch đã kết thúc theo giờ Thượng Hải."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Xem báo cáo sạc",
+      "description": "Xem lần sạc gần nhất được ghi nhận. Cần công tơ tích lũy riêng theo Wh hoặc kWh để đo điện năng.",
+      "fields": {
+        "device_id": {
+          "name": "Xe"
+        },
+        "meter_entity_id": {
+          "name": "Điện năng tích lũy của ổ cắm"
+        },
+        "dedicated": {
+          "name": "Ổ cắm chỉ dùng cho xe này"
+        },
+        "ended_at": {
+          "name": "Đối chiếu thời gian kết thúc trên biên nhận (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Kiểm tra tầm hoạt động cho chuyến đi",
       "description": "So sánh quãng đường chuyến đi và phần dự phòng với tầm hoạt động chính xác do xe báo cáo.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "Kiểm tra lộ trình đã lưu",
+      "description": "Kiểm tra cục bộ theo ngày kết thúc giờ Thượng Hải. Giới hạn chỉ áp dụng cho trang đầu.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Ngày bắt đầu",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Ngày kết thúc",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Thông báo khi có thêm chuyến thiếu chi tiết",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Xem chuyến đi đã lưu",
       "description": "Chỉ đọc lịch sử cục bộ, không gửi yêu cầu đám mây.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "Tổng hợp chuyến đi của gia đình",
-      "description": "Tổng hợp các chuyến đi đã lưu cục bộ của tối đa năm xe trong một ngày hoặc một tuần.",
+      "description": "Tổng hợp hành trình lưu cục bộ của tối đa năm xe theo ngày, tuần hoặc tháng dương lịch đã kết thúc.",
       "fields": {
         "device_id": {
           "name": "Xe"
         },
         "period": {
-          "name": "Ngày hoặc tuần",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Ngày, tuần hoặc tháng đã kết thúc",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "Cân bằng",
         "slower": "Chậm hơn",
         "very_slow": "Rất chậm"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Nhanh hơn · khoảng 10 ngày trước khi hết hạn",
+        "default": "Mặc định · khoảng 8 ngày trước khi hết hạn",
+        "slower": "Chậm hơn · khoảng 7 ngày trước khi hết hạn"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "Diễn ra trong khoảng thời gian",
         "departure": "Bắt đầu trong khoảng thời gian",
         "end": "Kết thúc trong khoảng thời gian"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Thành công",
+        "temporary_failure": "Lỗi tạm thời",
+        "rate_limited": "Đã đạt giới hạn yêu cầu",
+        "reauth_required": "Cần đăng nhập lại",
+        "failed": "Thất bại",
+        "next_request": "Yêu cầu định kỳ tiếp theo"
       }
     }
   }

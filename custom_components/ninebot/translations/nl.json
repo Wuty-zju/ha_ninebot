@@ -97,6 +97,7 @@
           "enable_controls": "Voertuigbediening inschakelen",
           "control_vehicles": "Toegestane voertuigen",
           "polling_profile": "Updatesnelheid",
+          "renewal_profile": "Automatische sessieverlenging",
           "enable_coordinates": "Voertuiglocatie tonen",
           "configure_model": "Nominale parameters instellen",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistant configureren",
+          "renew_credentials_once": "Aanmeldgegevens eenmaal vernieuwen na opslaan",
           "debug_mode": "Diagnostische entiteiten tonen"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Intervallen status/accu/ritten: {polling_setting}. Laden en activiteit passen ze aan.",
+          "renewal_profile": "Huidig doel bij een sessie van 30 dagen: ongeveer elke {renewal_cycle_days} dagen.\nGeldig tot · {credential_expires}\nVolgende verlenging mogelijk vanaf · {renewal_next}\nLaatste automatische verlenging · {renewal_automatic}\nLaatste handmatige vernieuwing · {renewal_manual}",
           "configure_assistant": "Kies tot welke voertuigen, gegevens en geschiedenistaken de assistent toegang heeft.",
+          "renew_credentials_once": "Alleen bij deze keer opslaan. De vernieuwing geldt voor alle voertuigen van dit account. Bekijk het resultaat in de meldingen van Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "Selecteer minstens één voertuig voor bediening op afstand.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Kies een voertuig uit dit account."
+      "assistant_vehicle_unavailable": "Kies een voertuig uit dit account.",
+      "renewal_unavailable": "Laad dit account voordat je de aanmeldgegevens vernieuwt."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "Kies 1–31 afgelopen kalenderdagen in Shanghai in chronologische volgorde. Verkort de periode als de leeslimiet van het archief wordt overschreden."
     },
+    "track_review_range": {
+      "message": "Kies 1 tot 31 dagen. Voor meldingen moeten de ritten vandaag of binnen 30 dagen 180 dagen oud worden."
+    },
     "recorded_range": {
       "message": "Kies maximaal vijf jaar in datumvolgorde. Verklein het bereik als de leeslimiet is overschreden."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Selecteer één Home Assistant-apparaat per voertuig."
+    },
+    "household_period": {
+      "message": "Kies last_month of een kalendermaand die in Shanghai al is afgelopen."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Laadrapport ophalen",
+      "description": "Bekijk de laatst waargenomen laadsessie. Voor gemeten verbruik is een eigen cumulatieve meter in Wh of kWh nodig.",
+      "fields": {
+        "device_id": {
+          "name": "Voertuig"
+        },
+        "meter_entity_id": {
+          "name": "Meterstand van het stopcontact"
+        },
+        "dedicated": {
+          "name": "Alleen dit voertuig gebruikt dit stopcontact"
+        },
+        "ended_at": {
+          "name": "Eindtijd van het laadbewijs controleren (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Bereik voor de rit controleren",
       "description": "Vergelijk de ritafstand en reserve met het nauwkeurige bereik dat het voertuig heeft gemeld.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "Opgeslagen ritten controleren",
+      "description": "Lokale controle op einddatum in Shanghai. De limiet geldt alleen voor de eerste pagina.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Begindatum",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Einddatum",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Melden als er nieuwe ritdetails ontbreken",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Opgeslagen ritten bekijken",
       "description": "Alleen lokale geschiedenis lezen, zonder cloudverzoeken.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "Ritoverzicht van het huishouden",
-      "description": "Vat de lokaal opgeslagen ritten van maximaal vijf voertuigen samen voor een dag of een week.",
+      "description": "Vat de lokale ritten van maximaal vijf voertuigen samen voor een dag, een week of een afgesloten kalendermaand.",
       "fields": {
         "device_id": {
           "name": "Voertuigen"
         },
         "period": {
-          "name": "Dag of week",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Dag, week of afgesloten maand",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "Gebalanceerd",
         "slower": "Langzamer",
         "very_slow": "Zeer langzaam"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Sneller · ongeveer 10 dagen voor de vervaldatum",
+        "default": "Standaard · ongeveer 8 dagen voor de vervaldatum",
+        "slower": "Langzamer · ongeveer 7 dagen voor de vervaldatum"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "Actief tijdens de periode",
         "departure": "Gestart in de periode",
         "end": "Geëindigd in de periode"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Geslaagd",
+        "temporary_failure": "Tijdelijk mislukt",
+        "rate_limited": "Aanvraaglimiet bereikt",
+        "reauth_required": "Opnieuw aanmelden nodig",
+        "failed": "Mislukt",
+        "next_request": "Volgende reguliere aanvraag"
       }
     }
   }

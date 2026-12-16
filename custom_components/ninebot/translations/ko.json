@@ -97,6 +97,7 @@
           "enable_controls": "차량 제어 활성화",
           "control_vehicles": "제어 허용 차량",
           "polling_profile": "업데이트 속도",
+          "renewal_profile": "로그인 세션 자동 갱신",
           "enable_coordinates": "차량 위치 표시",
           "configure_model": "정격 매개변수 설정",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistant 구성",
+          "renew_credentials_once": "저장 후 로그인 인증 정보를 한 번 갱신",
           "debug_mode": "진단 엔티티 표시"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "현재 상태/배터리/주행 간격: {polling_setting}. 충전 및 차량 활동에 따라 조정합니다.",
+          "renewal_profile": "현재 갱신 주기는 유효 기간이 30일일 때 약 {renewal_cycle_days}일입니다.\n만료 시각 · {credential_expires}\n다음 갱신 가능 시각 · {renewal_next}\n마지막 자동 갱신 · {renewal_automatic}\n마지막 수동 갱신 · {renewal_manual}",
           "configure_assistant": "어시스턴트가 접근할 수 있는 차량, 데이터, 기록 작업을 선택하세요.",
+          "renew_credentials_once": "이번 저장에만 적용됩니다. 계정의 모든 차량이 한 번의 갱신을 공유합니다. 결과는 Home Assistant 알림에서 확인하세요.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "원격 제어할 차량을 하나 이상 선택하세요.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "이 계정의 차량을 선택하세요."
+      "assistant_vehicle_unavailable": "이 계정의 차량을 선택하세요.",
+      "renewal_unavailable": "먼저 계정을 불러온 후 인증 정보를 갱신하세요."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "상하이 시간 기준으로 지난 날짜를 시간 순서대로 1~31일 선택하세요. 보관 기록 읽기 한도를 초과하면 기간을 줄이세요."
     },
+    "track_review_range": {
+      "message": "1~31일을 선택하세요. 오늘부터 30일 이내에 180일이 되는 주행만 알림을 받을 수 있습니다."
+    },
     "recorded_range": {
       "message": "날짜순으로 최대 5년을 선택하세요. 읽기 한도를 초과하면 기간을 줄이세요."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "차량 한 대당 Home Assistant 기기 하나만 선택하세요."
+    },
+    "household_period": {
+      "message": "last_month 또는 상하이 시간 기준으로 이미 끝난 달을 선택하세요."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "충전 보고서 조회",
+      "description": "마지막으로 관측한 충전 기록을 확인합니다. 실측 사용량에는 전용 콘센트의 누적 전력량계(Wh 또는 kWh)가 필요합니다.",
+      "fields": {
+        "device_id": {
+          "name": "차량"
+        },
+        "meter_entity_id": {
+          "name": "콘센트 누적 전력량"
+        },
+        "dedicated": {
+          "name": "이 차량 전용 콘센트"
+        },
+        "ended_at": {
+          "name": "기록 종료 시각 일치 확인(ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "주행 거리와 주행 가능 거리 비교",
       "description": "이동 거리와 예비 거리를 차량이 보고한 정밀 주행 가능 거리와 비교합니다.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "저장된 경로 확인",
+      "description": "상하이 시간 기준 종료일로 로컬 기록을 확인합니다. 개수 제한은 첫 페이지에만 적용됩니다.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "시작 날짜",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "종료 날짜",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "세부 정보가 누락된 주행이 추가되면 알림",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "저장된 주행 조회",
       "description": "로컬 기록만 읽으며 클라우드에 요청하지 않습니다.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "가족 차량 주행 합계",
-      "description": "최대 5대 차량에 로컬로 저장된 하루 또는 한 주의 주행 기록을 집계합니다.",
+      "description": "최대 다섯 대의 로컬 주행 기록을 일별, 주별 또는 이미 끝난 달 단위로 합산합니다.",
       "fields": {
         "device_id": {
           "name": "차량"
         },
         "period": {
-          "name": "날짜 또는 주",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "날짜, 주 또는 지난달",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "균형",
         "slower": "느리게",
         "very_slow": "매우 느리게"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "빠르게 · 만료 약 10일 전",
+        "default": "기본값 · 만료 약 8일 전",
+        "slower": "느리게 · 만료 약 7일 전"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "기간과 겹치는 주행",
         "departure": "기간 내 시작한 주행",
         "end": "기간 내 종료한 주행"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "성공",
+        "temporary_failure": "일시적 실패",
+        "rate_limited": "요청 한도 도달",
+        "reauth_required": "다시 로그인 필요",
+        "failed": "실패",
+        "next_request": "다음 일반 요청 시"
       }
     }
   }

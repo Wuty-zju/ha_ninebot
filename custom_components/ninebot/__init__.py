@@ -53,6 +53,7 @@ from .history_websocket import async_register_history_websocket, async_revoke_co
 from .identity import IdentityStore
 from .migration import async_migrate
 from .models import VehicleSnapshot
+from .passport import CONF_RENEWAL_PROFILE, CONF_RENEWAL_REVISION, renewal_profile
 from .polling_policy import CONF_POLLING_PROFILE, POLLING_OPTIONS, PollingPolicy
 from .registry import (
     async_configure_debug_entities,
@@ -62,12 +63,14 @@ from .registry import (
     async_migrate_entity_ids,
     async_remove_obsolete_entities,
 )
+from .renewal_history import RenewalHistory, renewal_store
 from .ride_archive import ArchiveError, ArchiveFailure
 from .runtime import NinebotConfigEntry, RuntimeData
 from .services import async_register_actions
 from .session import SessionManager, session_uid
 from .statistics_store import TravelStatisticsStore
 from .storage import ModelStorage
+from .track_reminders import async_remove_reminders
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -119,7 +122,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> b
     if uid != entry.data.get(CONF_BUSINESS_UID):
         raise ConfigEntryAuthFailed("auth")
     ir.async_delete_issue(hass, DOMAIN, f"session_recovery_{entry.entry_id}")
-    client = NinecliClient(manager.path(key), async_get_clientsession(hass))
+    client = NinecliClient(
+        manager.path(key),
+        async_get_clientsession(hass),
+        expected_uid=uid,
+        renewal_profile=renewal_profile(entry.options),
+        renewal_history=await RenewalHistory.async_load(hass, entry.entry_id),
+    )
     store = ModelStorage(hass, entry.entry_id)
     try:
         await async_prepare_account(hass, uid, history_capacity_mib(entry.options) * 1024 * 1024)
@@ -251,6 +260,8 @@ async def async_update_options(hass: HomeAssistant, entry: NinebotConfigEntry) -
         await hass.config_entries.async_reload(entry.entry_id)
         return
     async with runtime.options_update_lock:
+        if not hasattr(entry, "runtime_data") or entry.runtime_data is not runtime:
+            return
         options, data = dict(entry.options), dict(entry.data)
         changed = {
             key
@@ -266,7 +277,24 @@ async def async_update_options(hass: HomeAssistant, entry: NinebotConfigEntry) -
         if same_data and not changed and not policy_changed:
             runtime.applied_data = data
             return
-        if same_data and changed <= POLLING_OPTIONS | ASSISTANT_OPTIONS:
+        # Treat a new revision as an edge. Setup takes the stored revision as
+        # its baseline, so starting HA never repeats a previous manual request.
+        revision = options.get(CONF_RENEWAL_REVISION)
+        renew_once = (
+            same_data
+            and type(revision) is int
+            and revision > runtime.applied_options.get(CONF_RENEWAL_REVISION, 0)
+        )
+        if renew_once:
+            runtime.applied_options[CONF_RENEWAL_REVISION] = revision
+        if same_data and changed <= POLLING_OPTIONS | ASSISTANT_OPTIONS | {
+            CONF_RENEWAL_PROFILE,
+            CONF_RENEWAL_REVISION,
+        }:
+            if CONF_RENEWAL_PROFILE in changed:
+                await runtime.client.async_set_renewal_profile(renewal_profile(options))
+            if renew_once:
+                await runtime.coordinator.async_renew_credentials()
             if changed & POLLING_OPTIONS:
                 await runtime.coordinator.async_reconfigure_polling(options)
             if policy_changed:
@@ -285,7 +313,13 @@ async def async_update_options(hass: HomeAssistant, entry: NinebotConfigEntry) -
                 ),
             }
             return
-    await hass.config_entries.async_reload(entry.entry_id)
+    # Changes that require a reload must use the new client. Its setup may
+    # already have renewed the account, or established a shared retry delay.
+    if await hass.config_entries.async_reload(entry.entry_id) and renew_once:
+        if entry.data.get(CONF_SESSION_KEY) == data.get(CONF_SESSION_KEY) and entry.data.get(
+            CONF_BUSINESS_UID
+        ) == data.get(CONF_BUSINESS_UID):
+            await entry.runtime_data.coordinator.async_renew_credentials()
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> bool:
@@ -341,6 +375,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> 
         if not defer_removal(hass, remove):
             await remove()
         await remove_store(TravelStatisticsStore(hass, entry.entry_id).async_remove)
+        await remove_store(renewal_store(hass, entry.entry_id).async_remove)
         await remove_store(IdentityStore(hass, entry).async_remove)
 
         key = entry.data.get(CONF_SESSION_KEY)
@@ -370,6 +405,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: NinebotConfigEntry) -> 
         )
         await remove_store(models.async_remove)
         await remove_store(lambda: RideEventPipeline.async_remove_store(hass, entry.entry_id))
+        await remove_store(lambda: async_remove_reminders(hass, entry.entry_id))
         issue = f"entry_cleanup_{entry.entry_id}"
         if failed:
             ir.async_create_issue(

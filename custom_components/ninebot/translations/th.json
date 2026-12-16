@@ -97,6 +97,7 @@
           "enable_controls": "เปิดใช้การควบคุมรถ",
           "control_vehicles": "รถที่อนุญาต",
           "polling_profile": "ความเร็วในการอัปเดต",
+          "renewal_profile": "ต่ออายุเซสชันอัตโนมัติ",
           "enable_coordinates": "แสดงตำแหน่งรถ",
           "configure_model": "ตั้งค่าพิกัดแบตเตอรี่",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "ตั้งค่า Ninebot Assistant",
+          "renew_credentials_once": "ต่ออายุข้อมูลเข้าสู่ระบบหนึ่งครั้งหลังบันทึก",
           "debug_mode": "แสดงเอนทิตีการวินิจฉัย"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "ช่วงสถานะ/แบตเตอรี่/การเดินทาง: {polling_setting} ปรับตามการชาร์จและกิจกรรม",
+          "renewal_profile": "รอบปัจจุบันประมาณทุก {renewal_cycle_days} วัน สำหรับเซสชันที่มีอายุ 30 วัน\nหมดอายุ · {credential_expires}\nเวลาที่คาดว่าจะเริ่มต่ออายุครั้งถัดไป · {renewal_next}\nต่ออายุอัตโนมัติล่าสุด · {renewal_automatic}\nรีเฟรชด้วยตนเองล่าสุด · {renewal_manual}",
           "configure_assistant": "เลือกยานพาหนะ ข้อมูล และงานเกี่ยวกับประวัติที่ผู้ช่วยเข้าถึงได้",
+          "renew_credentials_once": "มีผลเฉพาะการบันทึกครั้งนี้ ต่ออายุครั้งเดียวสำหรับรถทุกคันในบัญชี ดูผลในการแจ้งเตือนของ Home Assistant",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "เลือกยานพาหนะอย่างน้อยหนึ่งคันสำหรับการควบคุมระยะไกล",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "เลือกยานพาหนะจากบัญชีนี้"
+      "assistant_vehicle_unavailable": "เลือกยานพาหนะจากบัญชีนี้",
+      "renewal_unavailable": "โปรดโหลดบัญชีนี้ก่อนต่ออายุข้อมูลเข้าสู่ระบบ"
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "เลือกวันที่สิ้นสุดแล้ว 1–31 วันตามเวลาเซี่ยงไฮ้โดยเรียงตามวันที่ หากเกินขีดจำกัดการอ่านคลังข้อมูล ให้ลดช่วงวันที่"
     },
+    "track_review_range": {
+      "message": "เลือก 1–31 วัน การเตือนใช้กับการเดินทางที่ครบ 180 วันในวันนี้หรือใน 30 วันข้างหน้า"
+    },
     "recorded_range": {
       "message": "เลือกวันที่ตามลำดับไม่เกินห้าปี หากเกินขีดจำกัดการอ่านให้ลดช่วงเวลา"
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "เลือกรถแต่ละคันเป็นอุปกรณ์ Home Assistant เพียงหนึ่งรายการ"
+    },
+    "household_period": {
+      "message": "เลือก last_month หรือเดือนปฏิทินที่สิ้นสุดแล้วตามเวลาเซี่ยงไฮ้"
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "ดูรายงานการชาร์จ",
+      "description": "ดูการชาร์จครั้งล่าสุดที่บันทึกได้ การวัดพลังงานต้องใช้มิเตอร์สะสม Wh หรือ kWh สำหรับเต้ารับโดยเฉพาะ",
+      "fields": {
+        "device_id": {
+          "name": "รถ"
+        },
+        "meter_entity_id": {
+          "name": "พลังงานสะสมของเต้ารับ"
+        },
+        "dedicated": {
+          "name": "ใช้เต้ารับนี้กับรถคันนี้เท่านั้น"
+        },
+        "ended_at": {
+          "name": "ตรวจสอบเวลาสิ้นสุดในใบสรุป (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "ตรวจสอบระยะทางสำหรับการเดินทาง",
       "description": "เปรียบเทียบระยะทางที่วางแผนไว้และระยะสำรองกับระยะทางวิ่งแบบละเอียดที่รถรายงาน",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "ตรวจสอบเส้นทางที่บันทึกไว้",
+      "description": "ตรวจในเครื่องตามวันสิ้นสุดเวลาเซี่ยงไฮ้ จำกัดจำนวนเฉพาะหน้าแรก",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "วันที่เริ่มต้น",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "วันที่สิ้นสุด",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "แจ้งเมื่อมีการเดินทางที่ขาดรายละเอียดเพิ่ม",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "ดูการเดินทางที่บันทึกไว้",
       "description": "อ่านเฉพาะประวัติในเครื่อง ไม่ส่งคำขอไปคลาวด์",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "สรุปการเดินทางของครอบครัว",
-      "description": "สรุปการเดินทางที่บันทึกไว้ในเครื่องของรถสูงสุดห้าคันต่อวันหรือต่อสัปดาห์",
+      "description": "สรุปการเดินทางที่บันทึกในเครื่องของรถสูงสุดห้าคันตามวัน สัปดาห์ หรือเดือนปฏิทินที่สิ้นสุดแล้ว",
       "fields": {
         "device_id": {
           "name": "รถ"
         },
         "period": {
-          "name": "วันหรือสัปดาห์",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "วัน สัปดาห์ หรือเดือนที่สิ้นสุดแล้ว",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "สมดุล",
         "slower": "ช้าลง",
         "very_slow": "ช้ามาก"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "เร็วขึ้น · ประมาณ 10 วันก่อนหมดอายุ",
+        "default": "ค่าเริ่มต้น · ประมาณ 8 วันก่อนหมดอายุ",
+        "slower": "ช้าลง · ประมาณ 7 วันก่อนหมดอายุ"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "เกิดขึ้นในช่วงที่เลือก",
         "departure": "เริ่มต้นในช่วงที่เลือก",
         "end": "สิ้นสุดในช่วงที่เลือก"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "สำเร็จ",
+        "temporary_failure": "ล้มเหลวชั่วคราว",
+        "rate_limited": "ถึงขีดจำกัดคำขอ",
+        "reauth_required": "กรุณาเข้าสู่ระบบอีกครั้ง",
+        "failed": "ล้มเหลว",
+        "next_request": "คำขอปกติครั้งถัดไป"
       }
     }
   }

@@ -208,6 +208,12 @@ async def test_saved_track_review_freezes_end_dates_and_rechecks_the_next_page(
         "2026-10-12",
         "end",
     )
+    report = data["track_summary"]
+    assert report["observed_rides"] == 2 and report["pages_read"] == 2
+    assert report["counts"] == {"two_samples": 1, "missing_detail": 1}
+    assert report["status"] == "partial" and report["missing_details"] is None
+    assert "unclosed_dates" in report["reasons"]
+    assert "reminder" not in data
     assert data["counts_on_page"] == {"two_samples": 1}
     assert data["track_availability"][0]["saved_valid_points"] == 2 and data["has_more"]
     assert "trail" not in json.dumps(data) and "10.001" not in json.dumps(data)
@@ -223,6 +229,7 @@ async def test_saved_track_review_freezes_end_dates_and_rechecks_the_next_page(
     )
     assert (
         answer is not None
+        and "缺详情总数未知" in answer["text"]
         and "简化原因未确认" in answer["text"]
         and "另有本地记录" in answer["text"]
     )
@@ -241,7 +248,7 @@ async def test_saved_track_review_freezes_end_dates_and_rechecks_the_next_page(
         _period_now=NOW + timedelta(days=180),
     )
     assert not error and later["data"]["counts_on_page"] == {"missing_detail": 1}
-    assert not later["data"]["has_more"]
+    assert not later["data"]["has_more"] and "track_summary" not in later["data"]
     for invalid in (
         {"preservation_days": 7, "cursor": data["next_cursor"]},
         {"preservation_days": 7, "start_date": "2026-10-06"},
@@ -525,6 +532,7 @@ async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_d
     checked = parameter_schema(HOUSEHOLD_VEHICLES)
     assert checked["uniqueItems"] and checked["minItems"] == 2 and checked["maxItems"] == 5
     epoch = int((NOW - timedelta(days=1)).timestamp())
+    month_reports = {}
     for sn, km, energy in ((SN, 10, 200), (other_sn, 2, 100)):
         evidence = travel(
             {
@@ -544,6 +552,7 @@ async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_d
             },
             "202610",
         )
+        month_reports[sn] = evidence
         await co.statistics.archive.async_record_month(sn, evidence, NOW + timedelta(seconds=1))
     # Start after the saved observation. Freeze the requested day although the next
     # native call could begin later than the provider's business clock.
@@ -606,6 +615,37 @@ async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_d
         assert error and refused["error"]["code"] == "local_data_missing"
         assert "synthetic" not in json.dumps(refused)
     assert "SyntheticSN" not in json.dumps(actual)
+    # The same two reports arrive after October closes. Older HA versions use the
+    # native Action bridge too, including when one local archive cannot be read.
+    november = datetime(2026, 11, 1, tzinfo=UTC)
+    for sn, evidence in month_reports.items():
+        await co.statistics.archive.async_record_month(sn, evidence, november)
+    month_args = {**args, "period": "last_month"}
+    with patch(
+        "custom_components.ninebot.household_statistics.dt_util.utcnow", return_value=november
+    ):
+        month, error = await async_query(
+            hass, HOUSEHOLD_TOOL, month_args, context, _period_now=november
+        )
+        assert not error
+        assert (month["query"]["start_date"], month["query"]["end_date"]) == (
+            "2026-10-01",
+            "2026-10-31",
+        )
+        assert month["data"]["totals"]["energy_intensity_wh_per_km"] == 25
+        with patch.object(co.statistics, "async_view", side_effect=incomplete_read):
+            month, error = await async_query(
+                hass, HOUSEHOLD_TOOL, month_args, context, _period_now=november
+            )
+    assert not error and month["data"]["totals"]["energy_wh"] is None
+    assert month["data"]["energy_intensity_coverage"]["matched_vehicle_refs"] == [assistant.device]
+    evidence_answer = render_evidence_answer(
+        [{"tool": llm_name, "arguments": month_args, "result": month, "error": False}]
+    )
+    assert evidence_answer and all(
+        part in evidence_answer["text"]
+        for part in ("已覆盖小计 200 Wh（第 2 辆）", "200 Wh、10 km，20 Wh/km")
+    )
     for forbidden, kwargs in (
         ({**args, "vehicle_refs": [other.id, other.id]}, {}),
         (args, {"_selected_vehicle": assistant.device}),
@@ -704,6 +744,7 @@ async def test_composite_tool_cannot_join_permissions_across_cars(hass, assistan
         )
     assert not error and receipt["quality"]["partial"]
     assert "sync_health_outside_grant" in receipt["warnings"]
+    assert receipt["evidence"]["diagnosis"]["sync_check"] == "outside_grant"
     assert [step["tool"] for step in receipt["data"]["steps"]] == [
         "ninebot__get_statistics",
         "ninebot__search_help",
@@ -1058,6 +1099,11 @@ async def test_cached_status_keeps_zero_false_stale_and_excludes_private_fields(
     assert not error and stale["data"]["battery_soc_percent"] == 0
     assert stale["quality"]["metrics"]["battery_soc_percent"]["status"] == "stale"
     assert stale["quality"]["groups"]["status"]["received_at"] == NOW.isoformat()
+    overview = render_evidence_answer(
+        [{"tool": "ninebot__get_vehicle_status", "error": False, "result": stale}]
+    )
+    assert "Status · stale" in overview["text"] and "Battery ·" in overview["text"]
+    assert "private-pack-serial" not in overview["text"]
 
     for metric, expected in (("battery_soc_percent", "0 %"), ("charging", "no")):
         narrowed, error = await query(hass, assistant, "get_vehicle_status", metric=metric)
@@ -2666,6 +2712,7 @@ def test_projection_quality_closed_periods_and_invalid_values():
     }
     view = statistics_view(old, daily=False, now=NOW)
     assert view.data["distance_km"] == 0
+    assert view.quality["metrics"]["energy_intensity_wh_per_km"]["reason"] == "zero_distance"
     assert view.quality["metrics"]["distance_km"]["status"] == "available"
     assert view.data["duration_s"] is view.data["energy_wh"] is None
     assert (
@@ -2813,6 +2860,17 @@ async def test_statistics_check_uses_real_local_statistics_health_and_cited_chec
     steps = result["data"]["steps"]
     assert steps[0]["result"]["data"] == {"ride_count": count, "units": {"ride_count": None}}
     assert result["evidence"]["outcome"] == ("metric_verified" if verified else "coverage_review")
+    diagnosis = result["evidence"]["diagnosis"]
+    assert (
+        diagnosis["value_state"]
+        == {
+            "yesterday": "verified",
+            "2026-10-05": "verified_zero",
+            "today": "observed_zero",
+            "2026-09": "unknown",
+        }[period]
+    )
+    assert diagnosis["sync_check"] == ("not_needed" if verified else "observed")
     if verified:
         assert [step["tool"] for step in steps] == ["ninebot__get_statistics"]
         assert action.await_count == 1
@@ -2820,8 +2878,9 @@ async def test_statistics_check_uses_real_local_statistics_health_and_cited_chec
         answer = render_evidence_answer(
             [{"tool": "ninebot__explain_statistics", "error": False, "result": result}]
         )
-        assert f"Ride count: {count}" in answer["text"]
-        assert "underlying cause" not in answer["text"]
+        assert f"行程次数 {count}" in answer["text"]
+        assert ("零值已核实" in answer["text"]) == (count == 0)
+        assert "无法确定" not in answer["text"]
         assert hass.data[LIMITS_KEY].active == 0
         return
     assert [step["tool"] for step in steps] == [

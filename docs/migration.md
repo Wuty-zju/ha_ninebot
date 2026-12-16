@@ -2,7 +2,7 @@
 
 [简体中文](migration_zh.md) · [Documentation](README.md)
 
-This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/migration.md).
+This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/migration.md).
 
 Keep the account entry when upgrading. For a downgrade, check which archive schema the target version reads before restarting.
 
@@ -11,6 +11,17 @@ Keep the account entry when upgrading. For a downgrade, check which archive sche
 1. Back up the full matching HA configuration and storage, including registries, account entries, private sessions, settings and archive/recovery files.
 2. To move saved rides or keep a separate copy of new data before restoring an older HA backup, use [archive export/import](guide.md#export-and-import-history-databases). Treat exports as private GPS records.
 3. Keep the account entry installed. After changing code, follow the restart prompt and refresh the dashboard browser. If moving to an older archive schema or identity store, use [storage rollback](#archive-schema-and-rollback).
+
+## Upgrade from 2.3 to 2.4
+
+Update directly from 2.3.0 or any 2.3.x preview. Both series use archive schema 9. Keep the existing accounts, vehicles and entities in place. The integration opens the archive without a separate import.
+
+1. After backing up, update through your existing installer. Restart HA when prompted and reload the dashboard. Open a known ride and check its distance and route. If the archive only holds the endpoints, the upgrade cannot reconstruct the missing samples.
+2. Check [session renewal](guide.md#session-renewal) in account options. A saved profile carries forward. Entries without a profile use Default. Automatic and manual attempts have separate records. An empty field means no attempt has been observed yet. If HA requests reauthentication, sign in to the same account.
+3. If you use the [ride calendar](history.md#retained-calendar), keep it enabled. Once a writable archive stores the calendar identity, retaining that archive across account removal preserves event IDs for the same account. Your calendar app manages any separate copies you imported.
+4. To use the updated [track review](history.md#saved-track-review) or [home charging dashboard](guide.md#home-charging-comparison), update the relevant imported blueprints separately. Check vehicle, plug and notification targets. Existing Assistant permissions and background sync choices carry forward.
+
+**Rolling back** · Export any rides collected since the upgrade, then restore the [matching full backup](#archive-schema-and-rollback). Its session may have expired. Follow HA’s reauthentication prompt if needed.
 
 ## Upgrade from 2.2 to 2.3
 

@@ -97,6 +97,7 @@
           "enable_controls": "Увімкнути керування",
           "control_vehicles": "Дозволений транспорт",
           "polling_profile": "Швидкість оновлення",
+          "renewal_profile": "Автоматичне поновлення сеансу",
           "enable_coordinates": "Показувати розташування транспорту",
           "configure_model": "Налаштувати номінальні параметри",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Налаштувати Ninebot Assistant",
+          "renew_credentials_once": "Одноразово оновити облікові дані після збереження",
           "debug_mode": "Показувати діагностичні сутності"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Інтервали стану/батареї/поїздок: {polling_setting}. Враховуються заряджання й активність.",
+          "renewal_profile": "Поточний інтервал для 30-денного сеансу — близько {renewal_cycle_days} дн.\nДійсні до · {credential_expires}\nНаступне поновлення можливе з · {renewal_next}\nОстаннє автоматичне поновлення · {renewal_automatic}\nОстаннє ручне оновлення · {renewal_manual}",
           "configure_assistant": "Виберіть транспорт, дані й завдання історії, до яких помічник матиме доступ.",
+          "renew_credentials_once": "Лише під час цього збереження. Поновлення діє для всіх транспортних засобів облікового запису. Перегляньте результат у сповіщеннях Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "Виберіть хоча б один транспортний засіб для дистанційного керування.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Виберіть транспортний засіб цього облікового запису."
+      "assistant_vehicle_unavailable": "Виберіть транспортний засіб цього облікового запису.",
+      "renewal_unavailable": "Перед оновленням облікових даних завантажте цей обліковий запис."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "Виберіть від 1 до 31 завершеного дня за часом Шанхая в хронологічному порядку. Зменште період, якщо перевищено ліміт читання архіву."
     },
+    "track_review_range": {
+      "message": "Виберіть від 1 до 31 дня. Сповіщення доступні для поїздок, яким сьогодні або протягом 30 днів виповниться 180 днів."
+    },
     "recorded_range": {
       "message": "Виберіть до п’яти років у порядку дат. Якщо перевищено ліміт читання, скоротіть діапазон."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Виберіть лише один пристрій Home Assistant для кожного транспортного засобу."
+    },
+    "household_period": {
+      "message": "Виберіть last_month або календарний місяць, який уже завершився за шанхайським часом."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Отримати звіт про заряджання",
+      "description": "Перегляньте останнє спостережене заряджання. Для вимірювання споживання потрібен окремий накопичувальний лічильник у Вт⋅год або кВт⋅год.",
+      "fields": {
+        "device_id": {
+          "name": "Транспорт"
+        },
+        "meter_entity_id": {
+          "name": "Накопичена енергія розетки"
+        },
+        "dedicated": {
+          "name": "Розетка лише для цього транспорту"
+        },
+        "ended_at": {
+          "name": "Звірити час завершення за квитанцією (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Перевірити запас ходу для поїздки",
       "description": "Порівнює відстань поїздки та резерв із точним запасом ходу, повідомленим транспортним засобом.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "Перевірити збережені маршрути",
+      "description": "Локальна перевірка за датою завершення за часом Шанхая. Ліміт лише для першої сторінки.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Початкова дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Кінцева дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Сповіщати про нові поїздки без подробиць",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Перегляд збережених поїздок",
       "description": "Лише локальна історія, без запитів до хмари.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "Підсумок поїздок родини",
-      "description": "Підсумовує збережені локально поїздки щонайбільше п’яти транспортних засобів за день або тиждень.",
+      "description": "Підсумовує локальні поїздки щонайбільше п’яти транспортних засобів за день, тиждень або завершений календарний місяць.",
       "fields": {
         "device_id": {
           "name": "Транспортні засоби"
         },
         "period": {
-          "name": "День або тиждень",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "День, тиждень або завершений місяць",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "Збалансовано",
         "slower": "Повільніше",
         "very_slow": "Дуже повільно"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Швидше · приблизно за 10 днів до завершення",
+        "default": "За замовчуванням · приблизно за 8 днів до завершення",
+        "slower": "Повільніше · приблизно за 7 днів до завершення"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "Перетинаються з періодом",
         "departure": "Почалися в цей період",
         "end": "Завершилися в цей період"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Успішно",
+        "temporary_failure": "Тимчасова помилка",
+        "rate_limited": "Досягнуто ліміту запитів",
+        "reauth_required": "Увійдіть знову",
+        "failed": "Помилка",
+        "next_request": "Наступний звичайний запит"
       }
     }
   }

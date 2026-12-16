@@ -3,6 +3,7 @@
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -97,7 +98,7 @@ async def test_correct_scalar_only_after_backup_preserve_raw_and_revision(tmp_pa
         assert after.scalar_revision > before.scalar_revision
         backups = list(tmp_path.glob("*.recovery-*.sqlite3"))
         assert len(backups) == 1
-        with sqlite3.connect(backups[0]) as db:
+        with closing(sqlite3.connect(backups[0])) as db, db:
             assert (
                 json.loads(db.execute("SELECT data FROM rides").fetchone()[0])["distance_m"] == 999
             )
@@ -221,7 +222,7 @@ async def test_time_index_rebuilt_and_recovery_copy_keeps_bad_index(tmp_path):
         result = await archive.async_reconstruct_ride(SN, "ride-a", guard=lambda: True, repair=True)
         assert result.repaired and result.fields == ("time_index",)
         await archive._run(lambda: archive._check(archive._db()))
-        with sqlite3.connect(next(tmp_path.glob("*.recovery-*.sqlite3"))) as db:
+        with closing(sqlite3.connect(next(tmp_path.glob("*.recovery-*.sqlite3")))) as db, db:
             assert (
                 db.execute("SELECT started FROM rides").fetchone()[0]
                 == (NOW - timedelta(days=1)).isoformat()
@@ -568,7 +569,7 @@ async def test_invalid_copy_cannot_repair_even_when_reference_matches(tmp_path, 
         await archive.async_reconstruction_job(SN, "continue", NOW, guard=lambda: True)
         await archive.async_reconstruction_job(SN, "continue", NOW, guard=lambda: True)
         copy = next(tmp_path.glob("*.recovery-*.sqlite3"))
-        with sqlite3.connect(copy) as db:
+        with closing(sqlite3.connect(copy)) as db, db:
             if fault == "owner":
                 db.execute("UPDATE meta SET value=? WHERE key='owner'", ("f" * 64,))
             elif fault == "receipt":
@@ -611,7 +612,7 @@ async def test_one_role_recovered_is_partial_not_false_complete(tmp_path):
         await archive.async_reconstruction_job(SN, "continue", NOW, guard=lambda: True)
         await archive.async_reconstruction_job(SN, "continue", NOW, guard=lambda: True)
         source = next(tmp_path.glob("*.recovery-*.sqlite3"))
-        with sqlite3.connect(source) as db:
+        with closing(sqlite3.connect(source)) as db, db:
             db.execute("DELETE FROM detail_payloads WHERE hash=?", (before.geometry_hash,))
 
         def damage_both():
@@ -677,7 +678,7 @@ async def test_recovery_search_restarts_past_eight_bad_newer_copies(tmp_path):
     for index in range(9):
         bad = tmp_path / f"rides.recovery-{index:032x}.sqlite3"
         shutil.copyfile(good, bad)
-        with sqlite3.connect(bad) as db:
+        with closing(sqlite3.connect(bad)) as db, db:
             db.execute("UPDATE detail_payloads SET body=?", (b"wrong-copy",))
 
     def damage_body():
@@ -735,7 +736,7 @@ async def startup_fixture(tmp_path):
     path = tmp_path / "rides.sqlite3"
     source = path.with_name("rides.recovery-" + "1" * 32 + ".sqlite3")
     shutil.copyfile(path, source)
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         assert (
             db.execute(
                 "SELECT count(*) FROM payload_checks WHERE kind='detail' AND result='verified'"
@@ -761,7 +762,7 @@ async def test_startup_restores_exact_missing_payload_and_preserves_original_byt
         await archive._run(lambda: archive._check(archive._db()))
         forensic = [p for p in tmp_path.glob("*.recovery-*.sqlite3") if p != source]
         assert len(forensic) == 1 and forensic[0].read_bytes() == original
-        with sqlite3.connect(forensic[0]) as db:
+        with closing(sqlite3.connect(forensic[0])) as db, db:
             assert db.execute("SELECT count(*) FROM detail_payloads").fetchone()[0] == 0
     finally:
         await archive.async_close()
@@ -785,7 +786,7 @@ async def test_startup_missing_payload_rejects_unproven_repair_without_changing_
 
     path, source, _ = await startup_fixture(tmp_path)
     if failure in {"foreign", "payload", "metadata"}:
-        with sqlite3.connect(source) as db:
+        with closing(sqlite3.connect(source)) as db, db:
             if failure == "foreign":
                 db.execute("UPDATE meta SET value=? WHERE key='owner'", ("f" * 64,))
             elif failure == "payload":
@@ -793,7 +794,7 @@ async def test_startup_missing_payload_rejects_unproven_repair_without_changing_
             else:
                 db.execute("UPDATE detail_payloads SET observed=?", (NOW.isoformat(),))
     elif failure in {"receipt", "index", "owner", "reference"}:
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             if failure == "receipt":
                 db.execute("DELETE FROM payload_checks WHERE kind='detail'")
             elif failure == "index":
@@ -879,7 +880,7 @@ async def test_missing_month_link_is_proved_backed_up_and_restored_without_cloud
         assert after.latest.encoded == original.latest.encoded
         backups = list(tmp_path.glob("*.recovery-*.sqlite3"))
         assert len(backups) == 1
-        with sqlite3.connect(backups[0]) as db:
+        with closing(sqlite3.connect(backups[0])) as db, db:
             assert db.execute("SELECT count(*) FROM membership").fetchone()[0] == 0
         await archive._run(lambda: archive._check(archive._db()))
         assert (

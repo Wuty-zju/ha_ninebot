@@ -7,13 +7,16 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 
 from .client import NinecliClient
 from .coordinator import NinebotCoordinator
 from .event_store import RideEventPipeline
 from .identity import IdentityStore
+from .renewal_history import RenewalHistory
 from .session import SessionManager
 from .storage import ModelStorage
+from .vehicle_events import ChargeSession
 
 if TYPE_CHECKING:
     from .assistant_access import AssistantAccess
@@ -31,6 +34,8 @@ class RuntimeData:
     standard_entities_enabled: int = 0
     configured_controls_enabled: int = 0
     events: RideEventPipeline | None = None
+    charge_sessions: dict[str, ChargeSession] = field(default_factory=dict)
+    track_review_lock: Lock = field(default_factory=Lock)
     statistics_import_lock: Lock = field(default_factory=Lock)
     statistics_import_pending: int = 0
     identities: IdentityStore | None = None
@@ -50,3 +55,13 @@ class RuntimeData:
 
 
 type NinebotConfigEntry = ConfigEntry[RuntimeData]
+
+
+async def async_renewal_snapshot(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+    """Use the live schedule, or only the two persisted outcomes during setup failure."""
+    runtime = getattr(entry, "runtime_data", None)
+    if isinstance(runtime, RuntimeData) and isinstance(runtime.client, NinecliClient):
+        snapshot = runtime.client.renewal_diagnostics()
+        if isinstance(snapshot, dict):
+            return snapshot
+    return (await RenewalHistory.async_load(hass, entry.entry_id)).snapshot()

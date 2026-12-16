@@ -2,7 +2,7 @@
 
 [简体中文](guide_zh.md) · [Documentation](README.md) · [History and maps](history.md)
 
-This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide.md).
+This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide.md).
 
 ## Requirements
 
@@ -51,7 +51,7 @@ Download [`ninebot.zip` from the latest stable release](https://github.com/Wuty-
 
 ## Update an installed integration
 
-1. Back up HA. Choose the intended release in **Settings → Updates**, in HACS, or from GitHub for a manual install. Marketplace and HACS require opting into pre-releases.
+1. Back up HA. Choose the intended release in **Settings → Updates**, in HACS, or from GitHub for a manual install. Enable pre-releases only if you want to install a preview.
 2. For a manual update, replace the Ninebot integration folder with the complete package. Follow the HA restart prompt.
 3. Confirm the running version and vehicle on **Devices & services → Ninebot**. Reload dashboard clients after updating the bundled card. Continue using the existing account entry and archive.
 
@@ -63,7 +63,31 @@ Use the account and password from the official App. The setup form currently off
 
 Each entry represents **one account** and owns a separate archive. Add another Ninebot entry for a second account. A physical vehicle shared between accounts can appear as a separate device under each account. Confirm the account when choosing devices for [history](history.md#add-the-history-map), [controls](#controls-and-confirmation) and [Assistant](assistant.md#enable-it).
 
-For expired credentials, use **Reauthenticate** on the existing entry. Use **Reconfigure** to update that account. The entry title uses the reported `username：account` when available and preserves any title you have set. [Login troubleshooting](#login-fails-before-the-account-is-added)
+The entry title uses the reported `username：account` when available and preserves any title you have set. Use **Reconfigure** to update that account. [Login troubleshooting](#login-fails-before-the-account-is-added)
+
+### Session renewal
+
+Open **Settings → Devices & services → Ninebot → Configure** on the account. Each **Automatic session renewal** option shows how early to renew. The hint below the selector shows the interval for the saved setting, using a 30-day session as an example. All vehicles on the account share one renewal. Vehicle update speed stays the same.
+
+| Setting | Start checking for renewal | Example for a 30-day session |
+|---|---|---|
+| Faster | 10 days before expiry | Around day 20 |
+| Default | 8 days before expiry | Around day 22 |
+| Slower | 7 days and 1 minute before expiry | Just before day 23 |
+
+The first normal request in the window triggers renewal. The actual expiry comes from the service. Shorter sessions can have a shorter lead time. Existing accounts use **Default** until you choose another setting.
+
+Under the selector, check the current expiry, the next renewal window and the time and result of the last automatic and manual attempts. Times use the Home Assistant time zone. Reopen the form for a fresh snapshot. A dash means no observation is available. The integration starts tracking attempts with 2.3.16.
+
+**The window opened but no renewal appears.** Check for the next regular account request. If the service declines an early renewal, Ninebot can defer another automatic attempt while the current session remains safe to use. Changing profiles preserves that delay for the current session. If HA requests reauthentication, sign in to the same account.
+
+To check what changed, open the account menu and select **Download diagnostics**. In `session_renewal`, compare `previous_expires_at` and `renewed_expires_at` under `automatic` or `manual`. Times in the file use UTC. A failed attempt keeps the last successful time in `last_success_at`. For example, if a manual refresh succeeds after an automatic failure, the automatic record still shows the failure. The two records survive a restart and are cleared when you remove the account.
+
+To refresh now, select **Renew credentials once after saving** near the bottom of the form, just above the diagnostics option. Finish any remaining steps and save. Check Home Assistant notifications for the result. The box clears on the next visit. A recent successful renewal covers requests made within a minute. Saving again cannot bypass a retry delay or rate limit.
+
+Opening settings or downloading diagnostics reads local data only. Reusing a recent success or waiting for a retry leaves both records unchanged.
+
+If Home Assistant asks you to sign in again, open **Settings → Devices & services → Ninebot → Reauthenticate** on the existing account and use the same account as before. Keep the entry to preserve your device settings and local history.
 
 ## Entities and data
 
@@ -137,7 +161,7 @@ Open **Settings → Devices & services → Ninebot → Configure**.
 | Update speed | Balanced; five profiles | Per-vehicle/group targets adapt to charging and ACC. Polling-only changes reuse the runtime. |
 | Show vehicle location | On | Allows location display/track responses; preserves an existing explicit off choice. It does not add a separate high-precision cloud request. |
 | Vehicle events (Beta) | On | Trip reports/completion and concrete vehicle transitions; turning off preserves entity identity and re-enabling establishes a silent baseline. |
-| Ride calendar (Beta) | Off for new accounts | Enables the local per-vehicle calendar; turning it off does not delete rides or disable the tracker. |
+| Ride calendar (Beta) | Off for new accounts | Browse saved rides by date. Turning it off preserves rides and tracker settings. [Adding an account again](history.md#retained-calendar) |
 | Automatically sync trip details (Beta) | Off for new accounts; existing choices retained | Stores private historical details/tracks and enables budgeted acquisition. Review location/backup implications. |
 | Automatically scan trip history (Beta) | Off for new accounts; existing choices retained | Starts/resumes first discovery and later incremental work when preservation is enabled. |
 | History storage limit (Beta) | 100 MiB/account; 32–2048 MiB | Quota exhaustion pauses writes and retains readable records; lowering the limit does not delete history. |
@@ -146,6 +170,8 @@ Open **Settings → Devices & services → Ninebot → Configure**.
 | Keep local history database (Beta) | On | Retain account history on removal and reconnect it on same-account sign-in. |
 | Nominal battery parameters | Off | Voltage and capacity start empty, can be filled independently or cleared, and produce rated energy only when both are present. A failed save keeps the edit pending and reports a storage Repair; save again after resolving it. Retired low-confidence SOC estimators remain removed. |
 | Configure Ninebot Assistant (per-vehicle setup in 2.2.9+) | Off, no vehicle access | Enable Assistant for the account, then choose allowed reads and history task access for each vehicle. [Setup and privacy](assistant.md) |
+| [Automatic session renewal](#session-renewal) | Default, 8 days early for a normal session | The first regular request in the window renews the account for all its vehicles. |
+| Renew credentials once after saving | Unchecked | Applies to this save only. See the HA notification and renewal history. |
 | Show diagnostic entities | Off | Bounded parsed current information for investigation; no extra polling or public raw-data dump. |
 
 On HA 2026.11+, allowed vehicles appear when controls are enabled; automatic history scan, capacity and request-budget fields appear when automatic detail synchronization is enabled. Hidden settings retain their previously saved values. Earlier HA versions show the same fields directly. Archive management and retention remain available independently.
@@ -185,6 +211,47 @@ For a notification, use `Current charge: {{ current_pct | round(1) }}%` in its m
 Turn on vehicle events in the account options to receive a receipt when Home Assistant observes a complete charging session. Import the blueprint, select the **Vehicle state event** for your vehicle, then choose your notification action. Automations can also listen for `ninebot_charge_receipt` and filter on the event entity ID. [Import the charging receipt blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.51%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_receipt.yaml)
 
 For example, two charging transitions observed 48 minutes apart, from 42% to 80%, produce a 48-minute receipt with a change of +38 percentage points. Use `receipt.observed_duration_s`, `receipt.start_percent`, `receipt.end_percent` and `receipt.change_percentage_points` in your notification template. A missing level leaves the change empty. Connecting or unplugging can precede the next poll. Following a restart, ownership change or interrupted status stream, receipts resume with the next fully observed session.
+
+<a id="charge-session"></a>
+
+### How much electricity did one charge use?
+
+Enable vehicle events for the account. After Home Assistant observes charging start and stop, run **Ninebot → Get charging session report** (`ninebot.get_charge_report`) in **Developer tools → Actions**. Choose the vehicle. For a wall reading, select a cumulative energy **sensor** in Wh or kWh and confirm the plug served only this vehicle. Leave the switch off for a shared plug, even if both vehicles belong to you.
+
+The report separates the main battery level (SOC) from electricity drawn at the wall. For example, a change from 20% to 23% in 90 seconds is **+3 percentage points**. If the plug recorded 200 Wh five seconds after the start and 242 Wh five seconds before the end, the measured result is **0.042 kWh over 80 seconds**. The two five-second margins remain outside the measurement. Neither charging losses nor battery capacity can be derived from these two figures alone.
+
+| What happened | What the report shows |
+|---|---|
+| Charging stopped and restarted | Each fully observed pair has its own receipt. A new start clears the previous pair from the Action. A restart, reload, lost ownership or a break in status observations discards an unfinished pair. `no_complete_session` means there is no matching receipt in memory. |
+| A battery level is missing | The missing level and change stay empty. Duration and verified plug usage are independent. |
+| No plug, shared plug or unknown load | Vehicle observations only. The Action skips the meter query. |
+| Missing, unavailable or sparse readings | No kWh total. Check Recorder history for the plug. Two valid readings with the same cumulative value can confirm zero. |
+| The meter fell, reset or changed units | No subtraction across the break. A later increase cannot repair the gap. The [monthly dashboard](#home-charging-comparison) uses a separate hourly series. |
+
+`session` contains the receipt fields above. `outlet` includes `status` and `kwh`. A measured interval also reports its source unit, reading count, first and last timestamps, offsets and longest gap. Automations can pass the receipt’s `ended_at` including its time zone to match that session. The Action reads the latest completed pair since setup. It does not start a cloud refresh.
+
+**Add a card** · [Import the template blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.11%2Fblueprints%2Ftemplate%2Fninebot%2Fcharge_session.yaml). Add the following item to your `template:` list. Use the imported file path and replace both entity IDs. Choose the **vehicle state event** and a cumulative energy meter. Set `dedicated` to `true` only for an exclusive plug.
+
+```yaml
+template:
+  - use_blueprint:
+      path: Wuty-zju/charge_session.yaml
+      input:
+        vehicle_event: event.my_bike_vehicle_event
+        meter_entity_id: sensor.garage_plug_energy
+        dedicated: false
+    name: Ninebot last charging session
+    unique_id: ninebot_last_charging_session
+```
+
+Reload template entities. Paste the [native Markdown card](../examples/home-charging/session.yaml) into a manual dashboard card. It updates on the next complete `ninebot_charge_receipt` and shows the date of the last report, including during a later charge. For another vehicle, use a distinct name and unique ID, then update the sensor ID in the card. Grant access to the resulting sensor only to people allowed to see both data sources.
+
+<details>
+<summary>How the plug interval is checked</summary>
+
+Recorder must contain at least two actual updates inside the observed session, in time order. Each edge must be within two minutes or one quarter of the duration, whichever is shorter. Gaps over five minutes, invalid readings and sessions longer than 24 hours suppress the energy value. Use a `total` or `total_increasing` energy sensor with one consistent unit. The Action never fills gaps with a previous state or a power estimate. A late Recorder update can be checked by running the Action again before the next charge.
+
+</details>
 
 <a id="ride-activity-log"></a>
 
@@ -231,7 +298,7 @@ If the charger has a dedicated energy-monitoring plug, add its cumulative kWh re
 
 ### Last month’s charging cost
 
-Select the cumulative Wh or kWh sensor of the plug dedicated to your charger. If the plug also has a cumulative monetary sensor, select it and enter the currency used throughout the month. It can record time-of-use rates and credits. With a single tariff you can leave the cost sensor empty and enter the price per kWh. Import the blueprint, save the script and run it as a Home Assistant administrator. The reporting month follows your Home Assistant time zone. [Import the charging cost blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.80%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
+Select the cumulative Wh or kWh sensor of the plug dedicated to your charger. If the plug also has a cumulative monetary sensor, select it and enter the currency used throughout the month. It can record time-of-use rates and credits. With a single tariff you can leave the cost sensor empty and enter the price per kWh. Import the blueprint, save the script and run it as a Home Assistant administrator. The reporting month follows your Home Assistant time zone. [Import the charging cost blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.6%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml) · [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
 
 | Cost source | Example for 0.28 kWh at the socket | Result |
 |---|---|---|
@@ -252,6 +319,35 @@ To receive a monthly receipt, run your saved script after the first hour of the 
 {% endif %}
 ```
 
+<a id="home-charging-comparison"></a>
+
+### Last month’s rides and home charging
+
+A native Markdown card puts the selected vehicles’ ride energy (Wh) beside the plug’s measured electricity (kWh). Both cover the previous Shanghai calendar month. When only some vehicles have energy data, the card labels their subtotal. The two sources measure energy at different points. Measuring charging losses would also require the energy delivered to the batteries.
+
+1. Import or re-import the **home charging** script blueprint. Create a script from it, select the vehicles and the plug’s cumulative energy sensor, then save the script. Choose **Only the selected vehicles** if those chargers had exclusive use of the plug that month. Two vehicles taking turns on one plug share one reading. You can leave the tariff fields empty. [Import the script blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.6%2Fblueprints%2Fscript%2Fninebot%2Fhome_charging_estimate.yaml)
+2. Import the **household charging month** template blueprint. Add the following to `configuration.yaml`, appending to the existing `template:` list when present. Substitute your saved script’s entity ID and the blueprint path shown in HA. Reload template entities under **Developer tools → YAML**, or restart HA when first enabling the Template integration. [Import the sensor blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.6%2Fblueprints%2Ftemplate%2Fninebot%2Fhome_charging_month.yaml) · [HA template blueprints](https://www.home-assistant.io/integrations/template/#using-blueprints)
+
+```yaml
+template:
+  - use_blueprint:
+      path: Wuty-zju/home_charging_month.yaml
+      input:
+        report_script: script.family_charging
+    name: Ninebot home charging month
+    unique_id: ninebot_home_charging_month
+```
+
+3. On a dashboard, choose **Edit → Add card → Manual** and paste the card YAML. Replace the sensor ID if you renamed it. The report refreshes at startup, on template reload, at Shanghai month rollover and daily at 01:15 HA local time. Opening the card reads the saved report. Grant dashboard viewers access to the entity if they should see these household totals. [Copy the native card](../examples/home-charging/dashboard.yaml)
+
+| Observation | What appears on the card |
+|---|---|
+| One day is missing hourly totals | The affected dates and number of fully recorded days. A 29/30 month has no whole-month plug figure. The ride total stays visible. |
+| Other devices used this plug, or its use is uncertain | **Whole plug**. The reading includes all loads and is never divided between vehicles. |
+| The meter reading dropped or reset | A continuous Recorder sum can still measure the month. A decrease in that sum or a missing opening reading withholds the plug total. After a meter replacement, verify the statistic’s identity and continuity. |
+
+Coverage counts days with 24 numeric Recorder hours. An unchanged reading can represent an idle plug or a device that stopped reporting. Check its availability history to distinguish them. [Recorder statistics](https://www.home-assistant.io/actions/recorder.get_statistics/)
+
 <a id="monthly-distance-goal"></a>
 
 ## Check a monthly distance goal
@@ -264,7 +360,7 @@ You can run the saved script from an automation or from **Perform action** in iO
 
 ## Add up a household’s rides
 
-In **Developer tools → Actions**, choose **Ninebot: Household ride totals**. Select up to five vehicles and a day or week. The default is last Monday through Sunday in Shanghai. The action reads each distinct vehicle’s local archive once. It also works when the selected vehicles belong to different Ninebot accounts that you can access.
+In **Developer tools → Actions**, choose **Ninebot: Household ride totals**. Select one to five vehicles and a day, week or closed calendar month. The default is last Monday through Sunday in Shanghai. The action reads each selected vehicle’s local archive once. Vehicles may belong to different Ninebot accounts you can access.
 
 ```yaml
 action: ninebot.get_household_statistics
@@ -272,11 +368,21 @@ data:
   device_id:
     - <first HA vehicle device ID>
     - <second HA vehicle device ID>
-  period: yesterday
+  period: last_month
 response_variable: riding
 ```
 
 Use `riding.totals` in a notification or shortcut. If one vehicle lacks energy data, its distance can still contribute to the total distance. Total energy then stays unknown, and `known_vehicles.energy_wh` shows how many vehicles have energy readings across the full period. Each vehicle row includes its last observed time and the number of dates with each measurement. Average energy divides the total Wh by the distance of the same rides. Two vehicles with 200 Wh over 10 km and 100 Wh over 2 km give **25 Wh/km**. The dashboard mileage chart can assign distance to a different date for a ride crossing midnight.
+
+<a id="household-calendar-month"></a>
+
+### Compare a closed calendar month
+
+Use `last_month` or a completed month such as `2026-11`. Assist can answer “How far did these two vehicles ride last month, how much energy did they use, and what was the average Wh/km?” Enable **Summary statistics** for each vehicle and identify both when asking. Each request checks access again before returning the report.
+
+The action compares two local sources for each metric. One holds the reported monthly totals observed after the month closed. The other groups saved rides by their end date in Shanghai, including overnight rides from the previous month. The source covering more complete vehicle-months supplies the household figure. A tie favors the archived month report. Each vehicle’s `measurements_by_basis` preserves both readings, and `known_days` counts dates covered by the end-date records.
+
+For an incomplete group, `known_subtotals` gives the contribution from vehicles with a full reading on the selected basis. `energy_intensity_coverage` gives the matched Wh, km and vehicle count for the weighted rate. When ride-day coverage is partial, it also gives the matched vehicle-days. A verified zero Wh counts as zero. A zero distance leaves the rate unavailable. The report reads the archive without starting a sync.
 
 ## Run an action after arriving in a zone
 

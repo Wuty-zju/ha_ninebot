@@ -1,6 +1,7 @@
 """Actual local archive pages and HA responses; no cloud/vehicle access."""
 
 import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -196,7 +197,7 @@ async def test_complete_list_withdrawal_survives_partial_pages_and_backup_merge(
     await write(archive, ("a",), 1, 1)
     await archive.async_backup(tmp_path / "exact.sqlite3")
     if legacy_version is not None:
-        with sqlite3.connect(tmp_path / "exact.sqlite3") as db:
+        with closing(sqlite3.connect(tmp_path / "exact.sqlite3")) as db, db:
             set_legacy_version(db, legacy_version)
     await write(archive, ("a", "c"), 3, 2)
     assert await current(archive) == {"a", "c"}
@@ -302,7 +303,7 @@ async def test_unverified_empty_keeps_replay_until_proof_changes_both_page_order
     assert await archive.async_saved_detail_ids(SN, ("first",)) == {"first"}
 
     # A separate connection writes the test archive. Its change bypasses actor TEMP triggers.
-    with sqlite3.connect(archive.path) as writer:
+    with closing(sqlite3.connect(archive.path)) as writer, writer:
         writer.execute("DELETE FROM month_sources WHERE month=?", (month,))
     restored = await page(archive, limit=10, now=now)
     assert len(restored.records) == 3 and restored.months[0].list_complete is None
@@ -765,7 +766,7 @@ async def test_native_track_review_separates_saved_route_latest_simplification_a
         )
 
 
-async def test_preservation_window_script_uses_shanghai_dates_and_one_local_page(
+async def test_preservation_window_script_uses_shanghai_dates_and_reports_coverage(
     hass, device, app_client, freezer, tmp_path
 ):
     from pathlib import Path
@@ -805,9 +806,246 @@ async def test_preservation_window_script_uses_shanghai_dates_and_one_local_page
         day.isoformat(),
         (day + timedelta(days=6)).isoformat(),
     )
+    assert report["track_summary"]["status"] == "partial"
+    assert report["track_summary"]["reasons"] == ["unclosed_dates"]
+    assert report["track_summary"]["missing_details"] is None
+    assert "reminder" not in report
     assert report["counts_on_page"] == {"missing_detail": 3}
     assert report["pagination"] == {"has_more": False, "returned": 3}
     app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+
+async def test_track_review_distinguishes_unobserved_dates_from_a_verified_empty_day():
+    from custom_components.ninebot.archive_browse import RecordedMonth, RecordedPage
+    from custom_components.ninebot.month_enumeration import RecordedEnumeration
+    from custom_components.ninebot.track_review import async_review
+
+    end = (NOW - timedelta(days=1)).date()
+    month = RecordedMonth("202610", NOW, True, 0, 0)
+    first = RecordedPage((), 1, None, (month,), 0, has_unplaced_endings=False, track_status={})
+
+    async def review(*pages):
+        result = await async_review(
+            AsyncMock(side_effect=pages),
+            AsyncMock(),
+            limit=100,
+            months=["202610"],
+            end_date=end,
+            now=NOW,
+        )
+        return result.summary()
+
+    assert (await review(first))["missing_details"] == 0
+    missing = await review(replace(first, months=(), has_unplaced_endings=True))
+    assert missing["missing_details"] is None
+    assert missing["reasons"] == ["unplaced_endings", "missing_month"]
+    for complete, reason in ((False, "incomplete_month"), (None, "unknown_month")):
+        result = await review(replace(first, months=(replace(month, list_complete=complete),)))
+        assert result["reasons"] == [reason]
+    # A complete pagination chain must postdate the day even on its oldest page.
+    previous = RecordedEnumeration(2, 0, NOW, NOW - timedelta(days=1))
+    revised = replace(month, list_complete=False, enumeration=previous)
+    assert (await review(replace(first, months=(revised,))))["reasons"] == ["unclosed_dates"]
+    pending = replace(first, next_cursor=object())
+    for failure, reason in (
+        (TimeoutError(), "time_limit"),
+        (ArchiveError(ArchiveFailure.BUSY), "interrupted"),
+    ):
+        result = await review(pending, failure)
+        assert result["reasons"] == [reason] and result["missing_details"] is None
+    with pytest.raises(ArchiveError) as failed:
+        await review(TimeoutError())
+    assert failed.value.kind is ArchiveFailure.BUSY
+    with pytest.raises(ArchiveError) as failed:
+        await review(replace(first, track_status=None))
+    assert failed.value.kind is ArchiveFailure.OBJECT
+
+
+async def test_window_aggregates_101_rides_without_draining_the_public_cursor(
+    hass, entry, device, app_client, freezer
+):
+    from custom_components.ninebot import track_review
+
+    db = entry.runtime_data.coordinator.statistics.archive
+    month = sample(tuple(f"ride-{i:03}" for i in range(101)))
+    at = NOW + timedelta(seconds=3)
+    await db.async_record_month(SN, month, at)
+    pair = "10,20,1,4;10.002,20,3,6"
+    many = "10,20,1,4;10.001,20,2,5;10.002,20,3,6"
+    for offset, (index, trail, simplified) in enumerate(
+        [(0, many, False), (0, pair, True), (1, pair, False), (2, pair, True)], 1
+    ):
+        ride = month.rides[index]
+        body = {"travel_id": ride.ride_id, "trail": trail}
+        if simplified:
+            body["is_show_simple_point"] = True
+        saved = at + timedelta(seconds=offset)
+        assert await db.async_record_detail(
+            SN, ride, saved, raw=build_record(Endpoint.TRIP_DETAIL, body, saved, "202610")
+        )
+    freezer.move_to(at + timedelta(seconds=10))
+    dates = {"start_date": "2026-10-07", "end_date": "2026-10-07"}
+
+    async def check(context=None):
+        return await hass.services.async_call(
+            "ninebot",
+            "review_track_window",
+            {"device_id": device, **dates},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+
+    before = db.path.read_bytes()
+    result = await check()
+    assert "reminder" not in result
+    summary = result["track_summary"]
+    assert result["counts_on_page"]["missing_detail"] == 97
+    assert (summary["status"], summary["pages_read"], summary["observed_rides"]) == (
+        "complete",
+        2,
+        101,
+    )
+    assert summary["counts"] == {
+        "missing_detail": 98,
+        "two_samples": 1,
+        "server_simplified": 1,
+        "sampled_unverified": 1,
+    }
+    assert summary["missing_details"] == 98 and summary["preserved_after_simplification"] == 1
+    assert len(summary["missing_examples"]) == 3
+    assert "10.002" not in str(result)
+    last = await call(
+        hass, device, projection="track_availability", cursor=result["next_cursor"], **dates
+    )
+    assert last["counts_on_page"] == {"missing_detail": 1} and "track_summary" not in last
+    with patch.object(track_review, "MAX_REVIEW_PAGES", 1):
+        partial = (await check())["track_summary"]
+    assert partial["status"] == "partial" and partial["missing_details"] is None
+    assert partial["observed_rides"] == 100 and partial["reasons"] == ["page_limit"]
+    assert before == db.path.read_bytes()
+
+    # Change this vehicle's indexed detail between pages. The rerun must
+    # replace the first page and all counts, without stitching snapshots.
+    original = db.async_recorded_page
+    reads = []
+
+    async def changing(*args, **kwargs):
+        page = await original(*args, **kwargs)
+        reads.append(kwargs["limit"])
+        if len(reads) == 1:
+            saved = at + timedelta(seconds=8)
+            assert await db.async_record_detail(
+                SN,
+                month.rides[3],
+                saved,
+                raw=build_record(Endpoint.TRIP_DETAIL, {"trail": pair}, saved, "202610"),
+            )
+        return page
+
+    with patch.object(db, "async_recorded_page", changing):
+        revised = await check()
+    assert len(reads) == 3
+    assert revised["track_summary"]["missing_details"] == 97
+    assert revised["counts_on_page"]["missing_detail"] == 96
+
+    async def never_stable(*args, **kwargs):
+        if kwargs["cursor"]:
+            raise ArchiveError(ArchiveFailure.CURSOR)
+        return await original(*args, **kwargs)
+
+    with patch.object(db, "async_recorded_page", AsyncMock(side_effect=never_stable)) as read:
+        response = await check()
+    changed = response["track_summary"]
+    assert response["next_cursor"] is None and not response["pagination"]["has_more"]
+    assert read.await_count == 4 and changed["reasons"] == ["archive_changed"]
+    assert changed["missing_details"] is None
+    with (
+        patch.object(track_review, "MAX_REVIEW_PAGES", 2),
+        patch.object(db, "async_recorded_page", never_stable),
+    ):
+        exhausted = await check()
+    assert exhausted["track_summary"]["reasons"] == ["archive_changed", "page_limit"]
+    assert exhausted["next_cursor"] is None
+    user = SimpleNamespace(is_active=True, permissions=Mock())
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(side_effect=[user, user, None])),
+        pytest.raises(Unauthorized),
+    ):
+        await check(Context(user_id="revoked-before-delivery"))
+    app_client.async_get_travel.assert_not_awaited()
+    app_client.async_get_trip_detail.assert_not_awaited()
+
+
+async def test_opt_in_track_notice_only_after_a_complete_new_risk(
+    hass, entry, device, app_client, freezer
+):
+    import asyncio
+
+    from custom_components.ninebot import track_reminders
+
+    at = START + timedelta(days=180)
+    freezer.move_to(at)
+    db = entry.runtime_data.coordinator.statistics.archive
+    dates = {"start_date": "2026-10-07", "end_date": "2026-10-07"}
+
+    async def notify(context=None, **overrides):
+        return await hass.services.async_call(
+            "ninebot",
+            "review_track_window",
+            {**dates, "device_id": device, "notify": True, **overrides},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+
+    reader = SimpleNamespace(is_active=True, is_admin=False, permissions=Mock())
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock(return_value=reader)),
+        pytest.raises(Unauthorized),
+    ):
+        await notify(Context(user_id="reader"))
+    with pytest.raises(HomeAssistantError):
+        await notify(start_date="2026-10-06")
+
+    with (
+        patch.object(track_reminders.persistent_notification, "async_create") as send,
+        patch.object(track_reminders.persistent_notification, "async_dismiss") as dismiss,
+    ):
+        incomplete = await notify(end_date="2026-10-08")
+        assert incomplete["reminder"] == {"status": "incomplete", "new_missing_count": None}
+        send.assert_not_called()
+        # No notification can be deduplicated safely until its ledger is durable.
+        for stage in ("async_load", "async_save"):
+            store = AsyncMock()
+            store.async_load.return_value = {}
+            getattr(store, stage).side_effect = OSError("synthetic storage outage")
+            with patch.object(track_reminders, "_store", return_value=store):
+                failed = await notify()
+            assert failed["reminder"] == {
+                "status": "storage_unavailable",
+                "new_missing_count": None,
+            }
+            assert failed["track_summary"]["missing_details"] == 3
+            send.assert_not_called()
+        first, second = await asyncio.gather(notify(), notify(sort="desc"))
+        assert sorted(r["reminder"]["new_missing_count"] for r in (first, second)) == [0, 3]
+        send.assert_called_once()
+        assert "first" not in send.call_args.args[1] and SN not in send.call_args.args[1]
+        # A fresh Store instance reads the durable set. It contains no raw ride IDs.
+        ledger = await track_reminders._store(hass, entry.entry_id).async_load()
+        assert ledger and "first" not in str(ledger) and SN not in str(ledger)
+        assert (await notify())["reminder"]["new_missing_count"] == 0
+        for ride in sample().rides:
+            assert await db.async_record_detail(
+                SN, ride, at, raw=build_record(Endpoint.TRIP_DETAIL, {"trail": ""}, at, "202610")
+            )
+        resolved = await notify()
+        assert resolved["track_summary"]["missing_details"] == 0
+        assert resolved["reminder"]["new_missing_count"] == 0
+        dismiss.assert_called_once_with(hass, send.call_args.kwargs["notification_id"])
+        send.assert_called_once()
     app_client.async_get_trip_detail.assert_not_awaited()
 
 

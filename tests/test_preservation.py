@@ -296,9 +296,9 @@ async def test_worker_uses_background_budget_and_persists_full_detail(tmp_path):
         async def executor(fn, *args):
             return fn(*args)
 
-        async def save(sn, ride, received, guard, raw=None):
+        async def save(sn, ride, received, guard, raw=None, *, checkpoint=None):
             await archive.async_record_detail(
-                sn, ride, received, guard=guard, ordered=True, raw=raw
+                sn, ride, received, guard=guard, ordered=True, raw=raw, checkpoint=checkpoint
             )
 
         result = build_record(
@@ -590,8 +590,10 @@ async def test_detail_uses_current_clock_after_seed_and_publishes_active_phase(
         async def executor(fn, *args):
             return fn(*args)
 
-        async def save(sn, ride, received, guard, raw=None):
-            await archive.async_record_detail(sn, ride, received, guard=guard, raw=raw)
+        async def save(sn, ride, received, guard, raw=None, *, checkpoint=None):
+            await archive.async_record_detail(
+                sn, ride, received, guard=guard, raw=raw, checkpoint=checkpoint
+            )
 
         co = SimpleNamespace(
             config_entry=SimpleNamespace(
@@ -842,9 +844,9 @@ async def test_detail_and_month_vehicle_rotations_do_not_phase_lock_after_restar
     async def executor(fn, *args):
         return fn(*args)
 
-    async def save(sn, ride, received, guard, raw=None):
+    async def save(sn, ride, received, guard, raw=None, *, checkpoint=None):
         await co.statistics.archive.async_record_detail(
-            sn, ride, received, guard=guard, ordered=True, raw=raw
+            sn, ride, received, guard=guard, ordered=True, raw=raw, checkpoint=checkpoint
         )
 
     async def detail(sn, identity, month, **kwargs):

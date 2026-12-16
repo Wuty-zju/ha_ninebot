@@ -97,6 +97,7 @@
           "enable_controls": "Enable vehicle controls",
           "control_vehicles": "Vehicles allowed for control",
           "polling_profile": "Update speed",
+          "renewal_profile": "Automatic session renewal",
           "enable_coordinates": "Show vehicle location",
           "configure_model": "Set rated battery parameters",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Configure Ninebot Assistant",
+          "renew_credentials_once": "Renew credentials once after saving",
           "debug_mode": "Show diagnostic entities"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Current status/battery/travel targets: {polling_setting}. Vehicles adjust to charging and activity.",
+          "renewal_profile": "Current target: about every {renewal_cycle_days} days for a 30-day session.\nExpires · {credential_expires}\nNext renewal window · {renewal_next}\nLast automatic renewal · {renewal_automatic}\nLast manual refresh · {renewal_manual}",
           "configure_assistant": "Choose which vehicles, data and history tasks the Assistant can access.",
+          "renew_credentials_once": "Applies to this save only. All vehicles on the account share the renewal. Check Home Assistant notifications for the result.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "Select at least one vehicle for remote control.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Choose a vehicle from this account."
+      "assistant_vehicle_unavailable": "Choose a vehicle from this account.",
+      "renewal_unavailable": "Load this account before renewing its credentials."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "Choose 1–31 completed Shanghai dates in order. Narrow the range if the archive read limit is exceeded."
     },
+    "track_review_range": {
+      "message": "Choose 1–31 dates. For reminders, select rides reaching 180 days today or in the next 30 days."
+    },
     "recorded_range": {
       "message": "Choose up to five years, in date order. If a read budget is exceeded, narrow the range."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Choose one Home Assistant device for each physical vehicle."
+    },
+    "household_period": {
+      "message": "Choose last_month or a calendar month that has ended in Shanghai."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Get charging session report",
+      "description": "Check the last observed charge. Only a dedicated cumulative Wh or kWh meter can supply measured plug energy.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "meter_entity_id": {
+          "name": "Cumulative plug energy"
+        },
+        "dedicated": {
+          "name": "This plug serves only this vehicle"
+        },
+        "ended_at": {
+          "name": "Match the receipt end time (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Check trip range",
       "description": "Compare the trip distance and reserve with the vehicle's reported precise range.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "Review saved tracks",
+      "description": "Check up to 31 Shanghai end dates in the local archive. The limit only changes the first page.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Remind me of new missing details",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Browse recorded trips",
       "description": "Read local history only; no cloud requests.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "Household ride totals",
-      "description": "Summarize local rides for up to five vehicles over a day or week.",
+      "description": "Summarize local rides for up to five vehicles over a day, week or closed calendar month.",
       "fields": {
         "device_id": {
           "name": "Vehicles"
         },
         "period": {
-          "name": "Day or week",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Day, week or closed month",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "Balanced",
         "slower": "Slower",
         "very_slow": "Very slow"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Faster · About 10 days before expiry",
+        "default": "Default · About 8 days before expiry",
+        "slower": "Slower · About 7 days before expiry"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "Active during the range",
         "departure": "Started in the range",
         "end": "Ended in the range"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Succeeded",
+        "temporary_failure": "Temporary failure",
+        "rate_limited": "Rate limited",
+        "reauth_required": "Sign in again",
+        "failed": "Failed",
+        "next_request": "Next regular request"
       }
     }
   }

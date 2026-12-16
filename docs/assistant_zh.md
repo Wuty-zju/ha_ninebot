@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.2.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.3.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -213,7 +213,7 @@ response_variable: next_answer
 |---|---|---|
 | `get_vehicles` | 无 | 已授权的 HA 车辆引用、名称、`allowed_reads` 和本地数据是否就绪。 |
 | `get_vehicle_status` | 车辆，可选 `metric`、`pack_index` 或 `target_percent` | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。 |
-| `get_household_statistics` | 2–5 辆不同车辆的 `vehicle_refs`、`period`，可选 `language` | 按日或周合计所选车辆，每辆车均需开放汇总统计。 |
+| `get_household_statistics` | 2–5 辆不同车辆的 `vehicle_refs`、`period`，可选 `language` | 按上海时间查询日、周或已结束的自然月（`last_month` 或 `YYYY-MM`）。返回里程、总耗电、加权平均能耗和各指标覆盖范围。每辆车都需开放汇总统计。[家庭月报](guide_zh.md#household-calendar-month) |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
 | `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `sort`、`date_basis`、`limit`、`cursor` | 最多 31 天，默认每页 10 趟、上限 20 趟。默认按出发时间从近到远，包含午夜前已经出发的跨日行程。查询时段内最早出发的一趟，使用 `date_basis: departure`、`sort: asc`、`limit: 1`。周回顾中的某一天使用 `date_basis: end`。出发列表的第一页会说明是否有时刻不全、可能落在所选日期的已存行程。每页另报因时刻冲突而跳过的车次。 |
@@ -229,6 +229,8 @@ response_variable: next_answer
 ### 哪些行程快满 180 天了？
 
 选定车辆后可以问「接下来一周哪些行程满 180 天？哪几趟还没保存详情？」只需为这辆车开放行程记录权限。`get_recorded_trips` 的 `preservation_days: 7` 按上海日期计算时间窗，按行程结束日筛选。继续翻页时沿用回执中的起止日期、查询类型和排序，并带上 `next_cursor`。要复查指定日期，直接给出两端日期和 `projection: track_availability`。
+
+从 2.3.10 起，首次查询会同时给出本机时段汇总和首页车次。问「算上所有页，一共几趟没保存详情？」时，复查完整才报告总数。证据不足会说明缺口和已经核对的范围。助手的复查不会发送提醒或补取云端详情。
 
 回执区分缺少详情、只存了两个采样点，以及服务端明确简化的轨迹。本机已保存的较长轨迹也会和后来的简化响应分开显示。查询只读本机索引，返回内容不含坐标。180 天用于安排检查，某趟目前能从云端取回多少点，要以另行查询的结果为准。[轨迹保全与覆盖](history_zh.md#saved-track-review)
 
@@ -256,7 +258,31 @@ response_variable: next_answer
 
 精确轨迹经仪表盘单独授权读取。要重放轨迹或比较整趟统计，可打开行程卡片。[档案与地图](history_zh.md)
 
+<a id="data-diagnosis"></a>
+
+### 为什么数据停在昨天？
+
+先选车，再说明你看到的是车况、行程统计，还是同步进度。三者分别记录时间。例如 11 月 6 日查今天的行程次数，档案最后更新于 11 月 5 日 23:50。即使电量刚刚刷新，今天的次数依然未知。
+
+| 可以这样问 | 助手核对什么 | 怎样读结果 |
+|---|---|---|
+| 电量为什么停在昨天？ | `get_vehicle_status` 按车辆状态、电池和车辆资料分别看最近成功观测。主电池电量来自车辆状态。 | 旧读数会标为过期。最近一次尝试可能比上次成功更晚。 |
+| 今天的行程次数为什么未知？ | `explain_statistics` 核对所查日期、指标和本地档案。 | 今天的日统计要求当天的有效观测，超过 30 分钟则过期。昨天的完整统计还需当天结束后的观测。 |
+| 昨天有里程，为什么没有耗电？ | 每日里程可以来自日图。次数、时长和耗电还要核对结束日在当天的行程和各自字段。 | 行程列表缺页或耗电缺值时保留未知。月初还会检查相邻月。 |
+| 昨天真的是零趟吗？ | 核对周期结束后的观测和行程覆盖。 | 完整窗口内的零值可以确认。今天截至观测时为 0 仍可能变化。里程为零时，平均能耗没有定义。 |
+| 同步为什么在等待额度？ | `get_sync_health` 只读所选车辆的同步状态和账号调度。 | `waiting_budget` 表示等待本地请求间隔。每小时 60 次时，月份和详情共用额度，最短间隔 60 秒。`waiting_retry` 表示等待重试。 |
+
+`next_request_at` 是最早可再次请求的时间。到点后可重查进度，实际执行仍取决于队列。这个时间无法说明剩余额度、云端权限或某天缺数的原因。
+
+仅开放汇总统计也能排查。缺少同步健康权限时，助手会说明未查询同步进度。遇到 `not_authorized` 则停止读取，请核对所选车辆和当前授权。排查不会发起云端刷新、启动同步或自动补取。
+
+从 2.3.12 起，单项排查的 `evidence.diagnosis` 分别记录观测时效（`observation`）、周期覆盖（`coverage`）、数值核实情况（`value_state`）及同步检查（`sync_check`）。`verified_zero` 表示周期零值已核实，`observed_zero` 只表示截至观测时为零。具体缺项看 `quality.metric.reason`。
+
 ## 版本化帮助
+
+**示例问题 · 如何看上次自动续期？** 助手可从与集成版本匹配的[续期指南](guide_zh.md#session-renewal)说明查看方法。实际时间要在账号配置或下载的诊断中核对。自动续期与手动刷新分开记录。无需向模型提供账号、凭据或诊断文件。
+
+问“iPhone 怎么离线打开导出的行程？”可查到「文件」和 Safari 各自的打开方式。问“怎么在仪表盘上对比行程耗电和插座用电？”可查到两份蓝图、卡片配置，以及缺一天插座读数时怎么读月报。为对话代理启用 Ninebot 后，这两类问题只查随集成分发的指南。[离线行程](history_zh.md#portable-rides) · [家充对照卡片](guide_zh.md#home-charging-comparison)
 
 使用指南、字段说明及支持案例随集成分发，检索时核对适用版本，最多在 4 KiB 内返回三项。结果附知识版本、语言、固定版本的来源链接以及可直接显示的 `citation`。“地图怎样比较两趟行程”可直接查公开文档。还可以问“怎么把行程导入手机日历”或“怎样算上个月在家充了多少钱”。日历指南提供导出步骤，家充指南解释专用插座记录的费用、抵扣，以及固定电价的用法。想了解复查方法可问“怎么查看即将满 180 天的旧行程”。回执能区分只有起终点的采样与服务器已标记的简化轨迹。询问某辆车的具体情况时，需要该车的数据回执。
 

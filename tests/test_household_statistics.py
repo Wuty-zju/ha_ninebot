@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.core import Context, SupportsResponse
-from homeassistant.exceptions import Unauthorized
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -101,6 +101,16 @@ async def test_native_household_report_weights_paired_rides_and_rechecks_all_veh
     assert quiet["totals"]["energy_wh"] == 0 and quiet["totals"]["ride_count"] == 0
     assert quiet["totals"]["energy_intensity_wh_per_km"] is None
 
+    month = await report("2026-10")
+    assert month["totals"]["distance_km"] == 24
+    assert month["totals"]["energy_wh"] is None
+    assert month["vehicles"][0]["known_days"]["energy_wh"] == 30
+    with patch.object(co.statistics, "async_view") as unread:
+        for period in ("2026-12", "2027-01", "2026-10-01/2026-10-31"):
+            with pytest.raises(ServiceValidationError):
+                await report(period)
+        unread.assert_not_awaited()
+
     calendars = [
         next(
             e.entity_id
@@ -132,10 +142,10 @@ async def test_native_household_report_weights_paired_rides_and_rechecks_all_veh
         ) as reader,
     ):
         with pytest.raises(Unauthorized):
-            await report("2026-10-14", context=user_context)
+            await report("2026-10", context=user_context)
         assert reader.await_count == 2
         reader.reset_mock()
         with pytest.raises(Unauthorized):
-            await report("2026-10-14", context=user_context)
+            await report("2026-10", context=user_context)
         reader.assert_not_awaited()
     assert not app_client.mock_calls

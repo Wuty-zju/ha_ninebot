@@ -97,6 +97,7 @@
           "enable_controls": "تفعيل التحكم",
           "control_vehicles": "المركبات المسموح بها",
           "polling_profile": "سرعة التحديث",
+          "renewal_profile": "تجديد الجلسة تلقائيًا",
           "enable_coordinates": "إظهار موقع المركبة",
           "configure_model": "ضبط المعلمات الاسمية",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "إعداد Ninebot Assistant",
+          "renew_credentials_once": "تجديد بيانات الدخول مرة واحدة بعد الحفظ",
           "debug_mode": "عرض كيانات التشخيص"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "فترات الحالة/البطارية/الرحلات: {polling_setting}. تتكيف مع الشحن والنشاط.",
+          "renewal_profile": "الفترة المستهدفة حاليًا: كل {renewal_cycle_days} يومًا تقريبًا لجلسة مدتها 30 يومًا.\nانتهاء الصلاحية · {credential_expires}\nموعد التجديد المتوقع · {renewal_next}\nآخر تجديد تلقائي · {renewal_automatic}\nآخر تحديث يدوي · {renewal_manual}",
           "configure_assistant": "اختر المركبات والبيانات ومهام السجل التي يمكن للمساعد الوصول إليها.",
+          "renew_credentials_once": "يسري على عملية الحفظ هذه فقط. تتشارك مركبات الحساب التجديد. راجع إشعارات Home Assistant للاطلاع على النتيجة.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "اختر مركبة واحدة على الأقل للتحكم عن بُعد.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "اختر مركبة من هذا الحساب."
+      "assistant_vehicle_unavailable": "اختر مركبة من هذا الحساب.",
+      "renewal_unavailable": "حمّل الحساب أولًا لتجديد بيانات الدخول."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "اختر فترة مرتبة من يوم واحد إلى 31 يومًا مكتملًا بتوقيت شنغهاي. قلّل الفترة إذا تجاوزت حد قراءة الأرشيف."
     },
+    "track_review_range": {
+      "message": "اختر من يوم إلى 31 يومًا. يقتصر التذكير على الرحلات التي يبلغ عمرها 180 يومًا اليوم أو خلال الثلاثين يومًا القادمة."
+    },
     "recorded_range": {
       "message": "اختر حتى خمس سنوات بترتيب التاريخ. ضيّق النطاق إذا تم تجاوز حد القراءة."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "اختر جهاز Home Assistant واحدًا فقط لكل مركبة."
+    },
+    "household_period": {
+      "message": "اختر last_month أو شهرًا تقويميًا انتهى بتوقيت شنغهاي."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "عرض تقرير الشحن",
+      "description": "اعرض آخر شحنة مرصودة. يتطلب قياس الاستهلاك عداد طاقة تراكميًا لمقبس مخصص بوحدة Wh أو kWh.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة"
+        },
+        "meter_entity_id": {
+          "name": "طاقة المقبس التراكمية"
+        },
+        "dedicated": {
+          "name": "المقبس مخصص لهذه المركبة فقط"
+        },
+        "ended_at": {
+          "name": "مطابقة وقت نهاية الشحن (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "فحص مدى الرحلة",
       "description": "قارن مسافة الرحلة والاحتياطي بالمدى الدقيق الذي أبلغت عنه المركبة.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "مراجعة المسارات المحفوظة",
+      "description": "مراجعة محلية حسب تاريخ انتهاء الرحلة بتوقيت شنغهاي. ينطبق الحد على الصفحة الأولى فقط.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "تاريخ البداية",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "تاريخ النهاية",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "التنبيه عند ظهور رحلات جديدة بلا تفاصيل",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "عرض الرحلات المحفوظة",
       "description": "قراءة السجل المحلي فقط دون طلبات إلى السحابة.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "ملخص رحلات الأسرة",
-      "description": "يعرض ملخص الرحلات المحفوظة محليًا لما يصل إلى خمس مركبات خلال يوم أو أسبوع.",
+      "description": "يلخّص الرحلات المحلية لما يصل إلى خمس مركبات خلال يوم أو أسبوع أو شهر تقويمي مكتمل.",
       "fields": {
         "device_id": {
           "name": "المركبات"
         },
         "period": {
-          "name": "اليوم أو الأسبوع",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "اليوم أو الأسبوع أو الشهر المكتمل",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "متوازنة",
         "slower": "أبطأ",
         "very_slow": "بطيئة جدًا"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "أسرع · قبل انتهاء الصلاحية بحوالي 10 أيام",
+        "default": "افتراضي · قبل انتهاء الصلاحية بحوالي 8 أيام",
+        "slower": "أبطأ · قبل انتهاء الصلاحية بحوالي 7 أيام"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "خلال الفترة",
         "departure": "بدأت خلال الفترة",
         "end": "انتهت خلال الفترة"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "تم بنجاح",
+        "temporary_failure": "فشل مؤقت",
+        "rate_limited": "تم تقييد الطلبات",
+        "reauth_required": "يلزم تسجيل الدخول مجددًا",
+        "failed": "فشل",
+        "next_request": "الطلب العادي التالي"
       }
     }
   }

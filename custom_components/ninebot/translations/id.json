@@ -97,6 +97,7 @@
           "enable_controls": "Aktifkan kontrol",
           "control_vehicles": "Kendaraan yang diizinkan",
           "polling_profile": "Kecepatan pembaruan",
+          "renewal_profile": "Perpanjangan sesi otomatis",
           "enable_coordinates": "Tampilkan lokasi kendaraan",
           "configure_model": "Atur parameter nominal",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Konfigurasi Ninebot Assistant",
+          "renew_credentials_once": "Perbarui kredensial sekali setelah menyimpan",
           "debug_mode": "Tampilkan entitas diagnostik"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Interval status/baterai/perjalanan: {polling_setting}. Menyesuaikan pengisian dan aktivitas.",
+          "renewal_profile": "Target saat ini: sekitar setiap {renewal_cycle_days} hari untuk sesi 30 hari.\nBerlaku hingga · {credential_expires}\nPerkiraan awal perpanjangan berikutnya · {renewal_next}\nPerpanjangan otomatis terakhir · {renewal_automatic}\nPembaruan manual terakhir · {renewal_manual}",
           "configure_assistant": "Pilih kendaraan, data, dan tugas riwayat yang dapat diakses asisten.",
+          "renew_credentials_once": "Hanya berlaku saat menyimpan kali ini. Semua kendaraan di akun menggunakan satu perpanjangan. Lihat hasilnya di notifikasi Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "Pilih setidaknya satu kendaraan untuk kendali jarak jauh.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Pilih kendaraan dari akun ini."
+      "assistant_vehicle_unavailable": "Pilih kendaraan dari akun ini.",
+      "renewal_unavailable": "Muat akun ini sebelum memperbarui kredensial."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "Pilih 1–31 hari yang telah berlalu menurut waktu Shanghai dengan urutan tanggal yang benar. Perpendek rentang jika batas pembacaan arsip terlampaui."
     },
+    "track_review_range": {
+      "message": "Pilih 1–31 hari. Pengingat berlaku untuk perjalanan yang berusia 180 hari hari ini atau dalam 30 hari ke depan."
+    },
     "recorded_range": {
       "message": "Pilih hingga lima tahun sesuai urutan tanggal. Persempit rentang jika batas pembacaan terlampaui."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Pilih satu perangkat Home Assistant untuk setiap kendaraan."
+    },
+    "household_period": {
+      "message": "Pilih last_month atau bulan kalender yang sudah berakhir menurut waktu Shanghai."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Lihat laporan pengisian",
+      "description": "Lihat pengisian terakhir yang teramati. Pengukuran memerlukan meter energi kumulatif khusus dalam Wh atau kWh.",
+      "fields": {
+        "device_id": {
+          "name": "Kendaraan"
+        },
+        "meter_entity_id": {
+          "name": "Energi kumulatif stopkontak"
+        },
+        "dedicated": {
+          "name": "Stopkontak hanya untuk kendaraan ini"
+        },
+        "ended_at": {
+          "name": "Cocokkan waktu selesai pada bukti (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Periksa jarak tempuh perjalanan",
       "description": "Bandingkan jarak perjalanan dan cadangan dengan perkiraan jarak tempuh presisi yang dilaporkan kendaraan.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "Periksa rute tersimpan",
+      "description": "Periksa arsip lokal berdasarkan tanggal selesai di Shanghai. Batas hanya untuk halaman pertama.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Tanggal mulai",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Tanggal akhir",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Beri tahu jika ada detail baru yang belum tersimpan",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Lihat perjalanan tersimpan",
       "description": "Hanya membaca riwayat lokal, tanpa permintaan cloud.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "Ringkasan perjalanan keluarga",
-      "description": "Rangkum perjalanan lokal hingga lima kendaraan untuk satu hari atau satu minggu.",
+      "description": "Rangkum perjalanan lokal hingga lima kendaraan untuk satu hari, satu minggu, atau bulan kalender yang sudah berakhir.",
       "fields": {
         "device_id": {
           "name": "Kendaraan"
         },
         "period": {
-          "name": "Hari atau minggu",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Hari, minggu, atau bulan yang sudah berakhir",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "Seimbang",
         "slower": "Lebih lambat",
         "very_slow": "Sangat lambat"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Lebih cepat · sekitar 10 hari sebelum kedaluwarsa",
+        "default": "Bawaan · sekitar 8 hari sebelum kedaluwarsa",
+        "slower": "Lebih lambat · sekitar 7 hari sebelum kedaluwarsa"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "Berlangsung dalam rentang waktu",
         "departure": "Dimulai dalam rentang waktu",
         "end": "Berakhir dalam rentang waktu"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Berhasil",
+        "temporary_failure": "Gagal sementara",
+        "rate_limited": "Batas permintaan tercapai",
+        "reauth_required": "Masuk kembali",
+        "failed": "Gagal",
+        "next_request": "Permintaan rutin berikutnya"
       }
     }
   }

@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [stable 2.2.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -213,7 +213,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 |---|---|---|
 | `get_vehicles` | None | Authorized HA references, labels, `allowed_reads` and local readiness flags. |
 | `get_vehicle_status` | `vehicle_ref`, optional `metric`, `pack_index` or `target_percent` | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. |
-| `get_household_statistics` | Two to five distinct `vehicle_refs`, `period`, optional `language` | Combined day or week for selected vehicles. Each vehicle requires Summary statistics access. |
+| `get_household_statistics` | Two to five distinct `vehicle_refs`, `period`, optional `language` | Shared day, week or closed Shanghai month (`last_month` or `YYYY-MM`). Returns distance, total Wh, weighted Wh/km and per-metric coverage. Each vehicle requires Summary statistics access. [Monthly report](guide.md#household-calendar-month) |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
 | `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `sort`, `date_basis`, `limit`, `cursor` | Lists up to 31 days, default 10 and maximum 20 rides per page. Newest first by default. Use `date_basis: departure` for the first departure in a period (`sort: asc`, `limit: 1`) and `end` for a weekly report day. The default, `overlap`, includes rides underway at midnight. The first departure page flags saved rides with incomplete times that could fall in the range. Each page reports any entries omitted for conflicting timestamps. |
@@ -228,7 +228,9 @@ Statistics accept `today`, `yesterday`, `this_month`, `last_month`, `YYYY-MM-DD`
 
 ### Which of my tracks are reaching 180 days?
 
-Choose a vehicle and ask, “Which rides reach 180 days in the next week, and which details are still missing?” The trip-records permission for that vehicle is sufficient. `get_recorded_trips` with `preservation_days: 7` resolves the window in Shanghai time and returns one local page ordered by the ride’s end-date selection. For another page, reuse its explicit dates, projection and sort with `next_cursor`. To look up a known interval, give `projection: track_availability` and both dates directly.
+Choose a vehicle and ask, “Which rides reach 180 days in the next week, and which details are still missing?” The trip-records permission for that vehicle is sufficient. `get_recorded_trips` with `preservation_days: 7` resolves the window in Shanghai time and selects rides by end date. For another page, reuse its explicit dates, projection and sort with `next_cursor`. To look up a known interval, give `projection: track_availability` and both dates directly.
+
+From 2.3.10, the first result includes a local period summary alongside the individual rides. Ask “How many are missing details across all pages?” A complete review gives the total. A partial review names the gap and reports only what was observed. Assistant reads never send reminders or download details.
 
 The answer distinguishes a missing detail, a saved pair of samples, and a track explicitly simplified by the service. A saved longer route can coexist with a later simplified response. The report reads the local index without coordinates or cloud requests. A ride’s age helps plan a review. Its current availability on the server can be confirmed only by a separate cloud read. [Track preservation and coverage](history.md#saved-track-review)
 
@@ -256,7 +258,31 @@ A closed day uses its verified ride window. A closed month uses a server summary
 
 The map reads precise geometry through the separate authorized dashboard path. Use the card to replay a saved route or compare whole rides. [Ride archive and map](history.md)
 
+<a id="data-diagnosis"></a>
+
+### Why did my data stop yesterday?
+
+Select a vehicle and identify the reading, trip metric or sync state. Each has its own clock. A November 5 observation at 23:50 cannot confirm the ride count for November 6, even if the battery level just updated.
+
+| Ask | What Assistant checks | How to read the result |
+|---|---|---|
+| Why is the battery level from yesterday? | `get_vehicle_status` shows the last successful update for vehicle status, battery and profile separately. Main battery level comes from vehicle status. | A stale value describes an earlier reading. A later attempt may have left that reading unchanged. |
+| Why is today's ride count unknown? | `explain_statistics` checks the local observation for the requested date and metric. | Today's daily statistics need an observation today within the last 30 minutes. A finished day needs an observation after it ended. |
+| Why is there mileage but no energy for yesterday? | The daily chart can supply distance independently. Count, duration and energy depend on rides ending that day and their respective fields. | Incomplete lists or missing fields can leave energy unknown. The first day of a month also uses the previous month's records. |
+| Were there really zero rides yesterday? | Check that the local ride window covers the closed period. | Complete coverage can confirm zero. A zero so far today can change. Average energy per kilometre is undefined at zero distance. |
+| Why is history waiting for budget? | `get_sync_health` reads the vehicle's sync state and account schedule. | `waiting_budget` means local pacing. At 60 requests per hour, month and detail requests share a minimum interval of 60 seconds. `waiting_retry` indicates a retry delay. |
+
+`next_request_at` is the earliest time a request could run. Check progress again after that time. A queue can delay work. This timestamp cannot establish a balance, cloud permissions or the cause of a missing day.
+
+A statistics grant is enough to check a metric. Without sync access, Assistant reports that it skipped the sync check. A `not_authorized` error stops the read. Confirm the selected vehicle and current grants. These checks leave cloud polling, sync jobs and retry schedules unchanged.
+
+From 2.3.12, a single-metric check reports `evidence.diagnosis` with `observation`, `coverage`, `value_state` and `sync_check`. For example, `verified_zero` confirms a closed-period zero and `observed_zero` describes a running value. See `quality.metric.reason` for the recorded reason.
+
 ## Versioned help
+
+**Try asking “Where can I check the last automatic renewal?”** Assistant uses the [renewal guide](guide.md#session-renewal) for the installed version. Check the actual timestamps in account options or in the downloaded diagnostics. Automatic and manual attempts have separate records. Keep your account, credentials and diagnostics file out of the conversation.
+
+Ask “How do I open exported rides offline on my iPhone?” for the Files and Safari instructions. Ask “How do I compare ride energy and plug electricity on my dashboard?” for the two blueprints, the card and the meaning of a missing meter day. Once Ninebot is enabled for your conversation agent, these questions read only the bundled guides. [Offline rides](history.md#portable-rides) · [Home charging dashboard](guide.md#home-charging-comparison)
 
 Public instructions, field meanings and support cases are bundled with the integration. The search checks applicability to the installed release and returns up to three matches in 4 KiB. Each result carries the knowledge version, language, permanently pinned source and a ready-to-display `citation`. General questions such as “How does the map compare two rides?” need no private measurements. You can also ask “How do I add my rides to my phone calendar?” or “How do I find last month’s home charging cost?” The calendar guide covers exporting saved rides. The charging guide explains the dedicated plug meter, recorded credits and fixed-price alternative. Ask “How can I check which rides are approaching 180 days?” for the local review steps. The receipt distinguishes routes with only two saved samples from routes explicitly marked as simplified. A question about a particular vehicle needs a corresponding data receipt.
 

@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers the 2.3 series. For v2.2.0, open the [guide shipped with that version](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history.md).
+This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -125,6 +125,10 @@ Month pages and detail requests share the durable account budget (default 60 log
 
 ### Manual and incremental controls
 
+The automatic previous-month check can reuse a verified page chain for that vehicle from the same Shanghai calendar day when it still matches the latest local month receipt. Reuse spends no history request. An explicit repair can still recheck the month. A saved detail and its completed checkpoint commit together, so an interrupted run can continue with missing details under the existing account budget.
+
+After the first week of the month, regular polling can reuse a verified empty result for the previous month if it was received after that week. The current month continues to refresh. Failed background REST detail requests yield to live readings and retry through the shared history budget and backoff.
+
 The vehicle's **Sync history / Pause history sync** diagnostic buttons (Sync also resumes paused work) use the same scoped Action. They do not operate vehicle locks. History mutations require HA control permission; status is read-only. Preservation must be enabled; manually requested work can proceed while automatic sync is off without enabling new automatic scans.
 
 ```yaml
@@ -145,7 +149,7 @@ Existing `start`/`continue`/`status`/`cancel` range jobs remain supported (up to
 
 ### Review rides approaching 180 days
 
-Some older cloud details contain just a start and an end. To see which routes you have already preserved, import the [ride archive review script](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.79%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml), choose one vehicle and run it. The default report covers rides turning 180 days old today or during the next six Shanghai dates. The age is a planning reference; availability depends on the response for that ride.
+Some older cloud details contain just a start and an end. To see which routes you have already preserved, import the [ride archive review script](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.10%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml), choose one vehicle and run it. The default report covers rides turning 180 days old today or during the next six Shanghai dates. The age is a planning reference; availability depends on the response for that ride.
 
 | What the local archive contains | What the report shows |
 |---|---|
@@ -154,7 +158,21 @@ Some older cloud details contain just a start and an end. To see which routes yo
 | Sampled geometry is already saved | `sampled_unverified`, with its valid point count. A later simplified response is shown separately in `latest_simplified`. |
 | A saved detail has one point, an empty or invalid route, an incomplete scan or no classification yet | The report returns the corresponding condition. A saved detail can exist in all of these cases. |
 
-Automations can use `ninebot.get_recorded_trips` with `projection: track_availability` for any supported date range. It defaults to the ride’s end date and returns one local page, without coordinates. `counts_on_page` covers just that page. If `pagination.has_more` is true, repeat the same query with `next_cursor`. Open the coverage section before treating an empty page as evidence for the whole period. If the archive changes between pages and a cursor expires, restart at the first page. The review spends no cloud quota.
+**Read `track_summary` first.** If the archive changes during paging, the review restarts once. A remaining `archive_changed` reason marks a partial result. The missing total and the obsolete `next_cursor` are empty. Run the same review after synchronization settles.
+
+Choose one vehicle and 1–31 Shanghai end dates with `ninebot.review_track_window`, or import the updated script above. Existing copies keep their original behavior until you reimport. Neither path fetches cloud details or returns coordinates.
+
+| Report | How to use it |
+|---|---|
+| `complete` | `observed_rides` and `missing_details` cover the local period. For example, if page one has 97 gaps and page two has one more, the answer is 98. Cloud availability remains unknown. |
+| `partial` | `counts` covers only the rides inspected. `missing_details` is null. Check `reasons` for incomplete months, uncertain end dates or a read limit. |
+| `insufficient_evidence` | No usable rides and incomplete evidence. Verify the relevant months before concluding that no rides occurred. |
+
+`missing_examples` gives up to three ride references. `preserved_after_simplification` counts rides that still have a sampled route despite a later simplified response. The review reads up to 20 local pages with a three-second budget and can restart once after an archive change. Narrow the dates if a limit is reached.
+
+To list individual rides, `limit` controls the first page and `counts_on_page` describes that page alone. Continue with `ninebot.get_recorded_trips` using `projection: track_availability`, the same dates and sort, and `cursor` set to `next_cursor`. Restart the review if the archive changed.
+
+**Optional reminders.** Enable the script’s reminder switch or pass `notify: true` as an administrator or from an HA automation. Include only rides turning 180 days old today or in the next 30 Shanghai dates. Each complete run posts one generic HA notification per vehicle with newly missing details. The first run includes existing gaps. The private reminder list survives restarts. Later complete runs retire filled gaps and expired entries. The script runs when called. You choose when to run it and whether to request any details separately.
 
 ### Read progress correctly
 
@@ -262,7 +280,7 @@ Cloud samples carry no verified point time, coordinate system or speed unit. The
 
 ### Map privacy and units
 
-When Home Assistant supplies its Map Tiles integration and compatible map frontend, the card uses the default HA basemap and its light/dark styling. Tile requests follow Home Assistant's normal map service. On older frontends, a bundled [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) view shows and replays the routes without a basemap. [Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
+The dashboard card and sidebar use the default Home Assistant basemap and its light/dark styling when a compatible Map Tiles service is available. The sidebar can load that map when opened directly. **No basemap** means the bundled [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) view is drawing the saved route. If the built-in Map card also shows a blank background, check the Home Assistant Map Tiles service and reload the view once it is available. [Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
 
 Enable **Show vehicle location** for saved coordinates. The map plots the original coordinates. The coordinate system and the physical meaning of the fourth trail column are unverified. Explicit ride-detail responses preserve that column as `distance_delta_raw`, including zero.
 
@@ -282,13 +300,29 @@ The panel reads local archive pages and saved details through your signed-in Hom
 
 The panel shows 20 rides per page and keeps the five most recent pages in memory. Returning to a cached page reuses its list. When the panel goes into the background, it clears the map and pauses playback. On return, it checks the current account and location permissions. If the archive version still matches, it restores the page and rereads the selected ride’s geometry locally before displaying it. A changed archive restarts paging. With access withdrawn, the route and statistics stay cleared.
 
+<a id="portable-rides"></a>
+
+## Take selected rides offline
+
+On the dashboard history map or the **Ninebot Ride Archive** sidebar, select a ride and use the comparison control to add up to four more. Focus the ride you want to open first. Under ride details, open **Offline copy** and choose **Export selected rides**. Open the downloaded HTML to see every ride’s distance, duration and energy, including the ride that was selected at export. These readings are visible with scripting off.
+
+The file contains distance, duration and energy, with local vehicle numbers and the same ride numbers as the map. Vehicle names, archive identifiers and travel dates stay on the server. **Include precise tracks** applies to one export. It resets when the request starts, including when you need to retry. Selecting it adds locally saved coordinates after a fresh access check for every selected vehicle. The limit is 5,000 source samples per ride. A missing energy reading stays unrecorded. A simplified route with only its start and end shows two separate points. A downloaded copy remains available to whoever holds it.
+
+For interactive comparison, choose **Open exported rides** in the [standalone replay page](#standalone-replay) and select that HTML file. It restores the selected ride and map numbers. All file reading and replay take place on your device.
+
+**On iPhone.** Save the HTML in **Files → On My iPhone**. After disconnecting, tap it in Files. iOS chooses the viewer for that file; its **Open With** menu lists the available apps. In a document preview, each ride has its own heading and measurements. The heading marked **Selected at export** identifies the original choice. [Apple’s Files guide](https://support.apple.com/guide/iphone/iphe4bff8827/ios)
+
+For the interactive map in Safari, first load the standalone replay page while the local server is reachable. Once the sample map has appeared, you can disconnect and choose **Open exported rides**. At a shared route marker, choose a numbered vehicle and ride. The details button and dialog name the selected ride. Closing the dialog returns focus to the button that opened it.
+
 <a id="standalone-replay"></a>
 
 ## Try replay outside Home Assistant
 
 From a checkout of this version, run `node examples/ride-replay/serve.mjs` at the repository root and open **http://127.0.0.1:8765/replay/**. Choose the August and September rides on different vehicles, compare their totals and drag the playback slider. The two rides share an upstream ride ID. Switching or scrubbing updates the active point while each ride’s distance and energy stay fixed.
 
-The [standalone example](../examples/ride-replay/) runs on loopback and reads bundled synthetic routes. It uses the same selection, local track loading and replay statistics as the dashboard card. The example is distributed in the source checkout. To view your own saved rides, use the [HA archive panel](#local-archive-replay) or the dashboard card.
+To open the example on a phone on the same trusted Wi-Fi, pass the computer’s LAN address after the port, for example `node examples/ride-replay/serve.mjs 8765 192.168.1.20`. Replace that address with your computer’s and open the printed URL in Safari. The server serves the viewer; the selected file stays on the phone.
+
+The [standalone replay page](../examples/ride-replay/) is included in the source checkout. It opens with sample rides and can also read an [exported selection](#portable-rides) from your device. It shares selection, route rendering and statistics with the HA map.
 
 ## Ride summaries and vehicle events
 
@@ -300,7 +334,7 @@ An empty response that conflicts with activity already observed for the same mon
 
 **Vehicle state event** emits the concrete type `powered_on`, `powered_off`, `charging_started`, `charging_stopped`, `locked`, `unlocked`, `seat_locked` or `seat_unlocked`. Each transition is published separately; `changes` retains the full same-receipt batch and `summary` describes that transition. `observed_at` is cloud observation time; `observation_revision` identifies the receipt. The legacy `state_changed` type can restore an old display but is no longer emitted. Update automations filtering that generic type.
 
-The default-on **Enable vehicle events (Beta)** option controls both entities. User-disabled entities remain disabled. Startup, re-enabling, reconnection, invalid values and observation gaps establish silent baselines. Completion keeps its durable deduplication; live report/update notifications use a bounded runtime cursor and are not a physical push stream. No extra cloud polling is created.
+**Enable vehicle events (Beta)** is on by default and controls both entities. You can still disable either entity individually. On startup or reconnection, observation resumes with a baseline. Gaps and unknown values break the chain of observed transitions. Each newly accepted status or trip reading can produce events once. A delayed older reading cannot repeat a charging notification or a trip revision. Completion is deduplicated across restarts. Live reports use the existing polling schedule.
 
 Duration sensors keep seconds internally and suggest hours with **four decimals** for display. The initial migration runs once. Later changes to units and precision follow user settings. The replay card formats duration from seconds, for example **45 sec**, **31 min 46 sec** or **1 hr 2 min 3 sec**.
 
@@ -308,7 +342,7 @@ Diagnostic entities can appear in Recorder. Use explicit Recorder filters to exc
 
 ## Query Actions
 
-Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [2.3 action schemas](../custom_components/ninebot/services.yaml) and [stable 2.2.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml).
+Use Developer Tools → Actions or a response-capable automation/script. Identify the vehicle with its **HA device ID**. Month input is `YYYYMM`; dates are inclusive Shanghai business days. Field definitions are available for the [2.4 action schemas](../custom_components/ninebot/services.yaml) and [2.3.0](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/custom_components/ninebot/services.yaml).
 
 | Action | Use and limits | Cloud / write behavior |
 |---|---|---|
@@ -493,6 +527,12 @@ initial_view: dayGridMonth
 ```
 
 The read-only calendar shows valid past ride times/metrics from local storage. It does not fetch missing months/details or write Recorder. Its current state may be `off` when only past rides exist; browse dates rather than attributes. Complete-list withdrawals can remove current selections while preserving evidence; partial omissions retain known rides. Queries are bounded to five years, 5,000 rides and 8 MiB. Newer HA can subscribe to changed calendar ranges; older supported HA can navigate/read normally.
+
+<a id="retained-calendar"></a>
+
+**Removing and adding an account again.** Keep the local history database when you remove the account. After signing back in to the same account, enable **Ride calendar** again. Once the calendar has saved its identity in a writable archive, each previously recorded ride keeps its Home Assistant event ID, even after several removals. Check the calendar selected on your dashboard if Home Assistant created a new entity.
+
+The first setup with this change preserves the IDs in use at that point. It cannot identify earlier subscriptions or remove copies already imported into a personal calendar. Deleting the archive starts a new calendar identity. A Ninebot archive import keeps the destination’s identity. [ICS downloads](#export-ride-calendar) keep their own IDs.
 
 Trip Event state is the timestamp of the most recent report/update/completion event, not last-ride end. Completion requires at least two independent successful travel observations with the relevant ride facts unchanged for at least ten minutes; startup/re-enable sets a baseline and does not replay historical rides. IDs are durably deduplicated; later corrections can emit a report-update event, but never repeat the completion event. Unknown before the first new event is expected. Restored event timestamps never trigger automations; rides during downtime can be missed.
 

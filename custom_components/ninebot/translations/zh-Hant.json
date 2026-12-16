@@ -97,6 +97,7 @@
           "enable_controls": "啟用車輛控制",
           "control_vehicles": "允許控制的車輛",
           "polling_profile": "更新速度",
+          "renewal_profile": "登入憑證自動續期",
           "enable_coordinates": "顯示車輛位置",
           "configure_model": "設定電池額定參數",
           "enable_vehicle_events": "啟用車輛事件（Beta）",
@@ -108,6 +109,7 @@
           "retain_history_database": "保留本機歷史行程資料庫（Beta）",
           "manage_archive": "匯出或匯入歷史資料庫（Beta）",
           "configure_assistant": "設定 Ninebot 助理",
+          "renew_credentials_once": "儲存後立即重新整理一次登入憑證",
           "debug_mode": "顯示診斷實體"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "刪除帳號時保留歷史與軌跡；重新新增同一帳號後自動恢復。取消後，下次刪除帳號會刪除受管檔案與復原副本。",
           "manage_archive": "選擇帳號與車輛匯出，或上傳檔案套件進行校驗與合併。檔案包含私人位置與軌跡，請妥善保管。",
           "polling_profile": "目前狀態／電池／行程目標週期：{polling_setting}。依充電和車輛活動自動調整。",
+          "renewal_profile": "目前續期目標週期：約 {renewal_cycle_days} 天（以 30 天有效期為例）。\n目前憑證到期時間 · {credential_expires}\n預計下次續期時段 · {renewal_next}\n上次自動續期 · {renewal_automatic}\n上次手動更新 · {renewal_manual}",
           "configure_assistant": "選擇助理可以存取的車輛、資料與歷史任務。",
+          "renew_credentials_once": "僅本次儲存生效，同一帳號下的車輛共用一次更新。結果請查看 Home Assistant 通知。",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "請至少選擇一輛允許控制的車輛。",
       "archive_invalid": "無法完成檔案操作。請核對帳號、檔案格式、完整性、容量與車輛身分。已完成的帳號會保留，可安全重試；原始檔案不會被替換。",
       "archive_busy": "正在備份，請稍後重試。",
-      "assistant_vehicle_unavailable": "請選擇此帳號下的車輛。"
+      "assistant_vehicle_unavailable": "請選擇此帳號下的車輛。",
+      "renewal_unavailable": "請先載入此帳號，再更新登入憑證。"
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "依先後順序選擇 1–31 個已結束的上海日期。超出檔案讀取上限時，請縮短日期範圍。"
     },
+    "track_review_range": {
+      "message": "請選擇連續 1 至 31 天。開啟提醒時，所選行程須在今天或接下來 30 天內滿 180 天。"
+    },
     "recorded_range": {
       "message": "依序選擇最多五年的日期；超過讀取預算時請縮小範圍。"
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "同一輛車只需選取一個 Home Assistant 裝置。"
+    },
+    "household_period": {
+      "message": "請填寫 last_month 或按上海時間已結束的曆月。"
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "查詢單次充電報告",
+      "description": "查看最近一次完整觀測的充電紀錄。僅使用專用插座的累計電量（Wh 或 kWh）計算實測用電。",
+      "fields": {
+        "device_id": {
+          "name": "車輛"
+        },
+        "meter_entity_id": {
+          "name": "插座累計電量"
+        },
+        "dedicated": {
+          "name": "插座僅供這輛車充電"
+        },
+        "ended_at": {
+          "name": "比對充電紀錄結束時間（ISO 8601）"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "核對行程續航",
       "description": "將計畫路程和預留里程與車輛回報的精準續航比較。",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "複查本機行程軌跡",
+      "description": "依上海時間的行程結束日檢查，最多 31 天。回傳筆數僅影響首頁。",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "排序",
+          "description": "asc：最早優先；desc：最新優先。繼續分頁時保持相同方向。"
+        },
+        "notify": {
+          "name": "提醒新增未儲存明細的行程",
+          "description": "僅限管理員或 HA 自動化。完整檢查後透過 HA 通知中心提醒，不含車輛或行程資訊。"
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "瀏覽已記錄行程",
       "description": "僅讀取本機歷史，不請求雲端。",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "家庭行程彙總",
-      "description": "按日或週彙總最多五輛車的本機行程。",
+      "description": "按日、週或已結束的曆月彙總最多五輛車的本機行程。",
       "fields": {
         "device_id": {
           "name": "車輛"
         },
         "period": {
-          "name": "日或週",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "日、週或已結束的月份",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "均衡",
         "slower": "更慢",
         "very_slow": "極慢"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "較快 · 到期前約 10 天",
+        "default": "預設 · 到期前約 8 天",
+        "slower": "較慢 · 到期前約 7 天"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "與日期範圍重疊",
         "departure": "在日期範圍內出發",
         "end": "在日期範圍內結束"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "成功",
+        "temporary_failure": "暫時失敗",
+        "rate_limited": "服務限流",
+        "reauth_required": "需要重新登入",
+        "failed": "失敗",
+        "next_request": "下次一般請求"
       }
     }
   }

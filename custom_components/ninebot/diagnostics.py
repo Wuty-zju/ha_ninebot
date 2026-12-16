@@ -26,7 +26,7 @@ from .native_control import ControlRoute
 from .parsing import integer, number, previous_month
 from .raw import Endpoint, RawRecord
 from .ride_models import FieldState
-from .runtime import NinebotConfigEntry
+from .runtime import NinebotConfigEntry, async_renewal_snapshot
 from .statistics_store import StoredMonth, timestamp
 from .vehicle_cache import BusinessLine, observed_business_line
 
@@ -227,6 +227,7 @@ async def async_get_config_entry_diagnostics(
         "platform": {"system": platform.system(), "architecture": platform.machine()},
         "entry_state": entry.state.value,
         "runtime_available": False,
+        "session_renewal": await async_renewal_snapshot(hass, entry),
     }
     runtime = getattr(entry, "runtime_data", None)
     if runtime is None:

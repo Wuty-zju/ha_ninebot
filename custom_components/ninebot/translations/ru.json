@@ -97,6 +97,7 @@
           "enable_controls": "Включить управление",
           "control_vehicles": "Разрешённый транспорт",
           "polling_profile": "Скорость обновления",
+          "renewal_profile": "Автоматическое продление сеанса",
           "enable_coordinates": "Показывать положение транспорта",
           "configure_model": "Настроить номинальные параметры",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Настроить Ninebot Assistant",
+          "renew_credentials_once": "Однократно обновить учётные данные после сохранения",
           "debug_mode": "Показывать диагностические сущности"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Интервалы состояния/батареи/поездок: {polling_setting}. Учитываются зарядка и активность.",
+          "renewal_profile": "Текущий интервал для сеанса сроком на 30 дней — около {renewal_cycle_days} дн.\nДействует до · {credential_expires}\nСледующее продление возможно с · {renewal_next}\nПоследнее автоматическое продление · {renewal_automatic}\nПоследнее ручное обновление · {renewal_manual}",
           "configure_assistant": "Выберите транспорт, данные и задачи истории, к которым получит доступ помощник.",
+          "renew_credentials_once": "Только при этом сохранении. Обновление действует для всех транспортных средств аккаунта. Результат появится в уведомлениях Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "Выберите хотя бы один автомобиль для дистанционного управления.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Выберите транспортное средство этого аккаунта."
+      "assistant_vehicle_unavailable": "Выберите транспортное средство этого аккаунта.",
+      "renewal_unavailable": "Перед обновлением учётных данных загрузите этот аккаунт."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "Выберите от 1 до 31 завершённого дня по времени Шанхая в хронологическом порядке. Сократите период, если превышен лимит чтения архива."
     },
+    "track_review_range": {
+      "message": "Выберите от 1 до 31 дня. Напоминания доступны для поездок, которым сегодня или в ближайшие 30 дней исполнится 180 дней."
+    },
     "recorded_range": {
       "message": "Выберите до пяти лет в порядке дат. При превышении лимита чтения сократите диапазон."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Для каждого транспортного средства выберите только одно устройство Home Assistant."
+    },
+    "household_period": {
+      "message": "Выберите last_month или календарный месяц, который уже закончился по шанхайскому времени."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Получить отчёт о зарядке",
+      "description": "Показывает последнюю наблюдаемую зарядку. Для измерения расхода нужен отдельный накопительный счётчик в Вт⋅ч или кВт⋅ч.",
+      "fields": {
+        "device_id": {
+          "name": "Транспорт"
+        },
+        "meter_entity_id": {
+          "name": "Показания счётчика розетки"
+        },
+        "dedicated": {
+          "name": "Розетка только для этого транспорта"
+        },
+        "ended_at": {
+          "name": "Сверить время окончания по квитанции (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Проверить запас хода для поездки",
       "description": "Сравнивает расстояние поездки и резерв с точным запасом хода, сообщённым транспортным средством.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "Проверить сохранённые маршруты",
+      "description": "Локальная проверка по дате завершения по времени Шанхая. Лимит только для первой страницы.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Начальная дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Конечная дата",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Сообщать о новых поездках без подробностей",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Просмотр сохранённых поездок",
       "description": "Только локальная история, без запросов в облако.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "Сводка семейных поездок",
-      "description": "Сводка сохранённых на этом устройстве поездок за день или неделю для пяти транспортных средств или меньше.",
+      "description": "Сводка локальных поездок до пяти транспортных средств за день, неделю или завершённый календарный месяц.",
       "fields": {
         "device_id": {
           "name": "Транспортные средства"
         },
         "period": {
-          "name": "День или неделя",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "День, неделя или завершённый месяц",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "Сбалансированно",
         "slower": "Медленнее",
         "very_slow": "Очень медленно"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Быстрее · примерно за 10 дн. до истечения срока",
+        "default": "По умолчанию · примерно за 8 дн. до истечения срока",
+        "slower": "Медленнее · примерно за 7 дн. до истечения срока"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "Пересекают период",
         "departure": "Начались в этот период",
         "end": "Завершились в этот период"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Успешно",
+        "temporary_failure": "Временная ошибка",
+        "rate_limited": "Лимит запросов исчерпан",
+        "reauth_required": "Войдите снова",
+        "failed": "Ошибка",
+        "next_request": "Следующий обычный запрос"
       }
     }
   }

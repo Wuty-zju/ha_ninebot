@@ -130,7 +130,11 @@ def vehicle_reference(value: object) -> str:
 
 HOUSEHOLD_TOOL = "get_household_statistics"
 HOUSEHOLD_VEHICLES = vol.All(vol.Length(min=2, max=5), [vehicle_reference], vol.Unique())
-HOUSEHOLD_PERIOD = vol.Any(vol.In(("today", "yesterday", "this_week", "last_week")), business_date)
+HOUSEHOLD_PERIOD = vol.Any(
+    vol.In(("today", "yesterday", "this_week", "last_week", "last_month")),
+    business_date,
+    business_month,
+)
 
 
 MIN_COMPARED_RIDES = 2
@@ -258,10 +262,12 @@ QUERY_SPECS = (
         HOUSEHOLD_TOOL,
         "Add up rides for selected vehicles",
         "Add distance, ride count, duration and total energy for two to five vehicles the user "
-        "has selected, for one date or Shanghai week. Supply their distinct vehicle_ref values "
+        "has selected, for a date, Shanghai week or closed calendar month (last_month or YYYY-MM). "
+        "Supply their distinct vehicle_ref values "
         "in the selected order. Ask which vehicles if the selection or repeated names are unclear. "
         "Quote the receipt’s paired Wh and km when reporting Wh/km. The rate uses both readings "
-        "from the same rides. Daily mileage can include a separate chart. For observations "
+        "on the same basis. For closed months distinguish full totals and covered subtotals. "
+        "Daily mileage can include a separate chart. For observations "
         "use each vehicle’s last_observed_at and its supplied time zone. A missing vehicle "
         "reading leaves that household total unknown.",
         vol.Schema(
@@ -287,7 +293,7 @@ QUERY_SPECS = (
         "report order, battery chemistry, Find My or cycle-count support use battery_packs. "
         "Set pack_index for one numbered pack. Find My support is a vehicle-reported feature. "
         "A missing reading and a reported lack of cycle-count support are different. "
-        "Omit metric for a status overview. Include group observation times "
+        "Omit metric to check each group's last successful update. Include group observation times "
         "from quality.groups.<group>.received_at and each group's freshness in the answer. "
         "Null means unknown. vehicle_locked=true means locked. "
         "acc_active reports accessory/ignition power, not movement or a ride in progress. "
@@ -360,8 +366,9 @@ QUERY_SPECS = (
         "an empty page or the first timed departure. A page is not a period total. "
         "Use returned ride_id and query_month for details. For saved route quality set "
         "projection=track_availability; use end dates or pass preservation_days (1–31) "
-        "alone for rides reaching 180 days in that many Shanghai dates. For the next page "
-        "use the receipt dates. Two samples alone do not establish cloud simplification.",
+        "alone for rides reaching 180 days in that many Shanghai dates. Use track_summary "
+        "on the first page for window counts, only final if complete. Reuse receipt dates "
+        "for individual pages. Two samples alone do not establish cloud simplification.",
         vol.Schema(
             {
                 **VEHICLE,
@@ -438,9 +445,10 @@ QUERY_SPECS = (
         "separate synchronization plan's coverage and scheduling for the selected vehicle. "
         "A simplified route has saved detail. Unsaved detail and unverified months are separate. "
         "Explain reported states and evidence without inventing a failure cause. "
-        "The account budget paces requests; do not infer an exact hourly remaining count. "
-        "Does not start or resume work or change request budgets.",
-        vol.Schema(VEHICLE),
+        "waiting_budget is local account pacing. Report the configured rate and any future "
+        "next_request_at as an earliest opportunity, never a promise, balance or reason for "
+        "a missing statistic. Distinguish waiting_retry. Reads do not start or resume work.",
+        vol.Schema({**VEHICLE, vol.Optional("language"): vol.In(("en", "zh-Hans"))}),
         operation=Operation.HEALTH,
         read_only=True,
     ),
@@ -449,7 +457,8 @@ QUERY_SPECS = (
         "Check a local statistic",
         "Explain one metric for the selected vehicle and business period. A verified value "
         "for a closed, complete period needs one local read. For unresolved coverage, use "
-        "the returned metric reason, public checklist and any permitted sync observations. "
+        "evidence.diagnosis, recorded metric reason and public checklist. Keep the local sync "
+        "schedule separate. A running zero is provisional until the period is verified. "
         "For whether all trips on a day were recorded, use metric=ride_coverage and a single day. "
         "It checks saved rides, daily mileage, repeated pages and missing pages. "
         "For a Monday-to-Sunday activity overview use metric=weekly_activity with this_week, "

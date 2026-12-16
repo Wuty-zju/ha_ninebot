@@ -2,6 +2,97 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.4.0
+
+Changes since [v2.3.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.0) include the [2.3.1–2.3.16 previews](docs/roadmap.md) and the following release fixes.
+
+- **Account continuity.** Share renewal across vehicles, choose the renewal window and compare automatic and manual results in [account options](docs/guide.md#session-renewal). Changing profiles preserves an early refusal delay for the same session. Retained archives preserve ride calendar event IDs.
+- **History.** Route supported motorcycle detail queries using the vehicle’s business line ([#413](https://github.com/Wuty-zju/ha_ninebot/pull/413)). Reuse verified pages and eligible empty months, resume interrupted detail work and protect better geometry. Delayed updates no longer repeat recent event notifications.
+- **Maps and exports.** Open the archive sidebar directly, check [tracks approaching 180 days](docs/history.md#saved-track-review) across local pages and take up to five rides [offline](docs/history.md#portable-rides). A changing archive drops invalid continuations. Each export asks separately for precise coordinates.
+- **Energy.** See distance, Wh and weighted Wh/km for a [closed household month](docs/guide.md#household-calendar-month). Compare [one charge](docs/guide.md#charge-session) or an entire month with meter readings. Ride energy and wall electricity stay separate.
+- **Assistant.** [Diagnose stale readings](docs/assistant.md#data-diagnosis), coverage gaps and verified zeroes using the vehicle’s current permissions. Bilingual help covers renewal records and checks topic availability against the packaged version.
+
+[Upgrade from 2.3](docs/migration.md#upgrade-from-23-to-24) · [中文升级指南](docs/migration_zh.md#upgrade-from-23-to-24)
+
+## 2.3.16
+
+- Check the current expiry and the next [renewal window](docs/guide.md#session-renewal) in account settings. Automatic renewals and manual refreshes each show their latest time and result.
+- Compare expiry before and after each attempt in Home Assistant diagnostics. The account keeps the two records across restarts. Viewing them makes no cloud requests.
+
+## 2.3.15
+
+- See how early each [session renewal](docs/guide.md#session-renewal) option takes effect and the approximate interval for a 30-day session.
+- Find the one-time renewal checkbox just above diagnostics. Its help text explains when it runs, which vehicles it covers and where to find the result.
+
+## 2.3.14
+
+- Choose [how early to renew](docs/guide.md#session-renewal) for each account. The default starts eight days before expiry and leaves vehicle polling unchanged.
+- Request one renewal when saving account settings. Home Assistant reports the result and clears the checkbox for the next visit.
+- Keep eligible reads working after a temporary early renewal failure. All vehicles share retry delays and respect rate limits.
+
+## 2.3.13
+
+- Renew the account session before the client's automatic refresh can interrupt vehicle updates. Concurrent vehicle and trip requests share one renewal.
+- Back off together during temporary failures. If the session needs a new login, use [Reauthenticate](docs/guide.md#session-renewal) on the existing account.
+- Keep [ride calendar event IDs](docs/history.md#retained-calendar) when you retain the local archive and add the same account again.
+
+## 2.3.12
+
+- Ask the [Assistant](docs/assistant.md#data-diagnosis) when vehicle status, battery data and the profile last updated. A later unsuccessful attempt leaves the last successful observation intact.
+- Check a statistic for a specific day or month. Answers distinguish a confirmed zero from a running total, stale data and gaps in the ride list.
+- With sync access, see the account's request interval and earliest eligible time. The Assistant keeps retry delays and permission limits separate from data coverage.
+
+## 2.3.11
+
+- Run [Get charging session report](docs/guide.md#charge-session) to see the last observed charging duration and change in battery level alongside the electricity measured at a dedicated plug.
+- Add the optional [Home Assistant template](blueprints/template/ninebot/charge_session.yaml) and [dashboard card](examples/home-charging/session.yaml). The card shows how closely the meter readings cover the charge. Shared loads, resets and gaps leave the energy value empty.
+- Existing charging receipts and automations keep their fields. This report reads local Recorder history on demand and adds no vehicle polling.
+
+## 2.3.10
+
+- Check rides reaching 180 days with the updated [archive review script](docs/history.md#saved-track-review). It counts missing details across local pages and lists up to three rides to check first.
+- Opt into a single Home Assistant reminder when a vehicle has new missing details. Complete checks retire filled gaps and remember prior alerts across restarts.
+- Ask [Ninebot Assistant](docs/assistant.md#review-track-preservation) about the full date range. An incomplete review shows what was checked and what is still unknown.
+
+## 2.3.9
+
+- Ignore delayed vehicle and ride reports that arrive after a newer observation. A historical backfill can no longer evict a ride still in the current report and repeat its notification. Genuine changes to the ride still produce an update.
+- Ask [Assistant](docs/assistant.md) how to read exported rides offline or compare ride energy with a charging plug. Both topics link to the English and Chinese guides.
+- Find the first release with each feature in the [2.3 release table](docs/roadmap.md). The setup instructions now show the order of the two history switches.
+
+## 2.3.8
+
+- Read every exported ride’s measurements in a static preview, navigate by ride heading and find the original map selection. [Offline rides on iPhone](docs/history.md#portable-rides)
+- In the standalone map, choose between overlapping routes by vehicle and ride number. Ride details name the selection and return focus to the same control when closed. An already-open map can load another saved ride file after the local server disconnects.
+
+## 2.3.7
+
+- Export up to five rides from the map and open the HTML file offline. The file keeps the map’s ride numbers and current selection, together with distance, duration and energy. Choose **Include precise tracks** to take saved geometry along. [Offline rides](docs/history.md#portable-rides)
+- Open the same file in the standalone replay page to compare routes. Missing energy stays unrecorded, gaps split the route, and an endpoint-only ride shows two separate markers.
+
+## 2.3.6
+
+- Compare last month’s ride energy for up to five vehicles with one plug’s metered electricity on a native Home Assistant dashboard. Both sources use the same Shanghai month and refresh from local records. [Dashboard setup](docs/guide.md#home-charging-comparison)
+- The card shows which vehicles and days are covered, labels shared plugs, and distinguishes an observed meter reading drop from a break in Recorder’s cumulative sum.
+
+## 2.3.5
+
+- Ask Assist or run **Household ride totals** for a closed Shanghai calendar month. Compare total distance, energy and weighted Wh/km across selected vehicles from their local archives. The report shows the contributing vehicles, missing measurements and differences between monthly totals and rides grouped by end date. [Household calendar months](docs/guide.md#household-calendar-month)
+
+## 2.3.4
+
+- Reuse a verified empty previous month after the late-arrival window so regular polling can focus on the current month.
+- Let failed background detail requests retry through the history scheduler. Commit newly validated detail bodies without decoding them again.
+
+## 2.3.3
+
+- Reuse verified month pages for the same day's automatic reconciliation without spending a history request.
+- Save fetched trip details and their synchronization checkpoints together. Interrupted runs resume with the remaining details and keep the best saved geometry.
+
+## 2.3.2
+
+- Load the Home Assistant basemap when the Ninebot Ride Archive is the first panel opened. The sidebar uses the host map loader and keeps the route-only view available when the system map is unavailable.
+
 ## 2.3.1
 
 - Fetch ride details for supported electric motorcycles in both manual lookups and background history sync. The request follows the vehicle's history route within its account. A saved detailed track remains available when the cloud returns a simplified one. [#413](https://github.com/Wuty-zju/ha_ninebot/pull/413)

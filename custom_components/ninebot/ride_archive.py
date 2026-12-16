@@ -9,6 +9,7 @@ when a subsequent incomplete month response omits previously observed rides.
 import asyncio
 import hashlib
 import os
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -96,7 +97,13 @@ if TYPE_CHECKING:
     from .daily_coverage import DailyCoverage
     from .month_source import MonthSourceCheck
     from .month_tasks import MonthTask
-    from .preservation import DetailBudget, DetailScope, DetailScopeState, PreservationTask
+    from .preservation import (
+        DetailBudget,
+        DetailScope,
+        DetailScopeState,
+        PreservationCommit,
+        PreservationTask,
+    )
 
 SCHEMA_VERSION = month_payloads.VERSION
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
@@ -104,6 +111,7 @@ MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MIN_FREE_BYTES = 32 * 1024 * 1024
 V8_SCHEMA_HEADROOM_PAGES = 16
 V8_ROLLBACK_RECEIPT = "schema8_rollback"
+LOCAL_CALENDAR_ORIGIN = "local_calendar_uid_origin"
 MAX_PENDING = 16
 MAX_PAGE = 100
 MAX_DEPARTURE_PROFILE_RIDES = 500
@@ -378,13 +386,42 @@ class RideArchive:
             self._space_checked_at = time.monotonic()
         return self._connection
 
+    async def async_calendar_origin(self, entry_id: str) -> str:
+        """Pin this host's existing event namespace once per retained account."""
+
+        def resolve() -> str:
+            db = self._db()
+
+            def read() -> tuple | None:
+                return db.execute(
+                    "SELECT value FROM meta WHERE key=?", (LOCAL_CALENDAR_ORIGIN,)
+                ).fetchone()
+
+            row = read()
+            if row is None:
+                # A legacy calendar already used the active entry. Recorder history
+                # cannot tell us which older entries exposed calendar events.
+                if self.write_paused:
+                    return entry_id
+                with self._db(write=True):
+                    db.execute(
+                        "INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)",
+                        (LOCAL_CALENDAR_ORIGIN, entry_id),
+                    )
+                    row = read()
+            if row and isinstance(row[0], str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", row[0]):
+                return row[0]
+            return entry_id
+
+        return await self._run(resolve)
+
     async def async_export_archive(
         self, target: Path, vehicles: tuple[str, ...] | None = None
     ) -> None:
         """Consistent private snapshot on the account's existing SQL actor."""
         from .archive_transfer import snapshot
 
-        await self._run(lambda: snapshot(self._db(), target, vehicles, compact_months=True))
+        await self._run(lambda: snapshot(self._db(), target, vehicles, portable=True))
 
     async def async_merge_archive(
         self,
@@ -1245,11 +1282,30 @@ class RideArchive:
         guard: Callable[[], bool] | None = None,
         ordered: bool = False,
         raw: RawRecord | None = None,
+        checkpoint: "PreservationCommit | None" = None,
     ) -> bool:
         if type(ordered) is not bool or (ordered and guard is None):
             raise ValueError("Ordered receipts require an ownership/revision fence")
+        if checkpoint is not None:
+            utc_string(checkpoint.finished_at)
+            claimed = checkpoint.task.ride
+            if (
+                guard is None
+                or raw is None
+                or (claimed.ride_id, claimed.detail_id, claimed.query_month)
+                != (ride.ride_id, ride.detail_id, ride.query_month)
+            ):
+                raise ValueError("Preservation checkpoint requires the claimed detail")
         return await self._run(
-            partial(self._record_detail, vehicle_key(sn), ride, utc_string(received), ordered, raw),
+            partial(
+                self._record_detail,
+                vehicle_key(sn),
+                ride,
+                utc_string(received),
+                ordered,
+                raw,
+                checkpoint,
+            ),
             guard=guard,
         )
 
@@ -1264,7 +1320,13 @@ class RideArchive:
             )
 
     def _record_detail(
-        self, vehicle: str, ride: Ride, observed: str, ordered: bool, raw: RawRecord | None = None
+        self,
+        vehicle: str,
+        ride: Ride,
+        observed: str,
+        ordered: bool,
+        raw: RawRecord | None = None,
+        checkpoint: "PreservationCommit | None" = None,
     ) -> bool:
         # A detail call cannot introduce an arbitrary ID not already indexed
         # for this vehicle/month, even when another account owns that ID.
@@ -1280,27 +1342,51 @@ class RideArchive:
         before = self._ride(vehicle, ride.ride_id)
         if before is None or before[0].detail_id is None or before[0].detail_id != ride.detail_id:
             raise ArchiveError(ArchiveFailure.OWNER)
-        if before[1] > observed or (before[1] == observed and not ordered):
+        stale = before[1] > observed or (before[1] == observed and not ordered)
+        if stale and checkpoint is None:
             return False
         with db:
-            changed = self._upsert_ride(vehicle, ride, observed, ordered)
-            if raw is not None:
-                changed = self._save_private_detail(vehicle, ride, raw, observed) or changed
+            changed = not stale and self._upsert_ride(vehicle, ride, observed, ordered)
+            simplified = None
+            if raw is not None and not stale:
+                detail_changed, simplified = self._save_private_detail(vehicle, ride, raw, observed)
+                changed |= detail_changed
                 if db.execute(
                     "SELECT observed FROM details WHERE vehicle=? AND ride=?",
                     (vehicle, ride.ride_id),
                 ).fetchone() == (observed,):
                     self._history_committed(vehicle, observed)
+            if checkpoint is not None:
+                if simplified is None:
+                    # A reused or newer body still needs the ordinary strict read.
+                    stored = self._private_detail(vehicle, ride.ride_id, 1)
+                    if stored is None or stored.latest is None:
+                        raise ArchiveError(ArchiveFailure.BUSY)
+                    simplified = stored.latest.payload().get("is_show_simple_point") is True
+                self._preservation_finish(
+                    db,
+                    vehicle,
+                    checkpoint.task,
+                    checkpoint.finished_at,
+                    success=True,
+                    revisit=checkpoint.revisit and not simplified,
+                    retry_after=None,
+                    reason="unavailable",
+                )
             if changed:
                 self._revision(bump=True)
         return changed
 
-    def _save_private_detail(self, vehicle: str, ride: Ride, raw: RawRecord, observed: str) -> bool:
+    def _save_private_detail(
+        self, vehicle: str, ride: Ride, raw: RawRecord, observed: str
+    ) -> tuple[bool, bool | None]:
+        """Return changed content and the simplification flag of a newly validated body."""
         if raw.query_month != ride.query_month or utc_string(raw.received_at) != observed:
             raise ValueError("Invalid detail receipt")
         digest, body, clean = packed(raw)
+        payload = clean.payload()
         candidate = parse_ride(
-            clean.payload(), ride.query_month, source=Endpoint.TRIP_DETAIL, max_points=2000
+            payload, ride.query_month, source=Endpoint.TRIP_DETAIL, max_points=2000
         )
         for field in ("started_at", "ended_at"):
             if getattr(candidate, field) is not None and getattr(candidate, field) != getattr(
@@ -1317,7 +1403,7 @@ class RideArchive:
         old = self._private_detail(vehicle, ride.ride_id, 2000)
         assert old is None or old.latest is not None  # Internal writers require strict reads.
         if old and old.latest is not None and utc_string(old.latest.received_at) > observed:
-            return False
+            return False, None
         adopt, reason = select_geometry(old.ride, candidate) if old else (True, "initial")
         geometry_hash = digest if adopt or old is None else old.geometry_hash
         geometry_quality = (
@@ -1372,7 +1458,12 @@ class RideArchive:
             candidate.track_quality,
             geometry_quality,
         )
-        return changed
+        # The old geometry and candidate were checked above. Only acknowledge a
+        # fresh body directly if the updated scalar index still binds this detail.
+        indexed = self._ride(vehicle, ride.ride_id) if inserted.rowcount else None
+        if indexed is not None and indexed[0].detail_id == ride.detail_id:
+            return changed, payload.get("is_show_simple_point") is True
+        return changed, None
 
     async def async_reconstruct_ride(
         self,
@@ -2339,22 +2430,19 @@ class RideArchive:
         guard: Callable[[], bool],
     ) -> None:
         utc_string(now)
-        await self._run(
-            partial(
-                self._preservation_finish,
-                vehicle_key(sn),
-                task,
-                now,
-                success,
-                revisit,
-                retry_after,
-                reason,
-            ),
-            guard=guard,
-        )
+
+        def finish() -> None:
+            db = self._db(write=True)
+            with db:
+                self._preservation_finish(
+                    db, vehicle_key(sn), task, now, success, revisit, retry_after, reason
+                )
+
+        await self._run(finish, guard=guard)
 
     def _preservation_finish(
         self,
+        db: sqlite3.Connection,
         vehicle: str,
         task: "PreservationTask",
         now: datetime,
@@ -2370,42 +2458,40 @@ class RideArchive:
         if task.ride.ride_id is None:
             raise ValueError("Missing preservation identity")
         key = f"preservation:{vehicle}:{task.ride.ride_id}"
-        db = self._db(write=True)
-        with db:
-            row = db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
-            current = self._ride(vehicle, task.ride.ride_id)
-            if row is None or current is None:
-                return
-            state = task_state(row[0])
-            if state["fingerprint"] != task.fingerprint or state["attempts"] != task.attempts:
-                return
-            if success:
-                signature = fingerprint(current[0])
-                saved = db.execute(
-                    "SELECT latest_hash FROM details WHERE vehicle=? AND ride=?",
-                    (vehicle, task.ride.ride_id),
-                ).fetchone()
-                content_hash = saved[0] if saved else None
-                unchanged = signature == task.fingerprint and content_hash == get_followup(
-                    db, vehicle, task.ride.ride_id
-                )
-                state["fingerprint"] = signature
-                put_followup(db, vehicle, task.ride.ride_id, content_hash)
-                # Two successful downloads are not two equal observations.
-                state["observations"] = min(2, state["observations"] + 1) if unchanged else 1
-                state["attempts"] = 0
-                state["reason"] = None
-                state["next_attempt"] = (
-                    now.timestamp() + 600 if revisit and state["observations"] < 2 else 4102444800
-                )
-            else:
-                state["reason"] = reason
-                state["next_attempt"] = min(
-                    4102444800, now.timestamp() + retry_delay(task.attempts, retry_after)
-                )
-            state["revision"] = current[2]
-            task_state(encoded(state))
-            db.execute("UPDATE meta SET value=? WHERE key=?", (encoded(state), key))
+        row = db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        current = self._ride(vehicle, task.ride.ride_id)
+        if row is None or current is None:
+            return
+        state = task_state(row[0])
+        if state["fingerprint"] != task.fingerprint or state["attempts"] != task.attempts:
+            return
+        if success:
+            signature = fingerprint(current[0])
+            saved = db.execute(
+                "SELECT latest_hash FROM details WHERE vehicle=? AND ride=?",
+                (vehicle, task.ride.ride_id),
+            ).fetchone()
+            content_hash = saved[0] if saved else None
+            unchanged = signature == task.fingerprint and content_hash == get_followup(
+                db, vehicle, task.ride.ride_id
+            )
+            state["fingerprint"] = signature
+            put_followup(db, vehicle, task.ride.ride_id, content_hash)
+            # Two successful downloads are not two equal observations.
+            state["observations"] = min(2, state["observations"] + 1) if unchanged else 1
+            state["attempts"] = 0
+            state["reason"] = None
+            state["next_attempt"] = (
+                now.timestamp() + 600 if revisit and state["observations"] < 2 else 4102444800
+            )
+        else:
+            state["reason"] = reason
+            state["next_attempt"] = min(
+                4102444800, now.timestamp() + retry_delay(task.attempts, retry_after)
+            )
+        state["revision"] = current[2]
+        task_state(encoded(state))
+        db.execute("UPDATE meta SET value=? WHERE key=?", (encoded(state), key))
 
     @staticmethod
     def _validate_month_range(months: tuple[str, ...]) -> None:

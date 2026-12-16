@@ -11,12 +11,15 @@ from zoneinfo import ZoneInfo
 
 from .archive_browse import first_observation_day, recorded_date_basis
 from .archive_timeline import SELECTION_BASIS
+from .assistant_diagnosis import METRIC_ZH, explain_metric, local_time, sync_schedule
 from .assistant_views import (
     CHARGING_METRICS,
     PACK_UNITS,
     PACK_WINDOW,
     RIDE_UNITS,
     STATUS_READINGS,
+    SYNC_STATES,
+    TRACK_REVIEW_REASONS,
     TRACK_REVIEW_STATES,
     archive_counts_view,
     departure_profile_view,
@@ -24,10 +27,12 @@ from .assistant_views import (
     numeric,
     riding_days_view,
     statistics_period_complete,
+    track_summary_view,
     trip_range_view,
 )
 from .battery import charge_gap_points
 from .const import BUSINESS_TIMEZONE
+from .parsing import full_month
 from .travel import opaque_id
 from .travel_statistics import clock_overlap
 
@@ -106,7 +111,7 @@ def _prose(value: str) -> str:
     return re.sub(r"([\\`*_\[\]])", r"\\\1", escape(value, quote=False))
 
 
-def _help(payload: dict[str, Any]) -> str:
+def _help(payload: dict[str, Any], *, citation_only: bool = False) -> str:
     data = _object(payload.get("data"))
     corpus, installed = data.get("corpus_version"), data.get("installed_version")
     matches = data.get("matches")
@@ -135,7 +140,14 @@ def _help(payload: dict[str, Any]) -> str:
             or citation != f"[Source]({url}) (KB {corpus})"
         ):
             return ""
+        if citation_only:
+            if match.get("source_id") == "statistics_missing":
+                label = "统计口径" if data["language"] == "zh-Hans" else "Statistics guide"
+                return f"{label} · {citation}"
+            continue
         topics.append(f"**{_prose(title)}**\n\n{_prose(text)} {citation}")
+    if citation_only:
+        return ""
     intro = (
         f"Ninebot {installed} 公开帮助。车辆状况须结合该车的观测证据。"
         if data["language"] == "zh-Hans"
@@ -399,6 +411,38 @@ def _charging_report(
     return "\n".join(rows)
 
 
+def _status_overview(quality: dict[str, Any], zh: bool) -> str:
+    """Each cached group has its own success clock. Attempts cannot refresh a value."""
+    lines = ["**本机最近成功观测**" if zh else "**Last successful observations on this host**"]
+    groups = _object(quality.get("groups"))
+    delay = False
+    for key, label in (("status", "车辆状态"), ("battery", "电池"), ("profile", "车辆资料")):
+        group = _object(groups.get(key))
+        state = group.get("status")
+        received = local_time(group.get("received_at"))
+        if state not in ("available", "stale", "missing") or (state == "missing") != (
+            received is None
+        ):
+            return ""
+        delay |= state != "available"
+        text = READING_STATE_ZH[state] if zh else state
+        if received:
+            text += f" · {received}"
+        attempted = local_time(group.get("last_attempt_at"))
+        if attempted and (
+            not received or datetime.fromisoformat(attempted) > datetime.fromisoformat(received)
+        ):
+            text += f" · 最近尝试 {attempted}" if zh else f" · last attempt {attempted}"
+        lines.append(f"- {label if zh else key.capitalize()} · {text}")
+    if delay:
+        lines.append(
+            "请核对对应分组的最近成功时间。仅凭时间无法确定更新延迟的原因。"
+            if zh
+            else "Check each group's last success. Timestamps alone cannot explain a delay."
+        )
+    return "\n".join(lines)
+
+
 def _status_reading(payload: dict[str, Any]) -> str:
     query = _object(payload.get("query"))
     metric = query.get("metric")
@@ -423,6 +467,8 @@ def _status_reading(payload: dict[str, Any]) -> str:
         return str(view.evidence["summary"]) if view is not None else ""
     if evidence.get("source_kind") != "runtime_snapshot":
         return ""
+    if metric is None:
+        return _status_overview(quality, query.get("language") == "zh-Hans")
     if metric == "charging_report":
         return _charging_report(
             data, quality, query.get("language") == "zh-Hans", query.get("target_percent")
@@ -436,11 +482,16 @@ def _status_reading(payload: dict[str, Any]) -> str:
     display, state, group_info = reading
     name, _, group = STATUS_READINGS[metric]
     if zh:
-        observed = _observation(group_info.get("received_at"))
+        observed = local_time(group_info.get("received_at"))
         source = "车辆状态" if group == "status" else "电池"
-        suffix = f" · {observed}" if observed != "unrecorded" else ""
+        suffix = f" · {observed}" if observed else ""
+        if group_info["status"] == "stale":
+            suffix += "。这是上次回报，当前值待更新。"
+        elif state == "missing" and observed:
+            suffix += "。这次回报缺少该项。"
         label = READING_NAMES_ZH.get(metric, name)
-        return f"{label} {display}（{READING_STATE_ZH[state]}）· {source}回报{suffix}"
+        condition = "未上报" if state == "missing" and observed else READING_STATE_ZH[state]
+        return f"{label} {display}（{condition}）· {source}回报{suffix}"
     return (
         f"{name}: {display} ({state}). "
         f"Local {group} snapshot observed at {_observation(group_info.get('received_at'))}."
@@ -452,6 +503,7 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
     query, evidence = _object(payload.get("query")), _object(payload.get("evidence"))
     data, quality = _object(payload.get("data")), _object(payload.get("quality"))
     first, last = _date(query.get("start_date")), _date(query.get("end_date"))
+    monthly = first is not None and last is not None and full_month(first, last)
     count, rows = data.get("vehicle_count"), data.get("vehicles")
     if (
         evidence.get("source_kind") != "local_household_statistics"
@@ -459,7 +511,7 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
         or query.get("business_timezone") != BUSINESS_TIMEZONE
         or first is None
         or last is None
-        or not 0 <= (last - first).days < 7
+        or not (0 <= (last - first).days < 7 or (monthly and quality.get("period_closed") is True))
         or type(count) is not int
         or not 2 <= count <= 5
         or not isinstance(rows, list)
@@ -484,6 +536,14 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
     paired = _object(data.get("energy_intensity_coverage"))
     totals, known = _object(data.get("totals")), _object(data.get("known_vehicles"))
     units = _object(data.get("units"))
+    bases = _object(data.get("metric_basis"))
+    readings = (
+        [_object(_object(row).get("measurements_by_basis")) for row in rows] if monthly else []
+    )
+    basis_labels = {
+        "server_month_summary": "月结归档" if zh else "archived month report",
+        "whole_ride_end_business_date": "按行程结束日" if zh else "ride end date",
+    }
     for metric, en, cn, unit in (
         ("ride_count", "Rides", "行程数", None),
         ("distance_km", "Daily mileage total", "按日汇总里程", "km"),
@@ -504,13 +564,54 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
         rendered = ("未知" if zh else "unknown") if value is None else f"{value:g}"
         unit_label = ("趟" if zh else "rides") if metric == "ride_count" else unit
         observed = f"{n}/{count} 辆有据" if zh else f"{n}/{count} vehicles covered"
-        if not brief or n < count:
+        if monthly:
+            basis = bases.get(metric)
+            if not isinstance(basis, str) or basis not in basis_labels:
+                return ""
+            observed += f" · {basis_labels[basis]}"
+            if metric == "distance_km":
+                en, cn = "Distance", "里程"
+            subtotal = numeric(_object(data.get("known_subtotals")).get(metric))
+            if n < count and subtotal is not None:
+                positions = [
+                    str(pos)
+                    for pos, values in enumerate(readings, 1)
+                    if numeric(_object(values.get(basis)).get(metric)) is not None
+                ]
+                if len(positions) != n:
+                    return ""
+                included = "、".join(positions) if zh else ", ".join(positions)
+                observed += (
+                    f"，已覆盖小计 {subtotal:g} {unit_label}（第 {included} 辆）"
+                    if zh
+                    else f", covered subtotal {subtotal:g} {unit_label} (vehicle {included})"
+                )
+        if not brief or n < count or monthly:
             lines.append(f"{cn if zh else en} · {rendered} {unit_label} ({observed})")
     paired_km, paired_wh = (
         numeric(paired.get("ride_distance_km")),
         numeric(paired.get("ride_energy_wh")),
     )
-    if (
+    if monthly and paired_km is not None and paired_wh is not None:
+        matched = paired.get("matched_vehicles")
+        rate = numeric(paired.get("energy_intensity_wh_per_km"))
+        if type(matched) is not int or not 1 <= matched <= count:
+            return ""
+        sample = f"{matched}/{count} 辆车" if zh else f"{matched}/{count} vehicles"
+        pair_days = paired.get("matched_ride_days")
+        if type(pair_days) is int:
+            sample += f"，合计 {pair_days} 个车辆日" if zh else f", {pair_days} vehicle-days"
+        ratio = (
+            f"{rate:g} Wh/km"
+            if rate is not None
+            else ("无法计算每公里能耗" if zh else "rate unavailable")
+        )
+        lines.append(
+            f"配对数据覆盖 {sample}，{paired_wh:g} Wh、{paired_km:g} km，{ratio}。"
+            if zh
+            else f"Matched {sample} with {paired_wh:g} Wh over {paired_km:g} km, {ratio}."
+        )
+    elif (
         paired.get("vehicles_with_paired_days") == count
         and paired_km is not None
         and paired_wh is not None
@@ -527,6 +628,29 @@ def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
                 if zh
                 else "The covered rides have zero distance, so a per-kilometre rate is unavailable."
             )
+    if monthly:
+        for pos, values in enumerate(readings, 1):
+            server = _object(values.get("server_month_summary"))
+            ended = _object(values.get("whole_ride_end_business_date"))
+            differences = [
+                f"{server[key]:g} / {ended[key]:g} {unit}"
+                for key, unit in (
+                    ("distance_km", "km"),
+                    ("energy_wh", "Wh"),
+                    ("ride_count", "趟" if zh else "rides"),
+                    ("duration_s", "s"),
+                )
+                if numeric(server.get(key)) is not None
+                and numeric(ended.get(key)) is not None
+                and not math.isclose(server[key], ended[key], rel_tol=1e-9, abs_tol=1e-9)
+            ]
+            if differences:
+                label = (
+                    f"第 {pos} 辆（月结 / 行程结束日）"
+                    if zh
+                    else f"Vehicle {pos} (month report / end date)"
+                )
+                lines.append(f"{label} · {', '.join(differences)}")
     if data.get("daily_chart_included") is True:
         distance = numeric(totals.get("distance_km"))
         if distance is not None:
@@ -576,7 +700,9 @@ def _departure_hours(payload: dict[str, Any]) -> str:
     return str(report.evidence["summary"])
 
 
-def _statistics(payload: dict[str, Any], selected_metric: str | None = None) -> str:
+def _statistics(
+    payload: dict[str, Any], selected_metric: str | None = None, *, zh: bool = False
+) -> str:
     query = _object(payload.get("query"))
     data, quality = _object(payload.get("data")), _object(payload.get("quality"))
     evidence = _object(payload.get("evidence"))
@@ -587,6 +713,7 @@ def _statistics(payload: dict[str, Any], selected_metric: str | None = None) -> 
         or end is None
         or start > end
         or query.get("business_timezone") != "Asia/Shanghai"
+        or not isinstance(source, str)
         or (source, coverage)
         not in (
             ("account_archive", "business_day_projection"),
@@ -596,6 +723,7 @@ def _statistics(payload: dict[str, Any], selected_metric: str | None = None) -> 
         return ""
     label = f"{start}" if start == end else f"{start} through {end}"
     lines = [f"**Local statistics for {label} (Asia/Shanghai)**"]
+    diagnostic = selected_metric is not None
     if selected_metric is None:
         selected_metric = query.get("metric")
     if selected_metric is not None and (
@@ -612,7 +740,8 @@ def _statistics(payload: dict[str, Any], selected_metric: str | None = None) -> 
         if (
             not isinstance(status, str)
             or status not in STATUS
-            or not _matches(CODE, reason)
+            or not isinstance(reason, str)
+            or not CODE.fullmatch(reason)
             or metric not in data
             or metric not in _object(data.get("units"))
             or data["units"][metric] != unit
@@ -625,6 +754,28 @@ def _statistics(payload: dict[str, Any], selected_metric: str | None = None) -> 
             displayed = "unknown"
         else:
             displayed = f"{value} {unit}" if unit else str(value)
+        if diagnostic:
+            explanation = explain_metric(quality, source, metric, value, reason, zh)
+            observed = local_time(quality.get("received_at"))
+            if zh:
+                period = str(start) if start == end else f"{start} 至 {end}"
+                source_label = (
+                    "本地行程档案" if source == "account_archive" else "本地保存的月度汇总"
+                )
+                if (
+                    metric == "distance_km"
+                    and evidence.get("distance_basis") == "server_daily_chart"
+                ):
+                    source_label = "本地保存的日图里程"
+                reading = displayed if value is not None else "未知"
+                return (
+                    f"**{period} · {METRIC_ZH[metric]} {reading}**（上海时间）\n\n"
+                    f"{explanation}\n\n{source_label} · 最近观测 {observed or '无记录'}"
+                )
+            return (
+                f"{lines[0]}\n\n{name}: {displayed} ({status}, `{reason}`). {explanation}\n\n"
+                f"Local source `{source}` · observed at {observed or 'unrecorded'}."
+            )
         lines.append(f"- {name}: {displayed} ({status}, recorded reason `{reason}`).")
         qualified_metric |= status != "available"
     lines.append(f"- Local source `{source}` with coverage basis `{coverage}`.")
@@ -717,6 +868,35 @@ def _month_observations(quality: dict[str, Any], start: date, end: date) -> list
     return lines
 
 
+def _window_lines(summary: dict[str, Any], zh: bool) -> list[str]:
+    n, missing = summary["observed_rides"], summary["missing_details"]
+    if summary["status"] == "complete":
+        first = (
+            f"所选日期本机共 {n} 趟，未保存详情 {missing} 趟。"
+            if zh
+            else f"Local period total: {n} rides, {missing} without saved details."
+        )
+    else:
+        why = ("、" if zh else ", ").join(
+            TRACK_REVIEW_REASONS[key][int(zh)] for key in summary["reasons"]
+        )
+        first = (
+            f"范围未查全（{why}），仅核对了 {n} 趟，缺详情总数未知。"
+            if zh
+            else f"Partial review ({why}). Checked {n} rides. Total missing details unknown."
+        )
+    counts = [
+        f"{TRACK_REVIEW_STATES[key][int(zh)]} {count}"
+        for key, count in summary["counts"].items()
+        if key != "missing_detail" or missing is None
+    ]
+    if saved := summary["preserved_after_simplification"]:
+        counts.append(
+            f"其中 {saved} 趟保住了简化前的轨迹" if zh else f"{saved} kept before simplification"
+        )
+    return [first, ("，" if zh else ", ").join(counts)] if counts else [first]
+
+
 def _recorded_trips(payload: dict[str, Any]) -> str:
     query, data = _object(payload.get("query")), _object(payload.get("data"))
     quality, evidence = _object(payload.get("quality")), _object(payload.get("evidence"))
@@ -792,6 +972,18 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
             lines.append(line)
         if dict(counts) != data.get("counts_on_page"):
             return ""
+        summary = None
+        if "track_summary" in data:
+            summary = track_summary_view(data["track_summary"], dict(counts), has_more)
+            if summary is None or "cursor" in query:
+                return ""
+            if summary["status"] == "complete" and (
+                missing != 0
+                or quality.get("has_unplaced_endings") is not False
+                or quality.get("skipped_conflicting_times_this_page") != 0
+            ):
+                return ""
+            lines[1:1] = _window_lines(summary, zh)
         if has_more:
             lines.append("另有本地记录可翻页。" if zh else "Another local page is available.")
         if quality.get("has_unplaced_endings") is True or quality.get(
@@ -802,7 +994,9 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
                 if zh
                 else "Missing or conflicting times can leave some rides outside the date result."
             )
-        if quality.get("all_observed_lists_complete") is not True or missing != 0:
+        if summary is None and (
+            quality.get("all_observed_lists_complete") is not True or missing != 0
+        ):
             lines.append("月份覆盖尚不完整。" if zh else "Month coverage is incomplete or unknown.")
         lines.append(
             "本页只说明已保存的内容，云端目前能否补取需另行核实。"
@@ -1053,31 +1247,59 @@ def _error(row: dict[str, Any]) -> Any:
     )
 
 
-def _history_health(payload: dict[str, Any]) -> str:
+def _history_health(payload: dict[str, Any], *, brief: bool = False) -> str:
     data = _object(payload.get("data"))
     evidence = _object(payload.get("evidence"))
     state = data.get("state")
     if not _local_archive(evidence) or evidence.get("operation") != "sync_status":
         return ""
-    lines = ["**Local history for the selected vehicle**"]
-    if _matches(CODE, state):
-        lines.append(f"- Local synchronization reported the state `{state}`.")
+    query = _object(payload.get("query"))
+    zh = query.get("language") == "zh-Hans"
+    lines = ["**所选车辆的本地档案**" if zh else "**Local history for the selected vehicle**"]
+    if isinstance(state, str) and state in SYNC_STATES:
+        if schedule := sync_schedule(data, query.get("as_of"), zh, brief=brief):
+            lines.append(f"- `{state}` · {schedule}")
+        elif not brief or state in {
+            "paused",
+            "disabled",
+            "needs_login",
+            "waiting_connection",
+            "storage_full",
+            "storage_error",
+        }:
+            lines.append(
+                f"- 同步状态 `{state}`"
+                if zh
+                else f"- Local synchronization reported the state `{state}`."
+            )
+    if brief:
+        return "\n".join(lines[1:])
     if evidence.get("archive_counts_scope") == "all_saved_vehicle_trips":
         if (counts := archive_counts_view(data.get("archive_counts"))) is None:
-            lines.append("- Whole-archive counts are unavailable.")
+            lines.append("- 全档案数量未知。" if zh else "- Whole-archive counts are unavailable.")
         else:
             lines.append(
-                f"- Whole archive: {counts['total']} saved trips, {counts['saved_details']} "
+                f"- 本地共 {counts['total']} 趟，已保存 {counts['saved_details']} 份详情，"
+                f"其中 {counts['simplified']} 趟为已确认的简化轨迹。"
+                if zh
+                else f"- Whole archive: {counts['total']} saved trips, {counts['saved_details']} "
                 f"with details, {counts['simplified']} with a confirmed simplified route."
             )
             lines.append(
-                f"- Trips with only a summary: {counts['total'] - counts['saved_details']}. "
+                f"- {counts['total'] - counts['saved_details']} 趟仅有摘要，"
+                f"{counts['details_pending_classification']} 份详情的轨迹类型待确认。"
+                if zh
+                else f"- Trips with only a summary: {counts['total'] - counts['saved_details']}. "
                 f"Saved details with unverified route classification: "
                 f"{counts['details_pending_classification']}."
             )
     verified, months = data.get("verified_months"), data.get("total_months")
     if type(verified) is int and type(months) is int and 0 <= verified <= months:
-        lines.append(f"- Synchronization plan: {verified}/{months} verified months.")
+        lines.append(
+            f"- 同步计划已核对 {verified}/{months} 个月。"
+            if zh
+            else f"- Synchronization plan: {verified}/{months} verified months."
+        )
     details = _object(data.get("details"))
     saved, discovered = details.get("saved"), details.get("discovered")
     if (
@@ -1086,10 +1308,18 @@ def _history_health(payload: dict[str, Any]) -> str:
         and type(discovered) is int
         and 0 <= saved <= discovered
     ):
-        lines.append(f"- Details in that plan: {saved}/{discovered} discovered trips saved.")
+        lines.append(
+            f"- 计划内已保存详情 {saved}/{discovered} 趟。"
+            if zh
+            else f"- Details in that plan: {saved}/{discovered} discovered trips saved."
+        )
     if len(lines) == 1:
         return ""
-    lines.append("- Source: local account archive. Cloud history coverage remains unverified.")
+    lines.append(
+        "- 以上来自本地档案，云端覆盖范围待核实。"
+        if zh
+        else "- Source: local account archive. Cloud history coverage remains unverified."
+    )
     return "\n".join(lines)
 
 
@@ -1409,26 +1639,63 @@ def _workflow(payload: dict[str, Any]) -> str:
         or metric not in METRIC_LABELS
     ):
         return ""
+    query = _object(payload.get("query"))
+    zh = query.get("language") == "zh-Hans"
     sections = []
+    outside = "sync_health_outside_grant" in payload.get("warnings", [])
     for step in steps:
         step = _object(step)
         result = _object(step.get("result"))
         tool = step.get("tool")
         if isinstance(code := _error(step), str) and code in ERROR_TEXT:
-            sections.append(ERROR_TEXT[code])
+            if code == "retry_later" and "retry_after_seconds" in _object(result.get("error")):
+                sections.append(
+                    "助手的本地读取次数暂时受限，稍后再查。"
+                    if zh
+                    else "The Assistant's local read limit was reached. Retry later."
+                )
+            elif zh:
+                sections.append(
+                    "本次本地读取超时。" if code == "timeout" else "本次本地读取未取得结果。"
+                )
+            else:
+                sections.append(ERROR_TEXT[code])
         elif step.get("error") is False and tool == "ninebot__get_statistics":
-            sections.append(_statistics(result, metric))
+            child = _object(result.get("query"))
+            if child.get("metric", metric) != metric or any(
+                query.get(k, child.get(k)) != child.get(k) for k in ("start_date", "end_date")
+            ):
+                return ""
+            sections.append(_statistics(result, metric, zh=zh))
         elif step.get("error") is False and tool == "ninebot__search_help":
-            sections.append(_help(result))
-        elif step.get("error") is False and tool == "ninebot__get_sync_health":
-            if section := _history_health(result):
+            sections.append(_help(result, citation_only=True))
+        elif step.get("error") is False and tool == "ninebot__get_sync_health" and not outside:
+            if section := _history_health(result, brief=True):
                 sections.append(section)
-    if _object(payload.get("quality")).get("partial") is True:
-        sections.append("The local statistics check returned incomplete evidence.")
-    if "sync_health_outside_grant" in payload.get("warnings", []):
-        sections.append("Sync health is outside this vehicle's Assistant permissions.")
-    if sections and _object(payload.get("evidence")).get("outcome") != "metric_verified":
-        sections.append("These observations leave the underlying cause unverified.")
+    if outside:
+        sections.append(
+            "这辆车未授权助手读取同步状态，未查询同步进度。"
+            if zh
+            else "Sync health is outside this vehicle's Assistant permissions."
+        )
+    elif _object(payload.get("quality")).get("partial") is True:
+        sections.append(
+            "本次排查依据不完整。"
+            if zh
+            else "The local statistics check returned incomplete evidence."
+        )
+    evidence = _object(payload.get("evidence"))
+    if (
+        any(sections)
+        and evidence.get("outcome") != "metric_verified"
+        and _object(evidence.get("diagnosis")).get("value_state")
+        not in ("observed_zero", "observed")
+    ):
+        sections.append(
+            "以上记录无法确定数据缺口的具体原因。"
+            if zh
+            else "These observations leave the underlying cause unverified."
+        )
     return "\n\n".join(filter(None, sections))
 
 
@@ -1449,6 +1716,17 @@ def render_evidence_answer(
         payload = _object(row.get("result"))
         tool = row.get("tool")
         code = _error(row)
+        if tool == "ninebot__explain_statistics":
+            children = _object(payload.get("data")).get("steps")
+            if isinstance(children, list) and any(
+                _error(_object(step)) == "not_authorized"
+                or _object(_object(step).get("result")).get(
+                    "vehicle_ref", payload.get("vehicle_ref")
+                )
+                != payload.get("vehicle_ref")
+                for step in children
+            ):
+                return _answer(DENIED_TEXT, [])
         if code == "not_authorized":
             return _answer(DENIED_TEXT, [])
         request_id = payload.get("request_id")
@@ -1503,7 +1781,9 @@ def render_evidence_answer(
                 and isinstance(ref, str)
                 and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", ref)
             ):
-                text = f"Home Assistant vehicle `{ref}`\n\n{text}"
+                zh = _object(payload.get("query")).get("language") == "zh-Hans"
+                label = "HA 车辆" if zh else "Home Assistant vehicle"
+                text = f"{label} `{ref}`\n\n{text}"
             sections.append(text)
             request_ids.append(request_id)
     if not sections:

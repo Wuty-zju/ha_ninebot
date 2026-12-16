@@ -1,0 +1,43 @@
+type: markdown
+title: 家充用电对照
+content: |
+  {% set s = 'sensor.ninebot_home_charging_month' %}
+  {% set month = states(s) %}
+  {% set previous = ((utcnow() + timedelta(hours=8)).date().replace(day=1) - timedelta(days=1)).strftime('%Y-%m') %}
+  {% set r = state_attr(s, 'rides') %}
+  {% set m = state_attr(s, 'outlet') %}
+  {% if month == previous and r is mapping and m is mapping %}
+  **{{ month }} · 上海自然月**
+
+  | 来源 | 用电量 | 覆盖 |
+  | :--- | ---: | ---: |
+  | 行程档案 | {{ (r.wh ~ ' Wh') if r.wh is number else '未齐' }} | {{ r.covered }}/{{ r.vehicles }} 辆车 |
+  | {{ '充电专用插座' if m.scope == 'selected_vehicles_only' else '整个插座' }} | {{ (m.kwh ~ ' kWh') if m.kwh is number else '暂无整月值' }} | {{ m.days }}/{{ state_attr(s, 'days') }} 天 |
+  {% if r.wh is none and r.known_wh is number %}
+
+  已有完整读数的车辆小计 **{{ r.known_wh }} Wh**。
+  {% endif %}
+  {% if m.scope != 'selected_vehicles_only' %}
+
+  插座可能还给其他设备供过电。
+  {% endif %}
+  {% if m.status == 'incomplete_hours' %}
+
+  缺小时统计的日期（日） · {{ m.missing_days | join(', ') }}
+  {% elif m.status == 'missing_baseline' %}
+
+  缺少月初的累计基线。
+  {% elif m.status == 'counter_discontinuity' %}
+
+  Recorder 的累计用电量在月内回退，请核对电表历史。
+  {% elif m.status != 'complete' %}
+
+  请核对电表的单位和 Recorder 小时统计。
+  {% endif %}
+  {% if m.reading_drops is number and m.reading_drops > 0 %}
+
+  观测到表头读数回退 · {{ m.reading_drops }}
+  {% endif %}
+  {% else %}
+  正在等待 {{ previous }} 月报。
+  {% endif %}

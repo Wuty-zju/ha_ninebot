@@ -10,7 +10,7 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from contextlib import ExitStack, nullcontext
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -33,7 +33,11 @@ async def main() -> None:
             assert not roster.get("error") and len(roster["data"]["vehicles"]) == 2
         # Household reads have their own caller, leaving the existing Conversation budget intact.
         async with native_mcp(fixture.mcp_url, "fixture-household-admin") as backend:
-            await check_household_sdk(fixture, backend)
+            with patch(
+                "homeassistant.util.dt.utcnow",
+                return_value=datetime(2024, 2, 29, 16, 5, tzinfo=UTC),
+            ):
+                await check_household_sdk(fixture, backend)
         print("Official MCP SDK: initialize, tools, prompt, authenticated read and close OK")
         with ExitStack() as cleanup:
             for api_id in COMPANION_IDS:
@@ -449,6 +453,7 @@ async def check_household_sdk(fixture, backend) -> None:
     from custom_components.ninebot.adapters import travel
     from custom_components.ninebot.archive_runtime import ArchiveStatistics
     from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL
+    from custom_components.ninebot.assistant_evidence import render_evidence_answer
     from custom_components.ninebot.const import BUSINESS_TIMEZONE
     from custom_components.ninebot.household_statistics import (
         HOUSEHOLD_SCHEMA,
@@ -462,35 +467,56 @@ async def check_household_sdk(fixture, backend) -> None:
     refs = [fixture.vehicle_ref, fixture.other_ref]
     zone = ZoneInfo(BUSINESS_TIMEZONE)
     now = dt_util.utcnow()
-    day = (now.astimezone(zone).date() - timedelta(days=40)).replace(day=14)
+    last = now.astimezone(zone).date().replace(day=1) - timedelta(days=1)
+    day = last.replace(day=14)
     start = datetime.combine(day, time(12), zone)
     month = day.strftime("%Y%m")
     actions = []
+    receipts = []
 
     async def aggregate(call):
         assert call.context is fixture.request_context()
         actions.append(dict(call.data))
-        return await async_household_statistics(hass, call)
+        result = await async_household_statistics(hass, call)
+        receipts.append(result)
+        return result
 
     try:
         await stats.archive.async_open()
         stats.archive_ready = stats.available = True
         co.statistics = stats
-        for sn, km, wh in ((fixture.vehicle_sn, 10, 200), (fixture.other_sn, 2, 100)):
-            payload = {
+
+        def payload(km, wh, started, ride_id):
+            return {
                 "times": 1,
+                "total_mileages": km,
+                "ec": wh,
+                "duration": 600,
                 "list": [
                     {
-                        "travel_id": "synthetic-household-ride",
-                        "start_time": int(start.timestamp()),
-                        "end_time": int((start + timedelta(minutes=10)).timestamp()),
+                        "travel_id": ride_id,
+                        "start_time": int(started.timestamp()),
+                        "end_time": int((started + timedelta(minutes=10)).timestamp()),
                         "duration": 600,
                         "mileages": km,
                         "ec": wh,
                     }
                 ],
             }
-            assert await stats.archive.async_record_month(sn, travel(payload, month), now)
+
+        first = last.replace(day=1)
+        boundary = datetime.combine(first, time(), zone)
+        previous = (first - timedelta(days=1)).strftime("%Y%m")
+        for sn, km, wh in ((fixture.vehicle_sn, 10, 200), (fixture.other_sn, 2, None)):
+            # The first vehicle's previous-source-month ride ends in the selected month.
+            before = boundary - timedelta(minutes=5 if sn == fixture.vehicle_sn else 20)
+            for key, raw in (
+                (previous, payload(4, 80, before, "previous")),
+                (month, payload(km, wh, start, "selected")),
+            ):
+                assert await stats.archive.async_record_month(
+                    sn, travel(raw, key), now - timedelta(seconds=2)
+                )
         hass.services.async_register(
             "ninebot",
             HOUSEHOLD_TOOL,
@@ -498,6 +524,67 @@ async def check_household_sdk(fixture, backend) -> None:
             schema=HOUSEHOLD_SCHEMA,
             supports_response=SupportsResponse.ONLY,
         )
+        args = {"vehicle_refs": refs, "period": "last_month", "language": "zh-Hans"}
+        with patch.object(stats, "async_view", wraps=stats.async_view) as read:
+            partial = await backend.call(tool, args)
+        assert [call.args for call in read.await_args_list] == [
+            (sn, (previous, month)) for sn in (fixture.vehicle_sn, fixture.other_sn)
+        ]
+        assert partial["query"]["start_date"] == first.isoformat()
+        assert partial["query"]["end_date"] == last.isoformat()
+        assert partial["quality"]["days_per_vehicle"] == last.day
+        assert partial["data"]["totals"] == receipts[-1]["totals"]
+        assert partial["data"]["totals"]["distance_km"] == 12
+        assert partial["data"]["totals"]["energy_wh"] is None
+        assert partial["data"]["totals"]["energy_intensity_wh_per_km"] is None
+        assert partial["data"]["known_subtotals"]["energy_wh"] == 200
+        assert partial["data"]["known_vehicles"]["energy_wh"] == 1
+        assert partial["data"]["energy_intensity_coverage"]["energy_intensity_wh_per_km"] == 20
+        assert "已覆盖小计 200 Wh" in partial["evidence"]["summary"]
+        reads = receipts[-1]["vehicles"][0]["measurements_by_basis"]
+        assert reads["server_month_summary"]["distance_km"] == 10
+        assert reads["whole_ride_end_business_date"]["distance_km"] == 14
+
+        corrected = payload(2, 100, start, "selected")
+        ride_only = travel({**corrected, "ec": None}, month)
+        assert await stats.archive.async_record_month(
+            fixture.other_sn, ride_only, now - timedelta(seconds=1)
+        )
+        fallback = await backend.call(tool, args)
+        assert fallback["data"]["totals"] == receipts[-1]["totals"]
+        assert fallback["data"]["totals"]["distance_km"] == 12
+        assert fallback["data"]["totals"]["energy_wh"] == 380
+        assert fallback["data"]["energy_intensity_coverage"]["ride_distance_km"] == 16
+        assert fallback["data"]["totals"]["energy_intensity_wh_per_km"] == 23.75
+        assert fallback["data"]["metric_basis"]["energy_wh"] == "whole_ride_end_business_date"
+        assert await stats.archive.async_record_month(
+            fixture.other_sn, travel(corrected, month), now
+        )
+        complete = await backend.call(tool, {**args, "period": first.strftime("%Y-%m")})
+        assert complete["data"]["totals"] == receipts[-1]["totals"]
+        assert complete["data"]["totals"]["energy_wh"] == 300
+        assert complete["data"]["totals"]["energy_intensity_wh_per_km"] == 25
+        answer = render_evidence_answer(
+            [{"tool": tool, "arguments": args, "result": complete, "error": False}]
+        )
+        assert answer and all(
+            s in answer["text"] for s in ("12 km", "300 Wh", "25 Wh/km", "10 / 14")
+        )
+        assert all(
+            row["end_date_known_days"]["distance_km"] == last.day
+            for row in complete["data"]["vehicles"]
+        )
+        assert actions == [{"device_id": refs, "period": first.strftime("%Y-%m")}] * 3
+
+        idle = (first - timedelta(days=1)).replace(day=1) - timedelta(days=1)
+        idle_month = idle.strftime("%Y%m")
+        for sn in (fixture.vehicle_sn, fixture.other_sn):
+            empty = travel({"times": 0, "ec": 0, "total_mileages": 0, "list": []}, idle_month)
+            assert await stats.archive.async_record_month(sn, empty, now)
+        zero = await backend.call(tool, {**args, "period": idle.strftime("%Y-%m")})
+        assert zero["data"]["totals"]["distance_km"] == zero["data"]["totals"]["energy_wh"] == 0
+        assert zero["data"]["totals"]["energy_intensity_wh_per_km"] is None
+
         args = {"vehicle_refs": refs, "period": day.isoformat()}
         result = await backend.call(tool, args)
         data = result["data"]
@@ -510,16 +597,26 @@ async def check_household_sdk(fixture, backend) -> None:
             for token in (fixture.vehicle_sn, fixture.other_sn, "private-fixture-account")
         )
         expected_call = {"device_id": refs, "period": f"{day}/{day}"}
-        assert actions == [expected_call]
+        assert actions[-1] == expected_call
 
         denied = await backend.call(
             tool, {**args, "vehicle_refs": [fixture.vehicle_ref, "outside-household"]}
         )
         assert denied["error"]["code"] == "not_authorized" and "data" not in denied
-        entry.options = {**saved_options, "assistant_vehicles": [fixture.vehicle_sn]}
+        original_view = stats.async_view
+
+        async def revoke_during_read(sn, months):
+            view = await original_view(sn, months)
+            entry.options = {**saved_options, "assistant_vehicles": [fixture.vehicle_sn]}
+            return view
+
+        with patch.object(stats, "async_view", side_effect=revoke_during_read):
+            discarded = await backend.call(tool, {**args, "period": "last_month"})
+        assert discarded["error"]["code"] == "not_authorized" and "data" not in discarded
+        count_before_denied = len(actions)
         assert tool not in {item["name"] for item in await backend.tools()}
         after_revoke = await backend.session.call_tool(tool, args)
-        assert after_revoke.is_error and actions == [expected_call]
+        assert after_revoke.is_error and len(actions) == count_before_denied
     finally:
         hass.services.async_remove("ninebot", HOUSEHOLD_TOOL)
         entry.options, co.statistics = saved_options, saved_statistics

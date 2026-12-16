@@ -222,6 +222,37 @@ async def test_empty_month_preserved_while_last_ride_falls_back(coordinator, fre
     assert current.last_ride.mileage == 0.3
 
 
+@pytest.mark.parametrize("coordinator", [{"preserve_history": True}], indirect=True)
+@pytest.mark.parametrize(
+    ("before_close", "listed", "expected"),
+    [(False, True, False), (True, True, True), (False, False, True)],
+)
+async def test_previous_empty_month_requires_settled_verified_receipt(
+    coordinator, freezer, before_close, listed, expected
+):
+    co = coordinator
+    sn = "synthetic-one"
+    boundary = datetime(2026, 10, 7, 16, tzinfo=UTC)  # October 8 in Shanghai.
+    observed = boundary - timedelta(seconds=int(before_close))
+    freezer.move_to(observed)
+    await co._list(observed)
+    co.client.async_get_travel.return_value = {"times": 0, **({"list": []} if listed else {})}
+    await co.async_query_month(sn, "202609", refresh=True)
+    co.client.async_get_travel.reset_mock()
+
+    freezer.move_to(boundary + timedelta(minutes=20))
+    co.client.async_get_travel.return_value = {"times": 0, "list": []}
+    await co._group(sn, "travel")
+    assert [request.args[1] for request in co.client.async_get_travel.await_args_list] == (
+        ["202610", "202609"] if expected else ["202610"]
+    )
+    assert co.data[sn].travel.last_ride is None
+
+    co.client.async_get_travel.reset_mock()
+    await co.async_query_month(sn, "202609", refresh=True)
+    co.client.async_get_travel.assert_awaited_once_with(sn, "202609")
+
+
 async def test_poll_preserves_statistics_after_wrong_numeric_month(coordinator, freezer):
     from custom_components.ninebot.raw import Endpoint
 

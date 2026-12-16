@@ -22,6 +22,7 @@ const rows = [
   { account_id: 'account-a', device_id: 'synthetic-b', label: 'Synthetic B' },
   { account_id: 'account-b', device_id: 'synthetic-c', label: 'Synthetic C' },
 ];
+if (params.has('same-name')) { rows[0].label = rows[1].label = 'City'; }
 const base = syntheticRide('synthetic-a');
 const rides = new Map([
   ['synthetic-a', base],
@@ -99,6 +100,21 @@ async function waitForRelease(service, device) {
 }
 async function callWS(message) {
   requests.push({ message });
+  if (message.type === 'ninebot/history/export_selection') {
+    return { rides: message.rides.map(ref => {
+      const ride = rides.get(ref.device_id);
+      if (lost.has(ref.device_id)) throw { code: 'unauthorized' };
+      if (!ride || ref.query_month !== ride.query_month || ref.ride_id !== ride.ride_id) throw { code: 'unavailable' };
+      const { distance_m, duration_s, energy_wh } = ride;
+      const row = { distance_m, duration_s, energy_wh };
+      if (message.include_track) {
+        const source = respondDetail(ride, { include_track: true, point_offset: 0, max_points: 2000 }).response.ride;
+        row.geometry = { kind: source.track_summary.geometry_kind, total: source.track_summary.total_known,
+          points: source.track.map(p => [p.sequence, p.latitude, p.longitude]) };
+      }
+      return row;
+    }) };
+  }
   if (message.type === 'ninebot/history/positions') {
     if (message.device_ids.some(id => lost.has(id))) throw { code: 'unauthorized' };
     const at = Date.parse(message.start_time) / 1000;

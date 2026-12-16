@@ -1,0 +1,40 @@
+type: markdown
+title: 最近一次充电
+content: |
+  {% set s = 'sensor.ninebot_last_charging_session' %}
+  {% set c = state_attr(s, 'session') %}
+  {% set m = state_attr(s, 'outlet') %}
+  {% if has_value(s) and c is mapping and m is mapping and c.ended_at is defined %}
+  **{{ as_local(as_datetime(c.started_at)).strftime('%Y-%m-%d %H:%M:%S') }} → {{ as_local(as_datetime(c.ended_at)).strftime('%Y-%m-%d %H:%M:%S') }}**
+
+  | 观测项 | 结果 |
+  | :--- | ---: |
+  | 充电时长 | {{ timedelta(seconds=c.observed_duration_s) }} |
+  | 主电池电量 | {{ (c.start_percent ~ '%') if c.start_percent is number else '—' }} → {{ (c.end_percent ~ '%') if c.end_percent is number else '—' }} |
+  | 电量变化 | {{ ('%+g' | format(c.change_percentage_points)) ~ ' 个百分点' if c.change_percentage_points is number else '—' }} |
+  | 专用插座 | {{ (m.kwh ~ ' kWh') if m.kwh is number else '—' }} |
+
+  {% if m.status == 'measured' %}
+  共 {{ m.samples }} 次读数。首条比开始晚 {{ m.start_offset_s | round(1) }} 秒，末条比结束早 {{ m.end_offset_s | round(1) }} 秒，最长间隔 {{ m.max_gap_s | round(1) }} 秒。
+  {% elif m.status == 'shared_or_unknown' %}
+  插座共用或用途未确认，无法单独统计这辆车的用电。
+  {% elif m.status == 'counter_reset' %}
+  充电过程中电表归零或累计读数回退。
+  {% elif m.status == 'missing_boundary' %}
+  缺少靠近开始或结束时刻的读数。
+  {% elif m.status == 'reading_gap' %}
+  插座读数间隔超过 5 分钟。
+  {% elif m.status == 'incompatible_meter' %}
+  请选用单位始终为 Wh 或 kWh 的累计电量传感器。
+  {% elif m.status == 'clock_conflict' %}
+  请核对车辆与电表的观测时间。
+  {% elif m.status == 'window_too_long' %}
+  单次插座用电最多核对 24 小时。
+  {% elif m.status == 'recorder_unavailable' %}
+  Recorder 暂不可用，可稍后通过动作重新查询。
+  {% else %}
+  缺少有效的插座读数。
+  {% endif %}
+  {% else %}
+  等待下一次完整的充电记录。
+  {% endif %}

@@ -105,6 +105,9 @@
         "tests/test_account_archive.py",
         "tests/test_archive_options.py",
         "custom_components/ninebot/native_history.py",
+        "custom_components/ninebot/passport.py",
+        "custom_components/ninebot/renewal_history.py",
+        "tests/test_passport.py",
         "custom_components/ninebot/history_crypto.py",
         "custom_components/ninebot/client.py",
         "custom_components/ninebot/native_control.py",
@@ -169,6 +172,7 @@
         "tests/test_backend.py",
         "tests/test_bootstrap.py",
         "tests/test_client.py",
+        "tests/test_passport.py",
         "tests/test_config_flow.py",
         "tests/test_control_polling.py",
         "tests/test_coordinator.py",
@@ -217,6 +221,9 @@
         "custom_components/ninebot/membership_recovery.py",
         "custom_components/ninebot/commute_calendar.py",
         "custom_components/ninebot/recorded_actions.py",
+        "custom_components/ninebot/track_review.py",
+        "custom_components/ninebot/track_reminders.py",
+        "blueprints/script/ninebot/track_preservation_window.yaml",
         "custom_components/ninebot/ride_models.py",
         "custom_components/ninebot/detail_codec.py",
         "custom_components/ninebot/preservation.py",
@@ -298,6 +305,7 @@
     "websocket": {
       "paths": [
         "custom_components/ninebot/history_websocket.py",
+        "custom_components/ninebot/portable_rides.py",
         "custom_components/ninebot/recorder_positions.py",
         "custom_components/ninebot/__init__.py"
       ],
@@ -382,7 +390,11 @@
         "blueprints/automation/ninebot/charge_target.yaml",
         "blueprints/automation/ninebot/charge_receipt.yaml",
         "blueprints/automation/ninebot/departure_charge.yaml",
-        "blueprints/script/ninebot/home_charging_estimate.yaml"
+        "blueprints/script/ninebot/home_charging_estimate.yaml",
+        "blueprints/template/ninebot/home_charging_month.yaml",
+        "blueprints/template/ninebot/charge_session.yaml",
+        "custom_components/ninebot/charge_report.py",
+        "examples/home-charging/*.yaml"
       ],
       "tests": [
         "tests/test_battery.py",

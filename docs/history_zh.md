@@ -2,7 +2,7 @@
 
 [English](history.md) · [安装与选项](guide_zh.md) · [文档入口](README.md)
 
-本页对应 2.3 系列。使用 v2.2.0 时，可查阅[随该版本发布的指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/history_zh.md)。
+本文对应 2.4 系列。仍在使用 2.3.0 时，请查阅[随该版本发布的指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/history_zh.md)。
 
 使用随包仪表盘卡片回放及对比已保存行程，使用 HA 原生视图查看定位、日期和趋势。回放界面处于预览阶段，档案 Action 和存储可独立使用。
 
@@ -125,6 +125,10 @@ response_variable: commutes
 
 ### 手动与增量控制
 
+月初自动复核上月时，如果同一辆车在上海时间当天已有完整核验的分页，且分页仍对应最新的本地月回执，就直接复用，不消耗历史额度。手动补查仍可重新查询该月。详情和完成检查点一起写入，重启后按现有账号额度继续补取缺失详情。
+
+月初七天的迟到行程复核结束后，若已保存的回执确认上月为空，常规轮询会复用这个结果。当前月份照常更新。后台详情的 REST 请求失败后按共享额度和退避重试，车辆状态可以先行查询。
+
 设备页的**同步历史、暂停同步**诊断按钮（同步按钮同时恢复暂停任务）使用同一 scoped Action，不操作车辆锁。历史修改需 HA control 权限，查看状态只需读权限。保存必须开启；自动同步关闭时，明确排队的手动任务仍能执行，但不自动开启新的扫描。
 
 ```yaml
@@ -145,7 +149,7 @@ response_variable: sync
 
 ### 查看即将满 180 天的行程轨迹
 
-部分较早的云端详情只剩起终点。要看哪些路线已经保存在本机，可以导入[行程轨迹保全检查脚本](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.79%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml)，选择一辆车后运行。默认查看从今天起七个上海日期内满 180 天的行程，按行程结束日计算。180 天用于安排检查，某趟还能取到多少点以实际响应为准。
+部分较早的云端详情只剩起终点。要看哪些路线已经保存在本机，可以导入[行程轨迹保全检查脚本](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.3.10%2Fblueprints%2Fscript%2Fninebot%2Ftrack_preservation_window.yaml)，选择一辆车后运行。默认查看从今天起七个上海日期内满 180 天的行程，按行程结束日计算。180 天用于安排检查，某趟还能取到多少点以实际响应为准。
 
 | 本机档案 | 如何读结果 |
 |---|---|
@@ -154,7 +158,21 @@ response_variable: sync
 | 已存多点轨迹 | `sampled_unverified` 附有效点数。之后收到简化响应时，`latest_simplified` 会单独标出，先前保留的较好轨迹仍可用。 |
 | 详情只有单点、空轨迹、无效点、尚未扫完或等待分类 | 按实际情况分别返回。这些行程的详情已经保存。 |
 
-在 HA 动作中使用 `ninebot.get_recorded_trips`，将 `projection` 设为 `track_availability`，也可自行选择日期。默认按结束日筛选，每页只读本机档案，不含坐标。`counts_on_page` 只统计当前页；若 `pagination.has_more` 为真，用相同参数和 `next_cursor` 继续查。空页先核对月份覆盖。翻页期间档案变化导致游标失效时，从第一页重读即可。整个检查不消耗云端额度。
+**使用 2.3.10 及以上版本时，先看 `track_summary`。** 在 HA 动作中运行 `ninebot.review_track_window`，选一辆车和连续 1–31 个上海日期，按行程结束日复查。也可以重新导入上面的脚本。旧脚本仍沿用原有行为。整个检查不取云端详情，不返回坐标。
+
+翻页时遇到档案变化，复查会从首页重试一次。如果仍显示 `archive_changed`，已有数字只代表读过的部分，缺失总数留空，旧的 `next_cursor` 失效。请在同步稳定后重查同一时段。
+
+| 汇总状态 | 怎样看结果 |
+|---|---|
+| `complete` | `observed_rides` 和 `missing_details` 是本机所选时段的行程数和缺详情数。例如首页缺 97 趟、次页再缺 1 趟，汇总为 98 趟。云端能否补回仍需另查。 |
+| `partial` | `counts` 仅统计已检查的行程，`missing_details` 留空。可从 `reasons` 查看缺页、结束时间不确定或读取受限等原因。 |
+| `insufficient_evidence` | 没查到有效记录，日期覆盖也不完整。先核对月份，再判断这段时间是否骑过车。 |
+
+`missing_examples` 最多列出三趟待查行程。`preserved_after_simplification` 表示后来收到简化详情、本机仍保留多点轨迹的行程数。复查最多读取 20 个本地页面，读取预算为 3 秒。档案变化时最多从头重读一次。达到上限可缩短日期范围。
+
+要逐趟查看，`limit` 决定首页大小，`counts_on_page` 只统计当前页。用 `ninebot.get_recorded_trips` 继续翻页，选择 `projection: track_availability`，沿用起止日期、排序，把 `next_cursor` 填进 `cursor`。档案变化导致游标失效时重新复查。
+
+**新增缺口提醒默认关闭。** 管理员或 HA 自动化可开启脚本中的提醒开关，或传入 `notify: true`。提醒只适用于今天或接下来 30 天内满 180 天的行程。复查完整且出现新的未保存详情时，每辆车合并发送一条不含车次信息的 HA 通知。首次运行包含已有缺口。提醒记录保存在本机，重启后仍去重，后续完整复查时移除已补齐或过期的记录。脚本按调用执行，运行时间和是否补取详情由你决定。
 
 ### 正确理解进度
 
@@ -262,7 +280,7 @@ HA 按定位实体 ID 保存历史。时间轴从当前定位实体最近的注�
 
 ### 地图隐私与单位
 
-当 Home Assistant 提供 Map Tiles 和匹配的地图前端时，卡片使用系统底图和深浅色主题。瓦片请求由 Home Assistant 的地图服务处理。旧版使用随包分发的 [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) 展示和重放轨迹，无底图。[Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
+当 Home Assistant 提供兼容的 Map Tiles 服务时，仪表盘卡片和侧栏使用系统底图和深浅色主题。直接打开侧栏也可以加载系统地图。「无底图」表示随包的 [Leaflet](../custom_components/ninebot/frontend/vendor/leaflet/LICENSE) 正在绘制已存轨迹。若系统地图卡片的背景也为空，请检查 Home Assistant 的 Map Tiles 服务，恢复后重新打开画面。[Home Assistant Map Tiles](https://www.home-assistant.io/integrations/map_tiles/)
 
 开启“显示车辆位置”可查看保存的原始坐标。坐标系和轨迹第四列的物理含义均待验证。详情动作保留该列原键 `distance_delta_raw`，包括数值 0。
 
@@ -282,13 +300,29 @@ HA 按定位实体 ID 保存历史。时间轴从当前定位实体最近的注�
 
 每页显示 20 条行程，内存保留最近浏览的五页。返回缓存页时复用已读列表。面板退到后台即清空地图并暂停回放。回到前台后先核对当前账号和定位权限；档案版本一致时恢复页码，再从本地重新读取当前行程的轨迹。档案有变化时重新分页，已撤权的路线和统计保持清空。
 
+<a id="portable-rides"></a>
+
+## 带走地图上选中的行程
+
+在仪表盘行程地图或侧栏「Ninebot 行程档案」选中一趟，用地图的对比功能再加入最多四趟。点选希望离线时先打开的那趟，在行程详情中展开「离线副本」，点「导出所选行程」。打开下载的 HTML 即可看到每一趟的里程、时长和耗电，以及导出时选中的车次。查看这些读数无需联网或运行脚本。
+
+默认文件只带里程、时长和耗电。车辆使用文件内编号，行程沿用地图的编号，下载内容不含车名、档案标识或出行日期。每次需要路线时单独勾选「附带精确轨迹」。提交后选项自动清空，重试时也需要重新选择。导出会重新核对每辆车的权限，只读取本地已保存的坐标，每趟最多 5,000 个源采样。缺失耗电显示「未记录」，只有起终点的路线分开标出两个点。持有下载文件的人可以继续离线查看。
+
+如需在同一张地图对比或拖动回放，在[独立回放页](#standalone-replay)点「打开导出的行程」，选取该 HTML 文件。页面恢复原来的行程编号和当前选择，整个过程在本机完成。
+
+**在 iPhone 上。** 把 HTML 存入「文件 → 我的 iPhone」，断网后在「文件」中轻点打开。iOS 会选择查看器，长按文件可从「打开方式」查看可用 App。用旁白的「标题」转子可逐趟找里程、时长和耗电，标有「导出时选中」的是原来在地图上选的那一趟。[Apple 的「文件」指南](https://support.apple.com/zh-cn/guide/iphone/iphe4bff8827/ios)
+
+要在 Safari 上比较路线，先在能连到本地服务时打开独立回放页。示例地图出现后即可断网，点「打开导出的行程」选取本地 HTML。点重叠标记后按车辆和行程编号选车次。详情按钮和弹窗均带有当前车次，关闭后焦点回到刚才打开详情的按钮。
+
 <a id="standalone-replay"></a>
 
 ## 在 Home Assistant 外试用回放
 
 在本预览版本源码根目录运行 `node examples/ride-replay/serve.mjs`，用浏览器打开 **http://127.0.0.1:8765/replay/**。选取两辆车分别在 8 月和 9 月的行程，对比统计，再拖动回放滑块。两条行程的上游编号相同。切换行程或拖动滑块会更新当前轨迹点，每条行程的整程里程和耗电量保持不变。
 
-[独立示例](../examples/ride-replay/) 在本机读取随源码附带的合成路线，与仪表盘卡片共用行程选择、轨迹读取与回放统计。查看自己的档案可用 [HA 本地行程档案面板](#local-archive-replay)或仪表盘卡片。
+若要在同一受信任 Wi-Fi 的手机上打开，可在端口后指定电脑的局域网地址，例如 `node examples/ride-replay/serve.mjs 8765 192.168.1.20`。将示例地址换成电脑的实际地址，在 Safari 打开终端给出的网址。电脑只提供回放页，选取的行程文件在手机本机读取。
+
+[独立回放页](../examples/ride-replay/)随源码分发，初始显示合成示例，也可以打开本机的[行程副本](#portable-rides)。页面与 HA 地图共用行程选择、路线绘制和统计逻辑。
 
 ## 行程摘要与车辆事件
 
@@ -298,7 +332,7 @@ HA 按定位实体 ID 保存历史。时间轴从当前定位实体最近的注�
 
 **车辆状态事件**逐项发布具体类型：`powered_on/off`上电/断电、`charging_started/stopped`充电开始/停止、`locked/unlocked`车辆上锁/解锁、`seat_locked/unlocked`座桶锁定/解锁。每个事件的`changes`保留同轮完整变化，`summary`为该项本地化摘要；`observed_at`为云观测时间，`observation_revision`标识同一回执。旧`state_changed`只用于恢复旧显示，不再新发，相关自动化过滤条件需更新。
 
-默认开启的**启用车辆事件（Beta）**同时控制两类事件，保留用户逐实体禁用选择。启动、重新开启、重连、未知值及观测断档只建基线。完成确认保持持久去重；实时上报/修订采用有界运行时游标，不宣称物理推送，不新增云端轮询。
+**启用车辆事件（Beta）**默认开启，同时控制两类事件，也可单独停用其中一个实体。启动或重连后，第一份有效读数用作基线。观测断档或字段变成未知时，会中断对应状态的连续判断。车辆状态和行程分别按收到的有效回执顺序处理，同一份回执只处理一次。较早的读数晚到时，同一次充电或行程修订只通知一次。行程完成记录跨重启去重，实时事件沿用已有轮询。
 
 时长底层原始秒保持，默认以小时显示**四位小数**，日历详情同步。显示迁移只执行一次，之后用户自定义单位/精度继续保留。重放卡片显示仍按秒表达**45秒、31分46秒、1小时2分3秒**。
 
@@ -306,7 +340,7 @@ HA 按定位实体 ID 保存历史。时间轴从当前定位实体最近的注�
 
 ## 查询 Action
 
-在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[2.3 动作字段](../custom_components/ninebot/services.yaml)或[正式版 2.2.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/custom_components/ninebot/services.yaml)。
+在开发者工具动作或支持响应的脚本中使用，目标为 **HA 车辆 device ID**，不是九号 SN。月份 YYYYMM，日期含两端并按上海业务日。可按已安装版本查阅[2.4 动作字段](../custom_components/ninebot/services.yaml)或[2.3.0 动作字段](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/custom_components/ninebot/services.yaml)。
 
 | Action | 范围 | 云与写入行为 |
 |---|---|---|
@@ -493,6 +527,12 @@ initial_view: dayGridMonth
 ```
 
 只读日历展示本地有效过去行程，不补月/详情、不写 Recorder。只有过去记录时 state 可能 off，应按日期浏览。完整列表撤回影响当前选择但保留证据；部分遗漏保留已知。最多五年、5,000 条、8 MiB；新版 HA 可订阅变更范围，旧支持版正常读/导航。
+
+<a id="retained-calendar"></a>
+
+**删除账号后重新添加。** 移除账号时勾选**保留本地历史行程信息数据库**，重新登录同一账号后再开启**行程日历**。只要日历已在可写档案里保存过标识，反复重加账号后，同一辆车的同一趟行程仍沿用原来的 HA 事件 ID。如果 HA 重新创建了日历实体，请核对仪表盘中选用的日历。
+
+首次使用此版本时沿用当前日历的事件 ID。更早的订阅来源无法追溯，已经导入个人日历的重复记录也不会自动删除。清除档案后会建立新的日历标识。导入九号行程档案时沿用目标设备的标识。[ICS 下载](#export-ride-calendar)仍使用各自的事件 ID。
 
 行程事件是最近上报、修订或完成事件的观察时间，不是行程起止。相关行程内容至少十分钟保持不变，且收到至少两次独立成功的行程查询，才按本地规则确认完成；启动/重启用 baseline，不重播历史。完成事件先持久去重，后修订可发修订事件但不重复发完成事件；首次未知正常。恢复旧 timestamp 不触发自动化，停机期间行程可能漏事件。
 

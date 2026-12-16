@@ -1,7 +1,8 @@
 """Shared strict JSON scalar/month validation without domain-model imports."""
 
 import math
-from datetime import datetime
+from calendar import monthrange
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -9,6 +10,10 @@ from .exceptions import ErrorKind, NinebotError
 
 type JsonObject = dict[str, Any]
 type JsonScalar = str | int | float | bool | None
+
+
+def full_month(first: date, last: date) -> bool:
+    return first.day == 1 and last == first.replace(day=monthrange(first.year, first.month)[1])
 
 
 def numeric_precision(raw: JsonObject, keys: tuple[str, ...]) -> tuple[tuple[str, int], ...]:

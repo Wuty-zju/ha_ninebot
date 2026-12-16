@@ -97,6 +97,7 @@
           "enable_controls": "Araç kontrolünü etkinleştir",
           "control_vehicles": "İzin verilen araçlar",
           "polling_profile": "Güncelleme hızı",
+          "renewal_profile": "Otomatik oturum yenileme",
           "enable_coordinates": "Araç konumunu göster",
           "configure_model": "Nominal parametreleri ayarla",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistant’ı yapılandır",
+          "renew_credentials_once": "Kaydettikten sonra oturum bilgilerini bir kez yenile",
           "debug_mode": "Tanılama varlıklarını göster"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Durum/batarya/yolculuk aralıkları: {polling_setting}. Şarj ve etkinliğe göre ayarlanır.",
+          "renewal_profile": "30 günlük oturum için geçerli hedef yaklaşık {renewal_cycle_days} günde bir yenilemedir.\nSon geçerlilik · {credential_expires}\nSonraki yenilemenin en erken zamanı · {renewal_next}\nSon otomatik yenileme · {renewal_automatic}\nSon elle yenileme · {renewal_manual}",
           "configure_assistant": "Asistanın erişebileceği araçları, verileri ve geçmiş görevlerini seçin.",
+          "renew_credentials_once": "Yalnızca bu kaydetme işlemi için geçerlidir. Hesaptaki tüm araçlar aynı yenilemeyi kullanır. Sonucu Home Assistant bildirimlerinde görebilirsiniz.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "Uzaktan kontrol için en az bir araç seçin.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Bu hesaptan bir araç seçin."
+      "assistant_vehicle_unavailable": "Bu hesaptan bir araç seçin.",
+      "renewal_unavailable": "Oturum bilgilerini yenilemeden önce bu hesabı yükleyin."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "Şanghay saatine göre tamamlanmış 1–31 günü tarih sırasıyla seçin. Arşiv okuma sınırı aşılırsa tarih aralığını kısaltın."
     },
+    "track_review_range": {
+      "message": "1–31 gün seçin. Hatırlatmalar bugün veya önümüzdeki 30 gün içinde 180 günü dolduran yolculuklar içindir."
+    },
     "recorded_range": {
       "message": "Tarih sırasıyla en fazla beş yıl seçin. Okuma sınırı aşılırsa aralığı daraltın."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Her araç için yalnızca bir Home Assistant cihazı seçin."
+    },
+    "household_period": {
+      "message": "last_month veya Şanghay saatine göre sona ermiş bir takvim ayı seçin."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Şarj raporunu al",
+      "description": "Son gözlemlenen şarjı inceleyin. Tüketim ölçümü için Wh veya kWh cinsinden özel bir birikimli sayaç gerekir.",
+      "fields": {
+        "device_id": {
+          "name": "Araç"
+        },
+        "meter_entity_id": {
+          "name": "Prizin toplam enerjisi"
+        },
+        "dedicated": {
+          "name": "Bu priz yalnızca bu araç için"
+        },
+        "ended_at": {
+          "name": "Makbuzdaki bitiş zamanını doğrula (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Yolculuk menzilini kontrol et",
       "description": "Yolculuk mesafesini ve yedek mesafeyi aracın bildirdiği hassas menzille karşılaştırır.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "Kayıtlı rotaları incele",
+      "description": "Şanghay saatine göre bitiş tarihlerini yerel olarak denetler. Sınır yalnızca ilk sayfa içindir.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Başlangıç tarihi",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Bitiş tarihi",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Yeni eksik ayrıntıları bildir",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Kayıtlı sürüşleri görüntüle",
       "description": "Yalnızca yerel geçmişi okur; buluta istek göndermez.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "Aile araçlarının sürüş toplamları",
-      "description": "En fazla beş aracın yerel sürüş kayıtlarını bir gün veya hafta için özetler.",
+      "description": "En fazla beş aracın yerel sürüşlerini bir gün, hafta veya tamamlanmış takvim ayı için özetler.",
       "fields": {
         "device_id": {
           "name": "Araçlar"
         },
         "period": {
-          "name": "Gün veya hafta",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Gün, hafta veya tamamlanmış ay",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "Dengeli",
         "slower": "Daha yavaş",
         "very_slow": "Çok yavaş"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Daha hızlı · süre dolmadan yaklaşık 10 gün önce",
+        "default": "Varsayılan · süre dolmadan yaklaşık 8 gün önce",
+        "slower": "Daha yavaş · süre dolmadan yaklaşık 7 gün önce"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "Bu dönemle kesişenler",
         "departure": "Bu dönemde başlayanlar",
         "end": "Bu dönemde bitenler"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Başarılı",
+        "temporary_failure": "Geçici hata",
+        "rate_limited": "İstek sınırına ulaşıldı",
+        "reauth_required": "Tekrar oturum açın",
+        "failed": "Başarısız",
+        "next_request": "Sonraki normal istek"
       }
     }
   }

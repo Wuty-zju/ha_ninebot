@@ -97,6 +97,7 @@
           "enable_controls": "Ativar controlos",
           "control_vehicles": "Veículos autorizados",
           "polling_profile": "Velocidade de atualização",
+          "renewal_profile": "Renovação automática da sessão",
           "enable_coordinates": "Mostrar localização do veículo",
           "configure_model": "Configurar parâmetros nominais",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Configurar Ninebot Assistant",
+          "renew_credentials_once": "Renovar as credenciais uma vez depois de guardar",
           "debug_mode": "Mostrar entidades de diagnóstico"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "Intervalos de estado/bateria/viagens: {polling_setting}. Adaptam-se à carga e atividade.",
+          "renewal_profile": "Intervalo atual para uma sessão de 30 dias: cerca de {renewal_cycle_days} dias.\nVálida até · {credential_expires}\nPróxima renovação prevista a partir de · {renewal_next}\nÚltima renovação automática · {renewal_automatic}\nÚltima atualização manual · {renewal_manual}",
           "configure_assistant": "Escolha os veículos, os dados e as tarefas do histórico a que o assistente pode aceder.",
+          "renew_credentials_once": "Aplica-se apenas ao guardar desta vez. A renovação abrange todos os veículos da conta. Consulte o resultado nas notificações do Home Assistant.",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "Selecione pelo menos um veículo para controlo remoto.",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "Escolha um veículo desta conta."
+      "assistant_vehicle_unavailable": "Escolha um veículo desta conta.",
+      "renewal_unavailable": "Carregue esta conta antes de renovar as credenciais."
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "Escolha entre 1 e 31 dias já terminados no horário de Xangai, por ordem cronológica. Encurte o período se o limite de leitura do arquivo for ultrapassado."
     },
+    "track_review_range": {
+      "message": "Escolha 1 a 31 dias. Os avisos aplicam-se a viagens que fazem 180 dias hoje ou nos próximos 30 dias."
+    },
     "recorded_range": {
       "message": "Escolha até cinco anos por ordem cronológica. Reduza o intervalo se ultrapassar o limite de leitura."
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "Selecione apenas um dispositivo do Home Assistant por veículo."
+    },
+    "household_period": {
+      "message": "Selecione last_month ou um mês civil já terminado na hora de Xangai."
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "Obter relatório de carregamento",
+      "description": "Consulte o último carregamento observado. A medição exige um contador de energia acumulada exclusivo em Wh ou kWh.",
+      "fields": {
+        "device_id": {
+          "name": "Veículo"
+        },
+        "meter_entity_id": {
+          "name": "Energia acumulada da tomada"
+        },
+        "dedicated": {
+          "name": "Tomada exclusiva deste veículo"
+        },
+        "ended_at": {
+          "name": "Verificar a hora final do recibo (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Verificar a autonomia para o percurso",
       "description": "Compara a distância do percurso e a reserva com a autonomia precisa indicada pelo veículo.",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "Verificar percursos guardados",
+      "description": "Consulta local por data de chegada em Xangai. O limite só se aplica à primeira página.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "Data inicial",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "Data final",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "Avisar se faltarem novos detalhes",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "Consultar viagens guardadas",
       "description": "Ler apenas o histórico local, sem pedidos à nuvem.",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "Resumo das viagens da família",
-      "description": "Resume as viagens guardadas localmente de até cinco veículos num dia ou numa semana.",
+      "description": "Resume as viagens locais de até cinco veículos num dia, numa semana ou num mês civil já terminado.",
       "fields": {
         "device_id": {
           "name": "Veículos"
         },
         "period": {
-          "name": "Dia ou semana",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "Dia, semana ou mês terminado",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "Equilibrada",
         "slower": "Mais lenta",
         "very_slow": "Muito lenta"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "Mais rápida · cerca de 10 dias antes de expirar",
+        "default": "Predefinida · cerca de 8 dias antes de expirar",
+        "slower": "Mais lenta · cerca de 7 dias antes de expirar"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "Em curso durante o período",
         "departure": "Iniciadas no período",
         "end": "Terminadas no período"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "Com sucesso",
+        "temporary_failure": "Falha temporária",
+        "rate_limited": "Limite de pedidos atingido",
+        "reauth_required": "Volte a iniciar sessão",
+        "failed": "Falha",
+        "next_request": "Próximo pedido normal"
       }
     }
   }

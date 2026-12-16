@@ -97,6 +97,7 @@
           "enable_controls": "वाहन नियंत्रण सक्षम करें",
           "control_vehicles": "अनुमत वाहन",
           "polling_profile": "अपडेट की गति",
+          "renewal_profile": "सत्र का अपने आप नवीनीकरण",
           "enable_coordinates": "वाहन का स्थान दिखाएँ",
           "configure_model": "निर्धारित मान सेट करें",
           "enable_vehicle_events": "Enable vehicle events (Beta)",
@@ -108,6 +109,7 @@
           "retain_history_database": "Keep local trip history database (Beta)",
           "manage_archive": "Export or import history database (Beta)",
           "configure_assistant": "Ninebot Assistant कॉन्फ़िगर करें",
+          "renew_credentials_once": "सहेजने के बाद एक बार लॉगिन क्रेडेंशियल रीफ़्रेश करें",
           "debug_mode": "निदान एंटिटी दिखाएँ"
         },
         "data_description": {
@@ -123,7 +125,9 @@
           "retain_history_database": "Keep trips and tracks when removing this account; adding the same account restores them. If unchecked, the next account removal deletes its managed archive and recovery copies.",
           "manage_archive": "Select accounts and vehicles to export, or upload a package to validate and merge. Files contain private locations and tracks; keep them secure.",
           "polling_profile": "स्थिति/बैटरी/यात्रा अंतराल: {polling_setting}। चार्जिंग और गतिविधि के अनुसार बदलते हैं।",
+          "renewal_profile": "30 दिन के सत्र के लिए मौजूदा लक्ष्य लगभग हर {renewal_cycle_days} दिन है।\nमान्यता समाप्ति · {credential_expires}\nअगला संभावित नवीनीकरण · {renewal_next}\nपिछला स्वचालित नवीनीकरण · {renewal_automatic}\nपिछला मैन्युअल रीफ़्रेश · {renewal_manual}",
           "configure_assistant": "चुनें कि असिस्टेंट किन वाहनों, डेटा और इतिहास के कार्यों तक पहुँच सकता है।",
+          "renew_credentials_once": "केवल इस बार सहेजने पर खाते के सभी वाहनों के लिए एक बार नवीनीकरण होगा। परिणाम Home Assistant की सूचनाओं में देखें।",
           "debug_mode": "Show a bounded parsed view of current data. Use the integration menu to enable debug logging and download logs and diagnostics."
         }
       },
@@ -223,7 +227,8 @@
       "control_vehicles_required": "रिमोट नियंत्रण के लिए कम से कम एक वाहन चुनें।",
       "archive_invalid": "The archive operation could not finish. Check accounts, format, integrity, capacity and vehicle identities. Completed accounts are retained and may be retried; original files are not replaced.",
       "archive_busy": "A backup is in progress. Try again later.",
-      "assistant_vehicle_unavailable": "इस खाते का कोई वाहन चुनें।"
+      "assistant_vehicle_unavailable": "इस खाते का कोई वाहन चुनें।",
+      "renewal_unavailable": "लॉगिन क्रेडेंशियल रीफ़्रेश करने से पहले खाता लोड करें।"
     }
   },
   "entity": {
@@ -978,6 +983,9 @@
     "departure_profile_range": {
       "message": "शंघाई समय के अनुसार 1 से 31 पूरे हो चुके दिन क्रम से चुनें। संग्रह पढ़ने की सीमा पार होने पर अवधि कम करें।"
     },
+    "track_review_range": {
+      "message": "1 से 31 दिन चुनें। सूचनाएँ उन यात्राओं के लिए हैं जो आज या अगले 30 दिनों में 180 दिन पुरानी होंगी।"
+    },
     "recorded_range": {
       "message": "तिथि क्रम में अधिकतम पाँच वर्ष चुनें। पढ़ने की सीमा पार होने पर अवधि घटाएँ।"
     },
@@ -1001,6 +1009,9 @@
     },
     "household_duplicate_vehicle": {
       "message": "हर वाहन के लिए केवल एक Home Assistant डिवाइस चुनें।"
+    },
+    "household_period": {
+      "message": "last_month या शंघाई समय के अनुसार पूरा हो चुका कैलेंडर महीना चुनें।"
     }
   },
   "issues": {
@@ -1078,6 +1089,24 @@
     }
   },
   "services": {
+    "get_charge_report": {
+      "name": "चार्जिंग रिपोर्ट देखें",
+      "description": "अंतिम दर्ज चार्ज देखें। खपत मापने के लिए अलग सॉकेट का संचयी Wh या kWh मीटर ज़रूरी है।",
+      "fields": {
+        "device_id": {
+          "name": "वाहन"
+        },
+        "meter_entity_id": {
+          "name": "सॉकेट की कुल ऊर्जा"
+        },
+        "dedicated": {
+          "name": "यह सॉकेट केवल इस वाहन के लिए है"
+        },
+        "ended_at": {
+          "name": "रसीद का समाप्ति समय मिलाएँ (ISO 8601)"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "यात्रा की रेंज जाँचें",
       "description": "यात्रा की दूरी और आरक्षित दूरी की तुलना वाहन की बताई गई सटीक रेंज से करें।",
@@ -1309,6 +1338,35 @@
         }
       }
     },
+    "review_track_window": {
+      "name": "सहेजे गए मार्ग जाँचें",
+      "description": "शंघाई समय में यात्रा समाप्ति की तारीख से स्थानीय जाँच। सीमा केवल पहले पृष्ठ पर लागू होती है।",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "start_date": {
+          "name": "आरंभ तिथि",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "end_date": {
+          "name": "अंतिम तिथि",
+          "description": "YYYY-MM-DD · Asia/Shanghai"
+        },
+        "limit": {
+          "name": "Maximum rides returned",
+          "description": "1–100"
+        },
+        "sort": {
+          "name": "Sort order",
+          "description": "asc: oldest first; desc: newest first. Keep the same order when continuing."
+        },
+        "notify": {
+          "name": "नए छूटे हुए विवरण की सूचना दें",
+          "description": "Administrators or HA automations only. A complete check can post a generic notification without vehicle or trip details."
+        }
+      }
+    },
     "get_recorded_trips": {
       "name": "सहेजी गई यात्राएँ देखें",
       "description": "केवल स्थानीय इतिहास पढ़ें; क्लाउड अनुरोध नहीं।",
@@ -1395,14 +1453,14 @@
     },
     "get_household_statistics": {
       "name": "घर के वाहनों की यात्रा का सारांश",
-      "description": "अधिकतम पाँच वाहनों की स्थानीय यात्राओं का दैनिक या साप्ताहिक सारांश देखें।",
+      "description": "अधिकतम पाँच वाहनों की स्थानीय यात्राओं का सारांश किसी दिन, सप्ताह या पूरे हो चुके कैलेंडर महीने के लिए देखें।",
       "fields": {
         "device_id": {
           "name": "वाहन"
         },
         "period": {
-          "name": "दिन या सप्ताह",
-          "description": "today · yesterday · this_week · last_week · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
+          "name": "दिन, सप्ताह या पूरा हो चुका महीना",
+          "description": "today · yesterday · this_week · last_week · last_month · YYYY-MM · YYYY-MM-DD · YYYY-Www · YYYY-MM-DD/YYYY-MM-DD"
         }
       }
     }
@@ -1421,6 +1479,13 @@
         "balanced": "संतुलित",
         "slower": "धीमी",
         "very_slow": "बहुत धीमी"
+      }
+    },
+    "renewal_profile": {
+      "options": {
+        "faster": "तेज़ · समाप्ति से लगभग 10 दिन पहले",
+        "default": "डिफ़ॉल्ट · समाप्ति से लगभग 8 दिन पहले",
+        "slower": "धीमा · समाप्ति से लगभग 7 दिन पहले"
       }
     },
     "assistant_reads": {
@@ -1458,6 +1523,16 @@
         "overlap": "इस अवधि में जारी",
         "departure": "इस अवधि में शुरू हुईं",
         "end": "इस अवधि में समाप्त हुईं"
+      }
+    },
+    "renewal_result": {
+      "options": {
+        "success": "सफल",
+        "temporary_failure": "अस्थायी विफलता",
+        "rate_limited": "अनुरोध सीमा पूरी हुई",
+        "reauth_required": "फिर से साइन इन करें",
+        "failed": "विफल",
+        "next_request": "अगला नियमित अनुरोध"
       }
     }
   }
