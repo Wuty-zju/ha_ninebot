@@ -201,6 +201,7 @@ class SessionRenewal:
         self._expires: float | None = None
         self._saved: int | None = None
         self._check_at = 0.0
+        self._defer_until = 0.0
         self._safe_until = 0.0
         self._read_during_backoff = False
         self._rejected = False
@@ -216,13 +217,15 @@ class SessionRenewal:
         self._check_at = 0
 
     def _deadline(self, expires: float) -> float:
-        deadline = expires - self._window
+        deadline = max(expires - self._window, self._defer_until)
         # Short grants may already be inside the window when issued.
         if self._saved is not None and 0 < self._saved < self._safe_until:
             return max(deadline, (self._saved + self._safe_until) / 2)
         return deadline
 
     def _schedule(self, expires: float, saved: object) -> None:
+        if expires != self._expires or saved != self._saved:
+            self._defer_until = 0
         self._expires = expires
         self._saved = saved if type(saved) is int else None
         self._safe_until = expires - _RENEW_BEFORE
@@ -327,8 +330,8 @@ class SessionRenewal:
                 if early and err.context.upstream_code == 90002:
                     # An early refusal may depend on how much lifetime is left.
                     # Keep the normal deadline for manual-only attempts.
-                    tomorrow = min(self._safe_until, time.time() + 86400)
-                    self._check_at = max(self._check_at, tomorrow)
+                    self._defer_until = min(self._safe_until, time.time() + 86400)
+                    self._check_at = max(self._check_at, self._defer_until)
             if isinstance(err, NinebotAuthError) or self._rejections >= 2:
                 self._reauth = True
                 await self._history.async_record(
@@ -360,6 +363,7 @@ class SessionRenewal:
                 manual=manual, at=time.time(), result=outcome, previous=previous
             )
             raise
+        self._defer_until = 0
         self._schedule(expires, saved)
         self._rejected = False
         self._rotated_at = time.monotonic()

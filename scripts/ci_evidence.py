@@ -11,6 +11,9 @@ from pathlib import Path
 INPUTS = (
     "custom_components",
     "tests",
+    # HA loads these templates and the Node suite imports the synthetic archive.
+    "blueprints",
+    "examples",
     "scripts/ci.py",
     "scripts/ci_evidence.py",
     "scripts/check_assistant_knowledge.py",

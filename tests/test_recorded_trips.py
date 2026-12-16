@@ -909,9 +909,18 @@ async def test_window_aggregates_101_rides_without_draining_the_public_cursor(
         return await original(*args, **kwargs)
 
     with patch.object(db, "async_recorded_page", AsyncMock(side_effect=never_stable)) as read:
-        changed = (await check())["track_summary"]
+        response = await check()
+    changed = response["track_summary"]
+    assert response["next_cursor"] is None and not response["pagination"]["has_more"]
     assert read.await_count == 4 and changed["reasons"] == ["archive_changed"]
     assert changed["missing_details"] is None
+    with (
+        patch.object(track_review, "MAX_REVIEW_PAGES", 2),
+        patch.object(db, "async_recorded_page", never_stable),
+    ):
+        exhausted = await check()
+    assert exhausted["track_summary"]["reasons"] == ["archive_changed", "page_limit"]
+    assert exhausted["next_cursor"] is None
     user = SimpleNamespace(is_active=True, permissions=Mock())
     with (
         patch.object(hass.auth, "async_get_user", AsyncMock(side_effect=[user, user, None])),

@@ -34,7 +34,8 @@ export class RideSelectionExport {
   update(routes, primary, locale) {
     const { hass, epoch } = this.scope();
     const id = JSON.stringify([epoch, hass?.user?.id, primary, routes.map(({ key, slot }) => [key, slot])]);
-    if (this.id !== id || this.connection !== hass?.connection) {
+    const hidden = !routes.length || !hass?.user?.id || !hass.callWS || hass.connected === false;
+    if (hidden || this.id !== id || this.connection !== hass?.connection) {
       this.token = {};
       this.busy = false;
       this.precise.checked = false;
@@ -49,8 +50,8 @@ export class RideSelectionExport {
     this.title.textContent = this.text.title;
     this.caption.textContent = this.text.precise;
     this.save.textContent = this.text.save;
-    this.element.hidden = !routes.length || !hass?.user?.id || !hass.callWS || hass.connected === false;
-    this.save.disabled = this.precise.disabled = this.busy || this.element.hidden;
+    this.element.hidden = hidden;
+    this.save.disabled = this.precise.disabled = this.busy || hidden;
   }
 
   async download() {
@@ -65,6 +66,8 @@ export class RideSelectionExport {
     };
     if (!current()) return;
     const precise = this.precise.checked, routes = this.routes, primary = this.primary;
+    // A precise copy requires consent for this export only, even after a failed download.
+    this.precise.checked = false;
     this.busy = this.save.disabled = this.precise.disabled = true;
     this.status.textContent = this.text.waiting;
     try {

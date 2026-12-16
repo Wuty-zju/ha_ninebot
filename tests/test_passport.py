@@ -270,6 +270,10 @@ async def test_early_refusal_waits_without_counting_as_expired(account, monkeypa
         client = NinecliClient(account.parent, http, expected_uid=UID, renewal_profile="faster")
         client._request_locked = AsyncMock(return_value={})
         await client.async_get_status("one")
+        deferred = client.renewal_diagnostics()["next_eligible_at"]
+        await client.async_set_renewal_profile("slower")
+        await client.async_set_renewal_profile("faster")
+        assert client.renewal_diagnostics()["next_eligible_at"] == deferred
         client._renewal._retry_at = 0
         await client.async_get_status("two")
         assert client._renewal._check_at > time.time() + 23 * 3600
