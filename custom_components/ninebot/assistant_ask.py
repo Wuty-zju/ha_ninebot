@@ -35,6 +35,7 @@ from .assistant_catalog import (
     statistic_change,
     vehicle_reference,
 )
+from .assistant_departure import current_departure
 from .assistant_evidence import CONTRACT, MAX_RECEIPTS, render_evidence_answer
 from .assistant_policy import (
     AssistantError,
@@ -52,12 +53,12 @@ from .assistant_queries import (
     period_dates,
     vehicle_selection_step,
 )
-from .assistant_ride_question import RIDE_QUESTION_HINT, ride_question_arguments
+from .assistant_ride_question import RIDE_QUESTION_HINT, departure_changes, ride_question_arguments
 from .assistant_views import METRIC_UNITS
 from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
 from .recorded_actions import business_date
-from .ride_comparison import async_check_ride_scopes
+from .ride_comparison import async_check_ride_scopes, current_ride_selection
 
 ACTION = "ask"
 COMPARE_RIDES = "compare_recorded_trips"
@@ -150,11 +151,14 @@ QUERY_CONTEXT = vol.Any(
 
 
 def _validate_ask_input(value: dict[str, Any]) -> dict[str, Any]:
-    if "selection_ref" in value:
-        if "query_context" in value:
-            raise vol.Invalid("Use either selection_ref or query_context")
-    elif "ai_task_entity_id" not in value:
-        raise vol.Invalid("An AI task entity is required without a ride selection")
+    refs = value.keys() & {"selection_ref", "departure_ref", "query_context"}
+    if len(refs) > 1:
+        raise vol.Invalid("Use one previous receipt at a time")
+    if (
+        not refs.intersection({"selection_ref", "departure_ref"})
+        and "ai_task_entity_id" not in value
+    ):
+        raise vol.Invalid("Choose an AI task or a previous ride or departure reference")
     return value
 
 
@@ -166,6 +170,7 @@ SCHEMA = vol.Schema(
             vol.Optional("device_id"): vol.All(str, vol.Length(min=1, max=128)),
             vol.Optional("query_context"): QUERY_CONTEXT,
             vol.Optional("selection_ref"): vol.Match(SELECTION_REF),
+            vol.Optional("departure_ref"): vol.Match(SELECTION_REF),
         },
         _validate_ask_input,
     )
@@ -184,6 +189,7 @@ class EvidenceTurn:
         self.scopes: dict[str, AssistantScope] = {}
         self.archive_scopes: dict[tuple[str, str], AssistantScope] = {}
         self.precise_ranges: set[str] = set()
+        self.departures: set[str] = set()
         self.main_batteries: set[str] = set()
         self.charge_vehicle: str | None = None
         self.previous: dict[str, Any] | None = call.data.get("query_context")
@@ -226,6 +232,8 @@ class EvidenceTurn:
             # A later permission await may revoke an already checked vehicle.
             for scope in self.scopes.values():
                 scope.assert_current(self.hass)
+            for token in self.departures:
+                current_departure(self.hass, self.call.context, token)
         except (AssistantError, Unauthorized):
             self.denied = True
             raise
@@ -305,6 +313,25 @@ class EvidenceTurn:
         )
         return self.response()
 
+    async def async_departure(self, token: str) -> dict[str, Any]:
+        """A deterministic follow-up, with no model task or cached response."""
+        await async_require_admin(self.hass, self.call.context)
+        plan = current_departure(self.hass, self.call.context, token)
+        try:
+            changes = departure_changes(self.call.data["question"])
+        except vol.Invalid:
+            return failed("invalid_arguments")
+        args = {"departure_ref": token, **changes}
+        payload, error = await async_query(
+            self.hass, plan.tool, args, self.call.context, _selected_vehicle=self.selected
+        )
+        if error:
+            return failed(payload["error"]["code"])
+        self.results.append(
+            {"tool": f"ninebot__{plan.tool}", "arguments": args, "result": payload, "error": False}
+        )
+        return self.response()
+
     async def async_call(
         self,
         tool: Any,
@@ -373,6 +400,17 @@ class EvidenceTurn:
                 else:
                     self.archive_scopes[(operation, target)] = scope
         result = await tool.async_call(self.hass, tool_input, context)
+        if not result.error and (token := result.data.get("departure_ref")):
+            plan = current_departure(self.hass, self.call.context, token)
+            self.departures.add(token)
+            for planned in plan.targets:
+                self.precise_ranges.add(planned.vehicle_ref)
+                if planned.main_battery:
+                    self.main_batteries.add(planned.vehicle_ref)
+            if ref := plan.inputs.get("selection_ref"):
+                original = current_ride_selection(self.hass, self.call.context, ref)
+                for captured in original.scopes:
+                    self.archive_scopes[(COMPARE_RIDES, captured.vehicle_ref)] = captured
         if tool_input.tool_name == "ninebot__get_vehicle_status" and not result.error:
             status_target = tool_input.tool_args.get("vehicle_ref")
             if not isinstance(status_target, str) or status_target not in self.scopes:
@@ -507,6 +545,13 @@ class EvidenceTurn:
         }
         if len(ride_refs) == 1:
             response["selection_ref"] = ride_refs.pop()
+        departures = [
+            row["result"]["departure_ref"]
+            for row in self.results
+            if not row["error"] and "departure_ref" in row["result"]
+        ]
+        if len(departures) == 1:
+            response["departure_ref"] = departures[0]
         if (
             len(json.dumps(response, ensure_ascii=False, allow_nan=False).encode())
             > MAX_RESPONSE_BYTES
@@ -582,6 +627,9 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                     + "Use each ride_id and query_month exactly as listed. "
                     + RIDE_COMPARISON_HELP
                 )
+            if spec.key == RANGE_TOOL:
+                # Within an AI Task the caller must explicitly select each target.
+                self.parameters = spec.parameters
             if self.bound_vehicle is not None:
                 parameters = {
                     key: value
@@ -697,6 +745,8 @@ def async_register(hass: HomeAssistant) -> Callable[[], None]:
         active.add(task)
         try:
             async with asyncio.timeout(MAX_SECONDS):
+                if departure_ref := call.data.get("departure_ref"):
+                    return await turn.async_departure(departure_ref)
                 if selection_ref := call.data.get("selection_ref"):
                     return await turn.async_compare_selection(selection_ref)
                 if turn.previous and turn.previous.get("selection") == "other_vehicle":

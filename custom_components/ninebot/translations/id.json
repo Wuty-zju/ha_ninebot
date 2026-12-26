@@ -1442,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Pilih model yang dapat memanggil alat secara langsung. Kosongkan jika menggunakan pilihan perjalanan atau pemeriksaan keberangkatan sebelumnya."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Pemeriksaan keberangkatan terakhir",
+          "description": "Gunakan departure_ref terbaru untuk memeriksa kembali rute dan kendaraan yang sama atau mengubah jarak cadangan atau daya minimum."
         }
       }
     },

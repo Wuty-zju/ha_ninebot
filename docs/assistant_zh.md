@@ -80,7 +80,31 @@
 
 工具调用可在 `compare_recorded_trips` 中指定 `metric: distance_km`。总里程取 `combined.distance_km`。任一趟缺里程时，总里程为未知，`quality.known.distance_km` 给出有记录的趟数。0 km 算有记录。能耗小计的分母 `known_subset.distance_km` 只包括有耗电且里程大于零的行程。
 
-若下次要把这三段连起来骑，可在[出发检查](#departure-plan)里填 4.3 km，另设预留里程。比较两辆车的同一路线时，请按实际计划填写单车距离。
+<a id="ride-departure"></a>
+
+### 根据历史行程检查出发条件
+
+从 2.5.9 起，在 [HA 地图](history_zh.md#map-departure)上选好行程，打开 **行程详情 → 出发检查**，选择准备骑的车、预留里程和可选的最低电量。地图直接读取本地行程里程和各车最近一次有效上报，无需模型或轨迹点。
+
+| 以上面三趟为例 | 检查里程 | 助手工具参数 |
+|---|---:|---|
+| 连续骑行，每段各骑一次 | 4.3 km | `route_mode: continuous` |
+| 往返，沿第 2 趟原路返回 | 4.8 km | `route_mode: round_trip`，`ride_position: 2` |
+| 同路线比较，用第 2 趟的里程比较各车 | 2.4 km | `route_mode: same_route`，`ride_position: 2` |
+
+**Assist 和 MCP**　取 `compare_recorded_trips` 最新返回的 `selection_ref`，加上表中一组参数。检查 2–5 辆车时用 `compare_trip_range` 和有序的 `vehicle_refs`，单车用 `get_vehicle_status`、`vehicle_ref` 和 `metric: precise_range_km`。序号从本轮清单的 1 开始。使用历史行程时省略 `distance_km`。所需路段缺少里程或全程为零时，请另选路线。缺少能耗不影响里程计算。
+
+**只改一个条件**　检查成功后，工具会返回 `departure_ref`，手填里程的计划也适用。若只改预留里程，用同一个工具传入该引用和 `reserve_km: 5` 即可。也可以在 HA 操作中使用上次返回的引用。
+
+```yaml
+action: ninebot.ask
+data:
+  departure_ref: "<上次返回的 departure_ref>"
+  question: "那如果只留 5 公里呢？"
+response_variable: updated_check
+```
+
+下一轮用新的 `updated_check.departure_ref` 追问“电量改为 90%”或“再查一次”。这些明确的追问直接在本地处理，无需再次调用 AI Task。每轮保留车辆顺序、骑法和未修改的条件，重新读取本地数据并复核所有行程来源车和待检查车辆的权限。换路线或换车需重新发起检查。引用仅限原用户使用，从首次检查或最初选择行程起最多十分钟，取较早的截止时间。追问不会延长有效期。
 
 <a id="ride-follow-up"></a>
 
@@ -270,8 +294,8 @@ response_variable: next_answer
 | 原生工具（统一前缀 `ninebot__`） | 参数 | 读取内容 |
 |---|---|---|
 | `get_vehicles` | 无 | 已授权的 HA 车辆引用、名称、`allowed_reads` 和本地数据是否就绪。 |
-| `get_vehicle_status` | 车辆，可选 `metric`、`pack_index` 或 `target_percent` | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。 |
-| `compare_trip_range` | 2–5 辆不同车辆的 `vehicle_refs`、全程 `distance_km`，可选 `reserve_km` 和 `language` | 按各车精准续航给出余量、接收时间和三种比较结果。每辆车均需开放当前状态。 |
+| `get_vehicle_status` | 车辆、可选的 `metric` 和对应条件 | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。[出发检查](#ride-departure)用 `precise_range_km`。 |
+| `compare_trip_range` | 2–5 辆不同车辆的 `vehicle_refs` 和全程里程或[所选行程](#ride-departure)。可选 `reserve_km`、`target_percent` 和 `language`，追问用 `departure_ref`。 | 按各车精准续航给出余量、接收时间和比较结果。每辆车均需开放当前状态。 |
 | `get_household_statistics` | 2–5 辆不同车辆的 `vehicle_refs`、`period`，可选 `language` | 按上海时间查询日、周或已结束的自然月（`last_month` 或 `YYYY-MM`）。返回里程、总耗电、加权平均能耗和各指标覆盖范围。每辆车都需开放汇总统计。[家庭月报](guide_zh.md#household-calendar-month) |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |

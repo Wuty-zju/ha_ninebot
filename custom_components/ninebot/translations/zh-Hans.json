@@ -1442,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI 任务",
-          "description": "选择支持原生工具调用的已配置模型。没有上一次行程选择时必填。"
+          "description": "选择支持原生工具调用的模型。追问上次选择的行程或上次出发检查时，此项可留空。"
         },
         "device_id": {
           "name": "车辆",
@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "上一次选择的行程",
           "description": "传入上一次行程比较返回的 selection_ref，即可追问这组行程。"
+        },
+        "departure_ref": {
+          "name": "上一次出发检查",
+          "description": "传入最新的 departure_ref，沿用路线和车辆重新检查，也可调整预留里程或最低电量。"
         }
       }
     },

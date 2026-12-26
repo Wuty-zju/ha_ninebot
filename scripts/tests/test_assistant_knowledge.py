@@ -79,9 +79,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 63)
-        self.assertEqual(catalog["corpus_version"], "1.9.6")
-        self.assertEqual(catalog["source_version"], "2.5.8")
+        self.assertEqual(len(catalog["entries"]), 64)
+        self.assertEqual(catalog["corpus_version"], "1.9.7")
+        self.assertEqual(catalog["source_version"], "2.5.9")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -185,6 +185,15 @@ class KnowledgeTests(unittest.TestCase):
             self.assertTrue(first["source"]["url"].endswith("#ride-follow-up"))
             self.assertIn(first["source"]["url"], first["citation"])
             self.assertIn("selection_ref", first["text"])
+
+    def test_map_departure_help_is_available_with_the_plan_reference(self):
+        for lang, query in (("en", "departure check from the map"), ("zh-Hans", "地图出发检查")):
+            older = k.search_help(query, lang, "2.5.8")
+            assert "ride_departure" not in {m["source_id"] for m in older["matches"]}
+            first = k.search_help(query, lang, "2.5.9")["matches"][0]
+            self.assertEqual(first["source_id"], "ride_departure")
+            self.assertTrue(first["source"]["url"].endswith("#ride-departure"))
+            self.assertIn("departure_ref", first["text"])
 
     def test_range_comparison_is_available_with_its_action(self):
         for language, question in (("en", "compare vehicle ranges"), ("zh-Hans", "比较多车续航")):

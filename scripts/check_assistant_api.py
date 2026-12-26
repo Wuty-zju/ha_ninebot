@@ -101,8 +101,14 @@ async def check(config_dir: str) -> None:
             assert array["minItems"] == 2 and array["maxItems"] == 5
             assert array["uniqueItems"] is True
             assert array["items"]["type"] == "string"
-            field = "period" if tool.name == f"ninebot__{HOUSEHOLD_TOOL}" else "distance_km"
-            assert set(formatted.input_schema["required"]) == {"vehicle_refs", field}
+            if tool.name == f"ninebot__{HOUSEHOLD_TOOL}":
+                assert set(formatted.input_schema["required"]) == {"vehicle_refs", "period"}
+            else:
+                # A user-bound reference supplies both the vehicle order and the route.
+                assert not formatted.input_schema.get("required")
+                assert {"selection_ref", "route_mode", "ride_position", "departure_ref"} <= set(
+                    formatted.input_schema["properties"]
+                )
         if tool.name == "ninebot__compare_recorded_trips":
             array = formatted.input_schema["properties"]["rides"]
             assert array["minItems"] == 2 and array["maxItems"] == 5
@@ -125,13 +131,15 @@ async def check(config_dir: str) -> None:
                     "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}/20[0-9]{2}-[0-9]{2}-[0-9]{2}$",
                 },
             ]
-    invalid = await api.async_call_tool(
-        llm.ToolInput(
-            tool_name="ninebot__get_vehicle_status",
-            tool_args={"vehicle_ref": "synthetic", "refresh": True},
+    for name, arguments in (
+        ("get_vehicle_status", {"vehicle_ref": "synthetic", "refresh": True}),
+        ("get_vehicle_status", {}),
+        ("compare_trip_range", {"reserve_km": 5}),
+    ):
+        invalid = await api.async_call_tool(
+            llm.ToolInput(tool_name=f"ninebot__{name}", tool_args=arguments)
         )
-    )
-    assert invalid.error and invalid.data["error"]["code"] == "invalid_arguments"
+        assert invalid.error and invalid.data["error"]["code"] == "invalid_arguments"
     hass.auth.async_get_user.return_value = SimpleNamespace(is_admin=False, is_active=True)
     try:
         await llm.async_get_api(hass, "ninebot", context)

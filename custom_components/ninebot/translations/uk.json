@@ -1442,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Виберіть модель із підтримкою виклику інструментів. Залиште поле порожнім, щоб повернутися до вибраних поїздок або попередньої перевірки перед виїздом."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Остання перевірка перед поїздкою",
+          "description": "Передайте останній departure_ref, щоб знову перевірити маршрут і транспорт або змінити резерв пробігу чи мінімальний заряд."
         }
       }
     },

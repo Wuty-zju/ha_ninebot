@@ -174,6 +174,7 @@ export class NinebotArchivePanel extends HTMLElement {
       },
       getMapHass: () => this._hass,
       getQuestionsHass: () => this._online && !this._suspended ? this._hass : null,
+      getVehicleStreams: () => this._scope?.browser.streams,
       readCollectionRide: ref => this._collectionRide(ref),
       confirmCollectionExport: refs => this._confirmExport(refs),
       chooseComparisonDates: () => {

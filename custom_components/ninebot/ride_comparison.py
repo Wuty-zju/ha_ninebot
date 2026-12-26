@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
 from time import monotonic
-from typing import Any
+from typing import Any, Protocol
 from uuid import uuid4
 
 from homeassistant.components import websocket_api
@@ -210,9 +210,14 @@ def _current(scope: AssistantScope, hass: HomeAssistant) -> bool:
     return True
 
 
-def store_ride_view(hass: HomeAssistant, bucket: str, view: RideView) -> str:
-    """Keep scalar selections and map links in separate bounded namespaces."""
-    views: dict[str, RideView] = hass.data.setdefault(bucket, {})
+class Expiring(Protocol):
+    @property
+    def expires(self) -> float: ...
+
+
+def store_ride_view(hass: HomeAssistant, bucket: str, view: Expiring) -> str:
+    """Keep scalar selections, departure plans and map links in separate bounded namespaces."""
+    views: dict[str, Expiring] = hass.data.setdefault(bucket, {})
     now = monotonic()
     for key in tuple(views):
         if views[key].expires <= now:

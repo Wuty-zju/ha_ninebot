@@ -1442,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Escolha um modelo com suporte nativo para chamadas de ferramentas. Deixe em branco se retomar uma seleção de viagens ou uma verificação antes da partida."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Última verificação antes da partida",
+          "description": "Use a última referência departure_ref para voltar a verificar o trajeto e os veículos ou ajustar a reserva ou a carga mínima."
         }
       }
     },

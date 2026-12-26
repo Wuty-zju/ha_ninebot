@@ -1442,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "اختر نموذجًا يدعم استدعاء الأدوات مباشرةً. اترك هذا الحقل فارغًا عند استخدام رحلات محددة سابقًا أو فحص انطلاق سابق."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "فحص الانطلاق السابق",
+          "description": "استخدم أحدث departure_ref لإعادة فحص المسار والمركبات نفسها أو تعديل المسافة الاحتياطية أو الحد الأدنى لشحن البطارية."
         }
       }
     },

@@ -80,7 +80,31 @@ From 2.5.7, rides count towards the distance total even if the vehicle reported 
 
 For a distance question, pass `metric: distance_km` to `compare_recorded_trips`. Read the total from `combined.distance_km`. A missing distance leaves that total unknown. The count in `quality.known.distance_km` includes recorded zeroes. The energy subtotal uses `known_subset.distance_km` for rides with both a positive distance and a recorded energy value.
 
-If you plan to ride all three legs, enter 4.3 km in the [departure check](#departure-plan) and add a reserve. When comparing two vehicles on the same route, enter the distance you plan to ride on one vehicle.
+<a id="ride-departure"></a>
+
+### Check a departure using saved rides
+
+In 2.5.9, select rides on the [Home Assistant map](history.md#map-departure) and open **Ride details → Departure check**. Choose the vehicles you might take, the reserve and, optionally, a minimum charge. The check reads the local archive and the most recent valid status for each vehicle. It works without a model or track points.
+
+| Plan for the three rides above | Distance checked | Assistant tool inputs |
+|---|---:|---|
+| Ride all legs once | 4.3 km | `route_mode: continuous` |
+| Follow ride 2 out and back | 4.8 km | `route_mode: round_trip`, `ride_position: 2` |
+| Compare vehicles on the route of ride 2 | 2.4 km | `route_mode: same_route`, `ride_position: 2` |
+
+**Assist and MCP.** Take the latest `selection_ref` from `compare_recorded_trips`. Send it with one of the choices above to `compare_trip_range` for two to five selected `vehicle_refs`, or `get_vehicle_status` with a single `vehicle_ref` and `metric: precise_range_km`. Positions start at 1 in the current list. Leave out `distance_km`. If a required leg has no distance or the total is zero, choose another route. A missing energy reading does not change the distance.
+
+**Change one condition.** A successful check returns a `departure_ref` for the plan, including plans entered in kilometres. To change just the reserve, call the same tool with that reference and `reserve_km: 5`. The rider can also use the following Home Assistant action with the returned reference.
+
+```yaml
+action: ninebot.ask
+data:
+  departure_ref: "<latest departure_ref>"
+  question: "Reserve 5 km"
+response_variable: updated_check
+```
+
+Use the new `updated_check.departure_ref` to ask “Minimum battery 90%” or “Check again”. These specific follow-ups run locally without an AI Task. Each check preserves the vehicle order, route and unchanged thresholds, reads the current local data and checks access to every source and target again. A new route or vehicle list needs a new check. Only the original user can reuse a reference, for up to ten minutes from the first check or the original ride selection, whichever expires first. A follow-up does not extend that time.
 
 <a id="ride-follow-up"></a>
 
@@ -270,8 +294,8 @@ The new receipt identifies the source, observation time and coverage. If access 
 | Native tool (`ninebot__` prefix) | Inputs | Reads |
 |---|---|---|
 | `get_vehicles` | None | Authorized HA references, labels, `allowed_reads` and local readiness flags. |
-| `get_vehicle_status` | `vehicle_ref`, optional `metric`, `pack_index` or `target_percent` | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. |
-| `compare_trip_range` | Two to five distinct `vehicle_refs`, `distance_km`, optional `reserve_km` and `language` | Checks the entire route against each vehicle’s precise range. Returns margins, receipt times and a three-way decision. Requires current status access for every vehicle. |
+| `get_vehicle_status` | `vehicle_ref`, optional `metric` and metric-specific inputs | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. Use `precise_range_km` for a [departure](#ride-departure). |
+| `compare_trip_range` | Two to five distinct `vehicle_refs` and a distance or [ride selection](#ride-departure). Optional `reserve_km`, `target_percent` and `language`. Resume with `departure_ref`. | Returns each vehicle’s margin, receipt time and result. Requires current status access for every vehicle. |
 | `get_household_statistics` | Two to five distinct `vehicle_refs`, `period`, optional `language` | Shared day, week or closed Shanghai month (`last_month` or `YYYY-MM`). Returns distance, total Wh, weighted Wh/km and per-metric coverage. Each vehicle requires Summary statistics access. [Monthly report](guide.md#household-calendar-month) |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |

@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.9
+
+- [Check a departure from the map](docs/history.md#map-departure). Add the selected legs, double a single ride for a round trip or use one ride to compare vehicles. The check uses saved distances and current local readings.
+- [Change the reserve or minimum charge](docs/assistant.md#ride-departure) without re-entering the route and vehicle order. The Assistant checks access and reads the data again on each turn.
+
 ## 2.5.8
 
 - Bring distance and ride-time overlap questions to the first `ninebot.ask` tool call. Keep the vehicle fixed when the caller chose a device. Assist and MCP use the same reading options.

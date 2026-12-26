@@ -519,7 +519,38 @@ def charge_progress_summary(payload: dict[str, Any]) -> str:
     return f"{text} · {last_time}"
 
 
-def _status_reading(payload: dict[str, Any]) -> str:
+def _route_prefix(query: dict[str, Any], evidence: dict[str, Any]) -> str | None:
+    """Name the historical basis without claiming two paths actually coincide."""
+    zh = query.get("language") == "zh-Hans"
+    mode, count, position = (
+        query.get("route_mode"),
+        query.get("selected_rides"),
+        query.get("ride_position"),
+    )
+    if "distance_basis" not in evidence and not query.keys() & {
+        "route_mode",
+        "selected_rides",
+        "ride_position",
+    }:
+        return ""
+    if (
+        evidence.get("distance_basis") != "account_archive"
+        or type(count) is not int
+        or not 1 <= count <= 5
+    ):
+        return None
+    if mode == "continuous" and "ride_position" not in query:
+        return f"连骑 {count} 段 · " if zh else f"{count} legs combined · "
+    if type(position) is not int or not 1 <= position <= count:
+        return None
+    if mode == "round_trip":
+        return f"第 {position} 趟往返 · " if zh else f"Ride {position} both ways · "
+    if mode == "same_route":
+        return f"同路参考第 {position} 趟 · " if zh else f"Reference ride {position} · "
+    return None
+
+
+def status_reading(payload: dict[str, Any]) -> str:
     query = _object(payload.get("query"))
     metric = query.get("metric")
     if metric == "battery_packs":
@@ -547,7 +578,10 @@ def _status_reading(payload: dict[str, Any]) -> str:
             str(query.get("language")),
             target=query.get("target_percent"),
         )
-        return str(view.evidence["summary"]) if view is not None else ""
+        prefix = _route_prefix(query, evidence)
+        if view is None or prefix is None:
+            return ""
+        return prefix + str(view.evidence["summary"])
     if evidence.get("source_kind") != "runtime_snapshot":
         return ""
     if metric is None:
@@ -701,7 +735,8 @@ def range_summary(payload: dict[str, Any]) -> str:
             )
             if unknown:
                 outcome += f" Undetermined for {unknown}."
-    return "\n".join([f"{plan}{outcome}", *lines])
+    prefix = _route_prefix(query, evidence)
+    return "" if prefix is None else "\n".join([f"{prefix}{plan}{outcome}", *lines])
 
 
 def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
@@ -1984,7 +2019,7 @@ def render_evidence_answer(
         elif tool == "ninebot__search_help":
             text = _help(payload)
         elif tool == "ninebot__get_vehicle_status":
-            text = _status_reading(payload)
+            text = status_reading(payload)
         elif tool == "ninebot__get_household_statistics":
             text = household_summary(payload)
         elif tool == "ninebot__compare_trip_range":
