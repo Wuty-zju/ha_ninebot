@@ -1125,7 +1125,8 @@
           "name": "Reserveafstand"
         },
         "target_percent": {
-          "name": "Minimale lading van de hoofdaccu"
+          "name": "Minimale lading van de hoofdaccu",
+          "description": "Laat leeg om alleen de actieradius te controleren. Bij een minimum komen de actieradius en de acculading per voertuig uit dezelfde update."
         }
       }
     },
@@ -1143,7 +1144,8 @@
           "name": "Reserveafstand"
         },
         "target_percent": {
-          "name": "Minimale lading van de hoofdaccu"
+          "name": "Minimale lading van de hoofdaccu",
+          "description": "Laat leeg om alleen de actieradius te controleren. Bij een minimum komen de actieradius en de acculading per voertuig uit dezelfde update."
         }
       }
     },

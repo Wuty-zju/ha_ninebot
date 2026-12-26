@@ -1125,7 +1125,8 @@
           "name": "Distancia de reserva"
         },
         "target_percent": {
-          "name": "Nivel mínimo de la batería principal"
+          "name": "Nivel mínimo de la batería principal",
+          "description": "Deja el campo en blanco para comprobar solo la autonomía. Si indicas un mínimo, se usarán la autonomía y la carga de la misma actualización de cada vehículo."
         }
       }
     },
@@ -1143,7 +1144,8 @@
           "name": "Distancia de reserva"
         },
         "target_percent": {
-          "name": "Nivel mínimo de la batería principal"
+          "name": "Nivel mínimo de la batería principal",
+          "description": "Deja el campo en blanco para comprobar solo la autonomía. Si indicas un mínimo, se usarán la autonomía y la carga de la misma actualización de cada vehículo."
         }
       }
     },

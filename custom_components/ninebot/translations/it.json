@@ -1125,7 +1125,8 @@
           "name": "Distanza di riserva"
         },
         "target_percent": {
-          "name": "Livello minimo della batteria principale"
+          "name": "Livello minimo della batteria principale",
+          "description": "Lascia vuoto per verificare solo l’autonomia. Se imposti un minimo, autonomia e carica vengono verificate sullo stesso aggiornamento di ciascun veicolo."
         }
       }
     },
@@ -1143,7 +1144,8 @@
           "name": "Distanza di riserva"
         },
         "target_percent": {
-          "name": "Livello minimo della batteria principale"
+          "name": "Livello minimo della batteria principale",
+          "description": "Lascia vuoto per verificare solo l’autonomia. Se imposti un minimo, autonomia e carica vengono verificate sullo stesso aggiornamento di ciascun veicolo."
         }
       }
     },

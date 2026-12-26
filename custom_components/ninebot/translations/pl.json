@@ -1125,7 +1125,8 @@
           "name": "Zapas na trasę"
         },
         "target_percent": {
-          "name": "Minimalny poziom naładowania głównej baterii"
+          "name": "Minimalny poziom naładowania głównej baterii",
+          "description": "Pozostaw puste, aby sprawdzić tylko zasięg. Po ustawieniu minimum zasięg i poziom naładowania pochodzą z tego samego odczytu dla każdego pojazdu."
         }
       }
     },
@@ -1143,7 +1144,8 @@
           "name": "Zapas na trasę"
         },
         "target_percent": {
-          "name": "Minimalny poziom naładowania głównej baterii"
+          "name": "Minimalny poziom naładowania głównej baterii",
+          "description": "Pozostaw puste, aby sprawdzić tylko zasięg. Po ustawieniu minimum zasięg i poziom naładowania pochodzą z tego samego odczytu dla każdego pojazdu."
         }
       }
     },

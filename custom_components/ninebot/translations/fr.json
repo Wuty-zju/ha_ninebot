@@ -1125,7 +1125,8 @@
           "name": "Distance de réserve"
         },
         "target_percent": {
-          "name": "Niveau minimal de la batterie principale"
+          "name": "Niveau minimal de la batterie principale",
+          "description": "Laissez ce champ vide pour vérifier uniquement l’autonomie. Sinon, la charge et l’autonomie proviennent du même relevé de chaque véhicule."
         }
       }
     },
@@ -1143,7 +1144,8 @@
           "name": "Distance de réserve"
         },
         "target_percent": {
-          "name": "Niveau minimal de la batterie principale"
+          "name": "Niveau minimal de la batterie principale",
+          "description": "Laissez ce champ vide pour vérifier uniquement l’autonomie. Sinon, la charge et l’autonomie proviennent du même relevé de chaque véhicule."
         }
       }
     },

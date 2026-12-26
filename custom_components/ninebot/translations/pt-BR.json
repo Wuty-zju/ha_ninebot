@@ -1125,7 +1125,8 @@
           "name": "Distância de reserva"
         },
         "target_percent": {
-          "name": "Carga mínima da bateria principal"
+          "name": "Carga mínima da bateria principal",
+          "description": "Deixe em branco para verificar apenas a autonomia. Com um valor mínimo, a autonomia e a carga são verificadas na mesma atualização de cada veículo."
         }
       }
     },
@@ -1143,7 +1144,8 @@
           "name": "Distância de reserva"
         },
         "target_percent": {
-          "name": "Carga mínima da bateria principal"
+          "name": "Carga mínima da bateria principal",
+          "description": "Deixe em branco para verificar apenas a autonomia. Com um valor mínimo, a autonomia e a carga são verificadas na mesma atualização de cada veículo."
         }
       }
     },

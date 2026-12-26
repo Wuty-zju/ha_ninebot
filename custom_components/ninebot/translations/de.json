@@ -1125,7 +1125,8 @@
           "name": "Reichweitenreserve"
         },
         "target_percent": {
-          "name": "Mindestladung des Hauptakkus"
+          "name": "Mindestladung des Hauptakkus",
+          "description": "Leer lassen, um nur die Reichweite zu prüfen. Andernfalls werden Reichweite und Ladestand aus derselben Fahrzeugmeldung geprüft."
         }
       }
     },
@@ -1143,7 +1144,8 @@
           "name": "Reichweitenreserve"
         },
         "target_percent": {
-          "name": "Mindestladung des Hauptakkus"
+          "name": "Mindestladung des Hauptakkus",
+          "description": "Leer lassen, um nur die Reichweite zu prüfen. Andernfalls werden Reichweite und Ladestand aus derselben Fahrzeugmeldung geprüft."
         }
       }
     },

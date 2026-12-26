@@ -1125,7 +1125,8 @@
           "name": "Yedek mesafe"
         },
         "target_percent": {
-          "name": "Ana pilin minimum şarj seviyesi"
+          "name": "Ana pilin minimum şarj seviyesi",
+          "description": "Yalnızca menzili kontrol etmek için boş bırakın. Alt sınır belirtirseniz her aracın menzili ve şarjı aynı güncellemeden alınır."
         }
       }
     },
@@ -1143,7 +1144,8 @@
           "name": "Yedek mesafe"
         },
         "target_percent": {
-          "name": "Ana pilin minimum şarj seviyesi"
+          "name": "Ana pilin minimum şarj seviyesi",
+          "description": "Yalnızca menzili kontrol etmek için boş bırakın. Alt sınır belirtirseniz her aracın menzili ve şarjı aynı güncellemeden alınır."
         }
       }
     },

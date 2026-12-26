@@ -1125,7 +1125,8 @@
           "name": "Jarak cadangan"
         },
         "target_percent": {
-          "name": "Tingkat minimum baterai utama"
+          "name": "Tingkat minimum baterai utama",
+          "description": "Kosongkan untuk memeriksa jarak tempuh saja. Jika diisi, jarak tempuh dan daya baterai diperiksa dari pembaruan yang sama untuk setiap kendaraan."
         }
       }
     },
@@ -1143,7 +1144,8 @@
           "name": "Jarak cadangan"
         },
         "target_percent": {
-          "name": "Tingkat minimum baterai utama"
+          "name": "Tingkat minimum baterai utama",
+          "description": "Kosongkan untuk memeriksa jarak tempuh saja. Jika diisi, jarak tempuh dan daya baterai diperiksa dari pembaruan yang sama untuk setiap kendaraan."
         }
       }
     },
