@@ -81,7 +81,7 @@ For an RC or major compatibility change without that complete result, dispatch *
 | 2026.1.0 | 3.13 | 0.13.305 |
 | 2026.10.4 | 3.14 | 0.13.375 |
 
-Both pinned pytest plugins patch `habluetooth.util.recover_adapter`. The test installer pins `habluetooth` 9 for this fixture. Revisit the pin when updating the plugins. Native API checks and the installed integration use Home Assistant’s own dependencies.
+Both pytest plugins patch `habluetooth.util.recover_adapter`, removed in version 10. Each test environment pins a compatible release in `.github/ci.json`. Review it when changing Core or the plugin. Native API checks and the installed integration use Home Assistant’s own dependencies.
 
 The job verifies installed versions and dependency consistency, runs mypy and the full offline pytest suite, and uploads JUnit/coverage reports. Node tests run in the same dispatch. Both complete CI entry points use `python scripts/ci.py --run-full` or the equivalent full selection. The gate compares the covered and total statement-plus-branch counts from Coverage XML against 91% before rounding. The terminal report shows two decimal places. The complete run includes the bundled public-help tests. Documentation-only topics run the lightweight jobs. Same-repository PRs may reuse a successful full result only when runtime, tests and relevant execution inputs are unchanged; record the source SHA/run in the PR instead of launching another matrix. Both focused and complete HA jobs use the exact boundary/plugin pairs in `.github/ci.json`; update a boundary and its plugin together. Dependency consistency is checked after installation. Reuse unchanged successful evidence between candidates; repeat only affected checks after a fix.
 

@@ -196,7 +196,7 @@ def install(config: dict, boundary: str, profile: bool = False) -> None:
             {
                 "pytest-homeassistant-custom-component": selected["plugin"],
                 # Both pinned fixtures patch habluetooth.util.recover_adapter, removed in 10.
-                "habluetooth": config["tools"]["habluetooth"],
+                "habluetooth": selected["habluetooth"],
                 "mypy": config["tools"]["mypy"],
             }
         )
