@@ -1,0 +1,73 @@
+blueprint:
+  name: Ninebot range check before a trip
+  description: >
+    Compare the total trip distance plus a reserve with two to five vehicles.
+    Choose when to check, for example before work or when scanning a tag.
+    Actions can read comparison.vehicles, comparison.within_count and
+    comparison.known_count. Each vehicle keeps its own observation time.
+  domain: automation
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicles:
+      name: Vehicles
+      description: Choose two to five different vehicles.
+      selector:
+        device:
+          integration: ninebot
+          multiple: true
+    distance:
+      name: Total trip distance
+      description: Include the return leg if you plan to ride back.
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: any
+          unit_of_measurement: km
+          mode: box
+    reserve:
+      name: Reserve on arrival
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: any
+          unit_of_measurement: km
+          mode: box
+    check_on:
+      name: When to check
+      selector:
+        trigger:
+    within_range:
+      name: At least one vehicle reports enough range
+      default: []
+      selector:
+        action:
+    short:
+      name: Every vehicle reports less than the distance and reserve
+      default: []
+      selector:
+        action:
+    unknown:
+      name: No confirmed match and some readings are missing
+      default: []
+      selector:
+        action:
+
+mode: single
+triggers: !input check_on
+actions:
+  - action: ninebot.compare_trip_range
+    data:
+      device_id: !input vehicles
+      distance_km: !input distance
+      reserve_km: !input reserve
+    response_variable: comparison
+  - choose:
+      - conditions: "{{ comparison.any_within_range is true }}"
+        sequence: !input within_range
+      - conditions: "{{ comparison.any_within_range is false }}"
+        sequence: !input short
+    default: !input unknown

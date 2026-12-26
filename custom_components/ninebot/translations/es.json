@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "Comparar la autonomía de varios vehículos",
+      "description": "Compara la distancia prevista y la reserva con la última autonomía precisa de dos a cinco vehículos.",
+      "fields": {
+        "device_id": {
+          "name": "Vehículos"
+        },
+        "distance_km": {
+          "name": "Distancia del trayecto"
+        },
+        "reserve_km": {
+          "name": "Distancia de reserva"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Comprobar la autonomía del trayecto",
       "description": "Compara la distancia del trayecto y la reserva con la autonomía precisa indicada por el vehículo.",

@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "Porównaj zasięg pojazdów",
+      "description": "Porównaj planowaną odległość i zapas z ostatnim precyzyjnym zasięgiem zgłoszonym przez 2–5 pojazdów.",
+      "fields": {
+        "device_id": {
+          "name": "Pojazdy"
+        },
+        "distance_km": {
+          "name": "Długość trasy"
+        },
+        "reserve_km": {
+          "name": "Zapas na trasę"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Sprawdź zasięg na trasę",
       "description": "Porównuje długość trasy i zapas z dokładnym zasięgiem zgłoszonym przez pojazd.",

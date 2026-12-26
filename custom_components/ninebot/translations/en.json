@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "Compare vehicle ranges",
+      "description": "Check the planned distance and reserve against the latest precise range for two to five vehicles.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicles"
+        },
+        "distance_km": {
+          "name": "Trip distance"
+        },
+        "reserve_km": {
+          "name": "Reserve distance"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Check trip range",
       "description": "Compare the trip distance and reserve with the vehicle's reported precise range.",

@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "Bandingkan jarak tempuh kendaraan",
+      "description": "Bandingkan jarak perjalanan dan cadangan dengan jarak tempuh presisi terakhir dari dua hingga lima kendaraan.",
+      "fields": {
+        "device_id": {
+          "name": "Kendaraan"
+        },
+        "distance_km": {
+          "name": "Jarak perjalanan"
+        },
+        "reserve_km": {
+          "name": "Jarak cadangan"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Periksa jarak tempuh perjalanan",
       "description": "Bandingkan jarak perjalanan dan cadangan dengan perkiraan jarak tempuh presisi yang dilaporkan kendaraan.",

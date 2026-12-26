@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "Reichweiten vergleichen",
+      "description": "Strecke und Reserve mit der zuletzt gemeldeten präzisen Reichweite von zwei bis fünf Fahrzeugen vergleichen.",
+      "fields": {
+        "device_id": {
+          "name": "Fahrzeuge"
+        },
+        "distance_km": {
+          "name": "Fahrtstrecke"
+        },
+        "reserve_km": {
+          "name": "Reichweitenreserve"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Reichweite für die Fahrt prüfen",
       "description": "Vergleicht die Fahrtstrecke und die Reserve mit der vom Fahrzeug gemeldeten präzisen Reichweite.",

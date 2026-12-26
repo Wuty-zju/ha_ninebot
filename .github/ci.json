@@ -3,12 +3,14 @@
     "minimum": {
       "python": "3.13",
       "ha": "2026.1.0",
-      "plugin": "0.13.305"
+      "plugin": "0.13.305",
+      "habluetooth": "6.1.0"
     },
     "current": {
       "python": "3.14",
       "ha": "2026.10.4",
-      "plugin": "0.13.375"
+      "plugin": "0.13.375",
+      "habluetooth": "9.0.0"
     }
   },
   "tools": {
@@ -322,6 +324,7 @@
       ],
       "tests": [
         "tests/test_services.py",
+        "tests/test_trip_range.py",
         "tests/test_travel.py",
         "tests/test_private_detail_archive.py"
       ]
@@ -390,6 +393,7 @@
         "blueprints/automation/ninebot/charge_target.yaml",
         "blueprints/automation/ninebot/charge_receipt.yaml",
         "blueprints/automation/ninebot/departure_charge.yaml",
+        "blueprints/automation/ninebot/trip_range.yaml",
         "blueprints/script/ninebot/home_charging_estimate.yaml",
         "blueprints/template/ninebot/home_charging_month.yaml",
         "blueprints/template/ninebot/charge_session.yaml",
@@ -399,6 +403,7 @@
       "tests": [
         "tests/test_battery.py",
         "tests/test_home_charging_blueprint.py",
+        "tests/test_trip_range.py",
         "tests/test_vehicle_events.py",
         "tests/test_debug_and_model_options.py"
       ]

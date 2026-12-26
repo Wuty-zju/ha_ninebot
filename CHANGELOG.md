@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.0
+
+- [Compare reported range](docs/guide.md#compare-trip-range) for two to five vehicles with one local Home Assistant action. Check the margin against a full trip and your chosen reserve, with the receipt time for each vehicle.
+- Use the optional [departure blueprint](blueprints/automation/ninebot/trip_range.yaml) to handle a confirmed match, a shortfall on every vehicle or insufficient readings separately.
+- Keep public help and task checklists available in the 2.5 series. The integration now declares cloud connectivity for Marketplace filters.
+
 ## 2.4.0
 
 Changes since [v2.3.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.0) include the [2.3.1–2.3.16 previews](docs/roadmap.md) and the following release fixes.

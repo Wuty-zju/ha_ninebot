@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "車両の航続距離を比較",
+      "description": "2～5 台の車両が直近に報告した精密推定航続距離と、予定走行距離に予備の距離を加えた値を比較します。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "distance_km": {
+          "name": "予定の走行距離"
+        },
+        "reserve_km": {
+          "name": "余裕分の距離"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "走行距離と航続距離を確認",
       "description": "予定の走行距離と余裕分を、車両が報告した精密推定航続距離と比較します。",

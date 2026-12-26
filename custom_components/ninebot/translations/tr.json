@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "Araç menzillerini karşılaştır",
+      "description": "Planlanan yol ve yedek mesafeyi iki ila beş aracın son bildirdiği hassas menzil ile karşılaştırır.",
+      "fields": {
+        "device_id": {
+          "name": "Araçlar"
+        },
+        "distance_km": {
+          "name": "Yolculuk mesafesi"
+        },
+        "reserve_km": {
+          "name": "Yedek mesafe"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Yolculuk menzilini kontrol et",
       "description": "Yolculuk mesafesini ve yedek mesafeyi aracın bildirdiği hassas menzille karşılaştırır.",

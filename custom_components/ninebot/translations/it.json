@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "Confronta le autonomie",
+      "description": "Confronta la distanza prevista e la riserva con l’ultima autonomia precisa comunicata da due a cinque veicoli.",
+      "fields": {
+        "device_id": {
+          "name": "Veicoli"
+        },
+        "distance_km": {
+          "name": "Distanza del tragitto"
+        },
+        "reserve_km": {
+          "name": "Distanza di riserva"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Verifica l’autonomia per il tragitto",
       "description": "Confronta la distanza del tragitto e la riserva con l’autonomia precisa riportata dal veicolo.",

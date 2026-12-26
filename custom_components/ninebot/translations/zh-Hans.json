@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "比较多车续航",
+      "description": "选择 2 至 5 辆车，分别核对上报的精准续航能否覆盖全程和预留里程。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "预留里程"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "核对行程续航",
       "description": "把计划路程和预留里程与车辆上报的精准续航比较。",

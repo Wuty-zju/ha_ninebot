@@ -2,7 +2,7 @@
 
 [English](guide.md) · [文档入口](README.md) · [历史与地图](history_zh.md)
 
-本文对应 2.4 系列。仍在使用 2.3.0 时，请查阅[随该版本发布的指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide_zh.md)。
+本分支对应 **2.5 预览版**。使用正式版时请查阅 [2.4.0 指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/guide_zh.md)。
 
 ## 环境要求
 
@@ -287,6 +287,39 @@ response_variable: trip_range
 ```
 
 在自动化中先读 `state`。精准续航缺报（`not_reported`）、状态过期（`stale`）或读数不可用（`unavailable`）时，余量 `margin_km` 留空。动作读取 HA 已有的状态，调用者需要这辆车精准续航实体的读取权限。
+
+<a id="compare-trip-range"></a>
+
+### 出发前选哪辆车？
+
+从 2.5.0 起，在 **开发者工具 → 动作** 中选 **Ninebot → 比较多车续航**。选 2 至 5 辆车，填入**全程里程**和到达时希望保留的里程。如果还要骑回来，把返程也算进去。比较直接读取 HA 已有的车辆状态，无需定位权限，也不会请求云端。
+
+```yaml
+action: ninebot.compare_trip_range
+data:
+  device_id: [FIRST_DEVICE_ID, SECOND_DEVICE_ID]
+  distance_km: 24
+  reserve_km: 8
+response_variable: comparison
+```
+
+| 上报精准续航 | 扣除全程 24 km 和预留 8 km 后 | 判断 |
+|---|---|---|
+| 32 km | 0 km | 刚好满足预留要求 |
+| 28 km | −4 km | 还差 4 km |
+| 过期或缺报 | 未知 | 查看接收时间或等待下一次更新 |
+
+`vehicles` 按选车顺序返回 HA 设备 ID、接收时间 `received_at`、状态 `state`、精准续航 `precise_range_km` 和余量 `margin_km`。只采用精准续航。最近一次查询失败、读数过期或精准续航缺报时，两项距离都留空。调用者须能读取**每一辆**所选车辆的精准续航实体。
+
+[出发前续航比较蓝图](../blueprints/automation/ninebot/trip_range.yaml)可以自选触发条件并为三种结果分别安排动作。例如早上 7:30 检查一次，或扫标签时检查。自己写脚本时可判断 `comparison.any_within_range`。
+
+| 返回值 | 含义 |
+|---|---|
+| `true` | 至少一辆车的读数能覆盖全程和预留。符合的车辆数见 `within_count`。 |
+| `false` | 所有车辆都有有效读数，且全部不足。 |
+| `null` | 暂时没有符合的车辆，部分车辆缺少有效读数。可用读数的车辆数见 `known_count`。 |
+
+每辆车的接收时间可能不同。出发前请留意读数时间，并为实际路况留出余量。
 
 <a id="charging-history"></a>
 
