@@ -342,6 +342,9 @@ class ScopeTests(unittest.TestCase):
         }[name]
         install(self.config, "current")
         self.assertIn(f"homeassistant=={selected['ha']}", run.call_args_list[0].args[0])
+        self.assertIn(
+            f"habluetooth=={self.config['tools']['habluetooth']}", run.call_args_list[0].args[0]
+        )
         self.assertEqual(run.call_args_list[1].args[0][-2:], ["pip", "check"])
         installed.return_value = "incorrect"
         installed.side_effect = None

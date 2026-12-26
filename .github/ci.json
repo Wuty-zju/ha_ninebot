@@ -13,6 +13,7 @@
   },
   "tools": {
     "ninecli": "0.1.7",
+    "habluetooth": "9.0.0",
     "mypy": "2.4.0"
   },
   "groups": {
