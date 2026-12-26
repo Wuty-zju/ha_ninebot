@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.9.6",
-  "source_version": "2.5.8",
+  "corpus_version": "1.9.7",
+  "source_version": "2.5.9",
   "entries": [
     {
       "id": "statistics_missing",
@@ -2842,6 +2842,53 @@
       },
       "procedure_id": null,
       "content_sha256": "1ed32e78022cb3d614a20b8a8d00b43dda1c99d29391516d557c8067b8111059"
+    },
+    {
+      "id": "ride_departure",
+      "applicable_versions": {
+        "min_inclusive": "2.5.9",
+        "max_exclusive": "2.6.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-26",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "7559058173a0901d6bc0fdad824182bb63086ba0",
+        "sha256": "c48c79edf3ffc90a6fc5e465af404f1d95f7169e35cb1cb186c70f6620c93b6c",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/7559058173a0901d6bc0fdad824182bb63086ba0/docs/assistant.md#ride-departure"
+      },
+      "translations": {
+        "en": {
+          "title": "Check a departure from saved rides",
+          "text": "Open Departure check in Ride details. All legs adds each ride once. Round trip doubles one reference. Same route uses that reference once. For an Assistant check, use selection_ref and route_mode. To change the reserve or minimum charge, pass the latest departure_ref and the change. The same user can recheck within the original ten minutes. Access and local readings are checked again.",
+          "keywords": [
+            "departure check from the map",
+            "departure from saved rides",
+            "round trip distance",
+            "same route",
+            "combine legs",
+            "change my reserve",
+            "departure_ref"
+          ]
+        },
+        "zh-Hans": {
+          "title": "从地图行程生成出发检查",
+          "text": "打开行程详情里的出发检查。连续骑行每段算一次，往返只把指定一趟翻倍，同路线比较只算参考行程一次。助手用 selection_ref 和 route_mode 检查。只改预留里程或最低电量时，传入最新的 departure_ref 和新条件。原用户可在最初十分钟内追问，每轮重新核对权限和本地上报。",
+          "keywords": [
+            "地图出发检查",
+            "从地图行程生成出发检查",
+            "连续骑行",
+            "往返里程",
+            "同路线比较",
+            "只留5公里",
+            "改预留里程",
+            "departure_ref"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "9c480505fa69ff368490a2482b849e83fb4c5b1a503dc797e5c51f64a5fbcec4"
     }
   ],
   "procedures": [
