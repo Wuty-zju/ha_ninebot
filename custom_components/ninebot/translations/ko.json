@@ -1123,6 +1123,9 @@
         },
         "reserve_km": {
           "name": "예비 거리"
+        },
+        "target_percent": {
+          "name": "주 배터리 최소 잔량"
         }
       }
     },
@@ -1138,6 +1141,9 @@
         },
         "reserve_km": {
           "name": "예비 거리"
+        },
+        "target_percent": {
+          "name": "주 배터리 최소 잔량"
         }
       }
     },

@@ -1123,6 +1123,9 @@
         },
         "reserve_km": {
           "name": "Zapas na trasę"
+        },
+        "target_percent": {
+          "name": "Minimalny poziom naładowania głównej baterii"
         }
       }
     },
@@ -1138,6 +1141,9 @@
         },
         "reserve_km": {
           "name": "Zapas na trasę"
+        },
+        "target_percent": {
+          "name": "Minimalny poziom naładowania głównej baterii"
         }
       }
     },

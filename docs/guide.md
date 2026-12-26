@@ -344,6 +344,33 @@ The [departure automation blueprint](../blueprints/automation/ninebot/trip_range
 
 The readings can be from different times. Check the age of each estimate and allow for riding conditions.
 
+<a id="departure-plan"></a>
+
+### Require both range and battery level
+
+From 2.5.3, add `target_percent` to either `ninebot.check_trip_range` or `ninebot.compare_trip_range`. Each vehicle uses the precise range and main battery level from one status update. Both sensors must be readable. Omit the field to keep the range-only check and its permissions.
+
+```yaml
+action: ninebot.compare_trip_range
+data:
+  device_id: [FIRST_DEVICE_ID, SECOND_DEVICE_ID]
+  distance_km: 24
+  reserve_km: 8
+  target_percent: 80
+response_variable: comparison
+```
+
+| Precise range | Main battery | `meets_plan` | Reason |
+|---|---|---|---|
+| 32 km | 79% | `false` | One percentage point below the target |
+| 31.9 km | 90% | `false` | 0.1 km short |
+| 32 km | 80% | `true` | Both thresholds met |
+| 32 km | Missing | `null` | Waiting for a valid battery level |
+
+With only the first two vehicles selected, `any_within_range` is true and `any_meets_plan` is false. Check `any_meets_plan` for a combined decision. It stays unknown when no match is confirmed and at least one vehicle remains undecided. `matching_count` counts confirmed matches. Each row includes `battery_soc_percent` and the shortfall in percentage points, `remaining_to_target_pp`. A known failure on either measurement rules that vehicle out.
+
+In the [automation blueprint](../blueprints/automation/ninebot/trip_range.yaml), set **Minimum main battery level** to 1–100%. Set it to 0 for the original range-only behavior. A match describes the last reported values. Check the vehicle and riding conditions before leaving.
+
 <a id="charging-history"></a>
 
 ### View a charge at home

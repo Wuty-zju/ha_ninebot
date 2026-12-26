@@ -24,6 +24,11 @@ def test_comparison_requires_distinct_devices_and_finite_distances():
     for value in (True, -1, float("nan"), float("inf")):
         with pytest.raises(vol.Invalid):
             COMPARE_TRIP_RANGE_SCHEMA({"device_id": ["a", "b"], "distance_km": value})
+    for value in (False, -1, 75.5, 101, None):
+        with pytest.raises(vol.Invalid):
+            COMPARE_TRIP_RANGE_SCHEMA(
+                {"device_id": ["a", "b"], "distance_km": 24, "target_percent": value}
+            )
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
@@ -44,8 +49,9 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
     a, b = [next(d.id for d in devices if ("ninebot", sn) in d.identifiers) for sn in serials]
     assert hass.services.supports_response("ninebot", "compare_trip_range") is SupportsResponse.ONLY
 
-    async def status(sn, value):
+    async def status(sn, value, battery=None):
         app_client.async_get_status.return_value = {
+            "dump_energy": battery,
             "precise_estimate_mileage": value,
             "estimate_mileage": 130,
             "ai_estimate_mileage": 120,
@@ -53,11 +59,11 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
         await co._group(sn, "status", force=True)
         app_client.reset_mock()
 
-    async def compare(context=None):
+    async def compare(context=None, **extra):
         return await hass.services.async_call(
             "ninebot",
             "compare_trip_range",
-            {"device_id": [b, a], "distance_km": 24, "reserve_km": 8},
+            {"device_id": [b, a], "distance_km": 24, "reserve_km": 8, **extra},
             blocking=True,
             return_response=True,
             context=context,
@@ -69,17 +75,24 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
         )
     )
     choices = ("within_range", "short", "unknown")
-    config = substitute(
-        blueprint,
-        {
-            "vehicles": [b, a],
-            "distance": 24,
-            "reserve": 8,
-            "check_on": [{"trigger": "time", "at": "07:30:00"}],
-            **{key: [{"event": f"test_{key}"}] for key in choices},
-        },
-    )
-    script = Script(hass, cv.SCRIPT_SCHEMA(config["actions"]), "Departure", "automation")
+
+    def automation(target):
+        config = substitute(
+            blueprint,
+            {
+                "vehicles": [b, a],
+                "distance": 24,
+                "reserve": 8,
+                "target_percent": target,
+                "check_on": [{"trigger": "time", "at": "07:30:00"}],
+                **{key: [{"event": f"test_{key}"}] for key in choices},
+            },
+        )
+        return Script(hass, cv.SCRIPT_SCHEMA(config["actions"]), "Departure", "automation")
+
+    default = blueprint["blueprint"]["input"]["target_percent"]["default"]
+    assert default == 0
+    script = automation(default)
     events = []
     for key in choices:
         hass.bus.async_listen(f"test_{key}", events.append)
@@ -96,6 +109,7 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
     result = await compare()
     assert result["known_count"] == 2 and result["within_count"] == 1
     assert result["any_within_range"] is True
+    assert "any_meets_plan" not in result and "battery_soc_percent" not in result["vehicles"][0]
     assert [(row["device_id"], row["margin_km"]) for row in result["vehicles"]] == [
         (b, 0),
         (a, -32),
@@ -114,6 +128,34 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
     assert partial["vehicles"][0]["state"] == "stale"
     assert partial["vehicles"][0]["margin_km"] is None
     assert partial["any_within_range"] is True and partial["known_count"] == 1
+    script = automation(80)
+    await check_branch("unknown")
+    await status(serials[0], 32, 79.5)
+    await status(serials[1], 31.9, 90)
+    split = await compare(target_percent=80)
+    assert split["any_within_range"] is True and split["any_meets_plan"] is False
+    assert split["matching_count"] == 0
+    assert [v["remaining_to_target_pp"] for v in split["vehicles"]] == [0, 0.5]
+    await check_branch("short")
+    await status(serials[0], 32, 80)
+    match = await compare(target_percent=80)
+    assert match["any_meets_plan"] is True and match["matching_count"] == 1
+    single = await hass.services.async_call(
+        "ninebot",
+        "check_trip_range",
+        {"device_id": a, "distance_km": 24, "reserve_km": 8, "target_percent": 80},
+        blocking=True,
+        return_response=True,
+    )
+    assert single["meets_plan"] is True and single["battery_soc_percent"] == 80
+    assert single["received_at"] == match["vehicles"][1]["received_at"]
+    await check_branch("within_range")
+    await status(serials[0], 32)
+    assert (await compare(target_percent=80))["any_meets_plan"] is None
+    await check_branch("unknown")
+    await status(serials[0], None, 0)
+    await status(serials[1], 31.9)
+    await check_branch("short")
     sensor = next(
         row.entity_id
         for row in er.async_entries_for_device(er.async_get(hass), a)
@@ -127,4 +169,15 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
         pytest.raises(Unauthorized),
     ):
         await compare(Context(user_id="restricted"))
+    denied = next(
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), b)
+        if row.translation_key == "battery" and row.domain == "sensor"
+    )
+    user.permissions.check_entity.side_effect = lambda entity, _: entity != denied
+    with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)):
+        context = Context(user_id="range-only")
+        assert "target_percent" not in await compare(context)
+        with pytest.raises(Unauthorized):
+            await compare(context, target_percent=80)
     assert not app_client.mock_calls

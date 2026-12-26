@@ -1123,6 +1123,9 @@
         },
         "reserve_km": {
           "name": "Reserveafstand"
+        },
+        "target_percent": {
+          "name": "Minimale lading van de hoofdaccu"
         }
       }
     },
@@ -1138,6 +1141,9 @@
         },
         "reserve_km": {
           "name": "Reserveafstand"
+        },
+        "target_percent": {
+          "name": "Minimale lading van de hoofdaccu"
         }
       }
     },

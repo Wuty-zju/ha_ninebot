@@ -1123,6 +1123,9 @@
         },
         "reserve_km": {
           "name": "Jarak cadangan"
+        },
+        "target_percent": {
+          "name": "Tingkat minimum baterai utama"
         }
       }
     },
@@ -1138,6 +1141,9 @@
         },
         "reserve_km": {
           "name": "Jarak cadangan"
+        },
+        "target_percent": {
+          "name": "Tingkat minimum baterai utama"
         }
       }
     },

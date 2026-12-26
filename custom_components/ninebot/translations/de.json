@@ -1123,6 +1123,9 @@
         },
         "reserve_km": {
           "name": "Reichweitenreserve"
+        },
+        "target_percent": {
+          "name": "Mindestladung des Hauptakkus"
         }
       }
     },
@@ -1138,6 +1141,9 @@
         },
         "reserve_km": {
           "name": "Reichweitenreserve"
+        },
+        "target_percent": {
+          "name": "Mindestladung des Hauptakkus"
         }
       }
     },

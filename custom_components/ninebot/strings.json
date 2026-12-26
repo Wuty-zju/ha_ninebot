@@ -1123,6 +1123,10 @@
         },
         "reserve_km": {
           "name": "Reserve distance"
+        },
+        "target_percent": {
+          "name": "Minimum main battery level",
+          "description": "Leave blank for range only. Both readings must come from the same vehicle update."
         }
       }
     },
@@ -1138,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "Reserve distance"
+        },
+        "target_percent": {
+          "name": "Minimum main battery level",
+          "description": "Leave blank for range only. Both readings must come from the same vehicle update."
         }
       }
     },

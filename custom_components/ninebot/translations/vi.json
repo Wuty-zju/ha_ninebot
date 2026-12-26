@@ -1123,6 +1123,9 @@
         },
         "reserve_km": {
           "name": "Quãng đường dự phòng"
+        },
+        "target_percent": {
+          "name": "Mức pin chính tối thiểu"
         }
       }
     },
@@ -1138,6 +1141,9 @@
         },
         "reserve_km": {
           "name": "Quãng đường dự phòng"
+        },
+        "target_percent": {
+          "name": "Mức pin chính tối thiểu"
         }
       }
     },

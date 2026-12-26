@@ -1123,6 +1123,9 @@
         },
         "reserve_km": {
           "name": "Distancia de reserva"
+        },
+        "target_percent": {
+          "name": "Nivel mínimo de la batería principal"
         }
       }
     },
@@ -1138,6 +1141,9 @@
         },
         "reserve_km": {
           "name": "Distancia de reserva"
+        },
+        "target_percent": {
+          "name": "Nivel mínimo de la batería principal"
         }
       }
     },
