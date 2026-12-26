@@ -208,6 +208,35 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 通知正文可写「当前电量 {{ current_pct | round(1) }}%」。电量越线后，如果充电状态稍后才上报，自动化最多等 30 秒，并在提醒前复核电量。自动化持续运行时，同一轮充电只提醒一次。充电状态连续 30 秒为关闭后可再次提醒。重启或从未知电量恢复时，等待下一次实际越线。提醒使用本地实体更新。
 
+<a id="charge-ready"></a>
+
+### 充到够往返时提醒我
+
+从 2.5.5 起，在 **设置 → 自动化与场景** 中新建自动化，添加 Ninebot 的 **充电时电量和续航达标** 触发器。选一辆车，填写全程、预留里程和主电池目标电量，再选择手机通知等动作。下面的例子要求往返 24 km，另留 8 km，电量至少 80%。电量和精准续航谁先达标都可以。
+
+使用 YAML 时，把 `YOUR_VEHICLE_DEVICE_ID` 换成 HA 车辆设备 ID。
+
+```yaml
+triggers:
+  - trigger: ninebot.charge_ready
+    options:
+      device_id: YOUR_VEHICLE_DEVICE_ID
+      distance_km: 24
+      reserve_km: 8
+      target_percent: 80
+actions:
+  - action: persistent_notification.create
+    data:
+      title: 出行电量和续航已达标
+      message: >-
+        主电池 {{ trigger.battery_soc_percent }}%，精准续航 {{ trigger.precise_range_km }} km，
+        扣除往返和预留里程后还剩 {{ trigger.margin_km | round(1) }} km。
+```
+
+HA 订阅这辆车已有的状态更新。充电期间先观察到至少一项不足，随后在同一条有效上报中看到两项都达标，才会提醒。上述例子中 32 km 和 80% 刚好达标。一次连续充电只提醒一次，明确停止充电后才能再次触发。启动、重载或数据中断后首次看到已经达标，均不补发。如需立即核对，请使用[出行检查](#departure-plan)。
+
+动作还可读取 `trigger.received_at`（收到上报的时间）、`trigger.device_id` 和三个目标值。提醒使用车辆上报的续航估算，实际里程受路况和骑行方式影响。
+
 ### 充电结束小票
 
 开启账号的车辆事件后，可以在每次观察到一轮充电结束时，把观测时长和主电池起止电量发到手机。导入蓝图，选这辆车的**车辆状态事件**及自己的通知动作。也可以在自动化中直接订阅 `ninebot_charge_receipt`，用事件实体 ID 选车。[导入充电小票](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.51%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_receipt.yaml)

@@ -133,10 +133,8 @@ def validation_error(key: str) -> ServiceValidationError:
 
 
 @callback
-def resolve_vehicle(
-    hass: HomeAssistant, device_id: str, *, require_live: bool = True
-) -> tuple[NinebotConfigEntry, str]:
-    """Resolve only one loaded account's current, present vehicle, not an entity."""
+def registered_vehicle(hass: HomeAssistant, device_id: str) -> tuple[NinebotConfigEntry, str]:
+    """Resolve one registry owner, including while the account is still loading."""
     device = dr.async_get(hass).async_get(device_id)
     if device is None or is_child_device(device) or device.disabled_by is not None:
         raise validation_error("query_device")
@@ -154,6 +152,15 @@ def resolve_vehicle(
     sn = device_sn(entry, device)
     if sn is None:
         raise validation_error("query_device")
+    return entry, sn
+
+
+@callback
+def resolve_vehicle(
+    hass: HomeAssistant, device_id: str, *, require_live: bool = True
+) -> tuple[NinebotConfigEntry, str]:
+    """Require a loaded account and the requested level of vehicle availability."""
+    entry, sn = registered_vehicle(hass, device_id)
     if entry.state is not ConfigEntryState.LOADED or not (
         entry.runtime_data.coordinator.fresh(sn, "profile")
         if require_live

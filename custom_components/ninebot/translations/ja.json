@@ -1562,5 +1562,25 @@
         "next_request": "次の通常リクエスト時"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "充電中に残量と航続距離が目標に到達",
+      "description": "充電中、メインバッテリー残量と高精度の航続距離が両方とも条件を満たした時に一度だけ作動します。走行距離には復路も含めてください。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "distance_km": {
+          "name": "予定の走行距離"
+        },
+        "reserve_km": {
+          "name": "余裕分の距離"
+        },
+        "target_percent": {
+          "name": "メインバッテリーの最低残量"
+        }
+      }
+    }
   }
 }

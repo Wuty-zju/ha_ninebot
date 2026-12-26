@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.5
+
+- Add `ninebot.charge_ready` to the automation editor. While a vehicle charges, trigger once when a fresh status update first meets the battery and range targets together.
+- Share the vehicle’s status updates with the existing departure check. Ignore repeated reports, gaps and restarts above the thresholds.
+
 ## 2.5.4
 
 - Ask the [Assistant or an MCP client](docs/assistant.md#departure-plan) to check the full route, reserve and minimum battery together. A vehicle can qualify only on its own readings.

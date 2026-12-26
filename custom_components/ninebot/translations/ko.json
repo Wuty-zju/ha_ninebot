@@ -1562,5 +1562,25 @@
         "next_request": "다음 일반 요청 시"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "충전 중 배터리 잔량과 주행 가능 거리 목표 달성",
+      "description": "충전 중 주 배터리 잔량과 정밀 주행 가능 거리가 모두 목표에 도달하면 한 번 실행됩니다. 돌아오는 거리도 포함하세요.",
+      "fields": {
+        "device_id": {
+          "name": "차량"
+        },
+        "distance_km": {
+          "name": "이동 거리"
+        },
+        "reserve_km": {
+          "name": "예비 거리"
+        },
+        "target_percent": {
+          "name": "주 배터리 최소 잔량"
+        }
+      }
+    }
   }
 }

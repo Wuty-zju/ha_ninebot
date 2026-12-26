@@ -1562,5 +1562,25 @@
         "next_request": "下次常规请求"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "充电时电量和续航达标",
+      "description": "充电过程中，主电池电量和精准续航从未达标变为同时达标时触发一次。行程里程请包含返程。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "预留里程"
+        },
+        "target_percent": {
+          "name": "主电池最低电量"
+        }
+      }
+    }
   }
 }

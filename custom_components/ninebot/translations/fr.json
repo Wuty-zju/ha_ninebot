@@ -1562,5 +1562,25 @@
         "next_request": "Prochaine requête habituelle"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Niveau de charge et autonomie atteints",
+      "description": "Se déclenche une seule fois pendant la charge lorsque la batterie principale et l’autonomie précise atteignent les seuils prévus. Incluez le retour dans la distance.",
+      "fields": {
+        "device_id": {
+          "name": "Véhicule"
+        },
+        "distance_km": {
+          "name": "Distance du trajet"
+        },
+        "reserve_km": {
+          "name": "Distance de réserve"
+        },
+        "target_percent": {
+          "name": "Niveau minimal de la batterie principale"
+        }
+      }
+    }
   }
 }

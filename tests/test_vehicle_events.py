@@ -16,6 +16,7 @@ from custom_components.ninebot.charge_report import measure_outlet
 from custom_components.ninebot.demand import Need, entity_context
 from custom_components.ninebot.exceptions import ErrorKind, NinebotError
 from custom_components.ninebot.services import TRIP_RANGE_SCHEMA
+from custom_components.ninebot.trigger import ChargeReadyCursor
 from custom_components.ninebot.vehicle_events import (
     EVENT_CHARGE_RECEIPT,
     ChargeSession,
@@ -195,6 +196,92 @@ async def test_departure_check_uses_authorized_fresh_main_battery(hass, entry, a
     await entry.runtime_data.coordinator._group(SN, "status", force=True)
     unavailable = await check()
     assert unavailable["state"] == "unavailable" and unavailable["received_at"] is None
+
+
+def test_charge_ready_requires_a_continuous_crossing_in_one_vehicle_epoch():
+    cursor = ChargeReadyCursor()
+    on = (False, True, True, True)
+    # An already sufficient first reading, an out-of-order receipt and a dip are not new.
+    assert not cursor.observe(observation(2, on), True, 90)
+    assert not cursor.observe(observation(1, on), False, 90)
+    assert not cursor.observe(observation(3, on), False, 90)
+    assert not cursor.observe(observation(4, on), True, 90)
+    assert not cursor.observe(observation(5), None, 90)
+    assert not cursor.observe(observation(6, on), False, 90)
+    assert not cursor.observe(None, None, 90)
+    assert not cursor.observe(observation(7, on), True, 90)
+    assert not cursor.observe(observation(8, on, epoch=(1, 2)), False, 90)
+    assert not cursor.observe(observation(9, on, epoch=(1, 2), seconds=91), True, 90)
+    assert not cursor.observe(observation(10, on, epoch=(1, 3)), False, 90)
+    assert not cursor.observe(observation(11, on, epoch=(1, 4)), True, 90)
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_native_charge_ready_uses_existing_status_and_fires_once(
+    hass, entry, app_client, vehicle
+):
+    from homeassistant.helpers import trigger
+    from homeassistant.helpers.translation import async_get_translations
+
+    device = er.async_get(hass).async_get(vehicle).device_id
+    options = {"device_id": device, "distance_km": 24, "reserve_km": 8}
+    raw = {"platform": "ninebot.charge_ready", "options": options}
+    for invalid in ({"device_id": "missing"}, {"distance_km": 0}, {"target_percent": 101}):
+        with pytest.raises(vol.Invalid):
+            await trigger.async_validate_trigger_config(
+                hass, [{**raw, "options": {**options, **invalid}}]
+            )
+
+    config = await trigger.async_validate_trigger_config(hass, [raw])
+    assert config[0]["options"]["target_percent"] == 80
+    translations = await async_get_translations(hass, "zh-Hans", "triggers", {"ninebot"})
+    assert translations["component.ninebot.triggers.charge_ready.name"] == "充电时电量和续航达标"
+    fired = []
+
+    async def record(variables, context):
+        fired.append(variables["trigger"])
+
+    async def update(km, soc, charging=1):
+        app_client.reset_mock()
+        await report(
+            hass,
+            entry,
+            app_client,
+            {"charging": charging, "dump_energy": soc, "precise_estimate_mileage": km},
+        )
+        app_client.async_get_status.assert_awaited_once()
+        assert not app_client.async_get_battery.called
+
+    remove = await trigger.async_initialize_triggers(
+        hass, config, record, "automation", "Departure", Mock()
+    )
+    assert remove
+    try:
+        await update(31.9, 79)
+        await update(31.9, 80)
+        assert not fired
+        await update(32, 80)
+        assert len(fired) == 1
+        assert fired[0]["device_id"] == device and SN not in str(fired)
+        assert fired[0]["margin_km"] == 0 and fired[0]["battery_soc_percent"] == 80
+        await update(31, 79)
+        await update(33, 83)
+        assert len(fired) == 1
+        await update(33, 83, 0)
+        await update(33, 79)
+        await update(33, 80)
+        assert [row["margin_km"] for row in fired] == [0, 1]
+        await update(33, 80, 0)
+        await update(33, 79)
+        await update(None, 80)
+        await update(33, 80)
+        assert len(fired) == 2
+    finally:
+        remove()
+    await update(33, 80, 0)
+    await update(33, 79)
+    await update(33, 80)
+    assert len(fired) == 2
 
 
 def test_trip_range_rejects_invalid_distances():
