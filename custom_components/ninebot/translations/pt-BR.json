@@ -1562,5 +1562,25 @@
         "next_request": "Próxima solicitação normal"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Metas de carga e autonomia atingidas",
+      "description": "Dispara uma vez durante a recarga quando a bateria principal e a autonomia precisa atingem as duas metas. Inclua a volta na distância.",
+      "fields": {
+        "device_id": {
+          "name": "Veículo"
+        },
+        "distance_km": {
+          "name": "Distância do trajeto"
+        },
+        "reserve_km": {
+          "name": "Distância de reserva"
+        },
+        "target_percent": {
+          "name": "Carga mínima da bateria principal"
+        }
+      }
+    }
   }
 }

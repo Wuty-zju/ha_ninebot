@@ -206,6 +206,35 @@ Choose a target and an action, such as a Companion notification. Select the main
 
 For a notification, use `Current charge: {{ current_pct | round(1) }}%` in its message. When charge crosses the target, the automation allows up to 30 seconds for the charging sensor to turn on and checks the battery level again. One observed charging session sends one alert. A confirmed 30 seconds off arms the next session. Startup or a return from an unknown battery level waits for a new crossing. The automation uses local entity updates.
 
+<a id="charge-ready"></a>
+
+### Get a notification when the vehicle has enough charge for the round trip
+
+From 2.5.5, go to **Settings → Automations & scenes**, create an automation and add the Ninebot **Charge and range targets reached** trigger. Pick the vehicle, set the full distance, reserve and main battery target, then choose an action such as a phone notification. The example requires a 24 km round trip, 8 km in reserve and at least 80% charge. Either reading can reach its target first.
+
+For YAML, replace `YOUR_VEHICLE_DEVICE_ID` with the vehicle's Home Assistant device ID.
+
+```yaml
+triggers:
+  - trigger: ninebot.charge_ready
+    options:
+      device_id: YOUR_VEHICLE_DEVICE_ID
+      distance_km: 24
+      reserve_km: 8
+      target_percent: 80
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Charge and range targets reached
+      message: >-
+        Battery {{ trigger.battery_soc_percent }}%, reported range {{ trigger.precise_range_km }} km.
+        Margin after the trip and reserve is {{ trigger.margin_km | round(1) }} km.
+```
+
+Home Assistant subscribes to the vehicle's shared status updates. While charging, it must first see a shortfall, then see both targets met on one fresh update. In the example, 32 km and 80% qualify. It fires once per observed session and resets on a confirmed stop. Starting, reloading or reconnecting above the targets sends no catch-up alert. Use the [departure check](#departure-plan) to check now.
+
+The action can also read `trigger.received_at` (receipt time), `trigger.device_id` and all three targets. Reported range is an estimate and varies with riding conditions.
+
 ### Charging receipts
 
 Turn on vehicle events in the account options to receive a receipt when Home Assistant observes a complete charging session. Import the blueprint, select the **Vehicle state event** for your vehicle, then choose your notification action. Automations can also listen for `ninebot_charge_receipt` and filter on the event entity ID. [Import the charging receipt blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.51%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_receipt.yaml)

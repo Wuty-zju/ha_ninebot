@@ -1562,5 +1562,25 @@
         "next_request": "Następne zwykłe żądanie"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Osiągnięto wymaganą wartość naładowania i zasięgu",
+      "description": "Uruchamia się raz podczas ładowania, gdy poziom głównego akumulatora i dokładny zasięg spełnią oba warunki. Uwzględnij drogę powrotną.",
+      "fields": {
+        "device_id": {
+          "name": "Pojazd"
+        },
+        "distance_km": {
+          "name": "Długość trasy"
+        },
+        "reserve_km": {
+          "name": "Zapas na trasę"
+        },
+        "target_percent": {
+          "name": "Minimalny poziom naładowania głównej baterii"
+        }
+      }
+    }
   }
 }

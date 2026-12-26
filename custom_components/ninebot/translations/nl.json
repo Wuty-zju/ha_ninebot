@@ -1562,5 +1562,25 @@
         "next_request": "Volgende reguliere aanvraag"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Acculading en actieradius bereikt",
+      "description": "Wordt tijdens het laden één keer geactiveerd zodra de hoofdaccu en de nauwkeurige actieradius aan beide doelen voldoen. Tel de terugrit mee.",
+      "fields": {
+        "device_id": {
+          "name": "Voertuig"
+        },
+        "distance_km": {
+          "name": "Ritafstand"
+        },
+        "reserve_km": {
+          "name": "Reserveafstand"
+        },
+        "target_percent": {
+          "name": "Minimale lading van de hoofdaccu"
+        }
+      }
+    }
   }
 }

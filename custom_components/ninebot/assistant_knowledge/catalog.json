@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.9.2",
-  "source_version": "2.5.4",
+  "corpus_version": "1.9.3",
+  "source_version": "2.5.5",
   "entries": [
     {
       "id": "statistics_missing",
@@ -2674,6 +2674,48 @@
       },
       "procedure_id": null,
       "content_sha256": "11d07deb51dfdfa252ba68d9e242de8360db67e635e90a8cd64883fa731b8d86"
+    },
+    {
+      "id": "charge_ready",
+      "applicable_versions": {
+        "min_inclusive": "2.5.5",
+        "max_exclusive": "2.6.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-26",
+      "supersedes": [],
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "55425fc2ed658f733934ba9fd596d1e9ee5e7433",
+        "sha256": "3c5f5024396ba52790afe869c7541dfce36611c284c57b70791b12c2c35be6ea",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/55425fc2ed658f733934ba9fd596d1e9ee5e7433/docs/guide.md#charge-ready"
+      },
+      "translations": {
+        "en": {
+          "title": "Get a charge and range alert",
+          "text": "In Automations, add the Ninebot charge and range trigger (ninebot.charge_ready). Select one vehicle, set the full distance including the return, reserve and minimum charge, then choose a notification. During charging it must see a shortfall before both readings meet their targets on one update. For a vehicle already at target, check the range now.",
+          "keywords": [
+            "charge and range alert",
+            "notify when charged",
+            "commute ready",
+            "ninebot.charge_ready",
+            "charge ready trigger"
+          ]
+        },
+        "zh-Hans": {
+          "title": "充电时电量和续航达标提醒",
+          "text": "在自动化中添加 Ninebot 的充电时电量和续航达标触发器（ninebot.charge_ready）。选一辆车，填写往返总里程、预留里程和最低电量，添加通知动作。充电时须先看到未达标，再在同一条上报中看到两项都达标，才提醒一次。已经达标时可直接核对出行条件。",
+          "keywords": [
+            "电量和续航达标提醒",
+            "充够了提醒我",
+            "充到能往返",
+            "充电达标触发器",
+            "ninebot.charge_ready"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "3ac09142d34cd4dd4826a2ceeea81c7e7a0f3a1bb4e13b9a0280f215fe2361ba"
     }
   ],
   "procedures": [

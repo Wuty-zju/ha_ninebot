@@ -1562,5 +1562,25 @@
         "next_request": "Nächste reguläre Anfrage"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Akkustand und Reichweite erreicht",
+      "description": "Löst beim Laden einmal aus, sobald Akkustand und genaue Reichweite beide ausreichen. Die Strecke umfasst auch die Rückfahrt.",
+      "fields": {
+        "device_id": {
+          "name": "Fahrzeug"
+        },
+        "distance_km": {
+          "name": "Fahrtstrecke"
+        },
+        "reserve_km": {
+          "name": "Reichweitenreserve"
+        },
+        "target_percent": {
+          "name": "Mindestladung des Hauptakkus"
+        }
+      }
+    }
   }
 }

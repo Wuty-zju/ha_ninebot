@@ -1562,5 +1562,25 @@
         "next_request": "Sonraki normal istek"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Şarj ve menzil hedeflerine ulaşıldı",
+      "description": "Şarj sırasında ana pil seviyesi ve hassas menzil iki hedefi de karşıladığında bir kez tetiklenir. Dönüş yolunu toplam mesafeye ekleyin.",
+      "fields": {
+        "device_id": {
+          "name": "Araç"
+        },
+        "distance_km": {
+          "name": "Yolculuk mesafesi"
+        },
+        "reserve_km": {
+          "name": "Yedek mesafe"
+        },
+        "target_percent": {
+          "name": "Ana pilin minimum şarj seviyesi"
+        }
+      }
+    }
   }
 }

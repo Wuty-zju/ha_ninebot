@@ -1562,5 +1562,25 @@
         "next_request": "Próximo pedido normal"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Objetivos de carga e autonomia atingidos",
+      "description": "É acionado uma vez durante o carregamento quando a bateria principal e a autonomia precisa atingem ambos os objetivos. Inclua o regresso na distância.",
+      "fields": {
+        "device_id": {
+          "name": "Veículo"
+        },
+        "distance_km": {
+          "name": "Distância do percurso"
+        },
+        "reserve_km": {
+          "name": "Distância de reserva"
+        },
+        "target_percent": {
+          "name": "Carga mínima da bateria principal"
+        }
+      }
+    }
   }
 }

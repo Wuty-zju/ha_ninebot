@@ -1562,5 +1562,25 @@
         "next_request": "Next regular request"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Charge and range targets reached",
+      "description": "Triggers once during charging when the main battery and precise range both cover the plan. Include the return trip in the distance.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle"
+        },
+        "distance_km": {
+          "name": "Trip distance"
+        },
+        "reserve_km": {
+          "name": "Reserve distance"
+        },
+        "target_percent": {
+          "name": "Minimum main battery level"
+        }
+      }
+    }
   }
 }

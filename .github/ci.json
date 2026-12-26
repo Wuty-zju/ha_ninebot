@@ -398,6 +398,8 @@
         "blueprints/template/ninebot/home_charging_month.yaml",
         "blueprints/template/ninebot/charge_session.yaml",
         "custom_components/ninebot/charge_report.py",
+        "custom_components/ninebot/trigger.py",
+        "custom_components/ninebot/triggers.yaml",
         "examples/home-charging/*.yaml"
       ],
       "tests": [

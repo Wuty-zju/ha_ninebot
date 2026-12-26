@@ -1562,5 +1562,25 @@
         "next_request": "Próxima solicitud habitual"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Objetivos de carga y autonomía alcanzados",
+      "description": "Se activa una vez durante la carga cuando la batería principal y la autonomía precisa cumplen ambos objetivos. Incluye la vuelta en la distancia.",
+      "fields": {
+        "device_id": {
+          "name": "Vehículo"
+        },
+        "distance_km": {
+          "name": "Distancia del trayecto"
+        },
+        "reserve_km": {
+          "name": "Distancia de reserva"
+        },
+        "target_percent": {
+          "name": "Nivel mínimo de la batería principal"
+        }
+      }
+    }
   }
 }

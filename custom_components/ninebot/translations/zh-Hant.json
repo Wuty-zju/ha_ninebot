@@ -1562,5 +1562,25 @@
         "next_request": "下次一般請求"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "充電時電量和續航達標",
+      "description": "充電期間，主電池電量與精準續航由未達標變為同時達標時觸發一次。行程里程請包含回程。",
+      "fields": {
+        "device_id": {
+          "name": "車輛"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "預留里程"
+        },
+        "target_percent": {
+          "name": "主電池最低電量"
+        }
+      }
+    }
   }
 }

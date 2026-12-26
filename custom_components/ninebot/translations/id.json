@@ -1562,5 +1562,25 @@
         "next_request": "Permintaan rutin berikutnya"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Target daya dan jarak tempuh tercapai",
+      "description": "Dipicu sekali saat pengisian daya ketika baterai utama dan jarak tempuh presisi memenuhi kedua target. Sertakan jarak pulang.",
+      "fields": {
+        "device_id": {
+          "name": "Kendaraan"
+        },
+        "distance_km": {
+          "name": "Jarak perjalanan"
+        },
+        "reserve_km": {
+          "name": "Jarak cadangan"
+        },
+        "target_percent": {
+          "name": "Tingkat minimum baterai utama"
+        }
+      }
+    }
   }
 }

@@ -1562,5 +1562,25 @@
         "next_request": "Prossima richiesta ordinaria"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Livello di carica e autonomia raggiunti",
+      "description": "Si attiva una volta durante la ricarica quando la batteria principale e l’autonomia precisa raggiungono entrambe le soglie. Includi il ritorno nella distanza.",
+      "fields": {
+        "device_id": {
+          "name": "Veicolo"
+        },
+        "distance_km": {
+          "name": "Distanza del tragitto"
+        },
+        "reserve_km": {
+          "name": "Distanza di riserva"
+        },
+        "target_percent": {
+          "name": "Livello minimo della batteria principale"
+        }
+      }
+    }
   }
 }

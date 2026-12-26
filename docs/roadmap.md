@@ -8,6 +8,7 @@
 
 | Version / 版本 | What changed | 使用变化 |
 |---|---|---|
+| [2.5.5](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.5) | [Notify on a charging threshold](guide.md#charge-ready) when the same vehicle reaches both the range and battery targets. | 用[原生触发器](guide_zh.md#charge-ready)在充电时提醒，电量和精准续航须同时达标。 |
 | [2.5.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.4) | [Ask which vehicles meet both requirements](assistant.md#departure-plan) with current permissions and one local reading per vehicle. | [问助手哪辆车的续航和电量都够](assistant_zh.md#departure-plan)，按当前权限读取每辆车同一次上报。 |
 | [2.5.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.3) | [Check charge and range together](guide.md#departure-plan) for each selected vehicle from one observed status. | [出发前同时核对电量与续航](guide_zh.md#departure-plan)，同一辆车的两项读数来自同一次上报。 |
 | [2.5.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.2) | [Check charging progress](guide.md#charge-progress) through the latest vehicle observation, even without a smart plug. | [查看本次充电进度](guide_zh.md#charge-progress)，以最近成功上报为准，无需智能插座。 |

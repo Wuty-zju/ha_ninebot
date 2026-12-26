@@ -1562,5 +1562,25 @@
         "next_request": "Yêu cầu định kỳ tiếp theo"
       }
     }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Đã đạt mục tiêu pin và quãng đường",
+      "description": "Kích hoạt một lần trong lúc sạc khi pin chính và quãng đường còn đi được đều đạt mục tiêu. Hãy tính cả quãng đường về.",
+      "fields": {
+        "device_id": {
+          "name": "Xe"
+        },
+        "distance_km": {
+          "name": "Quãng đường chuyến đi"
+        },
+        "reserve_km": {
+          "name": "Quãng đường dự phòng"
+        },
+        "target_percent": {
+          "name": "Mức pin chính tối thiểu"
+        }
+      }
+    }
   }
 }
