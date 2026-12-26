@@ -1,5 +1,6 @@
 """The departure automation must distinguish insufficient and missing range."""
 
+import logging
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -8,6 +9,7 @@ import voluptuous as vol
 from homeassistant.components.blueprint.schemas import BLUEPRINT_SCHEMA
 from homeassistant.core import Context, SupportsResponse
 from homeassistant.exceptions import Unauthorized
+from homeassistant.helpers import condition, trigger
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -31,9 +33,66 @@ def test_comparison_requires_distinct_devices_and_finite_distances():
             )
 
 
+@pytest.fixture
+async def blueprint(hass):
+    return BLUEPRINT_SCHEMA(
+        await hass.async_add_executor_job(
+            load_yaml, "blueprints/automation/ninebot/trip_range.yaml"
+        )
+    )
+
+
+async def test_departure_blueprint_accepts_an_early_calendar_trigger_with_a_filter(hass, blueprint):
+    inputs = {
+        name: spec["default"]
+        for name, spec in blueprint["blueprint"]["input"].items()
+        if "default" in spec
+    }
+    assert inputs["only_when"] == []
+    inputs.update(
+        vehicles=["a"],
+        distance=24,
+        check_on=[
+            {
+                "trigger": "calendar",
+                "entity_id": "calendar.commute",
+                "event": "start",
+                "offset": "-00:30:00",
+            }
+        ],
+        only_when=[
+            {
+                "condition": "template",
+                "value_template": (
+                    "{{ not trigger.calendar_event.all_day "
+                    "and trigger.calendar_event.summary == 'Ride' }}"
+                ),
+            }
+        ],
+    )
+    cfg = substitute(blueprint, inputs)
+    assert cfg["mode"] == "queued"
+    validated = await trigger.async_validate_trigger_config(
+        hass, cv.TRIGGER_SCHEMA(cfg["triggers"])
+    )
+    assert validated[0]["options"]["offset"] == -timedelta(minutes=30)
+    allow = await condition.async_conditions_from_config(
+        hass, cv.CONDITIONS_SCHEMA(cfg["conditions"]), logging.getLogger(__name__), "Departure"
+    )
+    for summary, all_day, expected in (
+        ("Ride", False, True),
+        ("Ride", True, False),
+        ("Call", False, False),
+    ):
+        assert (
+            allow({"trigger": {"calendar_event": {"summary": summary, "all_day": all_day}}})
+            is expected
+        )
+
+
 @pytest.mark.usefixtures("enable_custom_integrations")
 async def test_departure_choices_use_authorized_local_status_in_selection_order(
-    hass, entry, app_client, freezer
+    hass, entry, app_client, freezer, blueprint
 ):
     freezer.move_to(datetime(2026, 12, 10, 2, tzinfo=UTC))
     serials = ("TestA", "TestB")
@@ -69,38 +128,55 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
             context=context,
         )
 
-    blueprint = BLUEPRINT_SCHEMA(
-        await hass.async_add_executor_job(
-            load_yaml, "blueprints/automation/ninebot/trip_range.yaml"
-        )
-    )
     choices = ("within_range", "short", "unknown")
 
-    def automation(target):
+    inputs = blueprint["blueprint"]["input"]
+
+    def automation(target, *selected):
         config = substitute(
             blueprint,
             {
-                "vehicles": [b, a],
+                "vehicles": list(selected) or [b, a],
+                "only_when": inputs["only_when"]["default"],
                 "distance": 24,
                 "reserve": 8,
                 "target_percent": target,
                 "check_on": [{"trigger": "time", "at": "07:30:00"}],
-                **{key: [{"event": f"test_{key}"}] for key in choices},
+                **{
+                    key: [
+                        {
+                            "event": f"test_{key}",
+                            "event_data": {
+                                "ready": "{{ ready_device_ids }}",
+                                "unknown": "{{ unknown_device_ids }}",
+                            },
+                        }
+                    ]
+                    for key in choices
+                },
             },
         )
-        return Script(hass, cv.SCRIPT_SCHEMA(config["actions"]), "Departure", "automation")
+        return Script(
+            hass,
+            cv.SCRIPT_SCHEMA(config["actions"]),
+            "Departure",
+            "automation",
+            script_mode=config["mode"],
+        )
 
-    default = blueprint["blueprint"]["input"]["target_percent"]["default"]
+    default = inputs["target_percent"]["default"]
     assert default == 0
     script = automation(default)
     events = []
     for key in choices:
         hass.bus.async_listen(f"test_{key}", events.append)
 
-    async def check_branch(expected):
+    async def check_branch(expected, *, ready=(), unknown=()):
         await script.async_run(context=Context())
         await hass.async_block_till_done()
         assert [event.event_type for event in events] == [f"test_{expected}"]
+        assert events[0].data["ready"] == list(ready)
+        assert events[0].data["unknown"] == list(unknown)
         events.clear()
         assert not app_client.mock_calls
 
@@ -114,14 +190,17 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
         (b, 0),
         (a, -32),
     ]
-    await check_branch("within_range")
+    await check_branch("within_range", ready=(b,))
+    script = automation(default, b)
+    await check_branch("within_range", ready=(b,))
+    script = automation(default)
     await status(serials[1], 31.9)
     await check_branch("short")
     await status(serials[0], None)
     missing = await compare()
     assert missing["any_within_range"] is None
     assert missing["known_count"] == 1 and missing["vehicles"][1]["state"] == "not_reported"
-    await check_branch("unknown")
+    await check_branch("unknown", unknown=(a,))
     freezer.tick(timedelta(seconds=co.polling.max_age("status") + 1))
     await status(serials[0], 40)
     partial = await compare()
@@ -129,7 +208,7 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
     assert partial["vehicles"][0]["margin_km"] is None
     assert partial["any_within_range"] is True and partial["known_count"] == 1
     script = automation(80)
-    await check_branch("unknown")
+    await check_branch("unknown", unknown=(b, a))
     await status(serials[0], 32, 79.5)
     await status(serials[1], 31.9, 90)
     split = await compare(target_percent=80)
@@ -149,11 +228,15 @@ async def test_departure_choices_use_authorized_local_status_in_selection_order(
     )
     assert single["meets_plan"] is True and single["battery_soc_percent"] == 80
     assert single["received_at"] == match["vehicles"][1]["received_at"]
-    await check_branch("within_range")
+    await check_branch("within_range", ready=(a,))
+    script = automation(80, a)
+    await check_branch("within_range", ready=(a,))
     await status(serials[0], 32)
     assert (await compare(target_percent=80))["any_meets_plan"] is None
-    await check_branch("unknown")
+    await check_branch("unknown", unknown=(a,))
     await status(serials[0], None, 0)
+    await check_branch("short")
+    script = automation(80)
     await status(serials[1], 31.9)
     await check_branch("short")
     sensor = next(

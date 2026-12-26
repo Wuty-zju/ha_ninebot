@@ -400,6 +400,21 @@ With only the first two vehicles selected, `any_within_range` is true and `any_m
 
 In the [automation blueprint](../blueprints/automation/ninebot/trip_range.yaml), set **Minimum main battery level** to 1–100%. Set it to 0 for the original range-only behavior. A match describes the last reported values. Check the vehicle and riding conditions before leaving.
 
+<a id="calendar-departure"></a>
+
+### Check before a calendar event
+
+[Import the departure blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.5.6%2Fblueprints%2Fautomation%2Fninebot%2Ftrip_range.yaml) from v2.5.6. Home Assistant stores a separate copy of imported blueprints. Re-import yours to get single-vehicle checks, optional conditions and queued runs. Review the automations that use it before replacing a local copy.
+
+1. Select **one to five vehicles** and enter the trip distance and reserve. Set a minimum charge if needed. One device calls `ninebot.check_trip_range`. Two to five call `ninebot.compare_trip_range`. Both read cached status.
+2. Under **When to check**, select the start of an event on your personal calendar. Set the offset to **30 minutes before**. A ride at 00:20 runs the check at 23:50 the previous day. Use a planning calendar here. The Ninebot calendar contains rides you already took.
+3. For a shared calendar, add a **Template** under **Additional conditions**. With a calendar trigger, `{{ not trigger.calendar_event.all_day and trigger.calendar_event.summary == 'Ride' }}` selects timed events titled *Ride*. Leave conditions empty for an unfiltered trigger.
+4. Choose what happens when a vehicle qualifies, every vehicle falls short, or a decision needs another reading. For example, send a notification with `{{ ready_device_ids | count }} ready · {{ unknown_device_ids | count }} awaiting data`.
+
+The lists hold device IDs in selection order, so two vehicles can share a name. A match still runs the first action if another vehicle lacks a reading. `readings` contains one row per vehicle. `comparison` holds the original action response. Times, event descriptions and locations stay out of the Ninebot action.
+
+[Home Assistant checks calendars periodically](https://www.home-assistant.io/integrations/calendar/). Schedule a test well before the alert time. Simultaneous runs queue in order. A cancellation after HA schedules the alert may still produce a reminder.
+
 <a id="charging-history"></a>
 
 ### View a charge at home

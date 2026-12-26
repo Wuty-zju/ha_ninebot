@@ -22,6 +22,7 @@ See the latest battery reading, compare a week of commutes or find out how much 
 |---|---|
 | Which vehicle has enough reported range for the round trip? | [Compare up to five vehicles](docs/guide.md#compare-trip-range) against the distance and reserve. Set a minimum battery level when [asking the Assistant](docs/assistant.md#departure-plan) or [building an automation](docs/guide.md#departure-plan). |
 | Can I get a reminder when I have enough charge for my commute? | [Get an alert while charging](docs/guide.md#charge-ready) as soon as one update shows enough range for the round trip plus reserve and the battery meets your target. |
+| Can Home Assistant check before my next commute? | [Import the departure blueprint](docs/guide.md#calendar-departure). Choose one to five vehicles and use a calendar event or a tag scan to check the latest readings. |
 | How far did we ride last month? | Compare [two to five vehicles](docs/guide.md#household-calendar-month) over a complete calendar month. See kilometres, Wh and weighted Wh/km alongside the coverage for each figure. |
 | How far along is this charge? | [Check the current session](docs/guide.md#charge-progress) or [ask the Assistant](docs/assistant.md#charge-progress) for observed time and the change in main battery level. |
 | How much electricity did we draw at home? | Pair [one charge](docs/guide.md#charge-session) with a dedicated plug, or put [monthly ride and outlet readings](docs/guide.md#home-charging-comparison) side by side on a dashboard. |
