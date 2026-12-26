@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "前回の出発チェック",
+          "description": "最新の departure_ref で同じ経路と車両を再確認できます。予備の走行距離や最低充電率も変更できます。"
         }
       }
     },

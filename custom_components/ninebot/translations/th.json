@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "การตรวจสอบก่อนออกเดินทางครั้งก่อน",
+          "description": "ใช้ departure_ref ล่าสุดเพื่อตรวจสอบเส้นทางและรถเดิมอีกครั้ง หรือปรับระยะทางสำรองหรือระดับแบตเตอรี่ขั้นต่ำ"
         }
       }
     },

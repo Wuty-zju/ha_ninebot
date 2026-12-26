@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Ostatnia kontrola przed wyjazdem",
+          "description": "Użyj najnowszego departure_ref, aby ponownie sprawdzić trasę i pojazdy lub zmienić rezerwę albo minimalny poziom naładowania."
         }
       }
     },

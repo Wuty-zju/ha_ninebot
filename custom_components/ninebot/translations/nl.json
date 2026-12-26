@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Vorige vertrekcontrole",
+          "description": "Gebruik de laatste departure_ref om dezelfde route en voertuigen opnieuw te controleren of de reserve of minimale acculading te wijzigen."
         }
       }
     },

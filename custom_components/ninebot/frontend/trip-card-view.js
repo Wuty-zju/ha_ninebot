@@ -6,6 +6,7 @@ import { ROUTE_COLORS, onRouteTap } from './route-map.js';
 import { MAX_SELECTED_ROUTES, rideInsights } from './history-selection.js';
 import { RideStage, includeRideDay, rideDate, rideReading, stageCopy, stageStyles, yesterdayLabel } from './ride-stage.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
+import { RideDeparture } from './ride-departure.js';
 import { observedWindow, recordedButton, recordedRoutes, recordedTimeText, renderRecordedRail } from './recorder-timeline.js';
 import { readRideLedger, ledgerRange } from './ride-ledger.js';
 import { downloadFile } from './download-file.js';
@@ -138,12 +139,13 @@ export class TripCardView {
     const interval = element('p', 'note interval'), metrics = metricsTable();
     const quality = element('p', 'note route-note'), more = element('div');
     this.questions = new RideSelectionQuestions();
+    this.departure = new RideDeparture();
     this.portable = new RideSelectionExport(() => ({ hass: card.browser.active && !card.pageHidden &&
       !card.suspended ? card.browser.hass : null, epoch: card.browser.epoch }));
     this.trackExport = new TrackCsvDownload(card.tracks.invoke, ride => this.trackExportScope(ride),
       () => card.labels());
     p.details.append(interval, selection, compare, metrics.node, quality, more,
-      this.portable.element, this.trackExport.element, this.questions.element);
+      this.departure.element, this.portable.element, this.trackExport.element, this.questions.element);
 
     this.ui = { title, messages: p.status, activeRoute, picker, pickerTitle, choices, cancel, placeholder: p.placeholder,
       mapTools: p.tools, fit, follow, interval, compare, compareToggle, metrics, selection, selectionLabel, keep,
@@ -523,7 +525,8 @@ export class TripCardView {
 
   updateQuestions(routes = this.card.selection.snapshot().routes) {
     const { card } = this;
-    const hass = card.browser.active && !card.pageHidden ? card.browser.hass : null;
+    const hass = card.browser.active && !card.pageHidden && !card.suspended ? card.browser.hass : null;
+    this.departure.update(routes, hass, card.browser.streams, this.language, this.timeZone);
     this.questions.update(routes, hass, this.language, this.timeZone);
   }
 

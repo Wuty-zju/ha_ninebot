@@ -13,6 +13,7 @@ from .assistant_views import METRIC_UNITS, STATUS_GROUPS
 from .compat import validation as vol
 from .history_actions import cursor_value
 from .recorded_actions import business_date
+from .ride_departure import ROUTE_MODES
 from .services import bounded_integer, query_month, ride_identifier, trip_range_km
 
 RELATIVE_PERIODS = ("today", "yesterday", "this_month", "last_month")
@@ -132,6 +133,22 @@ HOUSEHOLD_TOOL = "get_household_statistics"
 RANGE_TOOL = "compare_trip_range"
 MULTI_VEHICLE_TOOLS = (HOUSEHOLD_TOOL, RANGE_TOOL)
 HOUSEHOLD_VEHICLES = vol.All(vol.Length(min=2, max=5), [vehicle_reference], vol.Unique())
+DEPARTURE_FIELDS = {
+    vol.Optional("distance_km"): trip_range_km,
+    vol.Optional("reserve_km"): trip_range_km,
+    vol.Optional("target_percent"): partial(bounded_integer, maximum=100),
+    vol.Optional("language"): vol.In(("en", "zh-Hans")),
+    vol.Optional("selection_ref"): cursor_value,
+    vol.Optional("route_mode"): vol.In(ROUTE_MODES),
+    vol.Optional("ride_position"): partial(bounded_integer, maximum=5),
+    vol.Optional("departure_ref"): cursor_value,
+}
+DEPARTURE_HELP = (
+    " Instead of distance_km use selection_ref from compare_recorded_trips with an explicit "
+    "route_mode: continuous adds all legs, round_trip doubles one ride, same_route uses one "
+    "reference ride once. The latter two require ride_position (1-based). Ask if unclear. "
+    "For follow-ups use the last departure_ref and only changed reserve_km or target_percent."
+)
 HOUSEHOLD_PERIOD = vol.Any(
     vol.In(("today", "yesterday", "this_week", "last_week", "last_month")),
     business_date,
@@ -303,14 +320,12 @@ QUERY_SPECS = (
         "any return leg. Ask if vehicles or distance are unclear. Use only the requested "
         "reserve. If the user requires a minimum main battery level, include target_percent "
         "(1–100) in this call and use meets_plan for each vehicle. Give the observed "
-        "margins and times in selection order. Null means unknown. Range is an estimate.",
+        "margins and times in selection order. Null means unknown. Range is an estimate."
+        + DEPARTURE_HELP,
         vol.Schema(
             {
                 vol.Required("vehicle_refs"): HOUSEHOLD_VEHICLES,
-                vol.Required("distance_km"): trip_range_km,
-                vol.Optional("reserve_km", default=0): trip_range_km,
-                vol.Optional("target_percent"): partial(bounded_integer, maximum=100),
-                vol.Optional("language", default="en"): vol.In(("en", "zh-Hans")),
+                **DEPARTURE_FIELDS,
             }
         ),
         operation=Operation.STATUS,
@@ -340,16 +355,13 @@ QUERY_SPECS = (
         "The lock_latch_only evidence applies only to seat_locked, not other readings. "
         "Failure context describes the observed local query stage and proxy response; "
         "it does not establish a cloud region, hardware fault or cloud-side cause. "
-        "Does not refresh the cloud or return GPS.",
+        "Does not refresh the cloud or return GPS." + DEPARTURE_HELP,
         vol.Schema(
             {
                 **VEHICLE,
                 vol.Optional("metric"): vol.In(tuple(STATUS_GROUPS)),
-                vol.Optional("language"): vol.In(("en", "zh-Hans")),
                 vol.Optional("pack_index"): partial(bounded_integer, maximum=1_000_000),
-                vol.Optional("target_percent"): partial(bounded_integer, maximum=100),
-                vol.Optional("distance_km"): trip_range_km,
-                vol.Optional("reserve_km"): trip_range_km,
+                **DEPARTURE_FIELDS,
             }
         ),
         operation=Operation.STATUS,

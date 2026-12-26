@@ -20,6 +20,7 @@ See the latest battery reading, compare a week of commutes or find out how much 
 
 | Question | Where to look |
 |---|---|
+| Can I repeat yesterday’s trip? | Select a ride in the [history map](docs/history.md#map-departure) and check a one-way or return trip. For several rides, add the legs or compare vehicles on one reference route. |
 | Which vehicle has enough reported range for the round trip? | [Compare up to five vehicles](docs/guide.md#compare-trip-range) against the distance and reserve. Set a minimum battery level when [asking the Assistant](docs/assistant.md#departure-plan) or [building an automation](docs/guide.md#departure-plan). |
 | Can I get a reminder when I have enough charge for my commute? | [Get an alert while charging](docs/guide.md#charge-ready) as soon as one update shows enough range for the round trip plus reserve and the battery meets your target. |
 | Can Home Assistant check before my next commute? | [Import the departure blueprint](docs/guide.md#calendar-departure). Choose one to five vehicles and use a calendar event or a tag scan to check the latest readings. |

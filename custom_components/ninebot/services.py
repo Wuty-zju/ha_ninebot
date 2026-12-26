@@ -971,6 +971,11 @@ async def async_compare_trip_range(hass: HomeAssistant, call: ServiceCall) -> di
     """Authorize all selected vehicles, then read the same plan in one event-loop turn."""
     user_id = call.context.user_id
     user = await hass.auth.async_get_user(user_id) if user_id else None
+    return trip_range_report(hass, call, user)
+
+
+def trip_range_report(hass: HomeAssistant, call: ServiceCall, user: User | None) -> dict[str, Any]:
+    """Apply the same sensor checks and ordered status readings to an Action or map plan."""
     vehicles = []
     for device_id in call.data["device_id"]:
         scoped = ServiceCall(

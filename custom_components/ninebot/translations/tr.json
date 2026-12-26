@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Son yolculuk öncesi kontrol",
+          "description": "Aynı rotayı ve araçları tekrar kontrol etmek veya yedek menzili ya da en düşük pil seviyesini değiştirmek için son departure_ref değerini kullanın."
         }
       }
     },

@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "上一次选择的行程",
           "description": "传入上一次行程比较返回的 selection_ref，即可追问这组行程。"
+        },
+        "departure_ref": {
+          "name": "上一次出发检查",
+          "description": "传入最新的 departure_ref，沿用路线和车辆重新检查，也可调整预留里程或最低电量。"
         }
       }
     },

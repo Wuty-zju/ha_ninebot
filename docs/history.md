@@ -29,6 +29,18 @@ For a new archive, [enable scanning and detail synchronization](#enable-preserva
 - **Make a monthly postcard.** From the HA sidebar, open **Ninebot Ride Archive**, choose an account, open the date above the map, then expand **Ride collections** to select rides. Save them to **Weekend routes** or **Commute routes** on this browser. Choose the month and create the PNG. Only distance, duration and energy appear by default. Select the route sketch separately to include up to five saved shapes. Open and export check access again. This month's totals cover the selected rides with coverage shown for missing data.
 - **Compare a phone GPX locally.** In the [standalone example](#standalone-replay), choose a file to see its dashed route, GPS distance and recorded duration alongside your rides. The browser sums distances between adjacent points inside each segment and excludes breaks between segments. A duration appears when point times carry explicit UTC offsets, follow the route order and give separate segments non-overlapping time windows. Ninebot ride totals and postcards use the vehicle archive.
 
+<a id="map-departure"></a>
+
+### Check range before leaving
+
+1. Select one to five saved rides on the dashboard card or the Ninebot sidebar map. Open **⋯ → Departure check** in Ride details.
+2. For a single ride, choose **One way** or **Round trip**. For several rides, **All legs** adds every distance once. **Round trip** doubles only the reference ride. **Same route** uses its distance once for every vehicle you check. Choose the reference by its map number.
+3. Select up to five vehicles in the current view. Enter the reserve in km and an optional minimum battery level. Select **Check range**. Vehicles with the same name keep their map numbers.
+
+Each result shows the report time and the margin after the reserve. A reading below either requirement rules the vehicle out. Missing or stale readings can leave the decision open. Edit a condition to clear the previous result, then check again. Range is an estimate.
+
+The check uses existing local readings, including rides with no saved track. It needs history access for the source vehicles, range access for each vehicle being checked and battery access if you set a minimum. It runs in the signed-in map, outside shared replay links and offline copies. [Assistant examples and follow-ups](assistant.md#ride-departure)
+
 <a id="offline-ride-journal"></a>
 
 ## Save a printable ride journal

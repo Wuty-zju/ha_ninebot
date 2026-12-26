@@ -138,6 +138,9 @@ ask:
     selection_ref:
       selector:
         text:
+    departure_ref:
+      selector:
+        text:
 get_first_ride_date:
   fields:
     device_id:

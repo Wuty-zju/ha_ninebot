@@ -7,6 +7,7 @@ import { mountArchiveScene } from './archive-replay-scene.js';
 import { includeRideDay, rideDate, rideReading } from './ride-stage.js';
 import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
+import { RideDeparture } from './ride-departure.js';
 import { RecorderTimeline, observedWindow, recordedButton, recordedRoutes, recordedTimeText, renderRecordedRail } from './recorder-timeline.js';
 import { portableReplay } from './portable-rides.js';
 import { RideSelectionExport } from './ride-selection-export.js';
@@ -40,7 +41,7 @@ export function replayLocale(language) {
 
 /** Shared full-page replay. Every private projection is owned by one mounted view. */
 export function mountReplay(root, locale, { detail, readPositions, synthetic = false, onTrackError = () => {},
-  readCollectionRide, confirmCollectionExport, getMapHass = () => null, getQuestionsHass, chooseComparisonDates }) {
+  readCollectionRide, confirmCollectionExport, getMapHass = () => null, getQuestionsHass, getVehicleStreams, chooseComparisonDates }) {
   const copy = REPLAY_COPY[locale], labels = LABELS[locale];
   const stage = mountArchiveScene(root, locale, synthetic);
   const el = id => root.querySelector('#' + id);
@@ -91,6 +92,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   let overlay = null, linked = false, pendingRead = null, pickerOrigin = null;
   const getExportHass = getQuestionsHass ?? getMapHass;
   const portable = !synthetic && new RideSelectionExport(() => ({ hass: linked ? null : getExportHass(), epoch }));
+  const departure = !synthetic && getQuestionsHass ? new RideDeparture() : null;
   const trackExport = !synthetic && new TrackCsvDownload(detail, ride => {
     const activeEpoch = epoch, key = trackKey(ride.device_id, ride), hass = getExportHass();
     return () => {
@@ -101,6 +103,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     };
   }, () => labels);
   if (trackExport) el('more-points').after(portable.element, trackExport.element);
+  if (departure) portable.element.before(departure.element);
 
   function makeRideButton(ride, activate) {
     const button = el('ride-template').content.firstElementChild.cloneNode(true);
@@ -253,6 +256,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
 
   function updateQuestions(routes = selection.snapshot().routes) {
     const hass = getQuestionsHass?.();
+    departure?.update(routes, linked ? null : hass, getVehicleStreams?.(), locale, hass?.config?.time_zone);
     questions?.update(routes, hass, locale, hass?.config?.time_zone);
   }
 
@@ -403,6 +407,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     resetting = true;
     observed.clear();
     questions?.clear();
+    departure?.clear();
     footprints.clear();
     pickerOrigin = null;
     picker.close();

@@ -1455,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "रवानगी की पिछली जाँच",
+          "description": "उसी रास्ते और वाहनों की दोबारा जाँच करने या अतिरिक्त दूरी या न्यूनतम बैटरी स्तर बदलने के लिए नवीनतम departure_ref दें।"
         }
       }
     },

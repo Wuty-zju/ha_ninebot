@@ -20,6 +20,7 @@
 
 | 想知道什么 | 从哪里看 |
 |---|---|
+| 今天还能按昨天的路线骑个来回吗？ | 在[历史地图](docs/history_zh.md#map-departure)上选一趟，按单程或往返检查。选多趟时可以连骑，也可以按一条路线比较不同车辆。 |
 | 哪辆车的续航够骑一个来回？ | 按全程和预留里程[比较最多五辆车](docs/guide_zh.md#compare-trip-range)的上报续航。[问助手](docs/assistant_zh.md#departure-plan)和[设置自动化](docs/guide_zh.md#departure-plan)时还可以指定主电池最低电量。 |
 | 车充到可以骑一个来回时，能提醒我吗？ | [设置充电达标提醒](docs/guide_zh.md#charge-ready)。充电时，同一条上报里的精准续航够往返加预留里程，主电池也达到目标，就触发一次。 |
 | 日历上有通勤安排，出发前能自动检查吗？ | [导入出发检查蓝图](docs/guide_zh.md#calendar-departure)，选 1–5 辆车，按日历提前检查，也可以扫标签触发。 |

@@ -9,6 +9,7 @@ from time import monotonic
 from typing import Any, cast
 
 from homeassistant.auth import EVENT_USER_REMOVED, EVENT_USER_UPDATED
+from homeassistant.auth.models import User
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components import websocket_api
 from homeassistant.components.recorder import get_instance
@@ -36,14 +37,18 @@ from .ride_comparison import (
     async_ride_selection,
     async_validate_ride_view,
 )
+from .ride_departure import ROUTE_MODES, LegSource, MissingDistance, async_route_distance
 from .ride_receipt import async_open_ride_receipt
 from .services import (
     assert_query_scope,
     async_check_history_access,
+    bounded_integer,
     check_user_history_access,
     query_month,
     resolve_vehicle,
     ride_identifier,
+    trip_range_km,
+    trip_range_report,
 )
 
 KEY = "ninebot_history_feeds"
@@ -107,14 +112,22 @@ class Scope:
     ownership: int
     tracker: TrackerBinding | None = None
 
-    def archive_current(self) -> bool:
+    def vehicle_current(self) -> bool:
         co = self.coordinator
         return (
             co._generation == self.generation
             and co._ownership.get(self.sn, 0) == self.ownership
             and co.local_vehicle_available(self.sn)
-            and co.statistics.archive_ready
         )
+
+    def archive_current(self) -> bool:
+        return self.vehicle_current() and self.coordinator.statistics.archive_ready
+
+
+def _capture(hass: HomeAssistant, device: str) -> Scope:
+    entry, sn = resolve_vehicle(hass, device, require_live=False)
+    co = entry.runtime_data.coordinator
+    return Scope(device, entry.entry_id, sn, co, co._generation, co._ownership.get(sn, 0))
 
 
 def history_call(hass: HomeAssistant, context: Context, device: str) -> ServiceCall:
@@ -642,19 +655,112 @@ async def async_ride_summary(
         connection.send_result(message["id"], {"ride": row})
 
 
+MAP_RIDES = vol.All(
+    [
+        {
+            vol.Required("device_id"): vol.All(str, vol.Length(min=1, max=128)),
+            vol.Required("ride_id"): ride_identifier,
+            vol.Required("query_month"): query_month,
+        }
+    ],
+    vol.Length(min=1, max=5),
+)
+
+
+async def _check_selection(
+    hass: HomeAssistant, context: Context, scopes: dict[str, Scope], *, include_track: bool
+) -> User | None:
+    """Validate the whole original selection before and after local archive reads."""
+    user = await hass.auth.async_get_user(context.user_id) if context.user_id else None
+    for device, scope in scopes.items():
+        check_user_history_access(
+            hass,
+            history_call(hass, context, device),
+            user,
+            scope.entry,
+            include_track=include_track,
+        )
+        assert_query_scope(hass, device, scope.entry, scope.sn, include_track, require_live=False)
+        entry = hass.config_entries.async_get_entry(scope.entry)
+        if (
+            entry is None
+            or entry.runtime_data.coordinator is not scope.coordinator
+            or not scope.archive_current()
+        ):
+            raise HomeAssistantError
+    return user
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ninebot/history/check_departure",
+        vol.Required("rides"): MAP_RIDES,
+        vol.Required("route_mode"): vol.In(ROUTE_MODES),
+        vol.Optional("ride_position"): partial(bounded_integer, maximum=5),
+        vol.Required("device_ids"): vol.All(DEVICE_IDS, vol.Unique()),
+        vol.Optional("reserve_km", default=0): trip_range_km,
+        vol.Optional("target_percent"): partial(bounded_integer, maximum=100),
+    }
+)
+@websocket_api.async_response
+async def async_check_departure(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, message: dict[str, Any]
+) -> None:
+    """The map is a native HA read. No model, Assistant grants, tracks or cloud refresh."""
+    context = connection.context(message)
+    rides = message["rides"]
+    mode, position = message["route_mode"], message.get("ride_position")
+    try:
+        origins = {ref: _capture(hass, ref) for ref in dict.fromkeys(r["device_id"] for r in rides)}
+        targets = {ref: _capture(hass, ref) for ref in message["device_ids"]}
+        await _check_selection(hass, context, origins, include_track=False)
+        distance = await async_route_distance(
+            [{**row, "vehicle_ref": row["device_id"]} for row in rides],
+            {
+                ref: LegSource(s.coordinator.statistics.archive, s.sn, s.archive_current)
+                for ref, s in origins.items()
+            },
+            mode,
+            position,
+        )
+        user = await _check_selection(hass, context, origins, include_track=False)
+        for scope in targets.values():
+            assert_query_scope(hass, scope.device, scope.entry, scope.sn, False, require_live=False)
+            entry = hass.config_entries.async_get_entry(scope.entry)
+            if (
+                entry is None
+                or entry.runtime_data.coordinator is not scope.coordinator
+                or not scope.vehicle_current()
+            ):
+                raise Unauthorized(context=context)
+        plan = {
+            "device_id": list(targets),
+            "distance_km": distance,
+            "reserve_km": message["reserve_km"],
+        }
+        if "target_percent" in message:
+            plan["target_percent"] = message["target_percent"]
+        call = ServiceCall(hass, DOMAIN, "compare_trip_range", plan, context=context)
+        # No await between history, current entity permissions and publication.
+        report = trip_range_report(hass, call, user)
+    except Unauthorized:
+        connection.send_error(message["id"], "unauthorized", "Departure check unavailable")
+    except vol.Invalid:
+        connection.send_error(message["id"], "invalid_arguments", "Choose a valid route")
+    except MissingDistance:
+        connection.send_error(message["id"], "missing_distance", "No complete route distance")
+    except (HomeAssistantError, ArchiveError, OSError, ValueError):
+        connection.send_error(message["id"], "unavailable", "Local readings unavailable")
+    else:
+        connection.send_result(
+            message["id"], {**report, "route_mode": mode, "ride_position": position}
+        )
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "ninebot/history/export_selection",
-        vol.Required("rides"): vol.All(
-            [
-                {
-                    vol.Required("device_id"): vol.All(str, vol.Length(min=1, max=128)),
-                    vol.Required("ride_id"): ride_identifier,
-                    vol.Required("query_month"): query_month,
-                }
-            ],
-            vol.Length(min=1, max=5),
-        ),
+        vol.Required("rides"): MAP_RIDES,
         vol.Optional("include_track", default=False): bool,
     }
 )
@@ -665,41 +771,12 @@ async def async_export_selection(
     """Return selected scalars in map order; read saved geometry only by explicit request."""
     context = connection.context(message)
     include_track = message["include_track"]
-    scopes: dict[str, Scope] = {}
     refs = [(r["device_id"], r["query_month"], r["ride_id"]) for r in message["rides"]]
-
-    async def check_all() -> None:
-        user = await hass.auth.async_get_user(context.user_id) if context.user_id else None
-        for device, scope in scopes.items():
-            check_user_history_access(
-                hass,
-                history_call(hass, context, device),
-                user,
-                scope.entry,
-                include_track=include_track,
-            )
-            assert_query_scope(
-                hass, device, scope.entry, scope.sn, include_track, require_live=False
-            )
-            entry = hass.config_entries.async_get_entry(scope.entry)
-            if (
-                entry is None
-                or entry.runtime_data.coordinator is not scope.coordinator
-                or not scope.archive_current()
-            ):
-                raise HomeAssistantError
-
     try:
         if len(set(refs)) != len(refs):
             raise ValueError("Duplicate ride")
-        for device, _, _ in refs:
-            if device not in scopes:
-                entry, sn = resolve_vehicle(hass, device, require_live=False)
-                co = entry.runtime_data.coordinator
-                scopes[device] = Scope(
-                    device, entry.entry_id, sn, co, co._generation, co._ownership.get(sn, 0)
-                )
-        await check_all()
+        scopes = {ref: _capture(hass, ref) for ref in dict.fromkeys(r[0] for r in refs)}
+        await _check_selection(hass, context, scopes, include_track=include_track)
         rows = []
         for device, month, ride_id in refs:
             scope = scopes[device]
@@ -725,7 +802,7 @@ async def async_export_selection(
                     else None
                 )
             rows.append(measurements)
-        await check_all()
+        await _check_selection(hass, context, scopes, include_track=include_track)
     except Unauthorized:
         connection.send_error(message["id"], "unauthorized", "History access denied")
     except PortableTrackTooLarge:
@@ -839,6 +916,7 @@ def async_register_history_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, async_history_vehicles)
     websocket_api.async_register_command(hass, async_ride_summary)
     websocket_api.async_register_command(hass, async_export_selection)
+    websocket_api.async_register_command(hass, async_check_departure)
     websocket_api.async_register_command(hass, async_history_positions)
     websocket_api.async_register_command(hass, async_open_ride_view)
     websocket_api.async_register_command(hass, async_ask_ride_selection)

@@ -101,8 +101,14 @@ async def check(config_dir: str) -> None:
             assert array["minItems"] == 2 and array["maxItems"] == 5
             assert array["uniqueItems"] is True
             assert array["items"]["type"] == "string"
-            field = "period" if tool.name == f"ninebot__{HOUSEHOLD_TOOL}" else "distance_km"
-            assert set(formatted.input_schema["required"]) == {"vehicle_refs", field}
+            if tool.name == f"ninebot__{HOUSEHOLD_TOOL}":
+                assert set(formatted.input_schema["required"]) == {"vehicle_refs", "period"}
+            else:
+                # A user-bound reference supplies both the vehicle order and the route.
+                assert not formatted.input_schema.get("required")
+                assert {"selection_ref", "route_mode", "ride_position", "departure_ref"} <= set(
+                    formatted.input_schema["properties"]
+                )
         if tool.name == "ninebot__compare_recorded_trips":
             array = formatted.input_schema["properties"]["rides"]
             assert array["minItems"] == 2 and array["maxItems"] == 5

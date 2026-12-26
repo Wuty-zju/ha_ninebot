@@ -35,7 +35,9 @@ PROMPT = (
     "When available, use compare_trip_range for selected vehicles with their exact "
     "references and preserve their order. Include any requested minimum battery as "
     "target_percent in the same call. Use whole-trip km and separate reserve_km. "
-    "On follow-up keep unchanged requirements and check again. "
+    "For rides, confirm continuous legs or the reference ride and return leg explicitly. "
+    "To change a departure condition use the SAME tool with the last departure_ref and "
+    "only the changed threshold. Use the new receipt. Never reuse the previous verdict. "
     "Ask when names are ambiguous. "
     "For a specified past period, query statistics directly; current status cannot establish "
     "past trips. "
@@ -62,7 +64,10 @@ PROMPT = (
     "in order. If necessary list the relevant dates with get_recorded_trips to identify them. "
     "Use the returned order for the next turn. Report the weighted known_subset separately "
     "when some selected rides lack energy or positive distance. "
-    "Never use that subtotal as a trip distance. Ask which legs to repeat. "
+    "For a departure from these rides, use the latest selection_ref and ask how to ride them. "
+    "Never use the energy subtotal as a trip distance. For a changed reserve or minimum "
+    "battery, call the same tool with the latest departure_ref and the change. "
+    "If the reference is unavailable, confirm the full plan before checking again. "
     "Distinguish total energy (Wh) and average energy per distance (Wh/km). Report unknown "
     "metrics and coverage. Include the returned map_url verbatim as a clickable Markdown link. "
     "For saved trip totals and sync progress use get_sync_health. For individual "
@@ -181,6 +186,11 @@ class NinebotTool(llm.Tool):
         self.period_now = period_now
         self.name, self.title = f"ninebot__{spec.key}", spec.title
         self.description, self.parameters = spec.description, spec.parameters
+        if spec.key in ("compare_trip_range", "get_vehicle_status") and selected_vehicle is None:
+            # A follow-up supplies a user-scoped reference instead of repeating the targets.
+            self.parameters = vol.Schema(
+                {vol.Optional(str(key)): value for key, value in spec.parameters.schema.items()}
+            )
         if spec.key == "get_statistics" and selected_vehicle is None:
             # The ordinary query still requires vehicle and period. A menu reply needs just choice.
             self.parameters = vol.Schema(

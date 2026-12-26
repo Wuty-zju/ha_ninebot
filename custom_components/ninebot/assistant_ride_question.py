@@ -25,6 +25,37 @@ EN_POSITIONS = {
     "4th": 4,
     "5th": 5,
 }
+
+
+def departure_changes(question: str) -> dict[str, Any]:
+    """Interpret a whole reply about one condition. Never infer a vehicle or multiply a trip."""
+    text = " ".join(normalize("NFKC", question).casefold().split()).rstrip("?.!。 ")
+    compact = text.replace(" ", "")
+    if text in {"check again", "recheck", "再查一次", "再检查一次", "现在呢"}:
+        return {}
+    zh = r"(?:那么?)?(?:如果)?"
+    km = r"([0-9]{1,4}(?:\.[0-9]{1,6})?)"
+    percent = r"([0-9]{1,3})\s*%"
+    if match := re.fullmatch(
+        rf"{zh}(?:只)?(?:预留|留)(?:改成|改为|调到)?{km}(?:公里|千米|km)(?:呢|吧)?", compact
+    ) or re.fullmatch(
+        rf"(?:(?:what if (?:i|we) |only )?(?:reserve|leave|keep) |"
+        rf"(?:change |set )?(?:the )?reserve to ){km} km(?: in reserve)?",
+        text,
+    ):
+        return {"reserve_km": float(match[1])}
+    if match := re.fullmatch(
+        rf"{zh}(?:主电池|电池|电量|最低电量|目标电量)(?:改为|改成|调到|至少|要)?{percent}(?:呢|吧)?",
+        compact,
+    ) or re.fullmatch(
+        rf"(?:(?:change |set )?(?:the )?(?:minimum |target )?(?:battery|charge)"
+        rf"(?: level)?(?: to)? |at least ){percent}(?: battery)?",
+        text,
+    ):
+        return {"target_percent": int(match[1])}
+    raise vol.Invalid("Specify a reserve in km or a minimum battery percentage")
+
+
 EN_EXCLUDE = re.compile(
     r"(?:please )?(?:(?P<distance>what(?:'s| is| was) (?:the )?total distance (?=without ))"
     r"|(?:what|how) about |what if (?:we |i )?)?"

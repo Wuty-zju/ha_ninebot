@@ -25,7 +25,7 @@ async function connectQuestions(isArchive) {
   const map = isArchive ? fixture.panel : fixtureCard;
   const hass = isArchive ? map._hass : fixtureHass;
   const subscribe = hass.connection.subscribeMessage.bind(hass.connection);
-  const state = window.questionsTest = { calls: [], watches: [], pending: null, rejectWatch: false, hold: false };
+  const state = window.questionsTest = { calls: [], departures: [], watches: [], pending: null, rejectWatch: false, hold: false };
   const contexts = new Map();
   hass.connection.subscribeMessage = async (listener, message, options) => {
     if (message.type !== 'ninebot/assistant_selection_watch') return subscribe(listener, message, options);
@@ -35,6 +35,12 @@ async function connectQuestions(isArchive) {
     return () => { watch.active = false; };
   };
   map.hass = { ...hass, config: { ...hass.config, time_zone: 'America/New_York' }, async callWS(message) {
+    if (message.type === 'ninebot/history/check_departure') {
+      state.departures.push(message);
+      return { route_mode: 'round_trip', ride_position: 2, distance_km: 4.8, reserve_km: 5, target_percent: 80,
+        vehicles: [{ device_id: device, precise_range_km: 12, margin_km: 2.2, battery_soc_percent: 90,
+          state: 'within_reported_range', remaining_to_target_pp: 0, received_at: rides[0].start_time, meets_plan: true }] };
+    }
     if (message.type === 'ninebot/ask_ride_selection') {
       state.calls.push(message);
       if (message.question === 'unsupported') throw { code: 'invalid_arguments' };
@@ -129,10 +135,29 @@ async function check(browser, origin, isArchive) {
     }
     await openRideSheet(page, 'details');
     assert.equal(await rows.count(), 3);
-    await ask.press('Enter');
-    await input.waitFor();
     const initialIds = isArchive ? ['a', 'b', 'c'] : ['a', 'd', 'c'];
     const device = isArchive ? 'synthetic-c' : 'synthetic-a';
+    const departure = page.locator('.ride-departure');
+    await departure.locator('summary').click();
+    const checkPlan = departure.locator('button[type=submit]');
+    assert.ok(await checkPlan.isDisabled());
+    await departure.locator('[value="round_trip"]').check();
+    assert.ok(await checkPlan.isDisabled());
+    await departure.locator('select').selectOption('2');
+    await departure.locator('[name=reserve]').fill('5');
+    await departure.locator('[name=target]').fill('80');
+    await checkPlan.click();
+    await departure.getByRole('status').getByText(/4\.8/).waitFor();
+    assert.deepEqual(await page.evaluate(() => questionsTest.departures), [{
+      type: 'ninebot/history/check_departure', route_mode: 'round_trip', ride_position: 2,
+      rides: initialIds.map(id => ({ device_id: device, query_month: '202609', ride_id: id })),
+      device_ids: [device], reserve_km: 5, target_percent: 80,
+    }]);
+    await departure.locator('[name=reserve]').fill('8');
+    assert.equal(await departure.locator('[role=status]').textContent(), '');
+    await departure.locator('summary').click();
+    await ask.press('Enter');
+    await input.waitFor();
     assert.deepEqual(await page.evaluate(() => questionsTest.calls), [{
       type: 'ninebot/ask_ride_selection',
       rides: initialIds.map(id => ({ vehicle_ref: device, query_month: '202609', ride_id: id })),
@@ -265,6 +290,7 @@ try {
   await offline.goto(origin + '/replay/');
   await offline.locator('#rides .ride').first().waitFor({ state: 'attached' });
   assert.equal(await offline.locator('.ride-questions').count(), 0);
+  assert.equal(await offline.locator('.ride-departure').count(), 0);
   console.log('Ride questions passed on both maps, including clock overlap, follow-ups, and single-ride links.');
 } finally {
   try { await browser?.close(); }
