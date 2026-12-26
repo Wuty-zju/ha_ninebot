@@ -429,6 +429,25 @@ def _resume_numbered_read(hass: HomeAssistant, user_id: str, choice: object) -> 
     return {**arguments, "selected_other_vehicle": order[int(position) - 1]}
 
 
+async def _status_scope(
+    hass: HomeAssistant, scope: AssistantScope, args: dict[str, Any]
+) -> AssistantScope:
+    """Validate explicit requests before reading and again when delivering the result."""
+    metric = args.get("metric")
+    if metric is None:
+        return await scope.async_status_overview(hass)
+    if metric == "charge_progress":
+        return replace(scope, charge_progress=True)
+    precise = metric == "precise_range_km"
+    battery = metric in ("battery_soc_percent", "charging_report") or (
+        precise and "target_percent" in args
+    )
+    if precise or battery:
+        scope = replace(scope, precise_range=precise, main_battery=battery)
+        await scope.async_validate(hass)
+    return scope
+
+
 async def _vehicle_query(
     hass: HomeAssistant,
     scope: AssistantScope,
@@ -446,7 +465,7 @@ async def _vehicle_query(
         if pack_index is not None and metric != "battery_packs":
             raise AssistantError("invalid_arguments")
         target = args.get("target_percent")
-        if target is not None and metric != "charging_report":
+        if target is not None and metric != "charging_report" and "distance_km" not in args:
             raise AssistantError("invalid_arguments")
         if "reserve_km" in args and "distance_km" not in args:
             raise AssistantError("invalid_arguments")
@@ -480,9 +499,11 @@ async def _vehicle_query(
             ), {**query, "local_action_attempts": attempts}
         if "distance_km" in args:
             plan = {"distance_km": args["distance_km"], "reserve_km": args.get("reserve_km", 0)}
+            if target is not None:
+                plan["target_percent"] = target
             result, attempts = await _action(hass, scope, "check_trip_range", plan)
             view = trip_range_view(
-                result, plan["distance_km"], plan["reserve_km"], query["language"]
+                result, plan["distance_km"], plan["reserve_km"], query["language"], target=target
             )
             if view is None:
                 raise AssistantError("unsupported_capability")
@@ -499,6 +520,7 @@ async def _vehicle_query(
             pack_index=pack_index,
             target_percent=target,
             include_precise_range=scope.precise_range,
+            include_main_battery=scope.main_battery,
         ), query
     if key == "get_statistics":
         start, end, monthly = _statistic_window(args, period_now or now)
@@ -909,6 +931,7 @@ async def _response(
             tuple(scopes),
             track=False,
             precise_ranges=[scope.vehicle_ref for scope in scopes if scope.precise_range],
+            main_batteries=[scope.vehicle_ref for scope in scopes if scope.main_battery],
         )
     else:
         await _validate_scopes(hass, scopes)
@@ -970,12 +993,26 @@ async def _range_query(
 ) -> tuple[list[AssistantScope], AssistantView, dict[str, Any]]:
     """One authorized HA action. Only return the requested readings in selection order."""
     refs = args["vehicle_refs"]
+    with_target = "target_percent" in args
     scopes = [
-        replace(await async_authorize(hass, context, ref, operation=RANGE_TOOL), precise_range=True)
+        replace(
+            await async_authorize(hass, context, ref, operation=RANGE_TOOL),
+            precise_range=True,
+            main_battery=with_target,
+        )
         for ref in refs
     ]
-    await async_check_ride_scopes(hass, context, tuple(scopes), track=False, precise_ranges=refs)
+    await async_check_ride_scopes(
+        hass,
+        context,
+        tuple(scopes),
+        track=False,
+        precise_ranges=refs,
+        main_batteries=refs if with_target else (),
+    )
     plan = {"distance_km": args["distance_km"], "reserve_km": args["reserve_km"]}
+    if with_target:
+        plan["target_percent"] = args["target_percent"]
     report = await hass.services.async_call(
         DOMAIN,
         RANGE_TOOL,
@@ -991,6 +1028,9 @@ async def _range_query(
         raise AssistantError("local_data_missing")
     labels = vehicle_list_view(hass, scopes).data["vehicles"]
     readings = []
+    fields: tuple[str, ...] = ("state", "precise_range_km", "margin_km", "received_at")
+    if with_target:
+        fields += ("battery_soc_percent", "remaining_to_target_pp", "meets_plan")
     for ref, row, vehicle in zip(refs, rows, labels, strict=True):
         if not isinstance(row, dict) or row.get("device_id") != ref:
             raise AssistantError("local_data_missing")
@@ -998,10 +1038,7 @@ async def _range_query(
             {
                 "vehicle_ref": ref,
                 "label": vehicle["label"],
-                **{
-                    key: row.get(key)
-                    for key in ("state", "precise_range_km", "margin_km", "received_at")
-                },
+                **{key: row[key] for key in fields if key in row},
             }
         )
     view = AssistantView(
@@ -1009,6 +1046,11 @@ async def _range_query(
             "vehicles": readings,
             "within_count": report.get("within_count"),
             "any_within_range": report.get("any_within_range"),
+            **(
+                {k: report[k] for k in ("matching_count", "any_meets_plan") if k in report}
+                if with_target
+                else {}
+            ),
         },
         quality={"known_count": report.get("known_count")},
         evidence={"source_kind": report.get("source"), "source_field": report.get("source_field")},
@@ -1394,20 +1436,8 @@ async def async_query(
                     )
                 else:
                     scope = await async_authorize(hass, context, args["vehicle_ref"], operation=key)
-                    if key == "get_vehicle_status" and args.get("metric") in (
-                        None,
-                        "precise_range_km",
-                    ):
-                        with_range = replace(scope, precise_range=True)
-                        try:
-                            await with_range.async_validate(hass)
-                        except AssistantError as err:
-                            if args.get("metric") is not None or err.code != "not_authorized":
-                                raise
-                        else:
-                            scope = with_range
-                    if key == "get_vehicle_status" and args.get("metric") == "charge_progress":
-                        scope = replace(scope, charge_progress=True)
+                    if key == "get_vehicle_status":
+                        scope = await _status_scope(hass, scope, args)
                     scopes = [scope]
                     if key == "get_statistics" and (selected_other or args.get("other_vehicle")):
                         if _selected_vehicle is not None:

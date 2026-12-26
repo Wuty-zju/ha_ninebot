@@ -305,7 +305,7 @@ async def test_trip_plan_keeps_precise_range_and_rechecks_sensor_access(hass, as
     snapshot = assistant.co.data[SN]
     other_ranges = {"estimate_mileage": 70, "ai_estimate_mileage": 85}
     assistant.co.data[SN] = replace(
-        snapshot, status=status({**other_ranges, "precise_estimate_mileage": 40})
+        snapshot, status=status({**other_ranges, "precise_estimate_mileage": 40, "dump_energy": 79})
     )
     result, error = await query(hass, assistant, "get_vehicle_status", **args)
     assert not error
@@ -321,6 +321,13 @@ async def test_trip_plan_keeps_precise_range_and_rechecks_sensor_access(hass, as
     result["data"]["margin_km"] = 24
     assert render_evidence_answer([receipt]) is None
 
+    joint, error = await query(hass, assistant, "get_vehicle_status", **args, target_percent=80)
+    assert not error and joint["data"]["meets_plan"] is False
+    assert "还差 1 个百分点" in joint["evidence"]["summary"]
+    assert render_evidence_answer([{**receipt, "result": joint}]) is not None
+    joint["data"]["remaining_to_target_pp"] = 0
+    assert render_evidence_answer([{**receipt, "result": joint}]) is None
+
     assistant.co.data[SN] = replace(snapshot, status=status(other_ranges))
     missing, error = await query(hass, assistant, "get_vehicle_status", **args)
     assert not error and missing["data"] == {
@@ -335,9 +342,33 @@ async def test_trip_plan_keeps_precise_range_and_rechecks_sensor_access(hass, as
         for row in er.async_entries_for_device(er.async_get(hass), assistant.device)
         if row.platform == "ninebot" and row.translation_key == "endurance"
     )
-    blocked = set()
+    battery_id = next(
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), assistant.device)
+        if row.translation_key == "battery" and row.domain == "sensor"
+    )
+    blocked = {battery_id}
     assistant.principal.permissions.access_all_entities.return_value = False
     assistant.principal.permissions.check_entity = lambda entity_id, _: entity_id not in blocked
+    denied, error = await query(hass, assistant, "get_vehicle_status", **args, target_percent=80)
+    assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
+    _, error = await query(hass, assistant, "get_vehicle_status", **args)
+    assert not error
+    for metric in ("charging_report", "battery_soc_percent"):
+        denied, error = await query(hass, assistant, "get_vehicle_status", metric=metric)
+        assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
+    partial, error = await query(hass, assistant, "get_vehicle_status")
+    assert not error and "precise_range_km" in partial["data"]
+    assert all(
+        "battery_soc_percent" not in block
+        for block in (partial["data"], partial["data"]["units"], partial["quality"]["metrics"])
+    )
+    turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=assistant.context))
+    turn.precise_ranges.add(assistant.device)
+    turn.main_batteries.add(assistant.device)
+    with pytest.raises(Unauthorized):
+        await turn.async_validate()
+    blocked.clear()
     original = hass.services.async_call
 
     async def on_return(domain, service, *values, **options):
@@ -503,11 +534,11 @@ async def test_selected_ranges_recheck_both_vehicles_and_match_the_action(hass, 
         identifiers={("ninebot", f"account:{account_scope(entry)}:{other_sn}")},
     )
     base = co.data[SN]
-    for sn, km in ((SN, 32.0), (other_sn, 31.9)):
+    for sn, km, soc in ((SN, 32.0, 79), (other_sn, 31.9, 90)):
         co.data[sn] = replace(
             base,
             profile=replace(base.profile, sn=sn, name="City"),
-            status=status({"precise_estimate_mileage": km}),
+            status=status({"precise_estimate_mileage": km, "dump_energy": soc}),
         )
         co._committed[sn, "status"] = 1
 
@@ -554,7 +585,26 @@ async def test_selected_ranges_recheck_both_vehicles_and_match_the_action(hass, 
     tampered = deepcopy(receipt)
     tampered["result"]["data"]["any_within_range"] = False
     assert render_evidence_answer([tampered]) is None
+    assert all("battery_soc_percent" not in row for row in rows)
+    plan = {**args, "target_percent": 80}
+    combined, error = await async_query(hass, RANGE_TOOL, plan, context)
+    assert not error and combined["data"]["any_within_range"] is True
+    assert combined["data"]["any_meets_plan"] is False
+    assert [v["remaining_to_target_pp"] for v in combined["data"]["vehicles"]] == [0, 1]
+    receipt = {**receipt, "arguments": plan, "result": combined}
+    answer = render_evidence_answer([receipt])
+    assert answer and "没有车辆同时满足两项要求" in answer["text"]
+    tampered = deepcopy(receipt)
+    tampered["result"]["data"]["vehicles"][0]["meets_plan"] = True
+    assert render_evidence_answer([tampered]) is None
+    tampered = deepcopy(receipt)
+    tampered["result"]["data"]["matching_count"] = 1
+    assert render_evidence_answer([tampered]) is None
+
     co.data[SN] = replace(base, status=status({"ai_estimate_mileage": 80}))
+    missing, error = await async_query(hass, RANGE_TOOL, plan, context)
+    assert not error and missing["data"]["any_meets_plan"] is None
+    assert "1 辆依据不足" in missing["evidence"]["summary"]
     missing, error = await async_query(hass, RANGE_TOOL, args, context)
     assert not error and missing["data"]["any_within_range"] is None
     assert "尚未上报" in missing["evidence"]["summary"]
@@ -566,12 +616,12 @@ async def test_selected_ranges_recheck_both_vehicles_and_match_the_action(hass, 
     ):
         await turn.async_call(
             SimpleNamespace(
-                async_call=AsyncMock(return_value=SimpleNamespace(data=result, error=False))
+                async_call=AsyncMock(return_value=SimpleNamespace(data=combined, error=False))
             ),
-            llm.ToolInput(tool_name=name, tool_args=args),
+            llm.ToolInput(tool_name=name, tool_args=plan),
             SimpleNamespace(context=context),
         )
-    assert turn.precise_ranges == set(refs)
+    assert turn.main_batteries == turn.precise_ranges == set(refs)
     grant("statistics")
     await hass.async_block_till_done()
     with pytest.raises(AssistantError, match="not_authorized"):

@@ -478,7 +478,7 @@ async def check_range_sdk(fixture, backend) -> None:
         with patch.object(
             co,
             "status_observation",
-            lambda sn: original if sn == fixture.vehicle_sn else None,
+            lambda sn: SimpleNamespace(battery_percent=80) if sn == fixture.vehicle_sn else None,
             create=True,
         ):
             result = await backend.call(
@@ -487,12 +487,15 @@ async def check_range_sdk(fixture, backend) -> None:
                     "vehicle_refs": refs,
                     "distance_km": 24,
                     "reserve_km": 8,
+                    "target_percent": 80,
                 },
             )
         rows = result["data"]["vehicles"]
         assert [v["vehicle_ref"] for v in rows] == refs
         assert [v["margin_km"] for v in rows] == [None, 0]
         assert result["data"]["any_within_range"] is True
+        assert result["data"]["matching_count"] == 1 and result["data"]["any_meets_plan"] is True
+        assert [row["meets_plan"] for row in rows] == [None, True]
         assert "latitude" not in json.dumps(result) and fixture.vehicle_sn not in json.dumps(result)
     finally:
         co.data[fixture.vehicle_sn] = original

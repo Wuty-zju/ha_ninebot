@@ -288,13 +288,15 @@ QUERY_SPECS = (
         "Compare precise range for two to five vehicles the user explicitly selected, in "
         "that order. Use their exact vehicle_refs and the whole distance in km including "
         "any return leg. Ask if vehicles or distance are unclear. Use only the requested "
-        "reserve. Report each observed margin and time in selection order. Null means "
-        "no conclusion. A matching estimate does not guarantee arrival.",
+        "reserve. If the user requires a minimum main battery level, include target_percent "
+        "(1–100) in this call and use meets_plan for each vehicle. Give the observed "
+        "margins and times in selection order. Null means unknown. Range is an estimate.",
         vol.Schema(
             {
                 vol.Required("vehicle_refs"): HOUSEHOLD_VEHICLES,
                 vol.Required("distance_km"): trip_range_km,
                 vol.Optional("reserve_km", default=0): trip_range_km,
+                vol.Optional("target_percent"): partial(bounded_integer, maximum=100),
                 vol.Optional("language", default="en"): vol.In(("en", "zh-Hans")),
             }
         ),
@@ -311,7 +313,8 @@ QUERY_SPECS = (
         "charging flag and measured W with separate observation times. For a user-specified "
         "charge level add target_percent (1–100) to see the remaining percentage points. "
         "For a planned ride, use precise_range_km with distance_km for the whole journey "
-        "and the user's optional reserve_km. Ask for distance if it is unknown. "
+        "plus any requested reserve_km. Include target_percent in the same call if the "
+        "user also requires a minimum charge. Ask for distance if it is unknown. "
         "Leave time to full unknown when the format is unverified. For up to four packs in "
         "report order, battery chemistry, Find My or cycle-count support use battery_packs. "
         "Set pack_index for one numbered pack. Find My support is a vehicle-reported feature. "

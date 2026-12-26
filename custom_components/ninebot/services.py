@@ -875,13 +875,27 @@ async def async_check_charge_target(hass: HomeAssistant, call: ServiceCall) -> d
     }
 
 
+def main_battery_scope(
+    hass: HomeAssistant, call: ServiceCall, user: User | None
+) -> tuple[NinebotConfigEntry, str]:
+    """Check the main battery entity, including battery packs with a scoped identity."""
+    return status_sensor_scope(hass, call, user, "battery", match_translation_key=True)
+
+
+def precise_range_scope(
+    hass: HomeAssistant, call: ServiceCall, user: User | None
+) -> tuple[NinebotConfigEntry, str]:
+    """Preserve the original remaining-range identity when checking read access."""
+    return status_sensor_scope(hass, call, user, "endurance", aliases=("remaining_range",))
+
+
 def _trip_vehicle(
     hass: HomeAssistant, call: ServiceCall, user: User | None, *, check_battery: bool
 ) -> tuple[NinebotCoordinator, str]:
     """Require the main battery only when the caller has requested a charge threshold."""
-    entry, sn = status_sensor_scope(hass, call, user, "endurance", aliases=("remaining_range",))
+    entry, sn = precise_range_scope(hass, call, user)
     if check_battery:
-        status_sensor_scope(hass, call, user, "battery", match_translation_key=True)
+        main_battery_scope(hass, call, user)
     return entry.runtime_data.coordinator, sn
 
 

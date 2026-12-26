@@ -150,6 +150,18 @@ For two to five vehicles, leave the conversation unbound and select the vehicles
 
 The [same local action](guide.md#compare-trip-range) serves automations and the Assistant. It reads no coordinates and makes no vehicle requests. Losing access to one of the selected vehicles prevents the comparison from returning any readings.
 
+<a id="departure-plan"></a>
+
+### Which vehicle meets both requirements?
+
+> Compare the two vehicles above for a 24 km round trip. Keep 8 km in reserve and start with at least 80% charge.
+
+A scooter reporting 32 km at 79% falls short by one percentage point. A second reporting 31.9 km at 90% falls short by 0.1 km. Neither qualifies. To try a shorter reserve, ask “What if I keep just 5 km?” Check the answer for the total distance, reserve, charge threshold and each vehicle’s observation time. The second scooter qualifies if the readings stay the same.
+
+From 2.5.4, pass `target_percent` (1–100) with `distance_km` and `reserve_km` in **one** `compare_trip_range` call. For one vehicle, use `get_vehicle_status` with `metric: precise_range_km` and the same plan. Use [`meets_plan` for each vehicle](guide.md#departure-plan). A known shortfall rules it out. Without a shortfall, a missing reading leaves the decision open. Checking both values requires status access and read permission for both sensors. Omit the threshold for a range-only answer.
+
+A changed plan needs a new comparison. In a conversation, keep the previous tool call and the vehicle order available. If a client only has a text summary, restate the full plan and verify the new receipt. The `ninebot.ask` action produces no verified answer when the model skips the read. The status overview omits a restricted main battery level. A direct request for it or for the charging report requires read access.
+
 ### Longest rides in a month
 
 Ask “How long was my longest ride last month?” The statistics tool can check both the longest duration and the longest distance; they may belong to different rides. Use `explain_statistics` with `metric: monthly_ride_records` and a month. A local automation can call `ninebot.get_statistics` with the same start and end month and `include_ride_records: true`. The result gives the largest measured values, ties and coverage. A whole-month record requires a closed month, a verified ride list and a valid reading for every ride. An incomplete archive gives the best observed value among saved rides. A ride may already be listed when its distance arrives later. The response dates the reading with its latest eligible observation and keeps the original month receipt in `month_received_at`.
