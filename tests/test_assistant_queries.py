@@ -2163,9 +2163,10 @@ async def test_compare_drops_all_rows_on_revocation_during_another_vehicle_read(
     assert error and result["error"]["code"] == "not_authorized" and "data" not in result
 
 
-@pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)
 async def three_ride_sample(hass, assistant):
-    rides, _ = await compare_sample(hass, assistant)
+    rides, _ = await compare_sample(
+        hass, assistant, coordinates=assistant.entry.options["enable_coordinates"]
+    )
     third = {
         "travel_id": "Ride-C",
         "mileages": 0.7,
@@ -2309,7 +2310,7 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
 
     async def reassign(*args, **kwargs):
         summary = await read(*args, **kwargs)
-        co._ownership["SyntheticPeer"] = 1
+        co._ownership["SyntheticPeer"] = co._ownership.get("SyntheticPeer", 0) + 1
         return summary
 
     with patch.object(archive, "async_detail_summary", side_effect=reassign):
@@ -2321,6 +2322,7 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
     assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
 
 
+@pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)
 async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_selection(
     hass, assistant, hass_admin_user, hass_ws_client
 ):
