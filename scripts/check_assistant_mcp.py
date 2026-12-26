@@ -725,7 +725,12 @@ async def check_cutover(fixture) -> None:
         VehicleAccess,
         with_assistant_access,
     )
-    from custom_components.ninebot.assistant_catalog import QUERY_SPECS, REQUEST_TOOL, SPECS
+    from custom_components.ninebot.assistant_catalog import (
+        QUERY_SPECS,
+        RANGE_TOOL,
+        REQUEST_TOOL,
+        SPECS,
+    )
     from custom_components.ninebot.assistant_review import REGISTERED, async_register
 
     hass, entry, co = fixture.hass, fixture.entry, fixture.coordinator
@@ -733,8 +738,11 @@ async def check_cutover(fixture) -> None:
     rpc = partial(fixture.rpc, token="fixture-task-admin")
     mcp = fixture.mcp_options
     saved_options, saved_data, saved_mcp = entry.options, entry.data, dict(mcp)
-    queries = {f"ninebot__{spec.key}" for spec in QUERY_SPECS}
-    complete = {f"ninebot__{spec.key}" for spec in SPECS}
+    all_queries = {f"ninebot__{spec.key}" for spec in QUERY_SPECS}
+    # The second vehicle grants statistics only after the access cutover.
+    range_name = f"ninebot__{RANGE_TOOL}"
+    queries = all_queries - {range_name}
+    complete = {f"ninebot__{spec.key}" for spec in SPECS} - {range_name}
     request_name = f"ninebot__{REQUEST_TOOL}"
     preview_tools = complete - {request_name}
     companions = {f"{api_id}__probe" for api_id in COMPANION_IDS}
@@ -779,7 +787,7 @@ async def check_cutover(fixture) -> None:
     try:
         entry.data = {**saved_data, TASK_POLICY_EPOCH: "0" * 32}
         entry.options = {**saved_options, "enable_assistant_tasks": True}
-        assert set(await tools(private_path)) == queries  # Legacy confirmation pending.
+        assert set(await tools(private_path)) == all_queries  # Legacy confirmation pending.
         grant(TASK_REQUEST)
         hass.data[REGISTERED] = False
         assert set(await tools(private_path)) == queries  # Human review unavailable.
