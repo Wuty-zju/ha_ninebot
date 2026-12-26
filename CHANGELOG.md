@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.1
+
+- Ask the [Assistant](docs/assistant.md#compare-trip-range) which selected vehicles have enough reported range for the same trip. The answer keeps your selection order and shows the margin and observation time for each vehicle.
+- Compare only vehicles with current status and precise-range access. If permission changes before delivery, the comparison returns no private readings.
+
 ## 2.5.0
 
 - [Compare reported range](docs/guide.md#compare-trip-range) for two to five vehicles with one local Home Assistant action. Check the margin against a full trip and your chosen reserve, with the receipt time for each vehicle.

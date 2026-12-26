@@ -498,6 +498,99 @@ def _status_reading(payload: dict[str, Any]) -> str:
     )
 
 
+def _receipt_time(value: object) -> str | None:
+    """Keep precise timestamps in tool data, show the business clock to the second."""
+    if stamp := local_time(value):
+        return datetime.fromisoformat(stamp).isoformat(" ", timespec="seconds")
+    return None
+
+
+def range_summary(payload: dict[str, Any]) -> str:
+    """Verify the order, each margin and the three possible outcomes before presenting them."""
+    query, evidence = _object(payload.get("query")), _object(payload.get("evidence"))
+    data, quality = _object(payload.get("data")), _object(payload.get("quality"))
+    refs, rows = query.get("vehicle_refs"), data.get("vehicles")
+    distance, reserve = numeric(query.get("distance_km")), numeric(query.get("reserve_km"))
+    if (
+        evidence.get("access_mode") != "local_only"
+        or not isinstance(refs, list)
+        or not 2 <= len(refs) <= 5
+        or not all(
+            isinstance(ref, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", ref) for ref in refs
+        )
+        or len(set(refs)) != len(refs)
+        or not isinstance(rows, list)
+        or len(rows) != len(refs)
+        or distance is None
+        or reserve is None
+    ):
+        return ""
+    language = "zh-Hans" if query.get("language") == "zh-Hans" else "en"
+    zh = language == "zh-Hans"
+    lines = []
+    known = within = 0
+    labels = Counter(
+        row["label"] for row in rows if isinstance(row, dict) and isinstance(row.get("label"), str)
+    )
+    for index, (ref, row) in enumerate(zip(refs, rows, strict=True), start=1):
+        if not isinstance(row, dict) or row.get("vehicle_ref") != ref:
+            return ""
+        label = row.get("label")
+        if not isinstance(label, str) or not 1 <= len(label) <= 96 or not label.isprintable():
+            return ""
+        view = trip_range_view(
+            {
+                **row,
+                "source": evidence.get("source_kind"),
+                "source_field": evidence.get("source_field"),
+                "distance_km": distance,
+                "reserve_km": reserve,
+            },
+            distance,
+            reserve,
+            language,
+            include_plan=False,
+        )
+        if view is None:
+            return ""
+        known += int(view.data["margin_km"] is not None)
+        within += int(view.data["state"] == "within_reported_range")
+        name = _prose(label)
+        if labels[label] > 1:
+            name += f" `{ref}`"
+        line = f"{index}. {name} · {view.evidence['summary']}"
+        if row.get("received_at") is not None:
+            if not (stamp := _receipt_time(row["received_at"])):
+                return ""
+            line += f" · {stamp}"
+        lines.append(line)
+    any_match = bool(within) if within or known == len(refs) else None
+    if (
+        type(quality.get("known_count")) is not int
+        or quality["known_count"] != known
+        or type(data.get("within_count")) is not int
+        or data["within_count"] != within
+        or "any_within_range" not in data
+        or data["any_within_range"] is not any_match
+    ):
+        return ""
+    if zh:
+        outcome = (
+            "读数不全，暂时无法确认有车符合。"
+            if any_match is None
+            else f"按上报续航，{within} 辆符合计划。"
+        )
+        plan = f"全程 {distance:g} km，预留 {reserve:g} km。"
+    else:
+        outcome = (
+            "Incomplete readings. No match confirmed."
+            if any_match is None
+            else f"Reported range covers the plan for {within} of {len(refs)} vehicles."
+        )
+        plan = f"Trip {distance:g} km with {reserve:g} km in reserve. "
+    return "\n".join([f"{plan}{outcome}", *lines])
+
+
 def household_summary(payload: dict[str, Any], *, brief: bool = False) -> str:
     """Render the same checked account-free totals for the model and native answer."""
     query, evidence = _object(payload.get("query")), _object(payload.get("evidence"))
@@ -1744,6 +1837,8 @@ def render_evidence_answer(
             text = _status_reading(payload)
         elif tool == "ninebot__get_household_statistics":
             text = household_summary(payload)
+        elif tool == "ninebot__compare_trip_range":
+            text = range_summary(payload)
         elif tool == "ninebot__get_statistics":
             text = (
                 _departure_hours(payload)

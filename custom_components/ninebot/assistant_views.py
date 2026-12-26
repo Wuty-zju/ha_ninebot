@@ -206,7 +206,12 @@ def numeric(value: object) -> int | float | None:
 
 
 def trip_range_view(
-    report: dict[str, Any], distance: object, reserve: object, language: str
+    report: dict[str, Any],
+    distance: object,
+    reserve: object,
+    language: str,
+    *,
+    include_plan: bool = True,
 ) -> AssistantView | None:
     """Keep only a coherent native precise-range comparison for this plan."""
     route, buffer = numeric(distance), numeric(reserve)
@@ -234,7 +239,7 @@ def trip_range_view(
         if (
             received is None
             or precise is None
-            or precise < 0
+            or not 0 <= precise <= 5000
             or margin is None
             or margin != trip_range_margin(precise, route, buffer)
             or (margin >= 0) != (state == "within_reported_range")
@@ -268,8 +273,8 @@ def trip_range_view(
         )
     else:
         reading = "当前无法读取车辆状态。" if zh else "The vehicle status is currently unavailable."
-    summary = f"{plan} {reading}"
-    if received is not None:
+    summary = f"{plan} {reading}" if include_plan else reading
+    if include_plan and received is not None:
         summary += f" · {received}"
     return AssistantView(
         data={"state": state, "precise_range_km": precise, "margin_km": margin},

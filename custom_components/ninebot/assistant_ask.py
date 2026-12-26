@@ -20,9 +20,10 @@ from .assistant import current_access
 from .assistant_catalog import (
     BOUND_RIDES,
     DEPARTURE_METRIC,
-    HOUSEHOLD_TOOL,
     HOUSEHOLD_VEHICLES,
+    MULTI_VEHICLE_TOOLS,
     QUERY_SPECS,
+    RANGE_TOOL,
     ToolSpec,
     business_month,
     changed_statistic,
@@ -59,6 +60,7 @@ from .ride_comparison import async_check_ride_scopes
 ACTION = "ask"
 COMPARE_RIDES = "compare_recorded_trips"
 COMPARE_TOOL = f"ninebot__{COMPARE_RIDES}"
+MULTI_TOOL_NAMES = {f"ninebot__{key}": key for key in MULTI_VEHICLE_TOOLS}
 MAX_TOOL_CALLS = MAX_RECEIPTS
 MAX_SECONDS = 180
 MAX_RESPONSE_BYTES = 32 * 1024
@@ -333,10 +335,13 @@ class EvidenceTurn:
                 )
             rides = ride_selections(tool_input.tool_args.get("rides"))
             selection = COMPARE_RIDES, list(dict.fromkeys(row["vehicle_ref"] for row in rides))
-        elif tool_input.tool_name == f"ninebot__{HOUSEHOLD_TOOL}":
+        elif tool_input.tool_name in MULTI_TOOL_NAMES:
             if self.selected is not None:
                 self.deny()
-            selection = HOUSEHOLD_TOOL, HOUSEHOLD_VEHICLES(tool_input.tool_args.get("vehicle_refs"))
+            selection = (
+                MULTI_TOOL_NAMES[tool_input.tool_name],
+                HOUSEHOLD_VEHICLES(tool_input.tool_args.get("vehicle_refs")),
+            )
         if selection is not None:
             operation, targets = selection
             for target in targets:
@@ -344,7 +349,11 @@ class EvidenceTurn:
                     self.deny()
                 scope = replace(self.scopes[target], operation=operation)
                 scope.assert_current(self.hass)
-                self.archive_scopes[(operation, target)] = scope
+                if operation == RANGE_TOOL:
+                    self.precise_ranges.add(target)
+                    self.scopes[target] = replace(scope, precise_range=True)
+                else:
+                    self.archive_scopes[(operation, target)] = scope
         result = await tool.async_call(self.hass, tool_input, context)
         if (
             tool_input.tool_name == "ninebot__get_vehicle_status"
@@ -598,7 +607,7 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                 visible = visible.intersection({"get_statistics"})
             elif turn.selected is None:
                 visible = visible.intersection(
-                    {"get_vehicles", "search_help", "compare_recorded_trips", HOUSEHOLD_TOOL}
+                    {"get_vehicles", "search_help", "compare_recorded_trips", *MULTI_VEHICLE_TOOLS}
                 )
             tools: list[llm.Tool] = [
                 EvidenceTool(spec) for spec in QUERY_SPECS if spec.key in visible
@@ -626,7 +635,8 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                     "choices and ask the user to select the HA device. For a comparison with exact "
                     "ride and vehicle references, use compare_recorded_trips. For explicitly "
                     "selected vehicles and a shared day, week or closed month, use "
-                    "get_household_statistics. "
+                    "get_household_statistics. For a planned trip with selected vehicles, "
+                    "use compare_trip_range. "
                     "For general help, search the guide directly."
                 )
             if COMPARE_RIDES in visible:

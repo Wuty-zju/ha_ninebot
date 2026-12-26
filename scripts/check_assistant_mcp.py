@@ -37,6 +37,7 @@ async def main() -> None:
                 "homeassistant.util.dt.utcnow",
                 return_value=datetime(2024, 2, 29, 16, 5, tzinfo=UTC),
             ):
+                await check_range_sdk(fixture, backend)
                 await check_household_sdk(fixture, backend)
         print("Official MCP SDK: initialize, tools, prompt, authenticated read and close OK")
         with ExitStack() as cleanup:
@@ -71,7 +72,7 @@ async def check(
         NinebotAPI,
         async_register,
     )
-    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, QUERY_SPECS
+    from custom_components.ninebot.assistant_catalog import MULTI_VEHICLE_TOOLS, QUERY_SPECS
     from custom_components.ninebot.models import (
         Freshness,
         VehicleProfile,
@@ -270,7 +271,7 @@ async def check(
             assert status == 200 and {tool["name"] for tool in body["result"]["tools"]} == {
                 f"ninebot__{spec.key}"
                 for spec in QUERY_SPECS
-                if spec.key != HOUSEHOLD_TOOL or scenario is not None
+                if spec.key not in MULTI_VEHICLE_TOOLS or scenario is not None
             }
             assert all(tool["annotations"]["readOnlyHint"] for tool in body["result"]["tools"])
             for token, expected in (("missing", 401), ("fixture-member", 403)):
@@ -440,6 +441,62 @@ async def check(
         "Native MCP HTTP: read tools and prompts, original Context, "
         "untrusted device metadata, consent revocation/removal OK"
     )
+
+
+async def check_range_sdk(fixture, backend) -> None:
+    """Compare a precise reading and an unreported one via the real HA MCP request."""
+    from dataclasses import replace
+
+    from homeassistant.core import SupportsResponse
+
+    from custom_components.ninebot.assistant_catalog import RANGE_TOOL
+    from custom_components.ninebot.services import (
+        COMPARE_TRIP_RANGE_SCHEMA,
+        async_compare_trip_range,
+    )
+
+    hass, co = fixture.hass, fixture.coordinator
+    original = co.data[fixture.vehicle_sn]
+    refs = [fixture.other_ref, fixture.vehicle_ref]
+
+    async def compare(call):
+        assert call.context is fixture.request_context()
+        assert call.data["device_id"] == refs
+        return await async_compare_trip_range(hass, call)
+
+    hass.services.async_register(
+        "ninebot",
+        RANGE_TOOL,
+        compare,
+        schema=COMPARE_TRIP_RANGE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    try:
+        co.data[fixture.vehicle_sn] = replace(
+            original, status=replace(original.status, range_precise=32)
+        )
+        with patch.object(
+            co,
+            "status_observation",
+            lambda sn: original if sn == fixture.vehicle_sn else None,
+            create=True,
+        ):
+            result = await backend.call(
+                f"ninebot__{RANGE_TOOL}",
+                {
+                    "vehicle_refs": refs,
+                    "distance_km": 24,
+                    "reserve_km": 8,
+                },
+            )
+        rows = result["data"]["vehicles"]
+        assert [v["vehicle_ref"] for v in rows] == refs
+        assert [v["margin_km"] for v in rows] == [None, 0]
+        assert result["data"]["any_within_range"] is True
+        assert "latitude" not in json.dumps(result) and fixture.vehicle_sn not in json.dumps(result)
+    finally:
+        co.data[fixture.vehicle_sn] = original
+        hass.services.async_remove("ninebot", RANGE_TOOL)
 
 
 async def check_household_sdk(fixture, backend) -> None:
@@ -668,7 +725,12 @@ async def check_cutover(fixture) -> None:
         VehicleAccess,
         with_assistant_access,
     )
-    from custom_components.ninebot.assistant_catalog import QUERY_SPECS, REQUEST_TOOL, SPECS
+    from custom_components.ninebot.assistant_catalog import (
+        QUERY_SPECS,
+        RANGE_TOOL,
+        REQUEST_TOOL,
+        SPECS,
+    )
     from custom_components.ninebot.assistant_review import REGISTERED, async_register
 
     hass, entry, co = fixture.hass, fixture.entry, fixture.coordinator
@@ -676,8 +738,11 @@ async def check_cutover(fixture) -> None:
     rpc = partial(fixture.rpc, token="fixture-task-admin")
     mcp = fixture.mcp_options
     saved_options, saved_data, saved_mcp = entry.options, entry.data, dict(mcp)
-    queries = {f"ninebot__{spec.key}" for spec in QUERY_SPECS}
-    complete = {f"ninebot__{spec.key}" for spec in SPECS}
+    all_queries = {f"ninebot__{spec.key}" for spec in QUERY_SPECS}
+    # The second vehicle grants statistics only after the access cutover.
+    range_name = f"ninebot__{RANGE_TOOL}"
+    queries = all_queries - {range_name}
+    complete = {f"ninebot__{spec.key}" for spec in SPECS} - {range_name}
     request_name = f"ninebot__{REQUEST_TOOL}"
     preview_tools = complete - {request_name}
     companions = {f"{api_id}__probe" for api_id in COMPANION_IDS}
@@ -722,7 +787,7 @@ async def check_cutover(fixture) -> None:
     try:
         entry.data = {**saved_data, TASK_POLICY_EPOCH: "0" * 32}
         entry.options = {**saved_options, "enable_assistant_tasks": True}
-        assert set(await tools(private_path)) == queries  # Legacy confirmation pending.
+        assert set(await tools(private_path)) == all_queries  # Legacy confirmation pending.
         grant(TASK_REQUEST)
         hass.data[REGISTERED] = False
         assert set(await tools(private_path)) == queries  # Human review unavailable.

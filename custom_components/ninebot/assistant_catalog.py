@@ -129,6 +129,8 @@ def vehicle_reference(value: object) -> str:
 
 
 HOUSEHOLD_TOOL = "get_household_statistics"
+RANGE_TOOL = "compare_trip_range"
+MULTI_VEHICLE_TOOLS = (HOUSEHOLD_TOOL, RANGE_TOOL)
 HOUSEHOLD_VEHICLES = vol.All(vol.Length(min=2, max=5), [vehicle_reference], vol.Unique())
 HOUSEHOLD_PERIOD = vol.Any(
     vol.In(("today", "yesterday", "this_week", "last_week", "last_month")),
@@ -278,6 +280,25 @@ QUERY_SPECS = (
             }
         ),
         operation=Operation.STATISTICS,
+        read_only=True,
+    ),
+    ToolSpec(
+        RANGE_TOOL,
+        "Compare reported range for a planned trip",
+        "Compare precise range for two to five vehicles the user explicitly selected, in "
+        "that order. Use their exact vehicle_refs and the whole distance in km including "
+        "any return leg. Ask if vehicles or distance are unclear. Use only the requested "
+        "reserve. Report each observed margin and time in selection order. Null means "
+        "no conclusion. A matching estimate does not guarantee arrival.",
+        vol.Schema(
+            {
+                vol.Required("vehicle_refs"): HOUSEHOLD_VEHICLES,
+                vol.Required("distance_km"): trip_range_km,
+                vol.Optional("reserve_km", default=0): trip_range_km,
+                vol.Optional("language", default="en"): vol.In(("en", "zh-Hans")),
+            }
+        ),
+        operation=Operation.STATUS,
         read_only=True,
     ),
     ToolSpec(
