@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.9.5",
-  "source_version": "2.5.7",
+  "corpus_version": "1.9.6",
+  "source_version": "2.5.8",
   "entries": [
     {
       "id": "statistics_missing",
@@ -2800,6 +2800,48 @@
       },
       "procedure_id": null,
       "content_sha256": "3a985c97b6235851e52c6280f26986c3b8a5ff36001b5257556c4f9797b2a8a0"
+    },
+    {
+      "id": "ride_follow_up",
+      "applicable_versions": {
+        "min_inclusive": "2.5.8",
+        "max_exclusive": "2.6.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-26",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "3e096272ee2dbeb0c7c385c91b97b6eb66b0b638",
+        "sha256": "806377e909d63a0a0dae6c47c6c8ad3f2e537cda4977e815544bd760eb5ea2f6",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/3e096272ee2dbeb0c7c385c91b97b6eb66b0b638/docs/assistant.md#ride-follow-up"
+      },
+      "translations": {
+        "en": {
+          "title": "Remove a ride from a distance comparison",
+          "text": "Ask what the total distance is without the second ride. When calling ninebot.ask, pass the last selection_ref and question as the same user within ten minutes. This reads the local archive without another AI Task. The remaining rides are numbered again. Use the new reference for the next question.",
+          "keywords": [
+            "distance without the second ride",
+            "remove a ride",
+            "ride follow-up",
+            "renumber rides",
+            "selection_ref"
+          ]
+        },
+        "zh-Hans": {
+          "title": "去掉第二趟还剩多少公里",
+          "text": "在地图追问「去掉第二趟还剩多少公里？」。调用 ninebot.ask 时，同一用户在十分钟内传入上次的 selection_ref 和问题，直接读本地档案。回答按剩余行程重新编号，下一次追问使用新引用。编号指行程，换车须另选。",
+          "keywords": [
+            "去掉第二趟还剩多少公里",
+            "排除一趟",
+            "车次重新编号",
+            "行程追问",
+            "selection_ref"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "1ed32e78022cb3d614a20b8a8d00b43dda1c99d29391516d557c8067b8111059"
     }
   ],
   "procedures": [
