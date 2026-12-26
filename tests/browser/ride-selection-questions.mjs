@@ -46,16 +46,18 @@ async function connectQuestions(isArchive) {
       const known = selected.filter(row => row.energy_wh !== null);
       const energy = known.reduce((sum, row) => sum + row.energy_wh, 0);
       const km = known.reduce((sum, row) => sum + row.distance_m / 1000, 0);
+      const totalKm = selected.reduce((sum, row) => sum + row.distance_m, 0) / 1000;
       const all = selected.length === known.length;
       const receipt = { data: { selection_ref: ref, rides: selected,
         map_url: '/ninebot-archive?view=' + 'a'.repeat(32),
         time_energy_tradeoffs: { eligible: known.map(row => selected.indexOf(row) + 1),
           choices: known.filter(row => row.energy_intensity_wh_per_km === Math.min(...known.map(ride => ride.energy_intensity_wh_per_km)))
             .map(row => selected.indexOf(row) + 1) },
-        combined: { energy_wh: all ? energy : null, energy_intensity_wh_per_km: all ? energy / km : null },
+        combined: { distance_km: totalKm, energy_wh: all ? energy : null, energy_intensity_wh_per_km: all ? energy / km : null },
         known_subset: { positions: known.map(row => selected.indexOf(row) + 1), distance_km: km,
           energy_wh: energy, energy_intensity_wh_per_km: energy / km } },
-      quality: { selected: selected.length, known: { energy_wh: known.length, energy_intensity_wh_per_km: known.length } } };
+      quality: { selected: selected.length, known: { distance_km: selected.length,
+        energy_wh: known.length, energy_intensity_wh_per_km: known.length } } };
       if (timing) {
         const pairs = selected.flatMap((left, index) => selected.slice(index + 1).map((right, offset) => {
           const start = Math.max(Date.parse(left.start_time), Date.parse(right.start_time));
@@ -135,10 +137,12 @@ async function check(browser, origin, isArchive) {
       type: 'ninebot/ask_ride_selection',
       rides: initialIds.map(id => ({ vehicle_ref: device, query_month: '202609', ride_id: id })),
     }]);
-    const summary = await form.locator('[data-summary]').innerText();
+    const readSummary = async () => (await form.locator('[data-summary]').innerText()).replaceAll('\u00a0', ' ');
+    const summary = await readSummary();
+    assert.match(summary, isArchive ? /Total distance · 6 km · 3\/3 known/ : /总里程 · 6 km · 有值 3\/3/);
     assert.match(summary, isArchive ? /Total energy · Unknown · 2\/3 known/ : /总耗电 · 未知 · 有值 2\/3/);
     assert.match(summary, isArchive ? /Average energy per distance · Unknown · 2\/3 known/ : /平均能耗 · 未知 · 有值 2\/3/);
-    assert.match(summary, /210 Wh · 58\.3 Wh\/km/);
+    assert.match(summary, /3\.6 km · 210 Wh · 58\.3 Wh\/km/);
     assert.match(summary, isArchive ? /Time and energy together · Ride positions 2 · 2\/3 rides comparable/ :
       /兼顾用时和能耗 · 第 2 趟 · 2\/3 趟可比较/);
     assert.equal(await input.evaluate(node => node.getRootNode().activeElement === node), true);
@@ -178,8 +182,10 @@ async function check(browser, origin, isArchive) {
     });
     assert.equal(await overlap.count(), 0);
     assert.match(await rows.nth(1).innerText(), isArchive ? /Map route 3/ : /地图 3 号/);
-    assert.match(await form.locator('[data-summary]').innerText(), /1\.2 km · 90 Wh · 75 Wh\/km/);
-    assert.match(await form.locator('[data-summary]').innerText(), isArchive ? /1\/2 known/ : /有值 1\/2/);
+    const narrowed = await readSummary();
+    assert.match(narrowed, isArchive ? /Total distance · 3\.6 km · 2\/2 known/ : /总里程 · 3\.6 km · 有值 2\/2/);
+    assert.match(narrowed, /1\.2 km · 90 Wh · 75 Wh\/km/);
+    assert.match(narrowed, isArchive ? /1\/2 known/ : /有值 1\/2/);
     assert.equal(await form.getByRole('link').getAttribute('href'), '/ninebot-archive?view=' + 'a'.repeat(32));
     assert.deepEqual(await page.evaluate(() => questionsTest.watches.map(watch => [watch.active, watch.options])),
       [[false, { resubscribe: false }], [false, { resubscribe: false }], [true, { resubscribe: false }]]);
@@ -195,6 +201,7 @@ async function check(browser, origin, isArchive) {
     await input.waitFor({ state: 'hidden' });
     assert.equal(await overlap.count(), 0);
     assert.match(await status.innerText(), isArchive ? /expired/ : /已失效/);
+    assert.equal(await form.locator('[data-summary]').textContent(), '');
     assert.equal(await form.locator('a').getAttribute('href'), null);
 
     await page.evaluate(() => { questionsTest.rejectWatch = true; });

@@ -1238,8 +1238,11 @@ async def _compare_selection(
 ) -> tuple[dict[str, Any], bool]:
     source_ref = args.get("selection_ref")
     exclude = args.get("exclude_position")
+    timing = args.get("include_clock_overlap", False)
+    if timing and "metric" in args:
+        raise AssistantError("invalid_arguments")
     if source_ref is None:
-        if args.keys() - {"include_clock_overlap", "language"} != {"rides"}:
+        if args.keys() - {"include_clock_overlap", "language", "metric"} != {"rides"}:
             raise AssistantError("invalid_arguments")
         rides = args["rides"]
         targets = list(dict.fromkeys(row["vehicle_ref"] for row in rides))
@@ -1263,7 +1266,6 @@ async def _compare_selection(
                 raise AssistantError("invalid_arguments")
             del rides[exclude - 1]
         expires = saved.expires
-    timing = args.get("include_clock_overlap", False)
     if timing and len(rides) < 2:
         raise AssistantError("invalid_arguments")
     roster = vehicle_list_view(hass, scopes).data["vehicles"]
@@ -1282,7 +1284,15 @@ async def _compare_selection(
         scopes,
         args,
         view,
-        {"selected_rides": len(rides), **({"include_clock_overlap": True} if timing else {})},
+        {
+            "selected_rides": len(rides),
+            **({"include_clock_overlap": True} if timing else {}),
+            **(
+                {"metric": args["metric"], "language": args.get("language", "en")}
+                if "metric" in args
+                else {}
+            ),
+        },
         request_id,
         now,
     )

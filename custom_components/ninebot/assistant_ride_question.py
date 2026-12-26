@@ -7,10 +7,10 @@ from unicodedata import normalize
 from .compat import validation as vol
 
 RIDE_QUESTION_HINT = (
-    "This follow-up is unclear or unsupported. Ask about the selected rides' energy, "
+    "This follow-up is unclear or unsupported. Ask about distance, energy, "
     "overlapping ride times, time and energy together, the rides with recorded energy, "
     "or exclude one ride by number (for example, 'without the second ride'). "
-    "暂时无法判断这条追问。可以问哪些行程兼顾用时和能耗、只看有耗电记录的行程，"
+    "暂时无法判断这条追问。可以问总里程、哪些行程兼顾用时和能耗、只看有耗电记录的行程，"
     "或按序号排除一趟（例如“去掉第二趟呢”）。"
 )
 EN_POSITIONS = {
@@ -83,6 +83,20 @@ def ride_question_arguments(selection_ref: str, question: str) -> dict[str, Any]
     """Resolve one explicit change, or accept a comparison within the same scope."""
     text = " ".join(normalize("NFKC", question).casefold().split()).rstrip("?.!。 ")
     compact = text.replace(" ", "")
+    if re.fullmatch(
+        r"(?:(?:what(?:'s| is| was) |show )?(?:the )?(?:combined|total) distance"
+        r"(?: (?:for|of|across) (?:these|the selected) (?:rides|trips))?|"
+        r"how far did (?:i|we) (?:go|ride|travel) (?:in total|altogether|"
+        r"(?:on|across) (?:these|the selected) (?:rides|trips)))",
+        text,
+    ):
+        return {"selection_ref": selection_ref, "metric": "distance_km", "language": "en"}
+    if re.fullmatch(
+        r"(?:那么?|请)?(?:这几趟(?:行程)?|这些行程|所选行程)?(?:一共|合计|总共)?"
+        r"(?:总?(?:里程|距离)(?:是?多少(?:公里)?)?|骑了?(?:多远|多少公里)|多少公里)(?:呢)?",
+        compact,
+    ):
+        return {"selection_ref": selection_ref, "metric": "distance_km", "language": "zh-Hans"}
     if re.fullmatch(
         r"(?:did (?:these|the|our)(?: two)? (?:rides|trips) overlap(?: in time)?|"
         r"how (?:long|much) did (?:these|the|our)(?: two)? (?:rides|trips) overlap|"

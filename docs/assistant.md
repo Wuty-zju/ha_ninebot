@@ -62,9 +62,25 @@ A single-ride map link lasts ten minutes and belongs to the signed-in Home Assis
 
 1. On the Ninebot dashboard card or in **Ninebot Ride Archive**, select two to five rides, then choose **Ask about these rides**. The numbered list follows the map selection order, including rides on different vehicles.
 2. Enter “What if we drop the second ride?” The answer lists the remaining rides in order and numbers them again for the next question. The original map selection stays available for a new comparison.
-3. Read the coverage next to the numbers. Suppose the three rides are 1.2 km at 90 Wh, 2.4 km at 120 Wh and 0.7 km with no energy reading. Removing ride 2 leaves 1.9 km. Average energy for those two rides is unknown. The one measured ride covers 1.2 km at **75 Wh/km**. Removing ride 3 from the original selection gives **58.3 Wh/km** across 3.6 km.
+3. Ask “How far did we ride in total?” The answer uses the current list. Check the ride numbers beside the energy subtotal to see which rides it covers.
 
 The map reads scalar values directly from the local archive. These questions work without configuring a conversation model. Automations can send the returned `selection_ref` and a `question` to `ninebot.ask`. The reference is valid for up to ten minutes from the initial selection. Every follow-up checks the original user's current access to all participating vehicles, including a vehicle removed from the comparison. The map clears the answer when access is withdrawn.
+
+<a id="selected-distance"></a>
+
+### Total distance for selected rides
+
+From 2.5.7, rides count towards the distance total even if the vehicle reported no energy use for a ride. Take three rides of 1.2 km at 90 Wh, 2.4 km at 120 Wh and 0.7 km with no energy reading.
+
+| Selection | Total distance | Rides with measured energy | Average across all selected rides |
+|---|---:|---|---:|
+| Rides 1, 2 and 3 | 4.3 km | Rides 1 and 2 cover 3.6 km at 210 Wh, or 58.3 Wh/km | Unknown |
+| Drop ride 2 | 1.9 km | Ride 1 covers 1.2 km at 90 Wh, or 75 Wh/km | Unknown |
+| Drop ride 3 from the original list | 3.6 km | Both rides total 210 Wh | 58.3 Wh/km |
+
+For a distance question, pass `metric: distance_km` to `compare_recorded_trips`. Read the total from `combined.distance_km`. A missing distance leaves that total unknown. The count in `quality.known.distance_km` includes recorded zeroes. The energy subtotal uses `known_subset.distance_km` for rides with both a positive distance and a recorded energy value.
+
+If you plan to ride all three legs, enter 4.3 km in the [departure check](#departure-plan) and add a reserve. When comparing two vehicles on the same route, enter the distance you plan to ride on one vehicle.
 
 ## Enable it
 
@@ -240,7 +256,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
 | `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `sort`, `date_basis`, `limit`, `cursor` | Lists up to 31 days, default 10 and maximum 20 rides per page. Newest first by default. Use `date_basis: departure` for the first departure in a period (`sort: asc`, `limit: 1`) and `end` for a weekly report day. The default, `overlap`, includes rides underway at midnight. The first departure page flags saved rides with incomplete times that could fall in the range. Each page reports any entries omitted for conflicting timestamps. |
-| `compare_recorded_trips` | Two to five ordered `rides` with `vehicle_ref`, `query_month`, `ride_id`; for follow-ups, `selection_ref` and an optional one-based `exclude_position` | Per-ride Wh and Wh/km, weighted results, measured positions and their distance. A separate map link requires replay access. |
+| `compare_recorded_trips` | Two to five ordered `rides` with `vehicle_ref`, `query_month`, `ride_id`; for follow-ups, `selection_ref` and an optional one-based `exclude_position` | [Total distance](#selected-distance), per-ride Wh and Wh/km, weighted results, measured positions and their distance. A separate map link requires replay access. |
 | `get_trip_detail` | Vehicle, `ride_id`, `query_month`, optional `open_map` | Read saved measurements for the ID and month from the ride list. Request a [map link](#open-one-ride) to replay its locally saved geometry. |
 | `get_sync_health` | Vehicle | Distinct saved rides, verified/simplified details, plan progress and request pacing. |
 | `search_help` | `query`, optional `language`, `include_procedures` | Public help for the installed version. Enter a topic’s English or Chinese title to open it directly. Request its checklist for steps such as comparing commutes or reopening a weekly ride. |

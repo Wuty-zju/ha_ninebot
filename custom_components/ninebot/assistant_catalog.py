@@ -421,7 +421,10 @@ QUERY_SPECS = (
         "vehicle_ref, query_month and ride_id from discovery or the user's explicit selection. "
         "For a follow-up use the last selection_ref alone, or add exclude_position (one-based "
         "in the last displayed list). Do not combine a reference with rides. If the selection "
-        "is ambiguous ask which rides. Report total energy in Wh and average "
+        "is ambiguous ask which rides. For total distance use metric=distance_km and "
+        "combined.distance_km. A missing distance leaves the total unknown. "
+        "known_subset.distance_km covers only rides with energy and positive distance. "
+        "Report total energy in Wh and average "
         "energy per distance in Wh/km separately, including ties and missing coverage. "
         "For faster and more efficient rides together, use time_energy_tradeoffs.choices and "
         "state how many selected rides were eligible. Keep equally measured rides tied. "
@@ -431,6 +434,7 @@ QUERY_SPECS = (
         vol.Schema(
             {
                 vol.Optional("rides"): ride_selections,
+                vol.Optional("metric"): vol.In(("distance_km",)),
                 vol.Optional("include_clock_overlap"): bool,
                 vol.Optional("language"): vol.In(("en", "zh-Hans")),
                 vol.Optional("selection_ref"): cursor_value,
