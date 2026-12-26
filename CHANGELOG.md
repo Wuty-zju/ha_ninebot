@@ -2,6 +2,12 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.4
+
+- Ask the [Assistant or an MCP client](docs/assistant.md#departure-plan) to check the full route, reserve and minimum battery together. A vehicle can qualify only on its own readings.
+- See the shortfall for each selected vehicle and distinguish an unknown result from a confirmed mismatch. The tools recheck both sensor permissions before returning the comparison.
+- Respect a restricted main battery sensor in the status overview, individual battery queries and charging reports.
+
 ## 2.5.3
 
 - Set a minimum main battery level in the [departure checks](docs/guide.md#departure-plan) and the optional automation blueprint. Each vehicle must satisfy both the range and charge thresholds on one status update.

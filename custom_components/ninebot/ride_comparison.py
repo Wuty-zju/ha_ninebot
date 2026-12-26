@@ -20,7 +20,13 @@ from .assistant_views import AssistantView, numeric
 from .compat import validation as vol
 from .const import DOMAIN
 from .ride_archive import ArchiveError, ArchiveFailure, RideArchive
-from .services import assert_query_scope, check_user_history_access, iso, status_sensor_scope
+from .services import (
+    assert_query_scope,
+    check_user_history_access,
+    iso,
+    main_battery_scope,
+    precise_range_scope,
+)
 from .travel_statistics import clock_overlap, energy_statistics
 
 VIEWS = "ninebot_assistant_ride_views"
@@ -168,6 +174,7 @@ async def async_check_ride_scopes(
     *,
     track: bool,
     precise_ranges: Collection[str] = (),
+    main_batteries: Collection[str] = (),
     charge_vehicle: str | None = None,
 ) -> None:
     """One fresh user lookup, then validate every grant and registry entry without yielding."""
@@ -185,7 +192,12 @@ async def async_check_ride_scopes(
         call = ServiceCall(
             hass, DOMAIN, "check_trip_range", {"device_id": device_id}, context=context
         )
-        status_sensor_scope(hass, call, user, "endurance", aliases=("remaining_range",))
+        precise_range_scope(hass, call, user)
+    for device_id in main_batteries:
+        call = ServiceCall(
+            hass, DOMAIN, "get_vehicle_status", {"device_id": device_id}, context=context
+        )
+        main_battery_scope(hass, call, user)
     for scope in scopes:
         scope.assert_current(hass)
         if context.user_id != scope.context.user_id or (

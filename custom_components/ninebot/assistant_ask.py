@@ -182,6 +182,7 @@ class EvidenceTurn:
         self.scopes: dict[str, AssistantScope] = {}
         self.archive_scopes: dict[tuple[str, str], AssistantScope] = {}
         self.precise_ranges: set[str] = set()
+        self.main_batteries: set[str] = set()
         self.charge_vehicle: str | None = None
         self.previous: dict[str, Any] | None = call.data.get("query_context")
         self.selected: str | None = call.data.get("device_id") or (
@@ -205,13 +206,19 @@ class EvidenceTurn:
             await async_require_admin(self.hass, self.call.context)
             for scope in tuple(self.scopes.values()):
                 await scope.async_validate(self.hass)
-            if self.archive_scopes or self.precise_ranges or self.charge_vehicle:
+            if (
+                self.archive_scopes
+                or self.precise_ranges
+                or self.main_batteries
+                or self.charge_vehicle
+            ):
                 await async_check_ride_scopes(
                     self.hass,
                     self.call.context,
                     tuple(self.archive_scopes.values()),
                     track=False,
                     precise_ranges=self.precise_ranges,
+                    main_batteries=self.main_batteries,
                     charge_vehicle=self.charge_vehicle,
                 )
             # A later permission await may revoke an already checked vehicle.
@@ -353,7 +360,11 @@ class EvidenceTurn:
                 scope.assert_current(self.hass)
                 if operation == RANGE_TOOL:
                     self.precise_ranges.add(target)
-                    self.scopes[target] = replace(scope, precise_range=True)
+                    if "target_percent" in tool_input.tool_args:
+                        self.main_batteries.add(target)
+                    self.scopes[target] = replace(
+                        scope, precise_range=True, main_battery=target in self.main_batteries
+                    )
                 else:
                     self.archive_scopes[(operation, target)] = scope
         result = await tool.async_call(self.hass, tool_input, context)
@@ -363,6 +374,8 @@ class EvidenceTurn:
                 self.deny()
             if "precise_range_km" in result.data.get("data", {}):
                 self.precise_ranges.add(status_target)
+            if "battery_soc_percent" in result.data.get("data", {}):
+                self.main_batteries.add(status_target)
             if tool_input.tool_args.get("metric") == "charge_progress":
                 self.charge_vehicle = status_target
                 self.scopes[status_target] = replace(

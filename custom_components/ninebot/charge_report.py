@@ -19,7 +19,7 @@ from .compat import validation as vol
 from .const import DOMAIN
 from .parsing import number
 from .runtime import NinebotConfigEntry
-from .services import status_sensor_scope, validation_error
+from .services import main_battery_scope, status_sensor_scope, validation_error
 from .vehicle_events import ChargeSession
 
 
@@ -160,7 +160,7 @@ def charge_scope(
     current: bool,
 ) -> tuple[NinebotConfigEntry, str, er.RegistryEntry | None]:
     """Check the current entities as one read, including the charging flag for live reports."""
-    entry, sn = status_sensor_scope(hass, call, user, "battery", match_translation_key=True)
+    entry, sn = main_battery_scope(hass, call, user)
     if current:
         status_sensor_scope(
             hass, call, user, "charging", platform="binary_sensor", match_translation_key=True

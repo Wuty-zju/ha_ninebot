@@ -20,7 +20,7 @@
 
 | 想知道什么 | 从哪里看 |
 |---|---|
-| 哪辆车的续航够骑一个来回？ | 按全程和预留里程[比较最多五辆车](docs/guide_zh.md#compare-trip-range)的上报续航。可[直接问助手](docs/assistant_zh.md#compare-trip-range)，也能在自动化中[同时要求主电池电量达标](docs/guide_zh.md#departure-plan)。 |
+| 哪辆车的续航够骑一个来回？ | 按全程和预留里程[比较最多五辆车](docs/guide_zh.md#compare-trip-range)的上报续航。[问助手](docs/assistant_zh.md#departure-plan)和[设置自动化](docs/guide_zh.md#departure-plan)时还可以指定主电池最低电量。 |
 | 上个月家里几辆车一共骑了多远？ | 选择 [2–5 辆车](docs/guide_zh.md#household-calendar-month)，按已结束的自然月汇总里程、耗电和加权平均能耗，逐项查看统计范围。 |
 | 这次充了多久，电量涨了多少？ | [查看当前充电进度](docs/guide_zh.md#charge-progress)，或[问助手](docs/assistant_zh.md#charge-progress)观测时长和主电池电量变化。 |
 | 家里给车充电用了多少电？ | 用专用插座核对[单次充电](docs/guide_zh.md#charge-session)，或在仪表盘[对照整月行程耗电与插座用电](docs/guide_zh.md#home-charging-comparison)。 |

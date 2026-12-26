@@ -533,12 +533,17 @@ def _status_reading(payload: dict[str, Any]) -> str:
             **data,
             "distance_km": query.get("distance_km"),
             "reserve_km": query.get("reserve_km"),
+            "target_percent": query.get("target_percent"),
             "received_at": quality.get("received_at"),
             "source": evidence.get("source_kind"),
             "source_field": evidence.get("source_field"),
         }
         view = trip_range_view(
-            report, query.get("distance_km"), query.get("reserve_km"), str(query.get("language"))
+            report,
+            query.get("distance_km"),
+            query.get("reserve_km"),
+            str(query.get("language")),
+            target=query.get("target_percent"),
         )
         return str(view.evidence["summary"]) if view is not None else ""
     if evidence.get("source_kind") != "runtime_snapshot":
@@ -605,6 +610,8 @@ def range_summary(payload: dict[str, Any]) -> str:
     zh = language == "zh-Hans"
     lines = []
     known = within = 0
+    target = query.get("target_percent")
+    decisions: list[bool | None] = []
     labels = Counter(
         row["label"] for row in rows if isinstance(row, dict) and isinstance(row.get("label"), str)
     )
@@ -621,16 +628,20 @@ def range_summary(payload: dict[str, Any]) -> str:
                 "source_field": evidence.get("source_field"),
                 "distance_km": distance,
                 "reserve_km": reserve,
+                "target_percent": target,
             },
             distance,
             reserve,
             language,
+            target=target,
             include_plan=False,
         )
         if view is None:
             return ""
         known += int(view.data["margin_km"] is not None)
         within += int(view.data["state"] == "within_reported_range")
+        if target is not None:
+            decisions.append(view.data["meets_plan"])
         name = _prose(label)
         if labels[label] > 1:
             name += f" `{ref}`"
@@ -664,6 +675,30 @@ def range_summary(payload: dict[str, Any]) -> str:
             else f"Reported range covers the plan for {within} of {len(refs)} vehicles."
         )
         plan = f"Trip {distance:g} km with {reserve:g} km in reserve. "
+    if target is not None:
+        count, unknown = decisions.count(True), decisions.count(None)
+        if (
+            type(data.get("matching_count")) is not int
+            or data["matching_count"] != count
+            or "any_meets_plan" not in data
+            or data["any_meets_plan"] is not (True if count else None if unknown else False)
+        ):
+            return ""
+        if zh:
+            outcome = f"主电池至少 {target}%。"
+            if count:
+                outcome += f"{count} 辆满足两项要求。"
+            else:
+                outcome += "暂未确认有车达标。" if unknown else "没有车辆同时满足两项要求。"
+            if unknown:
+                outcome += f"{unknown} 辆依据不足。"
+        else:
+            outcome = (
+                f"Minimum main battery {target}%. "
+                f"Both criteria met by {count} of {len(refs)} vehicles."
+            )
+            if unknown:
+                outcome += f" Undetermined for {unknown}."
     return "\n".join([f"{plan}{outcome}", *lines])
 
 
