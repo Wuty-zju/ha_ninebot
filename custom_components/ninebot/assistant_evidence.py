@@ -26,6 +26,7 @@ from .assistant_views import (
     monthly_records_view,
     numeric,
     riding_days_view,
+    selected_distance,
     statistics_period_complete,
     track_summary_view,
     trip_range_view,
@@ -1314,7 +1315,8 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
         or not 1 <= len(rides) <= 5
     ):
         return ""
-    if _object(payload.get("query")).get("include_clock_overlap") is True:
+    query = _object(payload.get("query"))
+    if query.get("include_clock_overlap") is True:
         if any(not isinstance(ride, dict) for ride in rides):
             return ""
         return _clock_comparison(data, rides, evidence.get("language", "en"))
@@ -1338,6 +1340,35 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
             )
     combined = _object(data.get("combined"))
     lines = []
+    if "distance_km" in combined or query.get("metric") == "distance_km":
+        total, known = selected_distance(rides)
+        quality = _object(payload.get("quality"))
+        reported = combined.get("distance_km")
+        count = _object(quality.get("known")).get("distance_km")
+        if (
+            "distance_km" not in combined
+            or quality.get("selected") != len(rides)
+            or query.get("selected_rides") != len(rides)
+            or type(count) is not int
+            or count != known
+            or (reported is not None and numeric(reported) is None)
+            or reported != total
+            or _object(data.get("units")).get("distance_km") != "km"
+        ):
+            return ""
+        coverage = f"{known}/{len(rides)}"
+        value_km = f"{total:.12g} km" if total is not None else None
+        if query.get("metric") == "distance_km":
+            if query.get("language") == "zh-Hans":
+                return (
+                    f"所选行程总里程：{value_km or '未知'}（{coverage} 趟有里程记录）。"
+                    "来源：本地行程档案。"
+                )
+            return (
+                f"Total distance: {value_km or 'unknown'} ({coverage} rides with distance). "
+                "Source: local ride archive."
+            )
+        lines.append(f"Total distance: {value_km or 'unknown'} ({coverage} rides with distance).")
     lowest = _object(data.get("lowest_ride_positions"))
     known_positions = []
     for key, label, unit in (

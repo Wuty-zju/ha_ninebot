@@ -1947,10 +1947,16 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
     assert combined["energy_wh"] == 210
     assert payload["data"]["time_energy_tradeoffs"] == {"eligible": [1, 2], "choices": [2]}
     assert combined["energy_intensity_wh_per_km"] == pytest.approx(210 / 3.6)
-    assert payload["quality"]["known"] == {"energy_wh": 2, "energy_intensity_wh_per_km": 2}
+    assert payload["quality"]["known"] == {
+        "energy_wh": 2,
+        "energy_intensity_wh_per_km": 2,
+        "distance_km": 2,
+    }
+    assert combined["distance_km"] == 3.6
     turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=assistant.context))
     turn.results = [{"tool": "ninebot__compare_recorded_trips", "result": payload, "error": False}]
     answer = turn.response()["answer"]["text"]
+    assert "Total distance: 3.6 km (2/2 rides with distance)." in answer
     assert "Lowest total energy: ride 1." in answer
     assert "Lowest average energy per distance: ride 2." in answer
     assert "ride positions 2 (2/2 rides comparable)" in answer
@@ -1979,7 +1985,9 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
     assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
 
 
-@pytest.mark.parametrize("energy,distance,known", [(None, 2.4, (1, 1)), (0, 0, (2, 1))])
+@pytest.mark.parametrize(
+    "energy,distance,known", [(None, 2.4, (1, 1)), (0, 0, (2, 1)), (0, None, (2, 1))]
+)
 async def test_compare_keeps_missing_measurements_unknown(hass, assistant, energy, distance, known):
     selections, payload = await compare_sample(
         hass, assistant, energy=energy, distance=distance, coordinates=False
@@ -1991,12 +1999,32 @@ async def test_compare_keeps_missing_measurements_unknown(hass, assistant, energ
     assert data["combined"]["energy_wh"] == (None if energy is None else 90)
     assert data["combined"]["energy_intensity_wh_per_km"] is None
     assert data["lowest_ride_positions"]["energy_intensity_wh_per_km"] == []
-    assert payload["quality"]["known"] == dict(
-        zip(("energy_wh", "energy_intensity_wh_per_km"), known, strict=True)
-    )
+    assert payload["quality"]["known"] == {
+        "energy_wh": known[0],
+        "energy_intensity_wh_per_km": known[1],
+        "distance_km": 1 if distance is None else 2,
+    }
+    assert data["combined"]["distance_km"] == {None: None, 0: 1.2, 2.4: 3.6}[distance]
     text = render_evidence_answer(
         [{"tool": "ninebot__compare_recorded_trips", "result": payload, "error": False}]
     )["text"]
+    for question, expected in (
+        ("这几趟一共骑了多远？", "总里程：未知" if distance is None else "总里程："),
+        ("What is the total distance?", "unknown (1/2" if distance is None else "(2/2"),
+    ):
+        args = ride_question_arguments(data["selection_ref"], question)
+        reread, error = await async_query(hass, "compare_recorded_trips", args, assistant.context)
+        assert not error
+        receipt = {"tool": "ninebot__compare_recorded_trips", "result": reread, "error": False}
+        answer = render_evidence_answer([receipt])["text"]
+        assert expected in answer and "Wh" not in answer
+        if distance is not None:
+            assert f"{data['combined']['distance_km']} km" in answer
+        reread["quality"]["known"]["distance_km"] = 0
+        assert render_evidence_answer([receipt]) is None
+        reread["quality"]["known"]["distance_km"] = payload["quality"]["known"]["distance_km"]
+        reread["data"]["combined"]["distance_km"] = 0.4
+        assert render_evidence_answer([receipt]) is None
     assert "Lowest average energy per distance: unknown (1/2 rides measured)." in text
     assert "/ninebot-archive" not in text
     missing, error = await async_query(
@@ -2137,7 +2165,11 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
     first = (await ask(1, rides=rides))["result"]
     source = first["data"]["selection_ref"]
     assert first["data"]["map_url"]
-    assert first["data"]["combined"] == {"energy_wh": None, "energy_intensity_wh_per_km": None}
+    assert first["data"]["combined"] == {
+        "distance_km": 4.3,
+        "energy_wh": None,
+        "energy_intensity_wh_per_km": None,
+    }
     assert first["data"]["known_subset"] == {
         "positions": [1, 2],
         "energy_wh": 210,
@@ -2152,8 +2184,9 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
     ]
     assert second["quality"] == {
         "selected": 2,
-        "known": {"energy_wh": 1, "energy_intensity_wh_per_km": 1},
+        "known": {"distance_km": 2, "energy_wh": 1, "energy_intensity_wh_per_km": 1},
     }
+    assert data["combined"]["distance_km"] == 1.9
     assert data["combined"]["energy_intensity_wh_per_km"] is None
     assert data["known_subset"] == {
         "positions": [1],
@@ -2204,7 +2237,7 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
         await client.send_json({"id": 7, "type": "ninebot/open_ride_view", "view": map_token})
         assert (await asyncio.wait_for(client.receive_json(), 5))["error"]["code"] == "unauthorized"
         hass.config_entries.async_update_entry(assistant.entry, options=options)
-        assert (await ask(8, selection_ref=narrowed, question="去掉第二趟呢"))["error"][
+        assert (await ask(8, selection_ref=narrowed, question="这几趟一共骑了多远？"))["error"][
             "code"
         ] == "unauthorized"
 

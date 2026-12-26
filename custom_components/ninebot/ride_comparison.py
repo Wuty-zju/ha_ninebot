@@ -5,7 +5,6 @@ from copy import deepcopy
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
-from math import isclose
 from time import monotonic
 from typing import Any
 from uuid import uuid4
@@ -16,7 +15,7 @@ from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
 from .assistant_errors import AssistantError
 from .assistant_policy import AssistantScope
-from .assistant_views import AssistantView, numeric
+from .assistant_views import AssistantView, numeric, recorded_metres, selected_distance
 from .compat import validation as vol
 from .const import DOMAIN
 from .ride_archive import ArchiveError, ArchiveFailure, RideArchive
@@ -33,22 +32,15 @@ VIEWS = "ninebot_assistant_ride_views"
 SELECTIONS = "ninebot_assistant_ride_selections"
 VIEW_LIFETIME = 600
 MAX_VIEWS = 64
-METRICS = {"energy_wh": "Wh", "energy_intensity_wh_per_km": "Wh/km"}
+ENERGY_UNITS = {"energy_wh": "Wh", "energy_intensity_wh_per_km": "Wh/km"}
 
 
 def _energy_rate(row: dict[str, Any]) -> Fraction | None:
     """Compare decimal Wh per metre independently of the displayed Wh/km."""
-    distance = numeric(row.get("distance_m"))
+    metres = recorded_metres(row)
     energy = numeric(row.get("energy_wh"))
-    if distance is None or distance <= 0 or energy is None or energy < 0:
+    if metres is None or metres <= 0 or energy is None or energy < 0:
         return None
-    metres = Fraction(str(distance))
-    digits = row.get("precision", {}).get("mileages")
-    if type(digits) is int and 0 <= digits <= 12:
-        # Undo only the binary tail introduced by the archive's km-to-m conversion.
-        km = round(distance / 1000, digits)
-        if isclose(km * 1000, distance, rel_tol=1e-15):
-            metres = Fraction(str(km)) * 1000
     return Fraction(str(energy)) / metres
 
 
@@ -363,7 +355,8 @@ async def async_compare_rides(
             raise AssistantError("not_authorized") from err
         raise AssistantError("retry_later") from err
 
-    counts = {key: sum(row[key] is not None for row in rows) for key in METRICS}
+    counts = {key: sum(row[key] is not None for row in rows) for key in ENERGY_UNITS}
+    distance, counts["distance_km"] = selected_distance(rows)
     total = len(rows)
     energy = (
         numeric(sum(row["energy_wh"] for row in rows)) if counts["energy_wh"] == total else None
@@ -372,7 +365,7 @@ async def async_compare_rides(
         i for i, row in enumerate(rows, 1) if row["energy_intensity_wh_per_km"] is not None
     ]
     paired = [rows[i - 1] for i in positions]
-    paired_km = sum(row["distance_m"] for row in paired) / 1000 if paired else None
+    paired_km, _ = selected_distance(paired)
     paired_wh = numeric(sum(row["energy_wh"] for row in paired)) if paired else None
     paired_intensity = energy_statistics(paired_km, paired_wh, basis="selected_rides")[
         "energy_intensity_wh_per_km"
@@ -392,11 +385,15 @@ async def async_compare_rides(
     return AssistantView(
         data={
             "rides": rows,
-            "units": METRICS,
+            "units": {"distance_km": "km", **ENERGY_UNITS},
             "lowest_ride_positions": lowest_ride_positions(rows),
             "time_energy_tradeoffs": commute_tradeoffs(rows),
             **({"clock_overlap": clock_overlap(rows)} if overlap_language else {}),
-            "combined": {"energy_wh": energy, "energy_intensity_wh_per_km": intensity},
+            "combined": {
+                "distance_km": distance,
+                "energy_wh": energy,
+                "energy_intensity_wh_per_km": intensity,
+            },
             "known_subset": {
                 "positions": positions,
                 "energy_wh": paired_wh,

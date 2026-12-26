@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.7
+
+- Show total distance and energy coverage separately on the history map and in Assistant answers. Ask “How far did we ride in total?” or drop a ride to recalculate from the local archive.
+- Return an unknown total when a ride lacks distance. Keep rides with a recorded zero in the distance count and exclude zero distances from Wh/km.
+
 ## 2.5.6
 
 - Select one vehicle in the departure blueprint or compare up to five. The blueprint selects the appropriate local action and exposes the IDs of qualifying vehicles and vehicles with missing readings separately.
