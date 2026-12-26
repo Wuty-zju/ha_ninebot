@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "Actieradius vergelijken",
+      "description": "Vergelijk de geplande afstand plus reserve met de laatst gemelde precieze actieradius van twee tot vijf voertuigen.",
+      "fields": {
+        "device_id": {
+          "name": "Voertuigen"
+        },
+        "distance_km": {
+          "name": "Ritafstand"
+        },
+        "reserve_km": {
+          "name": "Reserveafstand"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "Bereik voor de rit controleren",
       "description": "Vergelijk de ritafstand en reserve met het nauwkeurige bereik dat het voertuig heeft gemeld.",

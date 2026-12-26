@@ -6,7 +6,8 @@
 
 | Version / 版本 | English | 简体中文 |
 |---|---|---|
-| 2.4 · This branch / 当前分支 | [Upgrade from 2.3](migration.md#upgrade-from-23-to-24) · [Renewal](guide.md#session-renewal) · [Track review](history.md#saved-track-review) | [从 2.3 升级](migration_zh.md#upgrade-from-23-to-24) · [账号续期](guide_zh.md#session-renewal) · [轨迹复查](history_zh.md#saved-track-review) |
+| 2.5 · Preview / 预览版 | [Compare vehicle ranges](guide.md#compare-trip-range) · [Preview history](roadmap.md#preview-25) | [比较多车续航](guide_zh.md#compare-trip-range) · [预览版记录](roadmap.md#preview-25) |
+| 2.4 · Stable / 正式版 | [2.4 handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/README.md) · [Upgrade from 2.3](migration.md#upgrade-from-23-to-24) | [2.4 手册](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/README.md) · [从 2.3 升级](migration_zh.md#upgrade-from-23-to-24) |
 | [2.3.x](roadmap.md) | [2.3.0 handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/README.md) · [Preview history](roadmap.md) | [2.3.0 使用指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide_zh.md) · [逐版记录](roadmap.md) |
 | 2.2.0 | [Archived handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) | [历史手册](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) |
 

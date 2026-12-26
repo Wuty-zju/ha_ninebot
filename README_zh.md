@@ -16,10 +16,11 @@
 
 从主电池还剩多少电，到过去一周哪趟通勤更省电，都可以在 Home Assistant 查看。每个账号的行程档案独立保存在本机，车辆离线时也能查询已保存的行程。
 
-**2.4 新变化** · [从 2.3 升级](docs/migration_zh.md#upgrade-from-23-to-24) · [逐版记录](docs/roadmap.md) · [最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
+**2.5 预览版** · [逐版记录](docs/roadmap.md) · [2.4 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/README_zh.md) · [最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 | 想知道什么 | 从哪里看 |
 |---|---|
+| 哪辆车的续航够骑一个来回？ | 按全程和预留里程[比较最多五辆车](docs/guide_zh.md#compare-trip-range)的上报续航，缺读数时也能单独设置提醒。 |
 | 上个月家里几辆车一共骑了多远？ | 选择 [2–5 辆车](docs/guide_zh.md#household-calendar-month)，按已结束的自然月汇总里程、耗电和加权平均能耗，逐项查看统计范围。 |
 | 家里给车充电用了多少电？ | 用专用插座核对[单次充电](docs/guide_zh.md#charge-session)，或在仪表盘[对照整月行程耗电与插座用电](docs/guide_zh.md#home-charging-comparison)。 |
 | 以后还能看到这条路线吗？ | [检查临近 180 天的行程](docs/history_zh.md#saved-track-review)，确认哪些轨迹已保存在本机。可[导出离线副本](docs/history_zh.md#portable-rides)，按需附带路线。 |

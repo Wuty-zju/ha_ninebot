@@ -2,7 +2,7 @@
 
 [简体中文](guide_zh.md) · [Documentation](README.md) · [History and maps](history.md)
 
-This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide.md).
+This branch covers the **2.5 preview**. For the current stable release, use the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/guide.md).
 
 ## Requirements
 
@@ -285,6 +285,39 @@ response_variable: trip_range
 ```
 
 Use `state` before displaying a margin. A missing precise reading (`not_reported`), an expired status (`stale`) or an unavailable vehicle reading (`unavailable`) leaves the margin empty. Home Assistant reads its local status once. The caller needs read access to the vehicle’s precise range sensor.
+
+<a id="compare-trip-range"></a>
+
+### Which vehicle has the range for this trip?
+
+Starting in 2.5.0, select **Ninebot → Compare vehicle ranges** in **Developer tools → Actions**. Choose two to five vehicles. Enter the **whole distance**, including the return leg if needed, and how many kilometres you want left on arrival. The comparison reuses each vehicle’s last successful status. It makes no cloud requests and needs no location access.
+
+```yaml
+action: ninebot.compare_trip_range
+data:
+  device_id: [FIRST_DEVICE_ID, SECOND_DEVICE_ID]
+  distance_km: 24
+  reserve_km: 8
+response_variable: comparison
+```
+
+| Reported precise range | Margin after 24 km and 8 km in reserve | Result |
+|---|---|---|
+| 32 km | 0 km | Meets the requested reserve exactly |
+| 28 km | −4 km | Falls short by 4 km |
+| Stale or missing | Unknown | Check the last observation or wait for an update |
+
+`vehicles` preserves the selected order. Each row includes the HA device ID, `received_at`, `state`, `precise_range_km` and `margin_km`. The integration uses only the precise estimate. A failed status read, an expired reading or a missing estimate leaves both distances empty. The caller needs access to the precise range sensor on **every** selected vehicle.
+
+The [departure automation blueprint](../blueprints/automation/ninebot/trip_range.yaml) lets you choose a trigger and an action for each outcome. For example, check at 07:30 or when you scan a tag. Use `comparison.any_within_range` in your own script with the same three outcomes.
+
+| Value | Meaning |
+|---|---|
+| `true` | At least one reading covers the distance and reserve. `within_count` counts the matches. |
+| `false` | All vehicles have a current reading and every one falls short. |
+| `null` | No match is confirmed and some readings are missing. `known_count` counts usable readings. |
+
+The readings can be from different times. Check the age of each estimate and allow for riding conditions.
 
 <a id="charging-history"></a>
 

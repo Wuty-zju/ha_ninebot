@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "차량별 주행 가능 거리 비교",
+      "description": "차량 2~5대가 최근 보고한 정밀 주행 가능 거리를 계획한 주행 거리와 예비 거리의 합과 비교합니다.",
+      "fields": {
+        "device_id": {
+          "name": "차량"
+        },
+        "distance_km": {
+          "name": "이동 거리"
+        },
+        "reserve_km": {
+          "name": "예비 거리"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "주행 거리와 주행 가능 거리 비교",
       "description": "이동 거리와 예비 거리를 차량이 보고한 정밀 주행 가능 거리와 비교합니다.",

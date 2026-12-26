@@ -2,6 +2,14 @@
 
 [Stable installation / 正式版安装](../README.md#installation) · [中文安装](../README_zh.md#安装) · [Release notes / 版本记录](https://github.com/Wuty-zju/ha_ninebot/releases)
 
+<a id="preview-25"></a>
+
+## 2.5 previews / 预览版
+
+| Version / 版本 | What changed | 使用变化 |
+|---|---|---|
+| [2.5.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.0) | [Check the same route](guide.md#compare-trip-range) against each vehicle’s latest reported range. Use a separate automation branch for missing readings. | [比较多车续航](guide_zh.md#compare-trip-range)，按实际路程和预留里程逐车计算余量，读数不全时可单独提醒。 |
+
 ## 2.4 scope / 版本范围
 
 2.4 brings the 2.3 previews together. The release keeps the account archive, vehicle identities and existing permissions. Start with the [upgrade checklist](migration.md#upgrade-from-23-to-24) and [cycle summary](../CHANGELOG.md#240). The ride map and reviewable Assistant tasks retain their individual preview labels.

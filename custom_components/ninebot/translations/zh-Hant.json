@@ -1107,6 +1107,21 @@
         }
       }
     },
+    "compare_trip_range": {
+      "name": "比較多車續航",
+      "description": "選擇 2 至 5 輛車，逐一核對回報的精準續航能否涵蓋全程和預留里程。",
+      "fields": {
+        "device_id": {
+          "name": "車輛"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "預留里程"
+        }
+      }
+    },
     "check_trip_range": {
       "name": "核對行程續航",
       "description": "將計畫路程和預留里程與車輛回報的精準續航比較。",
