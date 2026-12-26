@@ -8,6 +8,7 @@
 
 | Version / 版本 | What changed | 使用变化 |
 |---|---|---|
+| [2.5.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.3) | [Check charge and range together](guide.md#departure-plan) for each selected vehicle from one observed status. | [出发前同时核对电量与续航](guide_zh.md#departure-plan)，同一辆车的两项读数来自同一次上报。 |
 | [2.5.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.2) | [Check charging progress](guide.md#charge-progress) through the latest vehicle observation, even without a smart plug. | [查看本次充电进度](guide_zh.md#charge-progress)，以最近成功上报为准，无需智能插座。 |
 | [2.5.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.1) | [Ask the Assistant](assistant.md#compare-trip-range) to compare a planned journey across authorized vehicles. | [让助手比较续航](assistant_zh.md#compare-trip-range)，逐车核对授权、余量和读数时间。 |
 | [2.5.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.0) | [Check the same route](guide.md#compare-trip-range) against each vehicle’s latest reported range. Use a separate automation branch for missing readings. | [比较多车续航](guide_zh.md#compare-trip-range)，按实际路程和预留里程逐车计算余量，读数不全时可单独提醒。 |

@@ -1123,6 +1123,10 @@
         },
         "reserve_km": {
           "name": "Distanza di riserva"
+        },
+        "target_percent": {
+          "name": "Livello minimo della batteria principale",
+          "description": "Lascia vuoto per verificare solo l’autonomia. Se imposti un minimo, autonomia e carica vengono verificate sullo stesso aggiornamento di ciascun veicolo."
         }
       }
     },
@@ -1138,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "Distanza di riserva"
+        },
+        "target_percent": {
+          "name": "Livello minimo della batteria principale",
+          "description": "Lascia vuoto per verificare solo l’autonomia. Se imposti un minimo, autonomia e carica vengono verificate sullo stesso aggiornamento di ciascun veicolo."
         }
       }
     },

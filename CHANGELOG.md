@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.3
+
+- Set a minimum main battery level in the [departure checks](docs/guide.md#departure-plan) and the optional automation blueprint. Each vehicle must satisfy both the range and charge thresholds on one status update.
+- Identify a confirmed shortfall even if the other reading is missing. Leave the new input blank in actions to keep the range-only response.
+
 ## 2.5.2
 
 - Check [charging progress](docs/guide.md#charge-progress) in Home Assistant or ask the Assistant how long this charge has been observed and how much the main battery level changed.

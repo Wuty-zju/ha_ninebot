@@ -23,6 +23,15 @@ def charge_gap_points(target: int, reported_soc: object, fresh: bool) -> float |
     return float(max(Decimal(0), Decimal(target) - Decimal(str(reported_soc))))
 
 
+def meets_trip_plan(margin_km: float | None, gap_pp: float | None) -> bool | None:
+    """A known shortfall rules a vehicle out even if the other reading is missing."""
+    if (margin_km is not None and margin_km < 0) or (gap_pp is not None and gap_pp > 0):
+        return False
+    if margin_km is None or gap_pp is None:
+        return None
+    return True
+
+
 def current_battery(info: BatteryInfo) -> Battery | None:
     """Legacy vehicle measurements describe its sole currently reported pack.
 

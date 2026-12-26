@@ -346,6 +346,33 @@ response_variable: comparison
 
 每辆车的接收时间可能不同。出发前请留意读数时间，并为实际路况留出余量。
 
+<a id="departure-plan"></a>
+
+### 续航够用，电量也够吗？
+
+从 2.5.3 起，在 `ninebot.check_trip_range` 或 `ninebot.compare_trip_range` 中填写**主电池最低电量**。每辆车的精准续航与主电池电量取自同一次上报，调用者需能读取这两项实体。留空时沿用原来的续航检查和权限。
+
+```yaml
+action: ninebot.compare_trip_range
+data:
+  device_id: [FIRST_DEVICE_ID, SECOND_DEVICE_ID]
+  distance_km: 24
+  reserve_km: 8
+  target_percent: 80
+response_variable: comparison
+```
+
+| 精准续航 | 主电池电量 | `meets_plan` | 判断依据 |
+|---|---|---|---|
+| 32 km | 79% | `false` | 电量差 1 个百分点 |
+| 31.9 km | 90% | `false` | 续航差 0.1 km |
+| 32 km | 80% | `true` | 两项刚好达标 |
+| 32 km | 缺报 | `null` | 还需等待电量读数 |
+
+只选择前两辆车时，`any_within_range` 为真，`any_meets_plan` 为假。自动化用后者判断是否有车同时满足两项条件。没有确认达标的车且仍有待定车辆时，结果为未知。`matching_count` 为确认达标的车辆数。每辆车还会返回主电池电量 `battery_soc_percent` 和距目标所差的百分点 `remaining_to_target_pp`。任一项确定不足，就能排除该车。
+
+在[出发前自动化蓝图](../blueprints/automation/ninebot/trip_range.yaml)中把最低电量设为 1% 至 100% 即可启用，设为 0 时只比较续航。结果只反映最近一次有效上报，出发前仍需留意实际车况和路况。
+
 <a id="charging-history"></a>
 
 ### 在家回看一次充电

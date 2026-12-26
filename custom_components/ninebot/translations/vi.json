@@ -1123,6 +1123,10 @@
         },
         "reserve_km": {
           "name": "Quãng đường dự phòng"
+        },
+        "target_percent": {
+          "name": "Mức pin chính tối thiểu",
+          "description": "Để trống nếu chỉ muốn kiểm tra quãng đường còn đi được. Khi đặt mức tối thiểu, cả quãng đường và mức pin của mỗi xe được kiểm tra từ cùng một lần cập nhật."
         }
       }
     },
@@ -1138,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "Quãng đường dự phòng"
+        },
+        "target_percent": {
+          "name": "Mức pin chính tối thiểu",
+          "description": "Để trống nếu chỉ muốn kiểm tra quãng đường còn đi được. Khi đặt mức tối thiểu, cả quãng đường và mức pin của mỗi xe được kiểm tra từ cùng một lần cập nhật."
         }
       }
     },

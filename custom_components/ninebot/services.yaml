@@ -69,6 +69,15 @@ check_trip_range:
           step: any
           unit_of_measurement: km
           mode: box
+    target_percent:
+      example: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
 
 compare_trip_range:
   fields:
@@ -97,6 +106,15 @@ compare_trip_range:
           max: 5000
           step: any
           unit_of_measurement: km
+          mode: box
+    target_percent:
+      example: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
           mode: box
 
 ask:

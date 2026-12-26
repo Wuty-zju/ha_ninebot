@@ -4,7 +4,9 @@ blueprint:
     Compare the total trip distance plus a reserve with two to five vehicles.
     Choose when to check, for example before work or when scanning a tag.
     Actions can read comparison.vehicles, comparison.within_count and
-    comparison.known_count. Each vehicle keeps its own observation time.
+    comparison.known_count. Optionally require a minimum battery level on the
+    same status report. With a target, use comparison.matching_count for
+    vehicles meeting both conditions. Requires Ninebot 2.5.3 or later.
   domain: automation
   homeassistant:
     min_version: 2026.1.0
@@ -36,17 +38,28 @@ blueprint:
           step: any
           unit_of_measurement: km
           mode: box
+    target_percent:
+      name: Minimum main battery level
+      description: Set to 0 to check range only.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
     check_on:
       name: When to check
       selector:
         trigger:
     within_range:
-      name: At least one vehicle reports enough range
+      name: At least one vehicle meets the plan
       default: []
       selector:
         action:
     short:
-      name: Every vehicle reports less than the distance and reserve
+      name: Every vehicle falls short on at least one requirement
       default: []
       selector:
         action:
@@ -59,15 +72,20 @@ blueprint:
 mode: single
 triggers: !input check_on
 actions:
+  - variables:
+      target: !input target_percent
+      plan:
+        device_id: !input vehicles
+        distance_km: !input distance
+        reserve_km: !input reserve
   - action: ninebot.compare_trip_range
-    data:
-      device_id: !input vehicles
-      distance_km: !input distance
-      reserve_km: !input reserve
+    data: "{{ dict(plan, target_percent=target) if target > 0 else plan }}"
     response_variable: comparison
+  - variables:
+      matches: "{{ comparison.any_meets_plan | default(none) if target > 0 else comparison.any_within_range }}"
   - choose:
-      - conditions: "{{ comparison.any_within_range is true }}"
+      - conditions: "{{ matches is true }}"
         sequence: !input within_range
-      - conditions: "{{ comparison.any_within_range is false }}"
+      - conditions: "{{ matches is false }}"
         sequence: !input short
     default: !input unknown
