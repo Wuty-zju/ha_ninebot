@@ -22,6 +22,7 @@ See the latest battery reading, compare a week of commutes or find out how much 
 |---|---|
 | Which vehicle has enough reported range for the round trip? | [Compare up to five vehicles](docs/guide.md#compare-trip-range) against the distance and reserve. Check with the [Assistant](docs/assistant.md#compare-trip-range) or set a local reminder for missing readings. |
 | How far did we ride last month? | Compare [two to five vehicles](docs/guide.md#household-calendar-month) over a complete calendar month. See kilometres, Wh and weighted Wh/km alongside the coverage for each figure. |
+| How far along is this charge? | [Check the current session](docs/guide.md#charge-progress) or [ask the Assistant](docs/assistant.md#charge-progress) for observed time and the change in main battery level. |
 | How much electricity did we draw at home? | Pair [one charge](docs/guide.md#charge-session) with a dedicated plug, or put [monthly ride and outlet readings](docs/guide.md#home-charging-comparison) side by side on a dashboard. |
 | Will I still have the route later? | [Review saved tracks](docs/history.md#saved-track-review) around the 180-day mark. [Export an offline copy](docs/history.md#portable-rides) with measurements alone or explicitly include the route. |
 | Why did a reading stop yesterday? | Check [automatic and manual renewals](docs/guide.md#session-renewal) separately. The optional [Assistant](docs/assistant.md#data-diagnosis) can distinguish stale readings, gaps and measured zeroes. |

@@ -16,7 +16,7 @@ from .identity import IdentityStore
 from .renewal_history import RenewalHistory
 from .session import SessionManager
 from .storage import ModelStorage
-from .vehicle_events import ChargeSession
+from .vehicle_events import ChargeSession, StatusEventCursor
 
 if TYPE_CHECKING:
     from .assistant_access import AssistantAccess
@@ -35,6 +35,7 @@ class RuntimeData:
     configured_controls_enabled: int = 0
     events: RideEventPipeline | None = None
     charge_sessions: dict[str, ChargeSession] = field(default_factory=dict)
+    charge_cursors: dict[str, StatusEventCursor] = field(default_factory=dict)
     track_review_lock: Lock = field(default_factory=Lock)
     statistics_import_lock: Lock = field(default_factory=Lock)
     statistics_import_pending: int = 0

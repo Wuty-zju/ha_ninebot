@@ -51,6 +51,7 @@ STATUS_GROUPS = {
     **{key: (group,) for key, (_, _, group) in STATUS_READINGS.items()},
     "battery_packs": ("battery",),
     "charging_report": ("status", "battery"),
+    "charge_progress": ("status",),
 }
 PACK_UNITS = {"voltage_v": "V", "temperature_c": "°C", "cycles": None}
 PACK_WINDOW = 4

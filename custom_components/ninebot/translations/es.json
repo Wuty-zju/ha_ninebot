@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Consultar el informe de carga",
-      "description": "Consulta la última carga observada. El consumo medido requiere un contador acumulativo exclusivo en Wh o kWh.",
+      "description": "Consulta la carga en curso o la última sesión completa. El consumo medido requiere un contador acumulativo exclusivo en Wh o kWh.",
       "fields": {
         "device_id": {
           "name": "Vehículo"
+        },
+        "current": {
+          "name": "Mostrar la carga en curso",
+          "description": "Deja vacíos el contador y la hora de fin. Para calcular la duración y el cambio de carga se requiere haber registrado el inicio."
         },
         "meter_entity_id": {
           "name": "Energía acumulada del enchufe"

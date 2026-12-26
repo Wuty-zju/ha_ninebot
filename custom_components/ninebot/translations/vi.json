@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Xem báo cáo sạc",
-      "description": "Xem lần sạc gần nhất được ghi nhận. Cần công tơ tích lũy riêng theo Wh hoặc kWh để đo điện năng.",
+      "description": "Xem lần sạc đang diễn ra hoặc lần sạc hoàn tất gần nhất. Cần công tơ tích lũy riêng theo Wh hoặc kWh để đo điện năng.",
       "fields": {
         "device_id": {
           "name": "Xe"
+        },
+        "current": {
+          "name": "Hiển thị tiến độ sạc hiện tại",
+          "description": "Để trống công tơ và thời gian kết thúc. Chỉ hiển thị thời lượng và mức thay đổi dung lượng khi ghi nhận được lúc bắt đầu sạc."
         },
         "meter_entity_id": {
           "name": "Điện năng tích lũy của ổ cắm"

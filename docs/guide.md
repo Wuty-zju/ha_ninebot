@@ -212,6 +212,31 @@ Turn on vehicle events in the account options to receive a receipt when Home Ass
 
 For example, two charging transitions observed 48 minutes apart, from 42% to 80%, produce a 48-minute receipt with a change of +38 percentage points. Use `receipt.observed_duration_s`, `receipt.start_percent`, `receipt.end_percent` and `receipt.change_percentage_points` in your notification template. A missing level leaves the change empty. Connecting or unplugging can precede the next poll. Following a restart, ownership change or interrupted status stream, receipts resume with the next fully observed session.
 
+<a id="charge-progress"></a>
+
+### How long has this charge been running?
+
+Enable vehicle events before plugging in. Open **Developer tools → Actions → Ninebot → Get charging session report**, choose a vehicle and turn on **Show current charging progress**. Leave the meter, dedicated plug and end time fields unset.
+
+```yaml
+action: ninebot.get_charge_report
+data:
+  device_id: YOUR_VEHICLE_DEVICE_ID
+  current: true
+response_variable: charge
+```
+
+If Home Assistant observes charging start at 40% and receives a 58% reading 35 minutes later, `session.observed_duration_s` is 2100 and `session.change_percentage_points` is 18. The clock stops at `received_at` until a new status arrives. A missing SOC leaves the change unknown. Zero is a valid reading.
+
+| `status` | What you can use |
+|---|---|
+| `charging` | Observed start and duration, plus the change when both readings exist. |
+| `start_unobserved` | Charging is active. Home Assistant joined mid-charge, lost continuity or had no event observer. Use the current level if available. |
+| `not_charging` / `not_reported` | The charging flag is off or missing, respectively. |
+| `unavailable` | No valid recent status. Wait for the next successful update. |
+
+Only `charging` has a `session`. Users with restricted access need the battery level, charging sensor and vehicle event. The report reads local observations without polling or requesting plug history. For measured energy, turn off the current-progress option after charging stops.
+
 <a id="charge-session"></a>
 
 ### How much electricity did one charge use?

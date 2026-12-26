@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Pobierz raport ładowania",
-      "description": "Sprawdź ostatnie zaobserwowane ładowanie. Pomiar zużycia wymaga osobnego licznika energii w Wh lub kWh.",
+      "description": "Sprawdź trwające lub ostatnie zakończone ładowanie. Pomiar zużycia wymaga osobnego licznika energii w Wh lub kWh.",
       "fields": {
         "device_id": {
           "name": "Pojazd"
+        },
+        "current": {
+          "name": "Pokaż bieżący postęp ładowania",
+          "description": "Pozostaw pola licznika i czasu zakończenia puste. Czas trwania i zmiana poziomu naładowania wymagają zarejestrowania początku ładowania."
         },
         "meter_entity_id": {
           "name": "Łączna energia gniazda"

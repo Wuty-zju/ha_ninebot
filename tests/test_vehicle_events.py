@@ -451,6 +451,61 @@ def test_charge_meter_requires_stable_units_real_edges_and_continuous_counter():
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
+async def test_progress_observes_receipts_only_and_never_opens_the_meter(
+    hass, entry, app_client, vehicle, freezer
+):
+    device_id = er.async_get(hass).async_get(vehicle).device_id
+
+    async def current(context=None, **extra):
+        return await hass.services.async_call(
+            "ninebot",
+            "get_charge_report",
+            {"device_id": device_id, "current": True, **extra},
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+
+    with patch("custom_components.ninebot.charge_report._outlet") as outlet:
+        assert (await current())["status"] == "not_charging"
+        await report(hass, entry, app_client, {"charging": 1, "dump_energy": 0})
+        start = await current()
+        assert start["status"] == "charging"
+        assert start["session"]["observed_duration_s"] == 0
+        assert start["session"]["start_percent"] == 0
+        freezer.tick(timedelta(seconds=45))
+        assert await current() == start
+        await report(hass, entry, app_client, {"charging": 1, "dump_energy": 3})
+        app_client.async_get_status.reset_mock()
+        progress = await current()
+        assert progress["session"]["observed_duration_s"] == 45
+        assert progress["session"]["change_percentage_points"] == 3
+        assert progress["battery_soc_percent"] == 3
+        assert "ended_at" not in progress["session"]
+        assert progress["outlet"]["kwh"] is None
+        with pytest.raises(vol.Invalid):
+            await current(meter_entity_id="sensor.outlet")
+        user = Mock(is_active=True)
+        user.permissions.access_all_entities.return_value = False
+        user.permissions.check_entity.side_effect = lambda key, _: (
+            not key.startswith("binary_sensor.")
+        )
+        with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=user)):
+            with pytest.raises(Unauthorized):
+                await current(Context(user_id="limited"))
+        app_client.async_get_status.assert_not_awaited()
+        freezer.tick(timedelta(hours=1))
+        assert (await current())["status"] == "unavailable"
+        await report(hass, entry, app_client, {"charging": 1, "dump_energy": 30})
+        resumed = await current()
+        assert resumed["status"] == "start_unobserved"
+        assert resumed["session"] is None and resumed["battery_soc_percent"] == 30
+        await report(hass, entry, app_client, {"charging": 0})
+        assert (await current())["status"] == "not_charging"
+        outlet.assert_not_awaited()
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
 async def test_charge_report_uses_live_pair_and_rechecks_access(
     hass, entry, app_client, vehicle, freezer
 ):

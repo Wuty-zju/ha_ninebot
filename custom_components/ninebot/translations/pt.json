@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Obter relatório de carregamento",
-      "description": "Consulte o último carregamento observado. A medição exige um contador de energia acumulada exclusivo em Wh ou kWh.",
+      "description": "Consulte o carregamento em curso ou a última sessão completa. A medição exige um contador de energia acumulada exclusivo em Wh ou kWh.",
       "fields": {
         "device_id": {
           "name": "Veículo"
+        },
+        "current": {
+          "name": "Mostrar o carregamento em curso",
+          "description": "Deixe o contador e a hora de fim em branco. A duração e a variação da carga exigem que o início tenha sido detetado."
         },
         "meter_entity_id": {
           "name": "Energia acumulada da tomada"

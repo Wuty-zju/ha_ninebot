@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Lihat laporan pengisian",
-      "description": "Lihat pengisian terakhir yang teramati. Pengukuran memerlukan meter energi kumulatif khusus dalam Wh atau kWh.",
+      "description": "Lihat pengisian yang sedang berlangsung atau sesi terakhir yang selesai. Pengukuran memerlukan meter energi kumulatif khusus dalam Wh atau kWh.",
       "fields": {
         "device_id": {
           "name": "Kendaraan"
+        },
+        "current": {
+          "name": "Tampilkan kemajuan pengisian saat ini",
+          "description": "Kosongkan meter dan waktu selesai. Durasi dan perubahan daya baterai memerlukan catatan awal pengisian."
         },
         "meter_entity_id": {
           "name": "Energi kumulatif stopkontak"

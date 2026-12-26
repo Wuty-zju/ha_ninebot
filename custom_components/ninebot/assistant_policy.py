@@ -64,6 +64,7 @@ class AssistantScope:
     revision: int = 0
     operation: str | None = None
     precise_range: bool = False
+    charge_progress: bool = False
 
     def assert_current(self, hass: HomeAssistant) -> None:
         try:
@@ -115,6 +116,10 @@ class AssistantScope:
             check_user_history_access(hass, call, user, self.entry.entry_id)
             if self.precise_range:
                 status_sensor_scope(hass, call, user, "endurance", aliases=("remaining_range",))
+            if self.charge_progress:
+                from .charge_report import charge_scope
+
+                charge_scope(hass, call, user, current=True)
         except Unauthorized as err:
             raise AssistantError("not_authorized") from err
 

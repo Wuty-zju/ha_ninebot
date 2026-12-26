@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "查詢單次充電報告",
-      "description": "查看最近一次完整觀測的充電紀錄。僅使用專用插座的累計電量（Wh 或 kWh）計算實測用電。",
+      "description": "查看目前充電進度或最近一次完整觀測的充電紀錄。僅使用專用插座的累計電量（Wh 或 kWh）計算實測用電。",
       "fields": {
         "device_id": {
           "name": "車輛"
+        },
+        "current": {
+          "name": "查看目前充電進度",
+          "description": "請將電表和結束時間留空。持續觀測到充電起點後，才會顯示時長與電量變化。"
         },
         "meter_entity_id": {
           "name": "插座累計電量"

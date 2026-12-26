@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.2
+
+- Check [charging progress](docs/guide.md#charge-progress) in Home Assistant or ask the Assistant how long this charge has been observed and how much the main battery level changed.
+- After a gap in observations, a new battery reading can still be shown even when the start time is unknown. Completed receipts and dedicated meter reports keep their existing behavior.
+
 ## 2.5.1
 
 - Ask the [Assistant](docs/assistant.md#compare-trip-range) which selected vehicles have enough reported range for the same trip. The answer keeps your selection order and shows the margin and observation time for each vehicle.

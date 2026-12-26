@@ -1217,6 +1217,74 @@ async def test_cached_status_keeps_zero_false_stale_and_excludes_private_fields(
         assert render_evidence_answer([receipt]) is None
 
 
+async def test_live_charge_requires_an_observed_edge_and_current_permissions(hass, assistant):
+    from custom_components.ninebot.vehicle_events import StatusEventCursor
+
+    sn, co = SN, assistant.co
+    base = co.data[sn]
+    co.data[sn] = replace(base, status=status({"charging": 1, "dump_energy": 15}))
+    sample = co.status_observation(sn)
+    assert sample is not None
+    cursor = StatusEventCursor()
+    assistant.entry.runtime_data.charge_cursors[sn] = cursor
+    args = {"metric": "charge_progress", "language": "zh-Hans"}
+    missing, error = await query(hass, assistant, "get_vehicle_status", **args)
+    assert not error and missing["data"]["status"] == "start_unobserved"
+    assert missing["data"]["observed_duration_s"] is None
+    assert "未知" in missing["evidence"]["summary"]
+
+    cursor.charge_started = replace(
+        sample, received_at=NOW - timedelta(seconds=72), battery_percent=10
+    )
+    cursor.previous = sample
+    result, error = await query(hass, assistant, "get_vehicle_status", **args)
+    assert not error
+    assert result["data"]["change_percentage_points"] == 5
+    receipt = {"tool": "ninebot__get_vehicle_status", "result": result, "error": False}
+    answer = render_evidence_answer([receipt])
+    assert answer and "00:01:12" in answer["text"] and "+5 个百分点" in answer["text"]
+    assert "outlet" not in result["data"]
+    turn = EvidenceTurn(
+        hass,
+        ServiceCall(
+            hass, "ninebot", "ask", {"device_id": assistant.device}, context=assistant.context
+        ),
+    )
+    await turn.async_prepare()
+    with patch(
+        "custom_components.ninebot.assistant_api.native_result", side_effect=lambda data, **kw: data
+    ):
+        await turn.async_call(
+            SimpleNamespace(
+                async_call=AsyncMock(return_value=SimpleNamespace(data=result, error=False))
+            ),
+            llm.ToolInput(
+                tool_name=receipt["tool"], tool_args={**args, "vehicle_ref": assistant.device}
+            ),
+            SimpleNamespace(context=assistant.context),
+        )
+    assert turn.charge_vehicle == assistant.device
+    result["data"]["observed_duration_s"] += 1
+    assert render_evidence_answer([receipt]) is None
+    original = hass.services.async_call
+
+    async def revoke(domain, service, *values, **options):
+        report = await original(domain, service, *values, **options)
+        if service == "get_charge_report":
+            assistant.principal.permissions.access_all_entities.return_value = False
+            assistant.principal.permissions.check_entity = lambda key, _: (
+                not key.startswith("event.")
+            )
+        return report
+
+    with patch.object(type(hass.services), "async_call", new=AsyncMock(side_effect=revoke)):
+        blocked, error = await query(hass, assistant, "get_vehicle_status", **args)
+        assert error and blocked["error"]["code"] == "not_authorized"
+    with pytest.raises(Unauthorized):
+        await turn.async_validate()
+    assert turn.denied
+
+
 async def test_charging_report_uses_two_independent_observations_and_keeps_eta_private(
     hass, assistant
 ):

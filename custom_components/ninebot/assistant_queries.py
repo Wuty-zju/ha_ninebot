@@ -36,7 +36,7 @@ from .assistant_catalog import (
     receipt_arguments,
 )
 from .assistant_errors import TOOL_ERRORS, TOOL_TIMEOUT, checked_result, tool_failure
-from .assistant_evidence import household_summary, range_summary
+from .assistant_evidence import charge_progress_summary, household_summary, range_summary
 from .assistant_knowledge import KnowledgeUnavailable, search_help
 from .assistant_limits import ReadLimitExceeded, read_slot
 from .assistant_policy import (
@@ -458,6 +458,26 @@ async def _vehicle_query(
         )
         if metric is not None:
             query["metric"] = metric
+        if metric == "charge_progress":
+            result, attempts = await _action(hass, scope, "get_charge_report", {"current": True})
+            interval = mapping(result.get("session"))
+            return AssistantView(
+                data={
+                    "status": result.get("status"),
+                    "battery_soc_percent": result.get("battery_soc_percent"),
+                    **{
+                        key: interval.get(key)
+                        for key in (
+                            "started_at",
+                            "observed_duration_s",
+                            "start_percent",
+                            "change_percentage_points",
+                        )
+                    },
+                },
+                quality={"received_at": result.get("received_at")},
+                evidence={"source_kind": "local_charge_observation"},
+            ), {**query, "local_action_attempts": attempts}
         if "distance_km" in args:
             plan = {"distance_km": args["distance_km"], "reserve_km": args.get("reserve_km", 0)}
             result, attempts = await _action(hass, scope, "check_trip_range", plan)
@@ -906,12 +926,16 @@ async def _response(
         },
         "warnings": view.warnings,
     }
-    if scopes and scopes[0].operation in MULTI_VEHICLE_TOOLS:
+    summary: str | None = None
+    if query.get("metric") == "charge_progress":
+        summary = charge_progress_summary(response)
+    elif scopes and scopes[0].operation in MULTI_VEHICLE_TOOLS:
         summary = (
             range_summary(response)
             if scopes[0].operation == RANGE_TOOL
             else household_summary(response, brief=True)
         )
+    if summary is not None:
         if not summary:
             raise AssistantError("unsupported_capability")
         response["evidence"]["summary"] = summary
@@ -1382,6 +1406,8 @@ async def async_query(
                                 raise
                         else:
                             scope = with_range
+                    if key == "get_vehicle_status" and args.get("metric") == "charge_progress":
+                        scope = replace(scope, charge_progress=True)
                     scopes = [scope]
                     if key == "get_statistics" and (selected_other or args.get("other_vehicle")):
                         if _selected_vehicle is not None:

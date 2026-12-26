@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Obtenir le bilan de charge",
-      "description": "Consultez la dernière charge observée. La consommation mesurée nécessite un compteur dédié en Wh ou kWh.",
+      "description": "Consultez la charge en cours ou la dernière session complète. La consommation mesurée nécessite un compteur dédié en Wh ou kWh.",
       "fields": {
         "device_id": {
           "name": "Véhicule"
+        },
+        "current": {
+          "name": "Afficher la charge en cours",
+          "description": "Laissez le compteur et l’heure de fin vides. La durée et la variation de charge nécessitent un début de charge observé."
         },
         "meter_entity_id": {
           "name": "Énergie cumulée de la prise"

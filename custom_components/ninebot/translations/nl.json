@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Laadrapport ophalen",
-      "description": "Bekijk de laatst waargenomen laadsessie. Voor gemeten verbruik is een eigen cumulatieve meter in Wh of kWh nodig.",
+      "description": "Bekijk de huidige of de laatst voltooide laadsessie. Voor gemeten verbruik is een eigen cumulatieve meter in Wh of kWh nodig.",
       "fields": {
         "device_id": {
           "name": "Voertuig"
+        },
+        "current": {
+          "name": "Huidige laadvoortgang tonen",
+          "description": "Laat de meter en eindtijd leeg. De duur en de verandering in lading zijn alleen beschikbaar als de start is waargenomen."
         },
         "meter_entity_id": {
           "name": "Meterstand van het stopcontact"

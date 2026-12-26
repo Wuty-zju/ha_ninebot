@@ -214,6 +214,31 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 例如，两次充电状态转折相隔 48 分钟，电量从 42% 到 80%，小票记录 48 分钟和 +38 个百分点。通知模板可使用 `receipt.observed_duration_s`、`receipt.start_percent`、`receipt.end_percent`、`receipt.change_percentage_points`。缺少任一端的电量时，变化量留空。轮询只能确定观察到转折的时间，实际插拔时刻可能略早。重启、换车或状态采集中断后，从下一段完整观测重新计数。
 
+<a id="charge-progress"></a>
+
+### 这次充了多久，电量涨了多少？
+
+在接上充电器前开启车辆事件。打开 **开发者工具 → 动作 → 九号 → 查询单次充电报告**，选车并勾选**查看当前充电进度**。电表和结束时间留空，无需勾选专用插座。
+
+```yaml
+action: ninebot.get_charge_report
+data:
+  device_id: YOUR_VEHICLE_DEVICE_ID
+  current: true
+response_variable: charge
+```
+
+假如 HA 观察到开始充电时电量为 40%，35 分钟后收到 58% 的读数，`session.observed_duration_s` 为 2100 秒，`session.change_percentage_points` 为 18 个百分点。时长只算到 `received_at`，下次成功上报前保持不变。缺少任一端电量时，变化量未知。0% 是有效读数。
+
+| `status` | 如何理解 |
+|---|---|
+| `charging` | 有连续观测的起点和时长，两端电量均有效时可查看变化量。 |
+| `start_unobserved` | 正在充电。中途上线、连续观测中断或未启用事件时，只能使用当前上报的电量。 |
+| `not_charging` / `not_reported` | 分别表示当前未充电、未上报充电标志。 |
+| `unavailable` | 暂无有效的新读数，等待下一次成功更新。 |
+
+只有 `charging` 会返回 `session`。权限受限的用户需要能读取主电池电量、充电状态和车辆状态事件。查询只读本地观测，不触发轮询，也不查插座历史。充电结束后取消勾选，可查询下面的实测用电。
+
 <a id="charge-session"></a>
 
 ### 这一次充电用了多少电？

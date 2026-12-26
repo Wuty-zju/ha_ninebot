@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Şarj raporunu al",
-      "description": "Son gözlemlenen şarjı inceleyin. Tüketim ölçümü için Wh veya kWh cinsinden özel bir birikimli sayaç gerekir.",
+      "description": "Devam eden veya son tamamlanan şarjı inceleyin. Tüketim ölçümü için Wh veya kWh cinsinden özel bir birikimli sayaç gerekir.",
       "fields": {
         "device_id": {
           "name": "Araç"
+        },
+        "current": {
+          "name": "Geçerli şarj ilerlemesini göster",
+          "description": "Sayaç ve bitiş saatini boş bırakın. Süre ve şarj değişimi için başlangıç kaydedilmiş olmalıdır."
         },
         "meter_entity_id": {
           "name": "Prizin toplam enerjisi"
