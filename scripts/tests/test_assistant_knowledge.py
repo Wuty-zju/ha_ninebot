@@ -79,9 +79,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 57)
-        self.assertEqual(catalog["corpus_version"], "1.9.0")
-        self.assertEqual(catalog["source_version"], "2.5.0")
+        self.assertEqual(len(catalog["entries"]), 58)
+        self.assertEqual(catalog["corpus_version"], "1.9.1")
+        self.assertEqual(catalog["source_version"], "2.5.2")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -89,6 +89,17 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(set(entry["translations"]), {"en", "zh-Hans"})
             self.assertEqual(k.content_hash(entry), entry["content_sha256"])
             self.assertIn(entry["source"]["commit"], entry["source"]["url"])
+
+    def test_live_charge_help_starts_with_the_current_report_option(self):
+        for language, question in (
+            ("en", "How long has it been charging?"),
+            ("zh-Hans", "这次充了多久？"),
+        ):
+            older = k.search_help(question, language, "2.5.1")
+            self.assertNotIn("charge_progress", {item["source_id"] for item in older["matches"]})
+            result = k.search_help(question, language, "2.5.2")["matches"][0]
+            self.assertEqual(result["source_id"], "charge_progress")
+            self.assertIn("current", result["text"])
 
     def test_packaged_version_keeps_the_reviewed_bilingual_topics_searchable(self):
         manifest = Path(k.__file__).with_name("manifest.json")
