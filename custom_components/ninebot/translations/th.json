@@ -1442,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "เลือกรุ่นที่เรียกใช้เครื่องมือได้โดยตรง เว้นว่างไว้เมื่อใช้ทริปที่เลือกไว้หรือการตรวจสอบก่อนออกเดินทางครั้งก่อน"
         },
         "device_id": {
           "name": "Vehicle",

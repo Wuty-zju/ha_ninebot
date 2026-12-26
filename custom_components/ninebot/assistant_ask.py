@@ -403,10 +403,10 @@ class EvidenceTurn:
         if not result.error and (token := result.data.get("departure_ref")):
             plan = current_departure(self.hass, self.call.context, token)
             self.departures.add(token)
-            for target in plan.targets:
-                self.precise_ranges.add(target.vehicle_ref)
-                if target.main_battery:
-                    self.main_batteries.add(target.vehicle_ref)
+            for planned in plan.targets:
+                self.precise_ranges.add(planned.vehicle_ref)
+                if planned.main_battery:
+                    self.main_batteries.add(planned.vehicle_ref)
             if ref := plan.inputs.get("selection_ref"):
                 original = current_ride_selection(self.hass, self.call.context, ref)
                 for captured in original.scopes:

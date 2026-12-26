@@ -1442,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "選擇支援原生工具呼叫的已設定模型。未提供上一次行程選擇時為必填。"
+          "description": "選擇支援原生工具呼叫的模型。追問上次選擇的行程或上次出發檢查時，此欄可留空。"
         },
         "device_id": {
           "name": "Vehicle",

@@ -194,7 +194,10 @@ async def check(directory: str) -> None:
                 custom_serializer=chat_log.llm_api.custom_serializer,
                 openapi_version="3.1.0",
             )
-            assert "vehicle_ref" in public_schema["required"]
+            # A public tool takes an explicit vehicle or resolves a prior departure.
+            # The device-bound task below can omit both and still has exactly one target.
+            assert {"vehicle_ref", "departure_ref"} <= public_schema["properties"].keys()
+            assert not public_schema.get("required")
             value = await chat_log.llm_api.async_call_tool(
                 llm.ToolInput(tool_name="ninebot__get_vehicle_status", tool_args={})
             )

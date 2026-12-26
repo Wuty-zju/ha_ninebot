@@ -1442,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Elige un modelo con llamadas nativas a herramientas. Deja este campo en blanco si retomas una selección de trayectos o una comprobación de salida."
         },
         "device_id": {
           "name": "Vehicle",
