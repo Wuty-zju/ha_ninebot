@@ -157,6 +157,19 @@ def ride_selections(value: Any, *, bound: bool = False) -> list[dict[str, str]]:
 
 
 BOUND_RIDES = partial(ride_selections, bound=True)
+RIDE_COMPARISON_OPTIONS = {
+    vol.Optional("metric"): vol.In(("distance_km",)),
+    vol.Optional("include_clock_overlap"): bool,
+    vol.Optional("language"): vol.In(("en", "zh-Hans")),
+}
+RIDE_COMPARISON_HELP = (
+    "For total distance use metric=distance_km and combined.distance_km. A missing distance "
+    "leaves the total unknown. For overlapping times use include_clock_overlap=true instead. "
+    "Zero seconds means no overlap. Null means missing timing. Use the user's language. "
+    "Distinguish total Wh from weighted Wh/km. known_subset.distance_km covers only rides "
+    "with energy and positive distance. Report ties and missing coverage. "
+    "Use data.map_url verbatim for a map link when available."
+)
 
 
 def help_query(value: object) -> str:
@@ -419,24 +432,15 @@ QUERY_SPECS = (
         "Compare selected recorded rides",
         "Compare two to five specific locally recorded rides, in the requested order. Copy "
         "vehicle_ref, query_month and ride_id from discovery or the user's explicit selection. "
-        "For a follow-up use the last selection_ref alone, or add exclude_position (one-based "
-        "in the last displayed list). Do not combine a reference with rides. If the selection "
-        "is ambiguous ask which rides. For total distance use metric=distance_km and "
-        "combined.distance_km. A missing distance leaves the total unknown. "
-        "known_subset.distance_km covers only rides with energy and positive distance. "
-        "Report total energy in Wh and average "
-        "energy per distance in Wh/km separately, including ties and missing coverage. "
-        "For faster and more efficient rides together, use time_energy_tradeoffs.choices and "
-        "state how many selected rides were eligible. Keep equally measured rides tied. "
-        "For simultaneous clock intervals, set include_clock_overlap=true. Use the returned "
-        "pairs in selection order. A zero is disjoint and null means missing timing. "
-        "Use data.map_url verbatim as a clickable Markdown link when available. No GPS or cloud.",
+        "For a follow-up replace rides with the last selection_ref. To drop a ride add "
+        "exclude_position (one-based in the last displayed list). Ask which rides if "
+        "ambiguous. For faster and more efficient rides together, use "
+        "time_energy_tradeoffs.choices and state how many selected rides were eligible. "
+        "Keep the returned order. No GPS or cloud. " + RIDE_COMPARISON_HELP,
         vol.Schema(
             {
                 vol.Optional("rides"): ride_selections,
-                vol.Optional("metric"): vol.In(("distance_km",)),
-                vol.Optional("include_clock_overlap"): bool,
-                vol.Optional("language"): vol.In(("en", "zh-Hans")),
+                **RIDE_COMPARISON_OPTIONS,
                 vol.Optional("selection_ref"): cursor_value,
                 vol.Optional("exclude_position"): partial(
                     bounded_integer, maximum=MAX_COMPARED_RIDES

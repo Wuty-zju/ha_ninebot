@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.8
+
+- Bring distance and ride-time overlap questions to the first `ninebot.ask` tool call. Keep the vehicle fixed when the caller chose a device. Assist and MCP use the same reading options.
+- Ask “What is the total distance without the second ride?” to recalculate once from the current list. The answer numbers the remaining rides and links to the map when replay is authorized.
+
 ## 2.5.7
 
 - Show total distance and energy coverage separately on the history map and in Assistant answers. Ask “How far did we ride in total?” or drop a ride to recalculate from the local archive.

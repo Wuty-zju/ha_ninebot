@@ -8,6 +8,7 @@
 
 | Version / 版本 | What changed | 使用变化 |
 |---|---|---|
+| [2.5.8](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.8) | [Ask about distance or overlap through an AI Task](assistant.md#ride-follow-up) and remove one numbered ride in a distance question. | [通过 AI Task 查总里程或时间重叠](assistant_zh.md#ride-follow-up)，可在追问总里程时排除指定车次。 |
 | [2.5.7](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.7) | [See total distance for selected rides](assistant.md#selected-distance) even when one ride lacks energy data. | [查看所选行程总里程](assistant_zh.md#selected-distance)，独立核对能耗的统计范围。 |
 | [2.5.6](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.6) | [Check one to five vehicles before a calendar event](guide.md#calendar-departure) with optional Home Assistant conditions. | [出发前按日历核对 1–5 辆车](guide_zh.md#calendar-departure)，按附加条件过滤日程。 |
 | [2.5.5](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.5) | [Notify on a charging threshold](guide.md#charge-ready) when the same vehicle reaches both the range and battery targets. | 用[原生触发器](guide_zh.md#charge-ready)在充电时提醒，电量和精准续航须同时达标。 |
