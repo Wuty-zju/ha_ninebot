@@ -92,7 +92,7 @@
 
 总入口 `/api/mcp` 遵循原生 MCP Server 的配置。要使用指定工具集，先关闭**公开所有 AI 工具**，再选择所需集合。总入口的**只读**设置会过滤可创建申请的写工具。若开启公开全部工具，后续新增的集合也会被公开。
 
-专用入口 `/api/mcp/ninebot` 直接选择 Ninebot API。总入口的集合选择与只读过滤独立生效。要在所有宿主上阻止某辆车提交申请，可将该车任务级别设为**关闭**或**仅预览**。目录有十个查询工具、四个任务预览或查询工具和一个申请工具。至少两辆不同的车开放汇总统计时，才会出现多车合计工具。发现列表取各车授权的并集，调用时仍需目标车辆的对应权限。[MCP 配置说明](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
+专用入口 `/api/mcp/ninebot` 直接选择 Ninebot API。总入口的集合选择与只读过滤独立生效。要在所有宿主上阻止某辆车提交申请，可将该车任务级别设为**关闭**或**仅预览**。目录有十一个查询工具、四个任务预览或查询工具和一个申请工具。至少两辆不同的车开放汇总统计时，可查多车合计。至少两辆车开放状态且可读精准续航时，可比较多车续航。发现列表取各车授权的并集，调用时仍需目标车辆的对应权限。[MCP 配置说明](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
 
 ## 通过已有AI任务查询
 
@@ -136,9 +136,15 @@ response_variable: ninebot_answer
 
 追问“另一辆呢？”会沿用刚才的起止日期，重新核对另一辆车当前的统计权限。回答只包含本地档案的汇总。在 MCP 客户端可使用 `get_statistics`，传入 `metric: departure_hours`、`period: last_28_days`。回执中的 `start_date` 和 `end_date` 可合成 `YYYY-MM-DD/YYYY-MM-DD` 再查。
 
+<a id="compare-trip-range"></a>
+
 ### 精准续航够走完这趟吗？
 
 可以问“往返 24 公里，我想留 8 公里，还剩多少余量？”路程包含准备骑的全程。车辆最近上报精准续航 40 km 时，回答会给出 8 km 余量和观测时间。读数缺失或过期时会显示原因。返回结果前会核对当前车辆授权和精准续航实体的读取权限。MCP 的 `get_vehicle_status` 使用 `metric: precise_range_km`、`distance_km` 和可选的 `reserve_km`。
+
+比较两到五辆车时，先不要把对话绑定到单辆车。拿到车辆列表后，可以问“比较第一辆和第三辆，往返 24 公里，还想留 8 公里，哪辆够用？”同名车辆按 `get_vehicles` 列出的 HA 设备引用区分。回答按选择顺序排列。上报 32 km 刚好够用。如果一辆不足、另一辆读数过期，暂时无法判断是否有车符合。
+
+助手与自动化共用[同一项本地操作](guide_zh.md#compare-trip-range)，无需读取坐标或向车辆发起请求。任一所选车辆失去权限时，整次比较不返回车辆读数。
 
 ### 一个月内骑得最远、最久的行程
 
@@ -213,6 +219,7 @@ response_variable: next_answer
 |---|---|---|
 | `get_vehicles` | 无 | 已授权的 HA 车辆引用、名称、`allowed_reads` 和本地数据是否就绪。 |
 | `get_vehicle_status` | 车辆，可选 `metric`、`pack_index` 或 `target_percent` | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。 |
+| `compare_trip_range` | 2–5 辆不同车辆的 `vehicle_refs`、全程 `distance_km`，可选 `reserve_km` 和 `language` | 按各车精准续航给出余量、接收时间和三种比较结果。每辆车均需开放当前状态。 |
 | `get_household_statistics` | 2–5 辆不同车辆的 `vehicle_refs`、`period`，可选 `language` | 按上海时间查询日、周或已结束的自然月（`last_month` 或 `YYYY-MM`）。返回里程、总耗电、加权平均能耗和各指标覆盖范围。每辆车都需开放汇总统计。[家庭月报](guide_zh.md#household-calendar-month) |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |

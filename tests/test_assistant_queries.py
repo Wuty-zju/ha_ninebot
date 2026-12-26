@@ -486,6 +486,103 @@ async def test_followup_receipts_on_supported_core_versions(hass, assistant):
             remove()
 
 
+async def test_selected_ranges_recheck_both_vehicles_and_match_the_action(hass, assistant):
+    from custom_components.ninebot.assistant_access import (
+        AssistantAccess,
+        VehicleAccess,
+        with_assistant_access,
+    )
+    from custom_components.ninebot.assistant_catalog import RANGE_TOOL
+    from custom_components.ninebot.assistant_queries import async_visible_keys
+    from custom_components.ninebot.identity import account_scope
+
+    entry, context, co = assistant.entry, assistant.context, assistant.co
+    other_sn = "RangeFixtureB"
+    other = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={("ninebot", f"account:{account_scope(entry)}:{other_sn}")},
+    )
+    base = co.data[SN]
+    for sn, km in ((SN, 32.0), (other_sn, 31.9)):
+        co.data[sn] = replace(
+            base,
+            profile=replace(base.profile, sn=sn, name="City"),
+            status=status({"precise_estimate_mileage": km}),
+        )
+        co._committed[sn, "status"] = 1
+
+    def grant(other_read):
+        hass.config_entries.async_update_entry(
+            entry,
+            options=with_assistant_access(
+                dict(entry.options),
+                AssistantAccess(
+                    True,
+                    {
+                        SN: VehicleAccess(frozenset({"status"})),
+                        other_sn: VehicleAccess(frozenset({other_read})),
+                    },
+                ),
+            ),
+        )
+
+    grant("status")
+    await hass.async_block_till_done()
+    refs = [other.id, assistant.device]
+    args = {"vehicle_refs": refs, "distance_km": 24, "reserve_km": 8, "language": "zh-Hans"}
+    name = f"ninebot__{RANGE_TOOL}"
+    assert RANGE_TOOL in await async_visible_keys(hass, context, queries_only=True)
+    assert RANGE_TOOL not in await async_visible_keys(hass, context, vehicle_ref=other.id)
+    result, error = await async_query(hass, RANGE_TOOL, args, context)
+    assert not error
+    rows = result["data"]["vehicles"]
+    assert [v["vehicle_ref"] for v in rows] == refs
+    assert [v["margin_km"] for v in rows] == [-0.1, 0]
+    assert result["data"]["any_within_range"] is True
+    assert other_sn not in json.dumps(result)
+    receipt = {"tool": name, "arguments": args, "result": result, "error": False}
+    answer = render_evidence_answer([receipt])
+    assert answer and answer["text"].index("还差 0.1 km") < answer["text"].index("余量 0 km")
+    assert answer["text"].index(other.id) < answer["text"].index(assistant.device)
+    assert (
+        "+08:00" in answer["text"]
+        and result["data"]["vehicles"][0]["received_at"] == NOW.isoformat()
+    )
+    tampered = deepcopy(receipt)
+    tampered["result"]["data"]["vehicles"].reverse()
+    assert render_evidence_answer([tampered]) is None
+    tampered = deepcopy(receipt)
+    tampered["result"]["data"]["any_within_range"] = False
+    assert render_evidence_answer([tampered]) is None
+    co.data[SN] = replace(base, status=status({"ai_estimate_mileage": 80}))
+    missing, error = await async_query(hass, RANGE_TOOL, args, context)
+    assert not error and missing["data"]["any_within_range"] is None
+    assert "尚未上报" in missing["evidence"]["summary"]
+
+    turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=context))
+    await turn.async_prepare()
+    with patch(
+        "custom_components.ninebot.assistant_api.native_result", side_effect=lambda data, **kw: data
+    ):
+        await turn.async_call(
+            SimpleNamespace(
+                async_call=AsyncMock(return_value=SimpleNamespace(data=result, error=False))
+            ),
+            llm.ToolInput(tool_name=name, tool_args=args),
+            SimpleNamespace(context=context),
+        )
+    assert turn.precise_ranges == set(refs)
+    grant("statistics")
+    await hass.async_block_till_done()
+    with pytest.raises(AssistantError, match="not_authorized"):
+        await turn.async_validate()
+    assert RANGE_TOOL not in await async_visible_keys(hass, context, queries_only=True)
+    with patch.object(type(hass.services), "async_call", new=AsyncMock()) as read:
+        denied, error = await async_query(hass, RANGE_TOOL, args, context)
+        assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
+        read.assert_not_awaited()
+
+
 async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_delivery(
     hass, assistant
 ):

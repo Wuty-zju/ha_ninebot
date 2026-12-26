@@ -92,7 +92,7 @@ The model can run locally or with a provider. A host that offers MCP prompts can
 
 The main URL `/api/mcp` follows the native MCP Server options. Turn off **Expose all AI tools** to restrict it to the selected collections. **Read-only** on that URL filters out the application-writing tool. With **Expose all AI tools** enabled, newly registered collections also become available.
 
-The dedicated `/api/mcp/ninebot` URL selects the Ninebot API directly. It uses the per-vehicle permissions even when the main endpoint’s selection or read-only filter differs. Set a vehicle’s task level to **Off** or **Preview only** to prevent applications across all hosts. The catalog has ten query tools, four task preview/status tools and one application tool. The household query appears when two distinct vehicles grant statistics access. Discovery is the union of permitted operations. Calling a listed tool for another vehicle still requires that vehicle’s grant. [MCP configuration](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
+The dedicated `/api/mcp/ninebot` URL selects the Ninebot API directly. It uses the per-vehicle permissions even when the main endpoint’s selection or read-only filter differs. Set a vehicle’s task level to **Off** or **Preview only** to prevent applications across all hosts. The catalog has eleven query tools, four task preview/status tools and one application tool. Household totals require two distinct vehicles with statistics access. Range comparison needs two with status and precise-range access. Discovery is the union of permitted operations. Calling a listed tool for another vehicle still requires that vehicle’s grant. [MCP configuration](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
 
 ## Query through an existing AI task
 
@@ -136,9 +136,15 @@ Ask “What time did I usually leave in the last four weeks?” Choose a vehicle
 
 “And the other vehicle?” reuses the exact dates in the preceding answer and checks the other vehicle’s current statistics permission. The report comes from the local archive and contains only counts. In an MCP client use `get_statistics` with `metric: departure_hours` and `period: last_28_days`. A receipt’s `start_date` and `end_date` can be reused as `YYYY-MM-DD/YYYY-MM-DD`.
 
+<a id="compare-trip-range"></a>
+
 ### Will the reported range cover a planned trip?
 
 Ask “I have 24 km to ride and want to keep 8 km in reserve. How much range would remain?” Supply the whole route, including the return if relevant. With 40 km of fresh **precise range**, the answer gives a margin of 8 km and the observation time. When the reading is missing or stale, the answer explains the gap. The tool checks current vehicle consent and permission to read its precise-range sensor before returning the result. In MCP use `get_vehicle_status` with `metric: precise_range_km`, `distance_km` and optional `reserve_km`.
+
+For two to five vehicles, leave the conversation unbound and select the vehicles by their Home Assistant references. Ask “Compare the first and third vehicles for a 24 km round trip with 8 km in reserve.” For matching names, use the references shown by `get_vehicles`. Results follow your selection order. A reading of 32 km just meets the plan. If the first vehicle is short and the other has a stale reading, the answer stays open.
+
+The [same local action](guide.md#compare-trip-range) serves automations and the Assistant. It reads no coordinates and makes no vehicle requests. Losing access to one of the selected vehicles prevents the comparison from returning any readings.
 
 ### Longest rides in a month
 
@@ -213,6 +219,7 @@ The new receipt identifies the source, observation time and coverage. If access 
 |---|---|---|
 | `get_vehicles` | None | Authorized HA references, labels, `allowed_reads` and local readiness flags. |
 | `get_vehicle_status` | `vehicle_ref`, optional `metric`, `pack_index` or `target_percent` | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. |
+| `compare_trip_range` | Two to five distinct `vehicle_refs`, `distance_km`, optional `reserve_km` and `language` | Checks the entire route against each vehicle’s precise range. Returns margins, receipt times and a three-way decision. Requires current status access for every vehicle. |
 | `get_household_statistics` | Two to five distinct `vehicle_refs`, `period`, optional `language` | Shared day, week or closed Shanghai month (`last_month` or `YYYY-MM`). Returns distance, total Wh, weighted Wh/km and per-metric coverage. Each vehicle requires Summary statistics access. [Monthly report](guide.md#household-calendar-month) |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |

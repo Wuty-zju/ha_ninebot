@@ -41,7 +41,7 @@ async def check(directory: str) -> None:
     )
     from custom_components.ninebot.assistant_api import NinebotTool, async_register
     from custom_components.ninebot.assistant_ask import EvidenceTurn, failed, turn_api
-    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, QUERY_SPECS
+    from custom_components.ninebot.assistant_catalog import MULTI_VEHICLE_TOOLS, QUERY_SPECS
     from custom_components.ninebot.models import (
         Freshness,
         VehicleProfile,
@@ -124,7 +124,7 @@ async def check(directory: str) -> None:
     provider_calls = []
     all_reads = frozenset({READ_STATUS, READ_STATISTICS, READ_TRIPS, READ_SYNC})
     single_vehicle_queries = {
-        f"ninebot__{spec.key}" for spec in QUERY_SPECS if spec.key != HOUSEHOLD_TOOL
+        f"ninebot__{spec.key}" for spec in QUERY_SPECS if spec.key not in MULTI_VEHICLE_TOOLS
     }
 
     def configure(reads):

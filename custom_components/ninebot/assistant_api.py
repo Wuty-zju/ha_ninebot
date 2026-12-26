@@ -32,6 +32,8 @@ PROMPT = (
     "Ask for an authorized selection instead of reading another vehicle. "
     "For a shared day, week or closed month across selected vehicles, use get_household_statistics "
     "with their exact references. Use its weighted energy and coverage. "
+    "When available, use compare_trip_range for selected vehicles with their exact "
+    "references, the total distance and any requested reserve. Keep the user's order. "
     "Ask when names are ambiguous. "
     "For a specified past period, query statistics directly; current status cannot establish "
     "past trips. "

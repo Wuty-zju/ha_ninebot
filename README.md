@@ -20,7 +20,7 @@ See the latest battery reading, compare a week of commutes or find out how much 
 
 | Question | Where to look |
 |---|---|
-| Which vehicle has enough reported range for the round trip? | [Compare up to five vehicles](docs/guide.md#compare-trip-range) against the distance and reserve. A local automation can notify you when readings are missing. |
+| Which vehicle has enough reported range for the round trip? | [Compare up to five vehicles](docs/guide.md#compare-trip-range) against the distance and reserve. Check with the [Assistant](docs/assistant.md#compare-trip-range) or set a local reminder for missing readings. |
 | How far did we ride last month? | Compare [two to five vehicles](docs/guide.md#household-calendar-month) over a complete calendar month. See kilometres, Wh and weighted Wh/km alongside the coverage for each figure. |
 | How much electricity did we draw at home? | Pair [one charge](docs/guide.md#charge-session) with a dedicated plug, or put [monthly ride and outlet readings](docs/guide.md#home-charging-comparison) side by side on a dashboard. |
 | Will I still have the route later? | [Review saved tracks](docs/history.md#saved-track-review) around the 180-day mark. [Export an offline copy](docs/history.md#portable-rides) with measurements alone or explicitly include the route. |

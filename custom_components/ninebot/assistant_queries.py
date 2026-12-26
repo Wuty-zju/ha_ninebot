@@ -26,7 +26,9 @@ from .assistant_catalog import (
     COMPLETED_FOUR_WEEKS,
     DEPARTURE_METRIC,
     HOUSEHOLD_TOOL,
+    MULTI_VEHICLE_TOOLS,
     QUERY_SPECS,
+    RANGE_TOOL,
     RELATIVE_PERIODS,
     STATISTIC_METRICS,
     TASK_SPECS,
@@ -34,7 +36,7 @@ from .assistant_catalog import (
     receipt_arguments,
 )
 from .assistant_errors import TOOL_ERRORS, TOOL_TIMEOUT, checked_result, tool_failure
-from .assistant_evidence import household_summary
+from .assistant_evidence import household_summary, range_summary
 from .assistant_knowledge import KnowledgeUnavailable, search_help
 from .assistant_limits import ReadLimitExceeded, read_slot
 from .assistant_policy import (
@@ -239,24 +241,29 @@ async def async_visible_keys(
     specs = (*QUERY_SPECS, *TASK_SPECS) if include_tasks else QUERY_SPECS
     witnesses: dict[str, AssistantScope] = {}
     targets = (vehicle_ref,) if vehicle_ref is not None else _vehicle_refs(hass)
-    household: dict[str, AssistantScope] = {}
+    pairs: dict[str, dict[str, AssistantScope]] = {key: {} for key in MULTI_VEHICLE_TOOLS}
     for target in targets:
         try:
             scope = await async_authorize(hass, context, target)
         except AssistantError:
             continue
         access = current_access(scope.entry)
-        if (
-            vehicle_ref is None
-            and len(household) < 2
-            and operation_allowed(access, scope.sn, HOUSEHOLD_TOOL)
-        ):
-            household.setdefault(scope.sn, replace(scope, operation=HOUSEHOLD_TOOL))
         for spec in specs:
-            if spec.key == HOUSEHOLD_TOOL and len(household) < 2:
+            if spec.key in witnesses or not operation_allowed(access, scope.sn, spec.key):
                 continue
-            if spec.key not in witnesses and operation_allowed(access, scope.sn, spec.key):
-                witnesses[spec.key] = scope
+            if spec.key in pairs:
+                if vehicle_ref is not None:
+                    continue
+                selected = replace(scope, operation=spec.key, precise_range=spec.key == RANGE_TOOL)
+                if selected.precise_range:
+                    try:
+                        await selected.async_validate(hass)
+                    except AssistantError:
+                        continue
+                pairs[spec.key].setdefault(scope.sn, selected)
+                if len(pairs[spec.key]) < 2:
+                    continue
+            witnesses[spec.key] = scope
         if len(witnesses) == len(specs):
             break
     await async_require_admin(hass, context)
@@ -269,12 +276,13 @@ async def async_visible_keys(
             continue
         if not BY_KEY[key].task or task_access:
             visible.add(key)
-    if HOUSEHOLD_TOOL in visible:
-        try:
-            for witness in household.values():
-                witness.assert_current(hass)
-        except AssistantError:
-            visible.discard(HOUSEHOLD_TOOL)
+    for key, pair in pairs.items():
+        if key in visible:
+            try:
+                for witness in pair.values():
+                    witness.assert_current(hass)
+            except AssistantError:
+                visible.discard(key)
     return frozenset(visible)
 
 
@@ -874,8 +882,14 @@ async def _response(
     request_id: str,
     now: datetime,
 ) -> tuple[dict[str, Any], bool]:
-    if scopes and scopes[0].operation in ("compare_recorded_trips", HOUSEHOLD_TOOL):
-        await async_check_ride_scopes(hass, scopes[0].context, tuple(scopes), track=False)
+    if scopes and scopes[0].operation in ("compare_recorded_trips", *MULTI_VEHICLE_TOOLS):
+        await async_check_ride_scopes(
+            hass,
+            scopes[0].context,
+            tuple(scopes),
+            track=False,
+            precise_ranges=[scope.vehicle_ref for scope in scopes if scope.precise_range],
+        )
     else:
         await _validate_scopes(hass, scopes)
     response: dict[str, Any] = {
@@ -892,8 +906,12 @@ async def _response(
         },
         "warnings": view.warnings,
     }
-    if scopes and scopes[0].operation == HOUSEHOLD_TOOL:
-        summary = household_summary(response, brief=True)
+    if scopes and scopes[0].operation in MULTI_VEHICLE_TOOLS:
+        summary = (
+            range_summary(response)
+            if scopes[0].operation == RANGE_TOOL
+            else household_summary(response, brief=True)
+        )
         if not summary:
             raise AssistantError("unsupported_capability")
         response["evidence"]["summary"] = summary
@@ -921,6 +939,57 @@ SERVICE_ERRORS = {
     "household_period": "invalid_arguments",
     "calendar_unavailable": "local_data_missing",
 }
+
+
+async def _range_query(
+    hass: HomeAssistant, context: Context, args: dict[str, Any]
+) -> tuple[list[AssistantScope], AssistantView, dict[str, Any]]:
+    """One authorized HA action. Only return the requested readings in selection order."""
+    refs = args["vehicle_refs"]
+    scopes = [
+        replace(await async_authorize(hass, context, ref, operation=RANGE_TOOL), precise_range=True)
+        for ref in refs
+    ]
+    await async_check_ride_scopes(hass, context, tuple(scopes), track=False, precise_ranges=refs)
+    plan = {"distance_km": args["distance_km"], "reserve_km": args["reserve_km"]}
+    report = await hass.services.async_call(
+        DOMAIN,
+        RANGE_TOOL,
+        {"device_id": refs, **plan},
+        blocking=True,
+        return_response=True,
+        context=context,
+    )
+    if not isinstance(report, dict) or any(numeric(report.get(k)) != v for k, v in plan.items()):
+        raise AssistantError("local_data_missing")
+    rows = report.get("vehicles")
+    if not isinstance(rows, list) or len(rows) != len(refs):
+        raise AssistantError("local_data_missing")
+    labels = vehicle_list_view(hass, scopes).data["vehicles"]
+    readings = []
+    for ref, row, vehicle in zip(refs, rows, labels, strict=True):
+        if not isinstance(row, dict) or row.get("device_id") != ref:
+            raise AssistantError("local_data_missing")
+        readings.append(
+            {
+                "vehicle_ref": ref,
+                "label": vehicle["label"],
+                **{
+                    key: row.get(key)
+                    for key in ("state", "precise_range_km", "margin_km", "received_at")
+                },
+            }
+        )
+    view = AssistantView(
+        data={
+            "vehicles": readings,
+            "within_count": report.get("within_count"),
+            "any_within_range": report.get("any_within_range"),
+        },
+        quality={"known_count": report.get("known_count")},
+        evidence={"source_kind": report.get("source"), "source_field": report.get("source_field")},
+    )
+    return scopes, view, {**plan, "vehicle_refs": refs, "language": args["language"]}
 
 
 async def _household_query(
@@ -1284,13 +1353,16 @@ async def async_query(
                             evidence={"source_kind": "bundled_public_help"},
                             warnings=["documentation_is_not_vehicle_evidence"],
                         )
-                elif key == HOUSEHOLD_TOOL:
+                elif key in MULTI_VEHICLE_TOOLS:
                     if _selected_vehicle is not None:
                         raise AssistantError("not_authorized")
                     assert context is not None
-                    scopes, view, query = await _household_query(
-                        hass, context, args, _period_now or now
-                    )
+                    if key == RANGE_TOOL:
+                        scopes, view, query = await _range_query(hass, context, args)
+                    else:
+                        scopes, view, query = await _household_query(
+                            hass, context, args, _period_now or now
+                        )
                 elif key == "compare_recorded_trips":
                     assert context is not None
                     return await _compare_selection(
