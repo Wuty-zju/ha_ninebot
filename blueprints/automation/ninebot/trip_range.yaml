@@ -1,19 +1,18 @@
 blueprint:
   name: Ninebot range check before a trip
   description: >
-    Compare the total trip distance plus a reserve with two to five vehicles.
-    Choose when to check, for example before work or when scanning a tag.
-    Actions can read comparison.vehicles, comparison.within_count and
-    comparison.known_count. Optionally require a minimum battery level on the
-    same status report. With a target, use comparison.matching_count for
-    vehicles meeting both conditions. Requires Ninebot 2.5.3 or later.
+    Check one to five vehicles for a trip and a reserve. Use a calendar
+    trigger before a commute or scan a tag. Optionally require a minimum
+    charge on the same vehicle update. Actions can read ready_device_ids
+    and unknown_device_ids in selection order. The raw action response
+    remains available as comparison. Requires Ninebot 2.5.3 or later.
   domain: automation
   homeassistant:
     min_version: 2026.1.0
   input:
     vehicles:
       name: Vehicles
-      description: Choose two to five different vehicles.
+      description: Choose one to five different vehicles.
       selector:
         device:
           integration: ninebot
@@ -53,6 +52,12 @@ blueprint:
       name: When to check
       selector:
         trigger:
+    only_when:
+      name: Additional conditions
+      description: For example, check only timed events on your commute calendar.
+      default: []
+      selector:
+        condition:
     within_range:
       name: At least one vehicle meets the plan
       default: []
@@ -69,8 +74,9 @@ blueprint:
       selector:
         action:
 
-mode: single
+mode: queued
 triggers: !input check_on
+conditions: !input only_when
 actions:
   - variables:
       target: !input target_percent
@@ -78,11 +84,23 @@ actions:
         device_id: !input vehicles
         distance_km: !input distance
         reserve_km: !input reserve
-  - action: ninebot.compare_trip_range
-    data: "{{ dict(plan, target_percent=target) if target > 0 else plan }}"
+  - action: "{{ 'ninebot.check_trip_range' if plan.device_id | count == 1 else 'ninebot.compare_trip_range' }}"
+    data: >-
+      {% set request = dict(plan, device_id=plan.device_id[0]) if plan.device_id | count == 1 else plan %}
+      {{ dict(request, target_percent=target) if target > 0 else request }}
     response_variable: comparison
   - variables:
-      matches: "{{ comparison.any_meets_plan | default(none) if target > 0 else comparison.any_within_range }}"
+      readings: >-
+        {{ comparison.vehicles if comparison.vehicles is defined
+           else [dict(comparison, device_id=plan.device_id[0])] }}
+      ready_device_ids: >-
+        {% set ready = readings | selectattr('meets_plan', 'true') if target > 0
+           else readings | selectattr('state', 'eq', 'within_reported_range') %}
+        {{ ready | map(attribute='device_id') | list }}
+      unknown_device_ids: >-
+        {% set field = 'meets_plan' if target > 0 else 'margin_km' %}
+        {{ readings | selectattr(field, 'none') | map(attribute='device_id') | list }}
+      matches: "{{ true if ready_device_ids else none if unknown_device_ids else false }}"
   - choose:
       - conditions: "{{ matches is true }}"
         sequence: !input within_range

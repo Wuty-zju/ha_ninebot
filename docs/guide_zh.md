@@ -402,6 +402,21 @@ response_variable: comparison
 
 在[出发前自动化蓝图](../blueprints/automation/ninebot/trip_range.yaml)中把最低电量设为 1% 至 100% 即可启用，设为 0 时只比较续航。结果只反映最近一次有效上报，出发前仍需留意实际车况和路况。
 
+<a id="calendar-departure"></a>
+
+### 按日历提前检查
+
+[导入 v2.5.6 出发检查蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.5.6%2Fblueprints%2Fautomation%2Fninebot%2Ftrip_range.yaml)。HA 会单独保存已导入的蓝图。已有用户重新导入后才能使用单车检查、附加条件和排队执行。替换本地副本前，请先核对使用它的自动化。
+
+1. 选 **1–5 辆车**，填写全程和预留里程，可选最低电量。选一辆时调用 `ninebot.check_trip_range`，选多辆时调用 `ninebot.compare_trip_range`，均仅读取本地状态。
+2. 在 **When to check** 里选个人日历上的日程开始时间，设为**提前 30 分钟**。例如次日 00:20 出发，会在前一天 23:50 检查。请用安排未来出行的日历，Ninebot 行程日历记录的是已完成的行程。
+3. 在共用日历上可用 **Additional conditions** 添加模板条件。日历触发时，`{{ not trigger.calendar_event.all_day and trigger.calendar_event.summary == '骑行' }}` 只接受标题为“骑行”的非全天日程。无需筛选时留空。
+4. 为至少一辆达标、全部不足、暂时无法判断分别选择动作。通知内容可写成 `{{ ready_device_ids | count }} 辆达标，{{ unknown_device_ids | count }} 辆数据待补`。
+
+两个列表按选车顺序保留 HA 设备 ID，同名车也可区分。若一辆达标、另一辆缺报，走达标分支，缺报车辆仍可单独列出。`readings` 每辆车一行，`comparison` 保留原始动作响应。日程时间、描述和地点均不传给 Ninebot 动作。
+
+[HA 定期读取日历](https://www.home-assistant.io/integrations/calendar/)，测试时应在提醒时间之前留足同步时间。同时触发的检查按顺序排队。HA 已经排好提醒后临时取消日程，仍可能收到一次提醒。
+
 <a id="charging-history"></a>
 
 ### 在家回看一次充电

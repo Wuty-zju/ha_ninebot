@@ -8,6 +8,7 @@
 
 | Version / 版本 | What changed | 使用变化 |
 |---|---|---|
+| [2.5.6](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.6) | [Check one to five vehicles before a calendar event](guide.md#calendar-departure) with optional Home Assistant conditions. | [出发前按日历核对 1–5 辆车](guide_zh.md#calendar-departure)，按附加条件过滤日程。 |
 | [2.5.5](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.5) | [Notify on a charging threshold](guide.md#charge-ready) when the same vehicle reaches both the range and battery targets. | 用[原生触发器](guide_zh.md#charge-ready)在充电时提醒，电量和精准续航须同时达标。 |
 | [2.5.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.4) | [Ask which vehicles meet both requirements](assistant.md#departure-plan) with current permissions and one local reading per vehicle. | [问助手哪辆车的续航和电量都够](assistant_zh.md#departure-plan)，按当前权限读取每辆车同一次上报。 |
 | [2.5.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.3) | [Check charge and range together](guide.md#departure-plan) for each selected vehicle from one observed status. | [出发前同时核对电量与续航](guide_zh.md#departure-plan)，同一辆车的两项读数来自同一次上报。 |

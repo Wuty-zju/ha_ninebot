@@ -2,6 +2,11 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.5.6
+
+- Select one vehicle in the departure blueprint or compare up to five. The blueprint selects the appropriate local action and exposes the IDs of qualifying vehicles and vehicles with missing readings separately.
+- Apply native automation conditions before checking a trip. Queue simultaneous triggers and follow the calendar example to check ahead of a commute. Re-import the [blueprint](blueprints/automation/ninebot/trip_range.yaml) to use these changes.
+
 ## 2.5.5
 
 - Add `ninebot.charge_ready` to the automation editor. While a vehicle charges, trigger once when a fresh status update first meets the battery and range targets together.
