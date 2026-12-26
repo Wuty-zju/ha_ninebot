@@ -82,6 +82,26 @@ For a distance question, pass `metric: distance_km` to `compare_recorded_trips`.
 
 If you plan to ride all three legs, enter 4.3 km in the [departure check](#departure-plan) and add a reserve. When comparing two vehicles on the same route, enter the distance you plan to ride on one vehicle.
 
+<a id="ride-follow-up"></a>
+
+### What is the total distance without the second ride?
+
+From 2.5.8, the first AI Task call in `ninebot.ask` can ask for total distance or overlap between rides. Selecting a device binds the task to that vehicle. Otherwise each ride needs its own vehicle reference. For a tool call choose either `metric: distance_km` or `include_clock_overlap: true`. Missing times leave overlap unknown. Two recorded intervals that do not intersect give zero seconds.
+
+For the three rides above, run these next steps as the same Home Assistant administrator. Here `first` is the `response_variable` from the initial ride comparison.
+
+```yaml
+- condition: template
+  value_template: "{{ first.selection_ref is defined and first.outcome == 'evidence' }}"
+- action: ninebot.ask
+  data:
+    selection_ref: "{{ first.selection_ref }}"
+    question: What is the total distance without the second ride?
+  response_variable: remaining
+```
+
+The follow-up reads the local archive without another model call. The answer is **1.9 km**. Rides 1 and 3 become 1 and 2. Use `remaining.selection_ref` for the next question. The second ride means position 2 in that list. Choose the vehicle again to switch vehicles. A map link appears only with replay access.
+
 ## Enable it
 
 1. On a compatible Home Assistant installation (native tools supported from **2026.11**), open **Settings → Devices & services → Ninebot → Configure** for the account. Select **Configure Ninebot Assistant**, then **Enable Assistant for this account**.

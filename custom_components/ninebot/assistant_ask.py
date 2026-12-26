@@ -24,6 +24,8 @@ from .assistant_catalog import (
     MULTI_VEHICLE_TOOLS,
     QUERY_SPECS,
     RANGE_TOOL,
+    RIDE_COMPARISON_HELP,
+    RIDE_COMPARISON_OPTIONS,
     ToolSpec,
     business_month,
     changed_statistic,
@@ -340,7 +342,10 @@ class EvidenceTurn:
                 items = BOUND_RIDES(tool_input.tool_args.get("rides"))
                 tool_input = replace(
                     tool_input,
-                    tool_args={"rides": [{**item, "vehicle_ref": self.selected} for item in items]},
+                    tool_args={
+                        **tool_input.tool_args,
+                        "rides": [{**item, "vehicle_ref": self.selected} for item in items],
+                    },
                 )
             rides = ride_selections(tool_input.tool_args.get("rides"))
             selection = COMPARE_RIDES, list(dict.fromkeys(row["vehicle_ref"] for row in rides))
@@ -563,7 +568,9 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
             )
             if spec.key == COMPARE_RIDES:
                 validate_rides = BOUND_RIDES if turn.selected is not None else ride_selections
-                self.parameters = vol.Schema({vol.Required("rides"): validate_rides})
+                self.parameters = vol.Schema(
+                    {vol.Required("rides"): validate_rides, **RIDE_COMPARISON_OPTIONS}
+                )
                 vehicle_instruction = (
                     "Use rides of the selected vehicle. "
                     if turn.selected is not None
@@ -572,8 +579,8 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                 self.description = (
                     "Compare two to five recorded rides in order. "
                     + vehicle_instruction
-                    + "Use each ride_id and query_month exactly as listed. Compare Wh and Wh/km "
-                    "separately and use the returned map_url for a clickable map link."
+                    + "Use each ride_id and query_month exactly as listed. "
+                    + RIDE_COMPARISON_HELP
                 )
             if self.bound_vehicle is not None:
                 parameters = {

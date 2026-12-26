@@ -26,7 +26,8 @@ EN_POSITIONS = {
     "5th": 5,
 }
 EN_EXCLUDE = re.compile(
-    r"(?:please )?(?:(?:what|how) about |what if (?:we |i )?)?"
+    r"(?:please )?(?:(?P<distance>what(?:'s| is| was) (?:the )?total distance (?=without ))"
+    r"|(?:what|how) about |what if (?:we |i )?)?"
     r"(?:remove|exclude|omit|drop|skip|leave out|take out|without|ignore) (?:the )?"
     rf"(?:(?P<ordinal>{'|'.join(EN_POSITIONS)}|[1-5]) (?:ride|trip)"
     r"|(?:ride|trip) (?P<digit>[1-5]))"
@@ -34,7 +35,9 @@ EN_EXCLUDE = re.compile(
 )
 ZH_EXCLUDE = re.compile(
     r"(?:那么?|请|如果)?(?:去掉|排除|剔除|移除|不算|不用|不计|不含|跳过)"
-    r"第?([一二两三四五1-5])(?:趟|次|个行程)(?:以后|之后|后)?(?:再算|再比较)?(?:了|呢|吧|吗)?"
+    r"第?([一二两三四五1-5])(?:趟|次|个行程)(?:以后|之后|后)?"
+    r"(?:(?P<distance>,?(?:还剩多少公里|(?:剩下的)?总里程(?:是?多少(?:公里)?)?))"
+    r"|再算|再比较)?(?:了|呢|吧|吗)?"
 )
 ZH_POSITIONS = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5}
 
@@ -117,11 +120,16 @@ def ride_question_arguments(selection_ref: str, question: str) -> dict[str, Any]
     if match := EN_EXCLUDE.fullmatch(text):
         ordinal = match["ordinal"] or match["digit"]
         position = int(ordinal) if ordinal.isdigit() else EN_POSITIONS[ordinal]
-        return {"selection_ref": selection_ref, "exclude_position": position}
-    if match := ZH_EXCLUDE.fullmatch(compact):
+        language = "en"
+    elif match := ZH_EXCLUDE.fullmatch(compact):
         ordinal = match[1]
         position = int(ordinal) if ordinal.isdigit() else ZH_POSITIONS[ordinal]
-        return {"selection_ref": selection_ref, "exclude_position": position}
-    if EN_QUESTION.fullmatch(text) or ZH_QUESTION.fullmatch(compact):
+        language = "zh-Hans"
+    elif EN_QUESTION.fullmatch(text) or ZH_QUESTION.fullmatch(compact):
         return {"selection_ref": selection_ref}
-    raise vol.Invalid(RIDE_QUESTION_HINT)
+    else:
+        raise vol.Invalid(RIDE_QUESTION_HINT)
+    result = {"selection_ref": selection_ref, "exclude_position": position}
+    if match["distance"]:
+        result.update(metric="distance_km", language=language)
+    return result

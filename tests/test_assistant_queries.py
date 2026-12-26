@@ -2017,7 +2017,7 @@ async def test_compare_keeps_missing_measurements_unknown(hass, assistant, energ
         assert not error
         receipt = {"tool": "ninebot__compare_recorded_trips", "result": reread, "error": False}
         answer = render_evidence_answer([receipt])["text"]
-        assert expected in answer and "Wh" not in answer
+        assert expected in answer and "Wh" not in answer and "/ninebot-archive" not in answer
         if distance is not None:
             assert f"{data['combined']['distance_km']} km" in answer
         reread["quality"]["known"]["distance_km"] = 0
@@ -2176,7 +2176,12 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
         "distance_km": 3.6,
         "energy_intensity_wh_per_km": pytest.approx(210 / 3.6),
     }
-    second = (await ask(2, selection_ref=source, question="去掉第二趟呢"))["result"]
+    second = (await ask(2, selection_ref=source, question="去掉第二趟还剩多少公里？"))["result"]
+    receipt = {"tool": "ninebot__compare_recorded_trips", "error": False, "result": second}
+    text = render_evidence_answer([receipt])["text"]
+    assert "总里程：1.9 km（2/2" in text
+    assert "1. Ride-A" in text and "2. Ride-C" in text and "Ride-B" not in text
+    assert f"]({second['data']['map_url']})" in text
     data = second["data"]
     assert [(row["device_id"], row["ride_id"]) for row in data["rides"]] == [
         (assistant.device, "Ride-A"),

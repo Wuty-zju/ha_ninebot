@@ -141,10 +141,31 @@ def test_selection_question_changes_only_an_explicit_ride_position(question, pos
 
 
 @pytest.mark.parametrize(
+    ("question", "language"),
+    [
+        ("去掉第二趟还剩多少公里？", "zh-Hans"),
+        ("去掉第２趟后，剩下的总里程是多少？", "zh-Hans"),
+        ("What's the total distance without the second ride?", "en"),
+        ("What is the total distance without trip 2?", "en"),
+    ],
+)
+def test_distance_after_dropping_one_ride(question, language):
+    assert ride_question_arguments("a" * 32, question) == {
+        "selection_ref": "a" * 32,
+        "exclude_position": 2,
+        "metric": "distance_km",
+        "language": language,
+    }
+
+
+@pytest.mark.parametrize(
     "question",
     [
         "第二趟呢？",
         "不要去掉第二趟",
+        "去掉第二辆还剩多少公里？",
+        "不要去掉第二趟还剩多少公里？",
+        "What is the total distance without the second vehicle?",
         "去掉第二趟和第三趟",
         "remove any ride",
         "do not remove the second ride",

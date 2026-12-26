@@ -25,6 +25,7 @@ from .assistant_views import (
     departure_profile_view,
     monthly_records_view,
     numeric,
+    recorded_metres,
     riding_days_view,
     selected_distance,
     statistics_period_complete,
@@ -1259,6 +1260,15 @@ def _recorded_trips(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _ride_answer(lines: list[str], data: dict[str, Any], *, zh: bool = False) -> str:
+    """Use only local links issued by the ride-view authorization check."""
+    link = data.get("map_url")
+    if isinstance(link, str) and re.fullmatch(r"/ninebot-archive\?view=[0-9a-f]{32}", link):
+        caption = "在地图中查看所选行程" if zh else "Open these rides on the map"
+        lines.extend(["", f"[{caption}]({link})"])
+    return "\n".join(lines)
+
+
 def _clock_comparison(data: dict[str, Any], rides: list[dict[str, Any]], language: str) -> str:
     calculated = clock_overlap(rides)
     if data.get("clock_overlap") != calculated or len(rides) < 2:
@@ -1298,11 +1308,7 @@ def _clock_comparison(data: dict[str, Any], rides: list[dict[str, Any]], languag
         if zh
         else "Based on departure and arrival times in the local ride archive."
     )
-    link = data.get("map_url")
-    if isinstance(link, str) and re.fullmatch(r"/ninebot-archive\?view=[0-9a-f]{32}", link):
-        caption = "在地图中查看所选行程" if zh else "Open these rides on the map"
-        lines.append(f"[{caption}]({link})")
-    return "\n".join(lines)
+    return _ride_answer(lines, data, zh=zh)
 
 
 def _ride_comparison(payload: dict[str, Any]) -> str:
@@ -1320,15 +1326,23 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
         if any(not isinstance(ride, dict) for ride in rides):
             return ""
         return _clock_comparison(data, rides, evidence.get("language", "en"))
+    distance_only = query.get("metric") == "distance_km"
+    zh = query.get("language") == "zh-Hans"
     sections = []
     for position, row in enumerate(rides, 1):
         ride = _object(row)
         identity = ride.get("ride_id")
         if not isinstance(identity, str) or opaque_id(identity) != identity:
             return ""
-        sections.append(
+        ride_label = (
             f"{position}. {_prose(identity)} ({_prose(str(ride.get('vehicle_label', '')))})"
         )
+        if distance_only:
+            metres = recorded_metres(ride)
+            km = f"{float(metres / 1000):.12g} km" if metres is not None else None
+            sections.append(f"{ride_label} · {km or ('未知' if zh else 'unknown')}")
+            continue
+        sections.append(ride_label)
         for key, label, unit in (
             ("energy_wh", "Total energy", "Wh"),
             ("energy_intensity_wh_per_km", "Average energy per distance", "Wh/km"),
@@ -1340,7 +1354,7 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
             )
     combined = _object(data.get("combined"))
     lines = []
-    if "distance_km" in combined or query.get("metric") == "distance_km":
+    if "distance_km" in combined or distance_only:
         total, known = selected_distance(rides)
         quality = _object(payload.get("quality"))
         reported = combined.get("distance_km")
@@ -1358,16 +1372,14 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
             return ""
         coverage = f"{known}/{len(rides)}"
         value_km = f"{total:.12g} km" if total is not None else None
-        if query.get("metric") == "distance_km":
-            if query.get("language") == "zh-Hans":
-                return (
-                    f"所选行程总里程：{value_km or '未知'}（{coverage} 趟有里程记录）。"
-                    "来源：本地行程档案。"
-                )
-            return (
-                f"Total distance: {value_km or 'unknown'} ({coverage} rides with distance). "
-                "Source: local ride archive."
+        if distance_only:
+            summary = (
+                f"所选行程总里程：{value_km or '未知'}（{coverage} 趟有里程记录）。"
+                if zh
+                else f"Total distance: {value_km or 'unknown'} ({coverage} rides with distance)."
             )
+            source = "来源：本地行程档案。" if zh else "Source: local ride archive."
+            return _ride_answer([summary, *sections, source], data, zh=zh)
         lines.append(f"Total distance: {value_km or 'unknown'} ({coverage} rides with distance).")
     lowest = _object(data.get("lowest_ride_positions"))
     known_positions = []
@@ -1430,11 +1442,7 @@ def _ride_comparison(payload: dict[str, Any]) -> str:
             )
         elif not eligible:
             lines.append("No selected rides have a reliable duration and measured Wh/km together.")
-    link = data.get("map_url")
-    sections += ["", *lines, "Source: local ride archive."]
-    if isinstance(link, str) and re.fullmatch(r"/ninebot-archive\?view=[0-9a-f]{32}", link):
-        sections.extend(["", f"[Open these rides on the map]({link})"])
-    return "\n".join(sections)
+    return _ride_answer([*sections, "", *lines, "Source: local ride archive."], data)
 
 
 def _saved_detail(payload: dict[str, Any]) -> str:

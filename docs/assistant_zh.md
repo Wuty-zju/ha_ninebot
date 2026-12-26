@@ -82,6 +82,26 @@
 
 若下次要把这三段连起来骑，可在[出发检查](#departure-plan)里填 4.3 km，另设预留里程。比较两辆车的同一路线时，请按实际计划填写单车距离。
 
+<a id="ride-follow-up"></a>
+
+### 去掉第二趟还剩多少公里？
+
+从 2.5.8 起，首次调用 `ninebot.ask` 的 AI Task 可以直接问总里程或行程时间重叠。指定设备后，HA 自动绑定该车。未指定设备时，工具按所选车次分别核实车辆。总里程用 `metric: distance_km`，时间重叠用 `include_clock_overlap: true`，每次选一项。起止时刻不全时无法判断重叠，确实错开才是零秒。
+
+在上面的三趟示例中，用同一 HA 管理员身份取得 `selection_ref` 后，可在脚本的下一步做以下查询。这里的 `first` 是上一步比较行程的 `response_variable`。
+
+```yaml
+- condition: template
+  value_template: "{{ first.selection_ref is defined and first.outcome == 'evidence' }}"
+- action: ninebot.ask
+  data:
+    selection_ref: "{{ first.selection_ref }}"
+    question: 去掉第二趟还剩多少公里？
+  response_variable: remaining
+```
+
+这一步直接查本地档案，无需模型再选一次。结果为 **1.9 km**，原第 1、3 趟成为第 1、2 趟。再次提问用 `remaining.selection_ref`。第二趟指清单中的行程，若想更换车辆，需重新选车。仅在有回放权限时提供地图链接。
+
 ## 开启方式
 
 1. 在支持原生工具的 Home Assistant（**2026.11** 起）中，进入**设置 → 设备与服务 → Ninebot → 配置**，找到目标账号。勾选**配置 Ninebot Assistant**，再开启该账号的助手。
