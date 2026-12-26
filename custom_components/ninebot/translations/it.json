@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Ottieni il rapporto di ricarica",
-      "description": "Consulta l’ultima ricarica osservata. Il consumo misurato richiede un contatore cumulativo dedicato in Wh o kWh.",
+      "description": "Consulta la ricarica in corso o l’ultima sessione completa. Il consumo misurato richiede un contatore cumulativo dedicato in Wh o kWh.",
       "fields": {
         "device_id": {
           "name": "Veicolo"
+        },
+        "current": {
+          "name": "Mostra la ricarica in corso",
+          "description": "Lascia vuoti il contatore e l’orario di fine. Durata e variazione della carica richiedono l’osservazione dell’inizio."
         },
         "meter_entity_id": {
           "name": "Energia cumulativa della presa"

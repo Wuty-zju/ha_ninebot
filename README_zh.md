@@ -22,6 +22,7 @@
 |---|---|
 | 哪辆车的续航够骑一个来回？ | 按全程和预留里程[比较最多五辆车](docs/guide_zh.md#compare-trip-range)的上报续航。可以[直接问助手](docs/assistant_zh.md#compare-trip-range)，也可以为缺少读数设置提醒。 |
 | 上个月家里几辆车一共骑了多远？ | 选择 [2–5 辆车](docs/guide_zh.md#household-calendar-month)，按已结束的自然月汇总里程、耗电和加权平均能耗，逐项查看统计范围。 |
+| 这次充了多久，电量涨了多少？ | [查看当前充电进度](docs/guide_zh.md#charge-progress)，或[问助手](docs/assistant_zh.md#charge-progress)观测时长和主电池电量变化。 |
 | 家里给车充电用了多少电？ | 用专用插座核对[单次充电](docs/guide_zh.md#charge-session)，或在仪表盘[对照整月行程耗电与插座用电](docs/guide_zh.md#home-charging-comparison)。 |
 | 以后还能看到这条路线吗？ | [检查临近 180 天的行程](docs/history_zh.md#saved-track-review)，确认哪些轨迹已保存在本机。可[导出离线副本](docs/history_zh.md#portable-rides)，按需附带路线。 |
 | 数据为什么停在昨天？ | 分别核对[自动续期和手动刷新记录](docs/guide_zh.md#session-renewal)。也可让[助手](docs/assistant_zh.md#data-diagnosis)区分观测过期、记录缺失和真实零值。 |

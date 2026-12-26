@@ -305,6 +305,8 @@ QUERY_SPECS = (
         "get_vehicle_status",
         "Read cached vehicle status",
         "Read cached status for the user's selected vehicle. For one reading, select its metric. "
+        "For elapsed charging time or SOC change during the current charge, use "
+        "charge_progress. Only an observed start supports elapsed time. "
         "For a charging check, use charging_report in the user’s language. It reports main SOC, "
         "charging flag and measured W with separate observation times. For a user-specified "
         "charge level add target_percent (1–100) to see the remaining percentage points. "

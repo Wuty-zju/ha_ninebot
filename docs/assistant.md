@@ -24,7 +24,11 @@ Select two to five saved rides and ask “Did these rides overlap?” The answer
 
 <a id="charging-report"></a>
 
+<a id="charge-progress"></a>
+
 ## Check charging from your phone
+
+Ask “How long have you seen this vehicle charging, and how much has the battery level changed?” Use `get_vehicle_status` with `metric: charge_progress`. The [current report](guide.md#charge-progress) runs through the last successful vehicle update. If Home Assistant missed the start, the Assistant can still report a fresh battery level. It leaves elapsed time and change unknown. No meter data goes to the Assistant.
 
 Ask “Is my vehicle charging, and how much power did it report?” **Vehicle status** access lets Assist or MCP get a charging report from one cached vehicle. The status reading gives the main battery percentage and charging flag. The separate battery reading gives charging power in W. Each shows its own observation time and freshness. A reported 0 W stays zero. The time to full is unknown when the time field is empty or its format is unverified.
 

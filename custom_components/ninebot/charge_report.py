@@ -1,10 +1,11 @@
-"""A completed vehicle observation and its optional local wall-meter interval."""
+"""Current charge progress and optional wall-meter readings for completed observations."""
 
 import asyncio
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any
 
+from homeassistant.auth.models import User
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.recorder import get_instance, history
 from homeassistant.core import HomeAssistant, ServiceCall, State
@@ -17,16 +18,30 @@ from sqlalchemy.exc import SQLAlchemyError
 from .compat import validation as vol
 from .const import DOMAIN
 from .parsing import number
+from .runtime import NinebotConfigEntry
 from .services import status_sensor_scope, validation_error
 from .vehicle_events import ChargeSession
 
+
+def _validate_options(data: dict[str, Any]) -> dict[str, Any]:
+    if data.get("current") and (
+        data.get("meter_entity_id") or data.get("dedicated") or "ended_at" in data
+    ):
+        raise vol.Invalid("Meter readings and end times require a completed charge")
+    return data
+
+
 CHARGE_REPORT_SCHEMA = vol.Schema(
-    {
-        vol.Required("device_id"): cv.string,
-        vol.Optional("meter_entity_id"): vol.All(cv.entity_id, vol.Match(r"^sensor\.")),
-        vol.Optional("dedicated", default=False): cv.boolean,
-        vol.Optional("ended_at"): vol.All(str, cv.datetime),
-    }
+    vol.All(
+        {
+            vol.Required("device_id"): cv.string,
+            vol.Optional("current", default=False): cv.boolean,
+            vol.Optional("meter_entity_id"): vol.All(cv.entity_id, vol.Match(r"^sensor\.")),
+            vol.Optional("dedicated", default=False): cv.boolean,
+            vol.Optional("ended_at"): vol.All(str, cv.datetime),
+        },
+        _validate_options,
+    )
 )
 
 MAX_DURATION = timedelta(hours=24)
@@ -137,40 +152,82 @@ async def _outlet(hass: HomeAssistant, meter: str, session: ChargeSession) -> di
         return {"status": "recorder_unavailable", "kwh": None}
 
 
+def charge_scope(
+    hass: HomeAssistant,
+    call: ServiceCall,
+    user: User | None,
+    *,
+    current: bool,
+) -> tuple[NinebotConfigEntry, str, er.RegistryEntry | None]:
+    """Check the current entities as one read, including the charging flag for live reports."""
+    entry, sn = status_sensor_scope(hass, call, user, "battery", match_translation_key=True)
+    if current:
+        status_sensor_scope(
+            hass, call, user, "charging", platform="binary_sensor", match_translation_key=True
+        )
+    event = next(
+        (
+            row
+            for row in er.async_entries_for_device(er.async_get(hass), call.data["device_id"])
+            if row.config_entry_id == entry.entry_id
+            and row.platform == DOMAIN
+            and row.domain == "event"
+            and row.translation_key == "vehicle_event"
+            and row.disabled_by is None
+        ),
+        None,
+    )
+    if user and not user.permissions.access_all_entities(POLICY_READ):
+        meter = call.data.get("meter_entity_id")
+        if (
+            event is None
+            or not user.permissions.check_entity(event.entity_id, POLICY_READ)
+            or (meter and not user.permissions.check_entity(meter, POLICY_READ))
+        ):
+            raise Unauthorized(context=call.context, permission=POLICY_READ)
+    return entry, sn, event
+
+
+def _progress(entry: NinebotConfigEntry, sn: str, tracking: bool) -> dict[str, Any]:
+    runtime = entry.runtime_data
+    sample = runtime.coordinator.status_observation(sn)
+    state = "unavailable"
+    interval = None
+    if sample is not None:
+        charging = sample.values[1]
+        if charging is True:
+            cursor = runtime.charge_cursors.get(sn) if tracking else None
+            interval = cursor.active_interval(sample) if cursor else None
+            state = "charging" if interval else "start_unobserved"
+        else:
+            state = "not_charging" if charging is False else "not_reported"
+    return {
+        "status": state,
+        "received_at": sample.received_at.isoformat() if sample else None,
+        "battery_soc_percent": sample.battery_percent if sample else None,
+        "session": interval,
+        "outlet": {"status": "not_checked", "kwh": None},
+    }
+
+
 async def async_charge_report(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    """Read the last trusted pair only, never an arbitrary user-supplied time range."""
+    """Return a live local observation on request, or the latest completed receipt by default."""
     meter: str | None = call.data.get("meter_entity_id")
-    registry = er.async_get(hass)
+    user_id = call.context.user_id
+    if call.data.get("current"):
+        user = await hass.auth.async_get_user(user_id) if user_id else None
+        entry, sn, event = charge_scope(hass, call, user, current=True)
+        return _progress(entry, sn, event is not None)
 
     async def scope() -> tuple[ChargeSession | None, str | None, er.RegistryEntry | None]:
-        user_id = call.context.user_id
         user = await hass.auth.async_get_user(user_id) if user_id else None
-        entry, sn = status_sensor_scope(hass, call, user, "battery", match_translation_key=True)
-        event = next(
-            (
-                row
-                for row in er.async_entries_for_device(registry, call.data["device_id"])
-                if row.config_entry_id == entry.entry_id
-                and row.platform == DOMAIN
-                and row.domain == "event"
-                and row.translation_key == "vehicle_event"
-                and row.disabled_by is None
-            ),
-            None,
-        )
-        if user and not user.permissions.access_all_entities(POLICY_READ):
-            if (
-                event is None
-                or not user.permissions.check_entity(event.entity_id, POLICY_READ)
-                or (meter and not user.permissions.check_entity(meter, POLICY_READ))
-            ):
-                raise Unauthorized(context=call.context, permission=POLICY_READ)
+        entry, sn, event = charge_scope(hass, call, user, current=False)
         runtime = entry.runtime_data
         session = runtime.charge_sessions.get(sn)
         identity = runtime.coordinator.event_receipt_identity(sn, "status")
         if event is None or not session or not identity or session.end.identity[:2] != identity[:2]:
             return None, None, None
-        return session, event.id, registry.async_get(meter) if meter else None
+        return session, event.id, er.async_get(hass).async_get(meter) if meter else None
 
     session, event_key, meter_row = await scope()
     if not session or (

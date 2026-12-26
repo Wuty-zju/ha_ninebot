@@ -443,11 +443,87 @@ def _status_overview(quality: dict[str, Any], zh: bool) -> str:
     return "\n".join(lines)
 
 
+def charge_progress_summary(payload: dict[str, Any]) -> str:
+    """Only describe a measured change through the last successful receipt."""
+    evidence = _object(payload.get("evidence"))
+    if (
+        evidence.get("access_mode") != "local_only"
+        or evidence.get("source_kind") != "local_charge_observation"
+    ):
+        return ""
+    zh = _object(payload.get("query")).get("language") == "zh-Hans"
+    data = _object(payload.get("data"))
+    state = data.get("status")
+    stamp = _object(payload.get("quality")).get("received_at")
+    soc, before = data.get("battery_soc_percent"), data.get("start_percent")
+    if any(v is not None and (numeric(v) is None or not 0 <= v <= 100) for v in (before, soc)):
+        return ""
+    change = data.get("change_percentage_points")
+    seconds = data.get("observed_duration_s")
+    start = data.get("started_at")
+    if state != "charging" and any(v is not None for v in (start, before, change, seconds)):
+        return ""
+    if state == "unavailable":
+        if stamp is not None or soc is not None:
+            return ""
+        return "当前没有可用的新读数。" if zh else "No fresh vehicle reading is available."
+    observed = _observation(stamp)
+    if observed == "unrecorded":
+        return ""
+    if state == "charging":
+        began = _observation(start)
+        if began == "unrecorded" or type(seconds) is not int:
+            return ""
+        elapsed = datetime.fromisoformat(observed) - datetime.fromisoformat(began)
+        if elapsed < timedelta(0) or seconds != int(elapsed.total_seconds()):
+            return ""
+        delta = round(soc - before, 10) if soc is not None and before is not None else None
+        if change != delta or (delta is not None and numeric(change) is None):
+            return ""
+        hours, remainder = divmod(seconds, 3600)
+        minutes, secs = divmod(remainder, 60)
+        clock = f"{hours:02d}:{minutes:02d}:{secs:02d}"
+        if not (first_time := _receipt_time(began)):
+            return ""
+        text = (
+            f"充电中，自 {first_time} 起已观测 {clock}。"
+            if zh
+            else f"First observed charging at {first_time}, tracked for {clock}."
+        )
+        if delta is None:
+            text += "电量变化未知。" if zh else " Change in charge is unknown."
+        else:
+            text += (
+                f"电量变化 {delta:+g} 个百分点。"
+                if zh
+                else f" Change {delta:+g} percentage points."
+            )
+    elif state == "start_unobserved":
+        text = (
+            "充电中，未连续观测到起点，时长和电量变化未知。"
+            if zh
+            else "Charging. No continuous start observation, so duration and change are unknown."
+        )
+    elif state == "not_charging":
+        text = "当前未充电。" if zh else "Currently not charging."
+    elif state == "not_reported":
+        text = "充电状态未上报。" if zh else "Charging state was not reported."
+    else:
+        return ""
+    if soc is not None:
+        text += f"主电池 {soc:g}%。" if zh else f" Main battery {soc:g}%."
+    if not (last_time := _receipt_time(observed)):
+        return ""
+    return f"{text} · {last_time}"
+
+
 def _status_reading(payload: dict[str, Any]) -> str:
     query = _object(payload.get("query"))
     metric = query.get("metric")
     if metric == "battery_packs":
         return _battery_packs(payload)
+    if metric == "charge_progress":
+        return charge_progress_summary(payload)
     evidence = _object(payload.get("evidence"))
     data, quality = _object(payload.get("data")), _object(payload.get("quality"))
     if metric == "precise_range_km" and "distance_km" in query:

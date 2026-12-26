@@ -182,6 +182,7 @@ class EvidenceTurn:
         self.scopes: dict[str, AssistantScope] = {}
         self.archive_scopes: dict[tuple[str, str], AssistantScope] = {}
         self.precise_ranges: set[str] = set()
+        self.charge_vehicle: str | None = None
         self.previous: dict[str, Any] | None = call.data.get("query_context")
         self.selected: str | None = call.data.get("device_id") or (
             self.previous["device_id"] if self.previous else None
@@ -204,13 +205,14 @@ class EvidenceTurn:
             await async_require_admin(self.hass, self.call.context)
             for scope in tuple(self.scopes.values()):
                 await scope.async_validate(self.hass)
-            if self.archive_scopes or self.precise_ranges:
+            if self.archive_scopes or self.precise_ranges or self.charge_vehicle:
                 await async_check_ride_scopes(
                     self.hass,
                     self.call.context,
                     tuple(self.archive_scopes.values()),
                     track=False,
                     precise_ranges=self.precise_ranges,
+                    charge_vehicle=self.charge_vehicle,
                 )
             # A later permission await may revoke an already checked vehicle.
             for scope in self.scopes.values():
@@ -355,15 +357,17 @@ class EvidenceTurn:
                 else:
                     self.archive_scopes[(operation, target)] = scope
         result = await tool.async_call(self.hass, tool_input, context)
-        if (
-            tool_input.tool_name == "ninebot__get_vehicle_status"
-            and not result.error
-            and "precise_range_km" in result.data.get("data", {})
-        ):
-            range_target = tool_input.tool_args.get("vehicle_ref")
-            if not isinstance(range_target, str) or range_target not in self.scopes:
+        if tool_input.tool_name == "ninebot__get_vehicle_status" and not result.error:
+            status_target = tool_input.tool_args.get("vehicle_ref")
+            if not isinstance(status_target, str) or status_target not in self.scopes:
                 self.deny()
-            self.precise_ranges.add(range_target)
+            if "precise_range_km" in result.data.get("data", {}):
+                self.precise_ranges.add(status_target)
+            if tool_input.tool_args.get("metric") == "charge_progress":
+                self.charge_vehicle = status_target
+                self.scopes[status_target] = replace(
+                    self.scopes[status_target], operation="get_vehicle_status"
+                )
         await self.async_validate()
         payload = copy.deepcopy(result.data)
         if tool_input.tool_name == "ninebot__get_vehicles" and not result.error:

@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Get charging session report",
-      "description": "Check the last observed charge. Only a dedicated cumulative Wh or kWh meter can supply measured plug energy.",
+      "description": "Check the current charge or the last completed session. Only a dedicated cumulative Wh or kWh meter can supply measured plug energy.",
       "fields": {
         "device_id": {
           "name": "Vehicle"
+        },
+        "current": {
+          "name": "Show current charging progress",
+          "description": "Leave meter and end time fields empty. Duration and charge change require an observed start."
         },
         "meter_entity_id": {
           "name": "Cumulative plug energy"

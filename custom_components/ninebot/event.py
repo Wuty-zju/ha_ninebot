@@ -253,11 +253,14 @@ class NinebotVehicleEvent(NinebotObservedEvent):
             for key, value in translations.items()
             if key.startswith(prefix)
         }
-        sessions = self.entry.runtime_data.charge_sessions
+        runtime = self.entry.runtime_data
+        runtime.charge_cursors[self.sn] = self._cursor
 
         @callback
         def clear_charge() -> None:
-            sessions.pop(self.sn, None)
+            if runtime.charge_cursors.get(self.sn) is self._cursor:
+                runtime.charge_cursors.pop(self.sn)
+                runtime.charge_sessions.pop(self.sn, None)
 
         self.async_on_remove(clear_charge)
         self._observe()  # Baseline only, including when a prior display was restored.

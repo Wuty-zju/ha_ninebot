@@ -168,11 +168,19 @@ async def async_check_ride_scopes(
     *,
     track: bool,
     precise_ranges: Collection[str] = (),
+    charge_vehicle: str | None = None,
 ) -> None:
     """One fresh user lookup, then validate every grant and registry entry without yielding."""
     user = await hass.auth.async_get_user(context.user_id) if context.user_id else None
     if user is None or not user.is_active or not user.is_admin:
         raise Unauthorized(context=context)
+    if charge_vehicle is not None:
+        from .charge_report import charge_scope
+
+        call = ServiceCall(
+            hass, DOMAIN, "get_charge_report", {"device_id": charge_vehicle}, context=context
+        )
+        charge_scope(hass, call, user, current=True)
     for device_id in precise_ranges:
         call = ServiceCall(
             hass, DOMAIN, "check_trip_range", {"device_id": device_id}, context=context

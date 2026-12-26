@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "查询单次充电报告",
-      "description": "查看最近一次完整观测的充电记录。仅专用插座的累计电量（Wh 或 kWh）用于计算实测用电。",
+      "description": "查看当前充电进度或最近一次完整观测的充电记录。仅专用插座的累计电量（Wh 或 kWh）用于计算实测用电。",
       "fields": {
         "device_id": {
           "name": "车辆"
+        },
+        "current": {
+          "name": "查看当前充电进度",
+          "description": "请留空电表和结束时间。连续观测到充电起点后，才会显示时长和电量变化。"
         },
         "meter_entity_id": {
           "name": "插座累计电量"

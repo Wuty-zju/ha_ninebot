@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Ladebericht abrufen",
-      "description": "Zeigt den letzten vollständig erfassten Ladevorgang. Der Stromverbrauch erfordert einen separaten kumulativen Zähler in Wh oder kWh.",
+      "description": "Zeigt den aktuellen oder den letzten vollständig erfassten Ladevorgang. Der Stromverbrauch erfordert einen separaten kumulativen Zähler in Wh oder kWh.",
       "fields": {
         "device_id": {
           "name": "Fahrzeug"
+        },
+        "current": {
+          "name": "Aktuellen Ladefortschritt anzeigen",
+          "description": "Zähler und Endzeit leer lassen. Für Dauer und Änderung des Ladestands muss der Ladestart erfasst worden sein."
         },
         "meter_entity_id": {
           "name": "Zählerstand der Steckdose"

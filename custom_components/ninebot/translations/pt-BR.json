@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Consultar relatório de recarga",
-      "description": "Consulte a última recarga observada. A medição exige um medidor exclusivo de energia acumulada em Wh ou kWh.",
+      "description": "Veja a recarga em andamento ou a última sessão completa. A medição exige um medidor exclusivo de energia acumulada em Wh ou kWh.",
       "fields": {
         "device_id": {
           "name": "Veículo"
+        },
+        "current": {
+          "name": "Mostrar o carregamento atual",
+          "description": "Deixe o medidor e o horário de término em branco. A duração e a variação da carga só aparecem se o início tiver sido registrado."
         },
         "meter_entity_id": {
           "name": "Energia acumulada da tomada"

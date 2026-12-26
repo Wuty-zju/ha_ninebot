@@ -5,6 +5,10 @@ get_charge_report:
       selector:
         device:
           integration: ninebot
+    current:
+      default: false
+      selector:
+        boolean:
     meter_entity_id:
       selector:
         entity:

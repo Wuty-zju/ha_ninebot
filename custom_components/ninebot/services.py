@@ -827,6 +827,7 @@ def status_sensor_scope(
     *,
     aliases: tuple[str, ...] = (),
     match_translation_key: bool = False,
+    platform: str = "sensor",
 ) -> tuple[NinebotConfigEntry, str]:
     """Check the current registry and an already resolved user in the same event-loop turn."""
     if call.context.user_id and (not user or not user.is_active):
@@ -839,7 +840,7 @@ def status_sensor_scope(
         rows = er.async_entries_for_device(er.async_get(hass), device_id)
         if not any(
             row.platform == DOMAIN
-            and row.domain == "sensor"
+            and row.domain == platform
             and row.config_entry_id == entry.entry_id
             and row.disabled_by is None
             and (
