@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.9.1",
-  "source_version": "2.5.2",
+  "corpus_version": "1.9.2",
+  "source_version": "2.5.4",
   "entries": [
     {
       "id": "statistics_missing",
@@ -2632,6 +2632,48 @@
       },
       "procedure_id": null,
       "content_sha256": "2dca1207292d9920f205fc15f2e19d800f0dbb35cf5ad26fea33a86c4196d036"
+    },
+    {
+      "id": "departure_plan",
+      "applicable_versions": {
+        "min_inclusive": "2.5.4",
+        "max_exclusive": "2.6.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-26",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "da126228c5b0d74e2664b0c20b2cde3f776b5e03",
+        "sha256": "483c2904de719fe3a51fa3fe6eb23874645b4417df5cc5bbbfe503b83ad9b41f",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/da126228c5b0d74e2664b0c20b2cde3f776b5e03/docs/assistant.md#departure-plan"
+      },
+      "translations": {
+        "en": {
+          "title": "Check range and charge together",
+          "text": "Give the whole trip distance, reserve and minimum battery level in one request. Use compare_trip_range with target_percent for the selected vehicles. For one vehicle use get_vehicle_status with precise_range_km. Read meets_plan per vehicle. A shortfall rules it out. If the other reading is missing and no shortfall is known, the result stays open.",
+          "keywords": [
+            "range and charge together",
+            "minimum battery for a trip",
+            "battery and range",
+            "both criteria",
+            "meets_plan"
+          ]
+        },
+        "zh-Hans": {
+          "title": "同时核对续航和电量",
+          "text": "一次说清全程、预留里程和主电池最低电量。多车用 compare_trip_range，单车用 get_vehicle_status 的 precise_range_km，均可传 target_percent。按每辆车的 meets_plan 判断。一项不足就能排除这辆车，只有一项达标且另一项缺报时暂时无法判断。",
+          "keywords": [
+            "续航和电量",
+            "电量和续航",
+            "最低电量",
+            "两项都够",
+            "meets_plan"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "11d07deb51dfdfa252ba68d9e242de8360db67e635e90a8cd64883fa731b8d86"
     }
   ],
   "procedures": [
