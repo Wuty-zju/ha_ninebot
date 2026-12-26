@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.9.4",
-  "source_version": "2.5.6",
+  "corpus_version": "1.9.5",
+  "source_version": "2.5.7",
   "entries": [
     {
       "id": "statistics_missing",
@@ -2758,6 +2758,48 @@
       },
       "procedure_id": null,
       "content_sha256": "e2e41f432db45a2f021d516b5c4a718db7a4e13c35a8d26847c9c4908d07fad3"
+    },
+    {
+      "id": "selected_distance",
+      "applicable_versions": {
+        "min_inclusive": "2.5.7",
+        "max_exclusive": "2.6.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-26",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "775811f17ead7dc14b366c02a05c6a50d1ee841c",
+        "sha256": "4ca4cf69e64ab5e1bfba569b2af9bdb05a1c0c81f69df9ad495bd96dfce8fca4",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/775811f17ead7dc14b366c02a05c6a50d1ee841c/docs/assistant.md#selected-distance"
+      },
+      "translations": {
+        "en": {
+          "title": "Total distance of selected rides",
+          "text": "Select two to five rides and choose Ask about these rides. Use combined.distance_km for the total. Missing energy still allows a distance total. Missing distance leaves it unknown. Recorded zeroes count. The energy subtotal uses known_subset.distance_km only for rides with measured energy and positive distance.",
+          "keywords": [
+            "total distance of selected rides",
+            "selected ride distance",
+            "how far did we ride in total",
+            "energy subtotal",
+            "combined.distance_km"
+          ]
+        },
+        "zh-Hans": {
+          "title": "所选行程总里程",
+          "text": "在地图选两到五趟，点「问这几趟」。总里程读 combined.distance_km。缺耗电仍可合计里程，缺里程则总里程未知，0 km 算有记录。能耗小计中的 known_subset.distance_km 只含耗电有记录且里程大于零的行程。",
+          "keywords": [
+            "所选行程总里程",
+            "这几趟一共骑了多远",
+            "能耗小计",
+            "里程覆盖",
+            "combined.distance_km"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "3a985c97b6235851e52c6280f26986c3b8a5ff36001b5257556c4f9797b2a8a0"
     }
   ],
   "procedures": [

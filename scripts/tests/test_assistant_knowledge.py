@@ -79,9 +79,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 61)
-        self.assertEqual(catalog["corpus_version"], "1.9.4")
-        self.assertEqual(catalog["source_version"], "2.5.6")
+        self.assertEqual(len(catalog["entries"]), 62)
+        self.assertEqual(catalog["corpus_version"], "1.9.5")
+        self.assertEqual(catalog["source_version"], "2.5.7")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -159,6 +159,19 @@ class KnowledgeTests(unittest.TestCase):
             self.assertTrue(first["source"]["url"].endswith("#calendar-departure"))
             self.assertIn(first["source"]["url"], first["citation"])
             self.assertIn("ready_device_ids", first["text"])
+
+    def test_selected_distance_help_tracks_the_comparison_contract(self):
+        for lang, question in (
+            ("en", "total distance of selected rides"),
+            ("zh-Hans", "所选行程总里程"),
+        ):
+            older = k.search_help(question, lang, "2.5.6")
+            assert "selected_distance" not in {m["source_id"] for m in older["matches"]}
+            first = k.search_help(question, lang, "2.5.7")["matches"][0]
+            self.assertEqual(first["source_id"], "selected_distance")
+            self.assertTrue(first["source"]["url"].endswith("#selected-distance"))
+            self.assertIn(first["source"]["url"], first["citation"])
+            self.assertIn("combined.distance_km", first["text"])
 
     def test_range_comparison_is_available_with_its_action(self):
         for language, question in (("en", "compare vehicle ranges"), ("zh-Hans", "比较多车续航")):
