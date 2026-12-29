@@ -147,9 +147,17 @@ ha-card:has(> .ride-stage) { display: block; overflow: clip; border-radius: var(
 .stage-sheet .ride-questions h3 { font-size: 1rem; }
 .stage-sheet .ride-questions ol { padding-inline-start: 1.5rem; }
 .stage-sheet .ride-questions input { width: 100%; }
-.ride-departure { margin-block: var(--ha-space-3, 12px); padding-inline: var(--ha-space-3, 12px);
+.ride-review, .ride-departure { margin-block: var(--ha-space-3, 12px); padding-inline: var(--ha-space-3, 12px);
   background: var(--ride-tint); border-radius: 14px; color: var(--ride-ink); }
-.ride-departure summary { padding-block: var(--ha-space-3, 12px); min-height: 44px; font-weight: 650; cursor: pointer; }
+.ride-review summary, .ride-departure summary { padding-block: var(--ha-space-3, 12px); min-height: 44px; font-weight: 650; cursor: pointer; }
+.ride-review [role=status] { padding-block-end: 12px; font-variant-numeric: tabular-nums; }
+.ride-review table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.ride-review caption { text-align: start; padding-block-end: 6px; font-weight: 600; }
+.ride-review :is(th, td) { padding: 8px 2px; text-align: end; border-block-end: 1px solid var(--ride-line);
+  white-space: normal; vertical-align: top; overflow-wrap: anywhere; }
+.ride-review tbody th { text-align: start; }
+.ride-review tbody td:last-child { font-weight: 650; }
+.ride-review small { display: block; margin-block-start: 6px; color: var(--ride-muted); line-height: 1.45; }
 .ride-departure form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ha-space-2, 8px); padding-block-end: var(--ha-space-3, 12px); }
 .ride-departure fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 .ride-departure :is(legend, small, label > span) { font-size: .85rem; }

@@ -8,6 +8,7 @@
 
 | Version / 版本 | What changed | 使用变化 |
 |---|---|---|
+| [2.6.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.6.2) | [After the ride](history.md#ride-review) compares one reference with the other selected rides. Incomplete totals show the count with readings. | [骑后核对](history_zh.md#ride-review)对比一趟参考和其余各趟的合计，缺耗电时显示有记录的趟数。 |
 | [2.6.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.6.1) | [Pick a route](history.md#map-departure) using one vehicle’s reported range, reserve and optional charge threshold. Select a result to return to the map. | [选一条骑](history_zh.md#map-departure)用一辆车的同一份读数逐趟比较。可设置预留里程和最低电量，点结果回到原图。 |
 
 <a id="stable-26"></a>

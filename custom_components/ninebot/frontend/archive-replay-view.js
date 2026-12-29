@@ -7,6 +7,7 @@ import { mountArchiveScene } from './archive-replay-scene.js';
 import { includeRideDay, rideDate, rideReading } from './ride-stage.js';
 import { mountRideCollection } from './ride-collection.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
+import { RideReview } from './ride-review.js';
 import { RideDeparture } from './ride-departure.js';
 import { RecorderTimeline, observedWindow, recordedButton, recordedRoutes, recordedTimeText, renderRecordedRail } from './recorder-timeline.js';
 import { portableReplay } from './portable-rides.js';
@@ -97,6 +98,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     chooseOnMap([key]);
     stage.close();
   }) : null;
+  const review = departure ? new RideReview() : null;
   const trackExport = !synthetic && new TrackCsvDownload(detail, ride => {
     const activeEpoch = epoch, key = trackKey(ride.device_id, ride), hass = getExportHass();
     return () => {
@@ -107,7 +109,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     };
   }, () => labels);
   if (trackExport) el('more-points').after(portable.element, trackExport.element);
-  if (departure) portable.element.before(departure.element);
+  if (departure) portable.element.before(departure.element, review.element);
 
   function makeRideButton(ride, activate) {
     const button = el('ride-template').content.firstElementChild.cloneNode(true);
@@ -260,6 +262,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
 
   function updateQuestions(routes = selection.snapshot().routes) {
     const hass = getQuestionsHass?.();
+    review?.update(routes, selection.primary, linked ? null : hass, locale);
     departure?.update(routes, linked ? null : hass, getVehicleStreams?.(), locale, hass?.config?.time_zone);
     questions?.update(routes, hass, locale, hass?.config?.time_zone);
   }
@@ -412,6 +415,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
     observed.clear();
     questions?.clear();
     departure?.clear();
+    review?.clear();
     footprints.clear();
     pickerOrigin = null;
     picker.close();
@@ -529,6 +533,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   }
 
   stage.onDismiss = () => {
+    review?.close();
     if (comparingNext) { comparingNext = false; render(false); }
   };
   el('compare').addEventListener('click', toggleComparison);

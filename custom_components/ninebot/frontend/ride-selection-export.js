@@ -1,3 +1,4 @@
+import { readSelectedRides } from './history-selection.js';
 import { downloadFile } from './download-file.js';
 import { portableDocument, portableSelection } from './portable-rides.js';
 
@@ -71,10 +72,9 @@ export class RideSelectionExport {
     this.busy = this.save.disabled = this.precise.disabled = true;
     this.status.textContent = this.text.waiting;
     try {
-      const result = await hass.callWS({ type: 'ninebot/history/export_selection', include_track: precise,
-        rides: routes.map(({ ride: { device_id, ride_id, query_month } }) => ({ device_id, ride_id, query_month })) });
+      const rows = await readSelectedRides(hass, routes, precise);
       if (!current()) return;
-      const file = portableSelection(routes, primary, result.rides, precise);
+      const file = portableSelection(routes, primary, rows, precise);
       const doc = portableDocument(file, this.locale);
       downloadFile(new Blob([doc], { type: 'text/html;charset=utf-8' }),
         'ninebot-rides_' + new Date().toISOString().replaceAll(':', '-') + '.html');
