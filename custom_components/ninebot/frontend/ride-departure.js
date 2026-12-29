@@ -7,7 +7,7 @@ const labels = {
     once: '同一路线只计参考行程一次', reserve: '预留里程 (km)', target: '最低电量 (%)', optional: '可选',
     check: '检查续航', checking: '正在核对…', yes: '符合', unknown: '待确认',
     rangeLow: '续航不足', batteryLow: '电量不足', bothLow: '两项均不足',
-    distance: '全程', extra: '预留', left: '余量', short: '还差', observed: '上报', soc: '电量', range: '续航',
+    distance: '全程', extra: '预留', left: '余量', short: '还差', observed: 'HA 接收', checked: '上次检查', expired: '读数已过期，请重新检查', soc: '电量', range: '续航',
     stale: '读数已过期', unavailable: '暂无车况', not_reported: '未上报精准续航', batteryMissing: '电量未知',
     denied: '权限已变化，请重新选择。', missing: '所用行程缺少有效里程，请更换参考行程。',
     error: '暂时无法核对本地数据。', estimate: '按上报精准续航估算', pick: '选择要检查的车辆',
@@ -19,7 +19,7 @@ const labels = {
     once: 'Use just one ride as the reference', reserve: 'Reserve (km)', target: 'Min. battery (%)', optional: 'Optional',
     check: 'Check range', checking: 'Checking…', yes: 'Meets plan', unknown: 'Unconfirmed',
     rangeLow: 'Short on range', batteryLow: 'Below charge target', bothLow: 'Below both targets',
-    distance: 'Trip', extra: 'Reserve', left: 'Margin', short: 'Short by', observed: 'Reported', soc: 'Battery', range: 'Range',
+    distance: 'Trip', extra: 'Reserve', left: 'Margin', short: 'Short by', observed: 'Received by HA', checked: 'Last checked', expired: 'Stale reading. Check again.', soc: 'Battery', range: 'Range',
     stale: 'Stale reading', unavailable: 'Status unavailable', not_reported: 'Range not reported', batteryMissing: 'Battery unknown',
     denied: 'Access changed. Select the rides again.', missing: 'Missing or zero route distance. Choose another ride.',
     error: 'Could not check local data.', estimate: 'Based on reported range', pick: 'Select a vehicle to check',
@@ -49,6 +49,7 @@ const template = `
 
 export class RideDeparture {
   constructor() {
+    this.expirations = [];
     this.element = document.createElement('details');
     this.element.className = 'ride-departure';
     this.element.hidden = true;
@@ -67,6 +68,12 @@ export class RideDeparture {
     });
   }
 
+  clearResult() {
+    for (const timer of this.expirations) clearTimeout(timer);
+    this.expirations.length = 0;
+    this.output.replaceChildren();
+  }
+
   clear() {
     this.hass = this.key = this.pending = null;
     this.element.open = false;
@@ -76,7 +83,7 @@ export class RideDeparture {
     this.targets = new Map();
     this.reference.replaceChildren();
     this.form.querySelector('.departure-vehicles').replaceChildren();
-    this.output.replaceChildren();
+    this.clearResult();
   }
 
   update(routes, hass, streams, locale, timeZone) {
@@ -155,7 +162,7 @@ export class RideDeparture {
   configure() {
     const c = this.copy, mode = this.form.elements.mode.value;
     this.pending = null;
-    this.output.replaceChildren();
+    this.clearResult();
     const needsRide = mode === 'same_route' || mode === 'round_trip';
     this.reference.parentElement.hidden = this.reference.disabled = !needsRide || this.routes.length === 1;
     const position = needsRide ? Number(this.reference.value) : null;
@@ -179,13 +186,14 @@ export class RideDeparture {
       ...(target.value ? { target_percent: target.valueAsNumber } : {}),
     };
     const token = this.pending = {};
+    const started = performance.now();
     const current = () => this.pending === token && this.element.isConnected && this.element.open && !document.hidden;
     this.submit.disabled = true;
     this.submit.textContent = c.checking;
-    this.output.replaceChildren();
+    this.clearResult();
     try {
       const result = await hass.callWS(request);
-      if (current()) this.present(request, result);
+      if (current()) this.present(request, result, started);
     } catch (error) {
       if (current()) this.output.textContent = error?.code === 'unauthorized' ? c.denied :
         error?.code === 'missing_distance' ? c.missing : c.error;
@@ -198,7 +206,7 @@ export class RideDeparture {
     }
   }
 
-  present(request, result) {
+  present(request, result, started) {
     const c = this.copy;
     if (result?.route_mode !== request.route_mode || result.ride_position !== (request.ride_position ?? null) ||
         result.reserve_km !== request.reserve_km || result.target_percent !== request.target_percent ||
@@ -208,6 +216,8 @@ export class RideDeparture {
     const plan = [c.distance + ' ' + this.km(result.distance_km), c.extra + ' ' + this.km(result.reserve_km)];
     if (result.target_percent) plan.push(c.soc + ' ≥ ' + result.target_percent + '%');
     const fragment = document.createDocumentFragment();
+    const checked = Date.parse(result.checked_at);
+    if (Number.isFinite(checked)) plan.unshift(c.checked + ' ' + this.clock.format(checked));
     fragment.append(text('strong', plan.join(' · ')));
     for (const row of result.vehicles) {
       const { state, margin_km: margin, battery_soc_percent: soc } = row;
@@ -223,6 +233,13 @@ export class RideDeparture {
       const item = document.createElement('div');
       item.append(text('b', this.targets.get(row.device_id)), text('b', verdict), text('span', reading.join(' · ')));
       if (row.received_at) item.append(text('small', c.observed + ' ' + this.clock.format(new Date(row.received_at))));
+      if (state !== 'stale' && state !== 'unavailable') {
+        // Anchor the server's remaining lifetime to request start, independent of phone clock skew.
+        const ttl = row.valid_for_s * 1000 - (performance.now() - started);
+        const expire = () => item.replaceChildren(text('b', this.targets.get(row.device_id)), text('span', c.expired));
+        if (Number.isFinite(ttl) && ttl > 0) this.expirations.push(setTimeout(expire, ttl));
+        else expire();
+      }
       fragment.append(item);
     }
     fragment.append(text('small', c.estimate));

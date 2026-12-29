@@ -2226,6 +2226,9 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
 
     joined = (await check(1, route_mode="continuous"))["result"]
     assert joined["distance_km"] == 4.3 and not joined["any_meets_plan"]
+    assert joined["checked_at"]
+    for row in joined["vehicles"]:
+        assert 0 < row["valid_for_s"] <= co.polling.max_age("status")
     assert [row["margin_km"] for row in joined["vehicles"]] == [-0.1, 0]
     double = (await check(2, route_mode="round_trip", ride_position=2))["result"]
     assert double["distance_km"] == 4.8 and double["within_count"] == 0
@@ -2258,6 +2261,7 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
         is None
     )
     ref = first["departure_ref"]
+    assert hass.data[DEPARTURES][ref].entry_ids == {assistant.entry.entry_id}
     assert (
         hass.data[DEPARTURES][ref].expires
         == hass.data[ride_comparison.SELECTIONS][selection].expires

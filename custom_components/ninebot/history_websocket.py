@@ -749,6 +749,17 @@ async def async_check_departure(
         call = ServiceCall(hass, DOMAIN, "compare_trip_range", plan, context=context)
         # No await between history, current entity permissions and publication.
         report = trip_range_report(hass, call, user)
+        checked = dt_util.utcnow()
+        report["checked_at"] = checked.isoformat()
+        for row in report["vehicles"]:
+            target = targets[row["device_id"]]
+            co = target.coordinator
+            received = co.data[target.sn].status_freshness.succeeded_at
+            row["valid_for_s"] = (
+                max(0, co.polling.max_age("status") - (checked - received).total_seconds())
+                if received and row["state"] not in ("stale", "unavailable")
+                else 0
+            )
     except Unauthorized:
         connection.send_error(message["id"], "unauthorized", "Departure check unavailable")
     except vol.Invalid:
