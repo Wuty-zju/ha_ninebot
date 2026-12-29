@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -374,6 +374,8 @@ Public instructions, field meanings and support cases are bundled with the integ
 ## Task checklists
 
 Set `include_procedures: true` when you want a guided task. A matching checklist gives the required inputs, permitted reads, maximum number of calls, stop conditions and the evidence to inspect. For example, **SK05** starts with the selected period and metric. Follow-up reads use the same vehicle and its own permissions. The default search returns topics and citations only.
+
+<a id="reviewable-history-tasks-development"></a>
 
 ## Reviewable history tasks (Beta)
 

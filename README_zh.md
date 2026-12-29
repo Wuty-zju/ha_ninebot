@@ -16,7 +16,7 @@
 
 从主电池还剩多少电，到过去一周哪趟通勤更省电，都可以在 Home Assistant 查看。每个账号的行程档案独立保存在本机，车辆离线时也能查询已保存的行程。
 
-**2.5 预览版** · [逐版记录](docs/roadmap.md) · [2.4 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/README_zh.md) · [最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
+**2.6.0** · [版本变化](docs/roadmap.md#stable-26) · [升级指南](docs/migration_zh.md#upgrade-from-24-to-26) · [最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 | 想知道什么 | 从哪里看 |
 |---|---|
@@ -79,6 +79,10 @@
 **试用预览版** 先备份 Home Assistant。若安装器未列出所需版本，可从对应版本的发布页下载 `ninebot.zip`，按手动安装步骤更新。保留已有账号，在重启后检查版本并打开一趟已保存的行程。
 
 <!-- ha-marketplace:exclude-end -->
+
+### 从 2.4 或 2.5 预览版升级
+
+直接更新并重启 Home Assistant，保留原账号、行程和权限。重新载入已打开的仪表盘。若已配置出发提醒，请核对全程里程、预留里程和电量条件。[升级与回滚](docs/migration_zh.md#upgrade-from-24-to-26)
 
 ### 从 2.3 升级
 

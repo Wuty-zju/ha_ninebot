@@ -2,6 +2,16 @@
 
 [Stable installation / 正式版安装](../README.md#installation) · [中文安装](../README_zh.md#安装) · [Release notes / 版本记录](https://github.com/Wuty-zju/ha_ninebot/releases)
 
+<a id="stable-26"></a>
+
+## 2.6.0
+
+[Upgrade from 2.4](migration.md#upgrade-from-24-to-26) · [从 2.4 升级](migration_zh.md#upgrade-from-24-to-26)
+
+Plan trips from [saved rides](history.md#map-departure), compare the reported range and charge of up to five vehicles, and check again before a [calendar event](guide.md#calendar-departure). Each account supplies one consistent set of ride summaries. The map shows when HA received the readings and clears a decision when the readings expire. The [Assistant](assistant.md#ride-departure) checks the same route and current permissions when you change a condition.
+
+从[历史行程](history_zh.md#map-departure)生成出发检查，比较最多五辆车的续航和电量，也可以在[日历活动前](guide_zh.md#calendar-departure)自动检查。同一账号的行程摘要一次读齐。地图标明上报时间，读数过期后撤下结论。通过[助手](assistant_zh.md#ride-departure)更改预留里程或电量条件时，会重新核对行程与当前权限。
+
 <a id="preview-25"></a>
 
 ## 2.5 previews / 预览版

@@ -2,7 +2,7 @@
 
 [English](guide.md) · [文档入口](README.md) · [历史与地图](history_zh.md)
 
-本分支对应 **2.5 预览版**。使用正式版时请查阅 [2.4.0 指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/guide_zh.md)。
+本文对应 2.6 系列。旧版请查阅 [2.4.0 指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/guide_zh.md)。
 
 ## 环境要求
 
