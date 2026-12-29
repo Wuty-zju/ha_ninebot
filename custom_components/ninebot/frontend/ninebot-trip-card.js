@@ -84,6 +84,7 @@ export class NinebotTripCard extends (globalThis.HTMLElement ?? class {}) {
     this.view?.dismissRouteChoices();
     this.view?.questions.clear();
     this.view?.departure.clear();
+    this.view?.review.clear();
     this.follow = false;
     this.mapError = false;
     this.selection.clear();

@@ -4,6 +4,16 @@ import { trackKey } from './local-tracks.js';
 
 export const MAX_SELECTED_ROUTES = 5;
 
+// The response follows request order. Geometry is requested only by explicit export.
+export async function readSelectedRides(hass, routes, includeTrack) {
+  const result = await hass.callWS({
+    type: 'ninebot/history/export_selection', include_track: includeTrack,
+    rides: routes.map(({ ride: { device_id, ride_id, query_month } }) => ({ device_id, ride_id, query_month })),
+  });
+  if (!Array.isArray(result?.rides) || result.rides.length !== routes.length) throw new Error('invalid_selection');
+  return result.rides;
+}
+
 const finiteAmount = value => Number.isFinite(value) && value >= 0 ? value : null;
 
 function total(values) {
@@ -44,6 +54,20 @@ export function rideInsights(rides) {
     average_speed: ratio('distance', 'duration',
       row => row.distance !== null && row.duration > 0 && !row.durationConflict, 3.6),
   };
+}
+
+/** Compare one reference with the other legs, retaining only supported differences. */
+export function compareRideTotals(rows, reference) {
+  const plan = rideInsights([rows[reference]]);
+  const others = rows.filter((_, index) => index !== reference);
+  const actual = rideInsights(others);
+  const reported = others.map(ride => finiteAmount(ride.energy_wh)).filter(value => value !== null);
+  const partialWh = reported.length && reported.length < others.length ? total(reported) : null;
+  return ['distance', 'duration', 'energy'].map(key => {
+    const before = plan[key].value, after = actual[key].value;
+    return { key, before, after, partial: key === 'energy' ? partialWh : null, count: actual[key].count,
+      delta: before == null || after == null ? null : after - before };
+  });
 }
 
 // Keep decimal readings as fractions while comparing. Equivalent Wh/km can round

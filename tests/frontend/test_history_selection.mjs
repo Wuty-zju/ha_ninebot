@@ -1,10 +1,27 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { commuteTradeoffs, HistorySelection, rideInsights } from '../../custom_components/ninebot/frontend/history-selection.js';
+import { commuteTradeoffs, compareRideTotals, HistorySelection, rideInsights } from '../../custom_components/ninebot/frontend/history-selection.js';
 import { trackKey } from '../../custom_components/ninebot/frontend/local-tracks.js';
 import { RecorderTimeline } from '../../custom_components/ninebot/frontend/recorder-timeline.js';
 import { syntheticRide } from '../../examples/ride-replay/synthetic-archive.mjs';
+
+test('post-ride checks count a measured zero but never subtract a partial total', () => {
+  const rows = [
+    { distance_m: 1800, duration_s: 300, energy_wh: 0 },
+    { distance_m: 3400, duration_s: 600, energy_wh: 110 },
+    { distance_m: 1800, duration_s: 240, energy_wh: null },
+  ];
+  const [distance, duration, energy] = compareRideTotals(rows, 1);
+  assert.equal(distance.delta, 200);
+  assert.equal(duration.delta, -60);
+  assert.deepEqual([energy.after, energy.delta, energy.count, energy.partial], [null, null, 1, 0]);
+  rows[2].energy_wh = 90;
+  const complete = compareRideTotals(rows, 1)[2];
+  assert.deepEqual([complete.after, complete.delta, complete.partial], [90, -20, null]);
+  rows[1].energy_wh = null;
+  assert.equal(compareRideTotals(rows, 1)[2].delta, null);
+});
 
 const ride = device_id => ({ device_id, ride_id: 'shared-id', query_month: '202610',
   distance_m: 1200, vehicle_label: device_id, trail: 'private-raw', account: 'secret' });

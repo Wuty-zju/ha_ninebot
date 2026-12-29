@@ -25,7 +25,7 @@ async function connectQuestions(isArchive) {
   const map = isArchive ? fixture.panel : fixtureCard;
   const hass = isArchive ? map._hass : fixtureHass;
   const subscribe = hass.connection.subscribeMessage.bind(hass.connection);
-  const state = window.questionsTest = { calls: [], departures: [], watches: [], pending: null, rejectWatch: false, hold: false };
+  const state = window.questionsTest = { calls: [], departures: [], reviews: [], watches: [], pending: null, rejectWatch: false, hold: false };
   const contexts = new Map();
   hass.connection.subscribeMessage = async (listener, message, options) => {
     if (message.type !== 'ninebot/assistant_selection_watch') return subscribe(listener, message, options);
@@ -35,6 +35,14 @@ async function connectQuestions(isArchive) {
     return () => { watch.active = false; };
   };
   map.hass = { ...hass, config: { ...hass.config, time_zone: 'America/New_York' }, async callWS(message) {
+    if (message.type === 'ninebot/history/export_selection') {
+      state.reviews.push(message);
+      if (state.denyReview) throw { code: 'unauthorized' };
+      return { rides: message.rides.map(ref => {
+        const { distance_m, duration_s, energy_wh } = rides.find(ride => ride.ride_id === ref.ride_id);
+        return { distance_m, duration_s, energy_wh };
+      }) };
+    }
     if (message.type === 'ninebot/history/check_departure') {
       state.departures.push(message);
       if (message.route_mode === 'compare_routes') {
@@ -194,6 +202,24 @@ async function check(browser, origin, isArchive) {
     else assert.equal(await page.evaluate(() => fixtureCard.activeRide.ride_id), initialIds[1]);
     await openRideSheet(page, 'details');
     await departure.locator('summary').click();
+    const review = page.locator('.ride-review'), reviewToggle = review.locator('summary');
+    assert.equal(await page.evaluate(() => questionsTest.reviews.length), 0);
+    await reviewToggle.click();
+    const result = review.locator('tbody tr');
+    await result.first().waitFor();
+    assert.match(await review.locator('caption').innerText(), /2.*1 \+ 3/);
+    assert.match(await result.first().innerText(), /2\.4.*3\.6.*\+1\.2/);
+    assert.match(await result.last().innerText(), /120[\s\S]*1\/2[\s\S]*90[\s\S]*—/);
+    const request = await page.evaluate(() => questionsTest.reviews[0]);
+    assert.equal(request.include_track, false);
+    assert.deepEqual(request.rides.map(r => r.ride_id), initialIds);
+    assert.ok(await review.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    await reviewToggle.click();
+    await page.evaluate(() => { questionsTest.denyReview = true; });
+    await reviewToggle.click();
+    await review.getByText(/Access changed|权限已变化/).waitFor();
+    assert.equal(await result.count(), 0);
+    await reviewToggle.click();
     await ask.press('Enter');
     await input.waitFor();
     assert.deepEqual(await page.evaluate(() => questionsTest.calls), [{

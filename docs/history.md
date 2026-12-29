@@ -43,6 +43,14 @@ The result shows when you checked, when Home Assistant received each reading and
 
 The check uses existing local readings, including rides with no saved track. It needs history access for the source vehicles, range access for each vehicle being checked and battery access if you set a minimum. It runs in the signed-in map, outside shared replay links and offline copies. [Assistant examples and follow-ups](assistant.md#ride-departure)
 
+<a id="ride-review"></a>
+
+### After the ride
+
+Select two to five rides on the dashboard or sidebar map. Highlight the reference, then open **Ride details → After the ride**. The other rides count as the legs you took. To check a detour, highlight your usual trip and select both parts of today’s trip. The table subtracts the reference from the combined distance, riding time and energy. Time between rides is excluded.
+
+If only one of two legs reports 90 Wh, the table shows 90 Wh for that leg and leaves the total and difference blank. Zero is a reading. A saved track is optional. Opening the section reads the selected summaries from your local archive. Close the details to discard the comparison.
+
 <a id="offline-ride-journal"></a>
 
 ## Save a printable ride journal
