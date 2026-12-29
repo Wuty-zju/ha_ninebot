@@ -1,12 +1,10 @@
 """Small reviewed Assistant projections; never forward an Action response wholesale."""
 
-import math
 import re
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from fractions import Fraction
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -18,7 +16,7 @@ from .const import BUSINESS_TIMEZONE, CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESS
 from .exceptions import Endpoint as FailureEndpoint
 from .exceptions import EnvelopeCode, ErrorKind
 from .models import Battery, VehicleSnapshot
-from .parsing import boolean
+from .parsing import boolean, numeric
 from .polling_policy import DAY_OBSERVATION_MAX_AGE
 from .ride_archive import MAX_PAGE
 from .ride_models import GeometryKind
@@ -196,37 +194,6 @@ def departure_profile_view(
             "summary": _departure_summary(data, start, end, language),
         },
     )
-
-
-def numeric(value: object) -> int | float | None:
-    if not isinstance(value, (int, float)) or isinstance(value, bool):
-        return None
-    try:
-        return value if math.isfinite(value) else None
-    except OverflowError:
-        return None
-
-
-def recorded_metres(row: Mapping[str, Any]) -> Fraction | None:
-    """Preserve the precision of the reported kilometres across archive conversions."""
-    distance = numeric(row.get("distance_m"))
-    if distance is None or distance < 0:
-        return None
-    precision = row.get("precision")
-    digits = precision.get("mileages") if isinstance(precision, dict) else None
-    if type(digits) is int and 0 <= digits <= 12:
-        km = round(distance / 1000, digits)
-        if math.isclose(km * 1000, distance, rel_tol=1e-15):
-            return Fraction(str(km)) * 1000
-    return Fraction(str(distance))
-
-
-def selected_distance(rows: list[dict[str, Any]]) -> tuple[float | None, int]:
-    """Return a total in km only when every selected ride has a valid distance."""
-    known = [value for row in rows if (value := recorded_metres(row)) is not None]
-    if not known or len(known) != len(rows):
-        return None, len(known)
-    return float(sum(known, Fraction(0)) / 1000), len(known)
 
 
 def _trip_charge_view(

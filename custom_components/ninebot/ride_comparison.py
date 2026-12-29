@@ -15,10 +15,13 @@ from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
 from .assistant_errors import AssistantError
 from .assistant_policy import AssistantScope
-from .assistant_views import AssistantView, numeric, recorded_metres, selected_distance
+from .assistant_views import AssistantView
 from .compat import validation as vol
 from .const import DOMAIN
+from .parsing import numeric
 from .ride_archive import ArchiveError, ArchiveFailure, RideArchive
+from .ride_models import Ride
+from .ride_selection import RideSource, async_read_selection
 from .services import (
     assert_query_scope,
     check_user_history_access,
@@ -26,7 +29,7 @@ from .services import (
     main_battery_scope,
     precise_range_scope,
 )
-from .travel_statistics import clock_overlap, energy_statistics
+from .travel_statistics import clock_overlap, energy_statistics, recorded_metres, selected_distance
 
 VIEWS = "ninebot_assistant_ride_views"
 SELECTIONS = "ninebot_assistant_ride_selections"
@@ -104,10 +107,19 @@ async def async_archive_ride_row(
     guard: Callable[[], bool],
 ) -> dict[str, Any] | None:
     """Project canonical local membership and scalar metrics, including summary-only rides."""
-    if query_month is None:
-        ride = await archive.async_current_detail_summary(sn, ride_id, guard=guard)
-    else:
-        ride = await archive.async_detail_summary(sn, ride_id, query_month, guard=guard)
+    if query_month is not None:
+        selected = await archive.async_selected_rides(
+            ((sn, ride_id, query_month),), guard=guard, include_saved=True
+        )
+        if not guard():
+            raise ArchiveError(ArchiveFailure.OWNER)
+        if not selected:
+            return None
+        return _ride_row(
+            selected[0].ride, ride_id, device_id, vehicle_label, bool(selected[0].detail_saved)
+        )
+
+    ride = await archive.async_current_detail_summary(sn, ride_id, guard=guard)
     if not guard():
         raise ArchiveError(ArchiveFailure.OWNER)
     if ride is None:
@@ -115,6 +127,12 @@ async def async_archive_ride_row(
     saved = await archive.async_saved_detail_ids(sn, (ride_id,))
     if not guard():
         raise ArchiveError(ArchiveFailure.OWNER)
+    return _ride_row(ride, ride_id, device_id, vehicle_label, ride_id in saved)
+
+
+def _ride_row(
+    ride: Ride, ride_id: str, device_id: str, vehicle_label: str, detail_saved: bool
+) -> dict[str, Any]:
     distance = ride.distance_m
     energy = energy_statistics(
         distance / 1000 if distance is not None else None, ride.energy_raw, basis="ride_metrics"
@@ -137,7 +155,7 @@ async def async_archive_ride_row(
         "average_speed_m_s": None if conflict else ride.average_speed_m_s,
         "energy_wh": energy["energy_wh"],
         "energy_intensity_wh_per_km": energy["energy_intensity_wh_per_km"],
-        "detail_saved": ride_id in saved,
+        "detail_saved": detail_saved,
         "precision": {k: v for k, v in ride.precision if k in {"mileages", "ec"}},
         "warnings": [
             issue
@@ -334,26 +352,27 @@ async def async_compare_rides(
     overlap_language: str | None = None,
 ) -> AssistantView:
     selected_scopes = tuple(scopes.values())
-    rows = []
     try:
         await async_check_ride_scopes(hass, context, selected_scopes, track=False)
-        for selection in selections:
-            scope = scopes[selection["vehicle_ref"]]
-            archive = scope.runtime.coordinator.statistics
-            if not archive.archive_ready:
+        sources = {}
+        for ref, scope in scopes.items():
+            stats = scope.runtime.coordinator.statistics
+            if not stats.archive_ready:
                 raise AssistantError("local_data_missing")
-            row = await async_archive_ride_row(
-                archive.archive,
-                scope.sn,
-                selection["query_month"],
-                selection["ride_id"],
-                device_id=scope.vehicle_ref,
-                vehicle_label=labels[scope.vehicle_ref],
-                guard=partial(_current, scope, hass),
+            sources[ref] = RideSource(stats.archive, scope.sn, partial(_current, scope, hass))
+        selected = await async_read_selection(selections, sources, include_saved=True)
+        if selected is None:
+            raise AssistantError("local_data_missing")
+        rows = [
+            _ride_row(
+                row.ride,
+                item["ride_id"],
+                item["vehicle_ref"],
+                labels[item["vehicle_ref"]],
+                bool(row.detail_saved),
             )
-            if row is None:
-                raise AssistantError("local_data_missing")
-            rows.append(row)
+            for row, item in zip(selected, selections, strict=True)
+        ]
         await async_check_ride_scopes(hass, context, selected_scopes, track=False)
     except ArchiveError as err:
         if err.kind is ArchiveFailure.OWNER:

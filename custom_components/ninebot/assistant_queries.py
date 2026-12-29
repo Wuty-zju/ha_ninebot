@@ -66,7 +66,6 @@ from .assistant_views import (
     detail_view,
     mapping,
     monthly_records_view,
-    numeric,
     riding_days_view,
     safe_label,
     statistic_diagnosis,
@@ -85,7 +84,7 @@ from .history_actions import cursor_value
 from .history_budget import configured_budget, request_interval
 from .household_month import ENDED_RIDES, RATE, SERVER_MONTH, household_window
 from .identity import device_sn
-from .parsing import full_month
+from .parsing import full_month, numeric
 from .period_statistics import business_week
 from .recorded_actions import business_date
 from .ride_archive import ArchiveError, ArchiveFailure

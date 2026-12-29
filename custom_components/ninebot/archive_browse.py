@@ -4,7 +4,7 @@ import json
 import secrets
 import sqlite3
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 from .archive_codec import decoded, restored_month, restored_ride, stamp
@@ -21,6 +21,7 @@ from .archive_timeline import (
 from .archive_versions import catalog_version, track_version
 from .detail_health import RecordedTrackStatus, recorded_track_status
 from .month_enumeration import RecordedEnumeration, empty_list_basis, recorded_enumeration
+from .ride_models import Ride
 
 
 # The stored request month must still be an active or retained partial membership.
@@ -37,6 +38,49 @@ def current_detail_mapping_sql(*, named: bool = False) -> str:
 
 def retained_month_parameter(db: sqlite3.Connection, vehicle: str) -> str:
     return json.dumps(retained_months(db, vehicle).partial)
+
+
+@dataclass(frozen=True)
+class SelectedRide:
+    """Scalar membership and, only when requested, saved-detail availability."""
+
+    ride: Ride
+    detail_saved: bool | None
+
+
+def selected_rides(
+    db: sqlite3.Connection, keys: tuple[tuple[str, str, str], ...], *, include_saved: bool
+) -> tuple[SelectedRide, ...] | None:
+    """Read an ordered selection from one snapshot, including retained partial months."""
+    saved = (
+        "EXISTS (SELECT 1 FROM details d WHERE d.vehicle=r.vehicle AND d.ride=r.id)"
+        if include_saved
+        else "NULL"
+    )
+    sql = (
+        f"SELECT r.data, {saved}, m.latest FROM rides r JOIN membership m "
+        "ON m.vehicle=r.vehicle AND m.ride=r.id "
+        "WHERE r.vehicle=? AND r.id=? AND m.month=? "
+        f"AND {visible_sql('m')}"
+    )
+    rows: list[SelectedRide] = []
+    retained: dict[str, tuple[str, ...]] = {}
+    db.execute("BEGIN")
+    try:
+        for vehicle, identity, month in keys:
+            row = db.execute(sql, (vehicle, identity, month)).fetchone()
+            if row is None:
+                return None
+            if not row[2]:
+                if vehicle not in retained:
+                    retained[vehicle] = retained_months(db, vehicle).partial
+                if month not in retained[vehicle]:
+                    return None
+            ride = replace(restored_ride(decoded(row[0])), query_month=month)
+            rows.append(SelectedRide(ride, bool(row[1]) if include_saved else None))
+        return tuple(rows)
+    finally:
+        db.rollback()
 
 
 def current_detail_mappings(

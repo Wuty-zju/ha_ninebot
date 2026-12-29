@@ -4,9 +4,10 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from .assistant_views import mapping, numeric, statistic_diagnosis, timestamp
+from .assistant_views import mapping, statistic_diagnosis, timestamp
 from .const import BUSINESS_TIMEZONE
 from .history_budget import request_interval, valid_budget
+from .parsing import numeric
 
 METRIC_ZH = {
     "ride_count": "行程次数",

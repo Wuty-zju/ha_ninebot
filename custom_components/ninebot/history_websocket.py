@@ -28,6 +28,7 @@ from .compat import validation as vol
 from .const import DOMAIN
 from .coordinator import NinebotCoordinator
 from .identity import legacy_uids, scoped_uid
+from .parsing import number
 from .portable_rides import PortableTrackTooLarge, async_portable_geometry
 from .recorder_positions import GAP_SECONDS, MAX_WINDOW, PositionWindowFull, read_positions
 from .ride_archive import ArchiveError
@@ -37,8 +38,9 @@ from .ride_comparison import (
     async_ride_selection,
     async_validate_ride_view,
 )
-from .ride_departure import ROUTE_MODES, LegSource, MissingDistance, async_route_distance
+from .ride_departure import ROUTE_MODES, MissingDistance, async_route_distance
 from .ride_receipt import async_open_ride_receipt
+from .ride_selection import RideSource, async_read_selection
 from .services import (
     assert_query_scope,
     async_check_history_access,
@@ -667,6 +669,13 @@ MAP_RIDES = vol.All(
 )
 
 
+def _selection_sources(scopes: dict[str, Scope]) -> dict[str, RideSource]:
+    return {
+        ref: RideSource(scope.coordinator.statistics.archive, scope.sn, scope.archive_current)
+        for ref, scope in scopes.items()
+    }
+
+
 async def _check_selection(
     hass: HomeAssistant, context: Context, scopes: dict[str, Scope], *, include_track: bool
 ) -> User | None:
@@ -716,10 +725,7 @@ async def async_check_departure(
         await _check_selection(hass, context, origins, include_track=False)
         distance = await async_route_distance(
             [{**row, "vehicle_ref": row["device_id"]} for row in rides],
-            {
-                ref: LegSource(s.coordinator.statistics.archive, s.sn, s.archive_current)
-                for ref, s in origins.items()
-            },
+            _selection_sources(origins),
             mode,
             position,
         )
@@ -777,28 +783,28 @@ async def async_export_selection(
             raise ValueError("Duplicate ride")
         scopes = {ref: _capture(hass, ref) for ref in dict.fromkeys(r[0] for r in refs)}
         await _check_selection(hass, context, scopes, include_track=include_track)
+        selected = await async_read_selection(
+            [{**row, "vehicle_ref": row["device_id"]} for row in message["rides"]],
+            _selection_sources(scopes),
+            include_saved=include_track,
+        )
+        if selected is None:
+            raise HomeAssistantError
         rows = []
-        for device, month, ride_id in refs:
-            scope = scopes[device]
-            co = scope.coordinator
-            row = await async_archive_ride_row(
-                co.statistics.archive,
-                scope.sn,
-                month,
-                ride_id,
-                device_id=device,
-                vehicle_label="",
-                guard=scope.archive_current,
-            )
-            if row is None:
-                raise HomeAssistantError
-            measurements = {key: row[key] for key in ("distance_m", "duration_s", "energy_wh")}
+        for (device, month, ride_id), row in zip(refs, selected, strict=True):
+            ride = row.ride
+            measurements = {
+                "distance_m": ride.distance_m,
+                "duration_s": ride.duration_s,
+                "energy_wh": number(ride.energy_raw, 0),
+            }
             if include_track:
+                scope = scopes[device]
                 measurements["geometry"] = (
                     await async_portable_geometry(
-                        co, scope.sn, ride_id, month, scope.archive_current
+                        scope.coordinator, scope.sn, ride_id, month, scope.archive_current
                     )
-                    if row["detail_saved"]
+                    if row.detail_saved
                     else None
                 )
             rows.append(measurements)

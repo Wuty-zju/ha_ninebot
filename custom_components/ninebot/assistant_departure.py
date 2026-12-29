@@ -18,7 +18,8 @@ from .ride_comparison import (
     current_ride_selection,
     store_ride_view,
 )
-from .ride_departure import LegSource, MissingDistance, async_route_distance
+from .ride_departure import MissingDistance, async_route_distance
+from .ride_selection import RideSource
 
 DEPARTURES = "ninebot_assistant_departures"
 STATUS_TOOL = "get_vehicle_status"
@@ -90,7 +91,7 @@ async def async_resolve_departure(
     if pinned is not None and any(s.vehicle_ref != pinned for s in selected.scopes):
         raise AssistantError("not_authorized")
 
-    def leg(scope: AssistantScope) -> LegSource:
+    def leg(scope: AssistantScope) -> RideSource:
         statistics = scope.runtime.coordinator.statistics
 
         def current() -> bool:
@@ -100,7 +101,7 @@ async def async_resolve_departure(
 
         if not statistics.archive_ready:
             raise AssistantError("local_data_missing")
-        return LegSource(statistics.archive, scope.sn, current)
+        return RideSource(statistics.archive, scope.sn, current)
 
     try:
         args["distance_km"] = await async_route_distance(
