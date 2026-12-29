@@ -54,6 +54,16 @@ def integer(value: object, low: int = 0, high: int = 10**9) -> int | None:
     return int(parsed) if parsed is not None and parsed.is_integer() else None
 
 
+def numeric(value: object) -> int | float | None:
+    """Require a finite JSON number without coercing strings or booleans."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    try:
+        return value if math.isfinite(value) else None
+    except OverflowError:
+        return None
+
+
 def number(value: object, low: float = -math.inf, high: float = math.inf) -> float | None:
     """Reject bool, NaN, Infinity and values outside the physical domain."""
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):

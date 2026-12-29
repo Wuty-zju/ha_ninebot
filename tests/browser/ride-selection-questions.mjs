@@ -37,9 +37,9 @@ async function connectQuestions(isArchive) {
   map.hass = { ...hass, config: { ...hass.config, time_zone: 'America/New_York' }, async callWS(message) {
     if (message.type === 'ninebot/history/check_departure') {
       state.departures.push(message);
-      return { route_mode: 'round_trip', ride_position: 2, distance_km: 4.8, reserve_km: 5, target_percent: 80,
+      return { checked_at: '2026-09-26T08:11:00Z', route_mode: 'round_trip', ride_position: 2, distance_km: 4.8, reserve_km: 5, target_percent: 80,
         vehicles: [{ device_id: device, precise_range_km: 12, margin_km: 2.2, battery_soc_percent: 90,
-          state: 'within_reported_range', remaining_to_target_pp: 0, received_at: rides[0].start_time, meets_plan: true }] };
+          state: 'within_reported_range', valid_for_s: 60, remaining_to_target_pp: 0, received_at: rides[0].start_time, meets_plan: true }] };
     }
     if (message.type === 'ninebot/ask_ride_selection') {
       state.calls.push(message);
@@ -146,6 +146,7 @@ async function check(browser, origin, isArchive) {
     await departure.locator('select').selectOption('2');
     await departure.locator('[name=reserve]').fill('5');
     await departure.locator('[name=target]').fill('80');
+    await page.clock.install();
     await checkPlan.click();
     await departure.getByRole('status').getByText(/4\.8/).waitFor();
     assert.deepEqual(await page.evaluate(() => questionsTest.departures), [{
@@ -153,6 +154,13 @@ async function check(browser, origin, isArchive) {
       rides: initialIds.map(id => ({ device_id: device, query_month: '202609', ride_id: id })),
       device_ids: [device], reserve_km: 5, target_percent: 80,
     }]);
+    const verdict = departure.getByRole('status');
+    assert.match(await verdict.innerText(), isArchive ? /Last checked.*4.8/ : /上次检查.*4.8/);
+    assert.match(await verdict.innerText(), isArchive ? /Meets plan/ : /符合/);
+    await page.clock.fastForward(61000);
+    assert.match(await verdict.innerText(), isArchive ? /Stale reading/ : /读数已过期/);
+    assert.doesNotMatch(await verdict.innerText(), /Meets plan|符合|2\.2/);
+    assert.equal(await page.evaluate(() => questionsTest.departures.length), 1);
     await departure.locator('[name=reserve]').fill('8');
     assert.equal(await departure.locator('[role=status]').textContent(), '');
     await departure.locator('summary').click();

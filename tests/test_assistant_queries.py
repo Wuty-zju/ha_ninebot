@@ -32,12 +32,14 @@ from custom_components.ninebot.assistant_queries import (
     async_query,
     period_dates,
 )
-from custom_components.ninebot.assistant_ride_question import ride_question_arguments
+from custom_components.ninebot.assistant_ride_question import (
+    departure_changes,
+    ride_question_arguments,
+)
 from custom_components.ninebot.assistant_task_queries import SPEC_BY_KEY as TASK_SPECS
 from custom_components.ninebot.assistant_views import (
     AssistantView,
     detail_view,
-    numeric,
     query_failure_view,
     statistics_view,
     trips_view,
@@ -50,6 +52,7 @@ from custom_components.ninebot.history_websocket import (
     async_check_departure,
     async_watch_ride_selection,
 )
+from custom_components.ninebot.parsing import numeric
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
 from custom_components.ninebot.ride_comparison import async_open_ride_view, async_validate_ride_view
@@ -1934,7 +1937,7 @@ async def test_unmeasured_commutes_cannot_recommend_a_winner(hass, assistant):
         (ArchiveFailure.BUSY, "retry_later"),
     ):
         with patch.object(
-            assistant.co.statistics.archive, "async_detail_summary", side_effect=ArchiveError(kind)
+            assistant.co.statistics.archive, "async_selected_rides", side_effect=ArchiveError(kind)
         ):
             result, error = await async_query(
                 hass, "compare_recorded_trips", {"rides": selections}, assistant.context
@@ -1984,7 +1987,7 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
     await async_validate_ride_view(hass, assistant.context, token, devices)
     with patch.object(
         assistant.co.statistics.archive,
-        "async_detail_summary",
+        "async_selected_rides",
         new=AsyncMock(side_effect=AssertionError("Must not read revoked archive")),
     ):
         hass.config_entries.async_update_entry(
@@ -2144,19 +2147,21 @@ async def test_compare_map_websocket_rechecks_tracker_permission(
     assert reread["data"]["map_url"] is None
 
 
-async def test_compare_drops_all_rows_on_revocation_during_another_vehicle_read(hass, assistant):
+async def test_compare_drops_all_rows_on_revocation_during_shared_archive_read(hass, assistant):
     selections, _ = await compare_sample(hass, assistant, coordinates=False)
     archive = assistant.co.statistics.archive
-    original = archive.async_saved_detail_ids
+    original = archive.async_selected_rides
 
-    async def revoke_on_second(sn, ids):
-        if sn == "SyntheticPeer":
-            hass.config_entries.async_update_entry(
-                assistant.entry, options={**assistant.entry.options, "assistant_vehicles": [sn]}
-            )
-        return await original(sn, ids)
+    async def revoke_during_batch(keys, **options):
+        assert {sn for sn, *_ in keys} == {SN, "SyntheticPeer"}
+        rows = await original(keys, **options)
+        hass.config_entries.async_update_entry(
+            assistant.entry,
+            options={**assistant.entry.options, "assistant_vehicles": ["SyntheticPeer"]},
+        )
+        return rows
 
-    with patch.object(archive, "async_saved_detail_ids", side_effect=revoke_on_second):
+    with patch.object(archive, "async_selected_rides", side_effect=revoke_during_batch):
         result, error = await async_query(
             hass, "compare_recorded_trips", {"rides": selections}, assistant.context
         )
@@ -2179,6 +2184,33 @@ async def three_ride_sample(hass, assistant):
     )
     rides.append({"vehicle_ref": assistant.device, "ride_id": "Ride-C", "query_month": "202608"})
     return rides
+
+
+async def test_departure_rejects_missing_or_reassigned_legs_without_a_verdict(hass, assistant):
+    from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
+
+    rides = await three_ride_sample(hass, assistant)
+    source, error = await async_query(
+        hass, "compare_recorded_trips", {"rides": rides}, assistant.context
+    )
+    assert not error
+    args = {
+        "selection_ref": source["data"]["selection_ref"],
+        "route_mode": "continuous",
+        "vehicle_refs": [r["vehicle_ref"] for r in rides[:2]],
+        "reserve_km": 5,
+    }
+    archive = assistant.co.statistics.archive
+    for failure, expected in (
+        (None, "local_data_missing"),
+        (ArchiveError(ArchiveFailure.OWNER), "not_authorized"),
+        (ArchiveError(ArchiveFailure.BUSY), "retry_later"),
+        (OSError(), "retry_later"),
+    ):
+        with patch.object(archive, "async_selected_rides", return_value=None, side_effect=failure):
+            reply, error = await async_query(hass, "compare_trip_range", args, assistant.context)
+        assert error and reply["error"]["code"] == expected
+        assert "departure_ref" not in reply and "data" not in reply
 
 
 async def test_departure_map_and_followups_share_distance_but_recheck_each_grant(
@@ -2221,6 +2253,9 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
 
     joined = (await check(1, route_mode="continuous"))["result"]
     assert joined["distance_km"] == 4.3 and not joined["any_meets_plan"]
+    assert joined["checked_at"]
+    for row in joined["vehicles"]:
+        assert 0 < row["valid_for_s"] <= co.polling.max_age("status")
     assert [row["margin_km"] for row in joined["vehicles"]] == [-0.1, 0]
     double = (await check(2, route_mode="round_trip", ride_position=2))["result"]
     assert double["distance_km"] == 4.8 and double["within_count"] == 0
@@ -2253,6 +2288,7 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
         is None
     )
     ref = first["departure_ref"]
+    assert hass.data[DEPARTURES][ref].entry_ids == {assistant.entry.entry_id}
     assert (
         hass.data[DEPARTURES][ref].expires
         == hass.data[ride_comparison.SELECTIONS][selection].expires
@@ -2306,14 +2342,14 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
         assert error and expired["error"]["code"] == "not_authorized" and "data" not in expired
     # A target can be reassigned while the reference ride is read from another vehicle.
     archive = co.statistics.archive
-    read = archive.async_detail_summary
+    read = archive.async_selected_rides
 
     async def reassign(*args, **kwargs):
         summary = await read(*args, **kwargs)
         co._ownership["SyntheticPeer"] = co._ownership.get("SyntheticPeer", 0) + 1
         return summary
 
-    with patch.object(archive, "async_detail_summary", side_effect=reassign):
+    with patch.object(archive, "async_selected_rides", side_effect=reassign):
         changed = await check(6, route_mode="same_route", ride_position=1, rides=identities[:1])
         assert not changed["success"] and "result" not in changed
     denied, error = await async_query(
@@ -2405,7 +2441,7 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
     options = dict(assistant.entry.options)
     with patch.object(
         assistant.co.statistics.archive,
-        "async_detail_summary",
+        "async_selected_rides",
         side_effect=AssertionError("Revoked archive read"),
     ):
         # The removed ride belongs to the other vehicle. It still fences both receipts.
@@ -2451,7 +2487,7 @@ async def test_selection_lifetime_and_invalid_questions_do_not_read_rides(
     assert [row["ride_id"] for row in last["rides"]] == ["Ride-B"]
     assert last["combined"]["energy_intensity_wh_per_km"] == 50
     narrowed = last["selection_ref"]
-    with patch.object(assistant.co.statistics.archive, "async_detail_summary") as read:
+    with patch.object(assistant.co.statistics.archive, "async_selected_rides") as read:
         for index, args in enumerate(
             [
                 {},
@@ -3507,3 +3543,12 @@ async def test_statistics_check_cancellation_releases_the_child_slot(hass, assis
         with pytest.raises(asyncio.CancelledError):
             await task
     assert hass.data[LIMITS_KEY].active == 0
+
+
+def test_departure_question_preserves_number_boundaries():
+    assert departure_changes("那预留 ５．５ 公里呢？") == {"reserve_km": 5.5}
+    assert departure_changes("电量 改为 ９０ ％") == {"target_percent": 90}
+    assert departure_changes("reserve 5.5 km") == {"reserve_km": 5.5}
+    for ambiguous in ("预留 1 5 公里", "电量改为 9 0 %", "预留 5 . 5 公里", "reserve 1 5 km"):
+        with pytest.raises(vol.Invalid):
+            departure_changes(ambiguous)

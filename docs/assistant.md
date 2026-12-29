@@ -106,6 +106,8 @@ response_variable: updated_check
 
 Use the new `updated_check.departure_ref` to ask “Minimum battery 90%” or “Check again”. These specific follow-ups run locally without an AI Task. Each check preserves the vehicle order, route and unchanged thresholds, reads the current local data and checks access to every source and target again. A new route or vehicle list needs a new check. Only the original user can reuse a reference, for up to ten minutes from the first check or the original ride selection, whichever expires first. A follow-up does not extend that time.
 
+Keep each number together, for example “reserve 5.5 km”. If you remove an account or change its Assistant permissions, start a new check for any plan that used that account.
+
 <a id="ride-follow-up"></a>
 
 ### What is the total distance without the second ride?

@@ -14,10 +14,10 @@ from homeassistant.helpers import llm
 
 from .assistant import API_ID
 from .assistant_catalog import REQUEST_TOOL, SPECS, ToolSpec, parameter_schema
-from .assistant_queries import STATISTIC_MENUS, async_query, async_visible_keys
+from .assistant_queries import async_query, async_visible_keys
+from .assistant_references import discard_references
 from .assistant_task_queries import async_task_query
 from .compat import validation as vol
-from .ride_comparison import SELECTIONS, VIEWS
 
 PROMPT = (
     "Use the Ninebot tools for the vehicles and local data the user has allowed. "
@@ -36,8 +36,9 @@ PROMPT = (
     "references and preserve their order. Include any requested minimum battery as "
     "target_percent in the same call. Use whole-trip km and separate reserve_km. "
     "For rides, confirm continuous legs or the reference ride and return leg explicitly. "
-    "To change a departure condition use the SAME tool with the last departure_ref and "
-    "only the changed threshold. Use the new receipt. Never reuse the previous verdict. "
+    "For a change to an existing departure, call the SAME tool with exactly two fields: "
+    "departure_ref copied from the newest result and reserve_km or target_percent. "
+    "Omit vehicle refs, distances and unchanged conditions. Use the new receipt. "
     "Ask when names are ambiguous. "
     "For a specified past period, query statistics directly; current status cannot establish "
     "past trips. "
@@ -65,8 +66,7 @@ PROMPT = (
     "Use the returned order for the next turn. Report the weighted known_subset separately "
     "when some selected rides lack energy or positive distance. "
     "For a departure from these rides, use the latest selection_ref and ask how to ride them. "
-    "Never use the energy subtotal as a trip distance. For a changed reserve or minimum "
-    "battery, call the same tool with the latest departure_ref and the change. "
+    "Never use the energy subtotal as a trip distance. "
     "If the reference is unavailable, confirm the full plan before checking again. "
     "Distinguish total energy (Wh) and average energy per distance (Wh/km). Report unknown "
     "metrics and coverage. Include the returned map_url verbatim as a clickable Markdown link. "
@@ -253,9 +253,7 @@ def async_register(hass: HomeAssistant) -> Callable[[], None]:
         raise
 
     def remove() -> None:
-        hass.data.pop(STATISTIC_MENUS, None)
-        hass.data.pop(VIEWS, None)
-        hass.data.pop(SELECTIONS, None)
+        discard_references(hass)
         remove_ask()
         remove_api()
 

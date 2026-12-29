@@ -4,7 +4,7 @@ import asyncio
 import json
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 from functools import partial
 from time import monotonic
@@ -57,6 +57,7 @@ from .assistant_policy import (
     async_require_admin,
     operation_allowed,
 )
+from .assistant_references import STATISTIC_MENUS
 from .assistant_views import (
     RIDE_UNITS,
     STATUS_GROUPS,
@@ -66,7 +67,6 @@ from .assistant_views import (
     detail_view,
     mapping,
     monthly_records_view,
-    numeric,
     riding_days_view,
     safe_label,
     statistic_diagnosis,
@@ -85,7 +85,7 @@ from .history_actions import cursor_value
 from .history_budget import configured_budget, request_interval
 from .household_month import ENDED_RIDES, RATE, SERVER_MONTH, household_window
 from .identity import device_sn
-from .parsing import full_month
+from .parsing import full_month, numeric
 from .period_statistics import business_week
 from .recorded_actions import business_date
 from .ride_archive import ArchiveError, ArchiveFailure
@@ -393,13 +393,24 @@ def other_vehicle_step(
 
 
 # Per-instance native menus hold only query parameters; every use enters the ordinary read gate.
-STATISTIC_MENUS = "ninebot.assistant_statistics_menus"
 _MENU_LIFETIME = 15 * 60
 _MENU_LIMIT = 64
 
 
+@dataclass(frozen=True)
+class _StatisticMenu:
+    expires: float
+    arguments: dict[str, Any]
+    order: tuple[str, ...]
+    entry_ids: frozenset[str]
+
+
 def _numbered_read(
-    hass: HomeAssistant, user_id: str, request_id: str, step: dict[str, Any]
+    hass: HomeAssistant,
+    user_id: str,
+    request_id: str,
+    step: dict[str, Any],
+    scopes: list[AssistantScope],
 ) -> None:
     pending = step.get("query_context")
     if pending is None:
@@ -408,7 +419,7 @@ def _numbered_read(
     now = monotonic()
     while menus:
         oldest = next(iter(menus))
-        if menus[oldest][0] > now and len(menus) < _MENU_LIMIT:
+        if menus[oldest].expires > now and len(menus) < _MENU_LIMIT:
             break
         del menus[oldest]
     key = request_id[:12]
@@ -418,7 +429,12 @@ def _numbered_read(
         "vehicle_ref": pending["device_id"],
         **receipt_arguments(pending),
     }
-    menus[user_id, key] = (now + _MENU_LIFETIME, arguments, tuple(pending["choice_ids"]))
+    menus[user_id, key] = _StatisticMenu(
+        now + _MENU_LIFETIME,
+        arguments,
+        tuple(pending["choice_ids"]),
+        frozenset(s.entry.entry_id for s in scopes),
+    )
     for row in step["choices"]:
         row["choice"] = f"{key}.{row['position']}"
     step["on_reply"] = "Call get_statistics with only the selected row's choice."
@@ -432,13 +448,12 @@ def _resume_numbered_read(hass: HomeAssistant, user_id: str, choice: object) -> 
     key, _, position = choice.partition(".")
     menus = hass.data.get(STATISTIC_MENUS, {})
     menu = menus.get((user_id, key))
-    if menu is None or menu[0] <= monotonic():
+    if menu is None or menu.expires <= monotonic():
         menus.pop((user_id, key), None)
         raise AssistantError("vehicle_selection_required")
-    _, arguments, order = menu
-    if int(position) > len(order):
+    if int(position) > len(menu.order):
         raise AssistantError("invalid_arguments")
-    return {**arguments, "selected_other_vehicle": order[int(position) - 1]}
+    return {**menu.arguments, "selected_other_vehicle": menu.order[int(position) - 1]}
 
 
 async def _status_scope(
@@ -1507,7 +1522,13 @@ async def async_query(
                                 pending["next_step"] = other_vehicle_step(
                                     hass, choices, scope.vehicle_ref, args, _period_now or now
                                 )
-                                _numbered_read(hass, user_id, request_id, pending["next_step"])
+                                _numbered_read(
+                                    hass,
+                                    user_id,
+                                    request_id,
+                                    pending["next_step"],
+                                    [scope, *choices],
+                                )
                                 checked_result(pending)
                                 return pending, True
                             scopes.append(choices[0])
