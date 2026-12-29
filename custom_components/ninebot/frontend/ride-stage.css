@@ -175,7 +175,7 @@ ha-card:has(> .ride-stage) { display: block; overflow: clip; border-radius: var(
 .ride-departure .departure-routes:empty, .ride-departure [role=status]:empty { display: none; }
 .ride-departure .departure-routes { display: grid; gap: 6px; }
 .ride-departure .departure-routes button { display: grid; grid-template-columns: auto 1fr 6px; gap: 4px 8px;
-  padding: 10px 12px; min-width: 0; background: var(--ride-paper); color: var(--ride-ink); text-align: start;
+  padding: 10px 12px; min-width: 0; min-height: 48px; background: var(--ride-paper); color: var(--ride-ink); text-align: start;
   border-inline-start: 4px solid var(--ride-line); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ride-departure .departure-routes button.meets-plan { border-inline-start-color: var(--ride-accent); }
 .ride-departure .departure-routes button b + b { text-align: end; }
