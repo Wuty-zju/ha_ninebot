@@ -960,22 +960,23 @@ async def async_compare_trip_range(hass: HomeAssistant, call: ServiceCall) -> di
 
 
 def trip_range_readings(
-    hass: HomeAssistant, call: ServiceCall, user: User | None
+    hass: HomeAssistant, call: ServiceCall, user: User | None, *, deduplicate: bool = False
 ) -> list[tuple[str, TripRangeReading]]:
     """Authorize the whole group before reading any status, including shared vehicles."""
-    vehicles = []
+    vehicles: dict[str, tuple[str, NinebotCoordinator]] = {}
     for device_id in call.data["device_id"]:
         scoped = ServiceCall(
             hass, DOMAIN, call.service, {"device_id": device_id}, context=call.context
         )
         co, sn = _trip_vehicle(hass, scoped, user, check_battery="target_percent" in call.data)
-        vehicles.append((device_id, co, sn))
-    if len({sn for _, _, sn in vehicles}) != len(vehicles):
+        # Resolve every permission first. Use the first selected account for a shared vehicle.
+        vehicles.setdefault(sn, (device_id, co))
+    if not deduplicate and len(call.data["device_id"]) != len(vehicles):
         raise validation_error("household_duplicate_vehicle")
 
     return [
         (device_id, _trip_range_reading(co, sn, call.data.get("target_percent")))
-        for device_id, co, sn in vehicles
+        for sn, (device_id, co) in vehicles.items()
     ]
 
 

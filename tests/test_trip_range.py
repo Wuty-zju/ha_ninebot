@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 import voluptuous as vol
 from homeassistant.components.blueprint.schemas import BLUEPRINT_SCHEMA
-from homeassistant.core import Context, SupportsResponse
+from homeassistant.core import Context, ServiceCall, SupportsResponse
 from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import condition, trigger
 from homeassistant.helpers import config_validation as cv
@@ -16,9 +16,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.script import Script
 from homeassistant.util.yaml import load_yaml, substitute
 
-from custom_components.ninebot.battery import TripRangeReading
-from custom_components.ninebot.ride_departure import RouteOption
-from custom_components.ninebot.services import COMPARE_TRIP_RANGE_SCHEMA
+from custom_components.ninebot.battery import ChargeThreshold, TripRangeReading
+from custom_components.ninebot.ride_departure import RouteOption, route_assignment
+from custom_components.ninebot.services import COMPARE_TRIP_RANGE_SCHEMA, trip_range_readings
 
 
 def test_alternatives_apply_the_reserve_once_per_full_ride():
@@ -29,6 +29,47 @@ def test_alternatives_apply_the_reserve_once_per_full_ride():
     assert reports[-1]["state"] == "missing_distance"
     stale = TripRangeReading("stale", None, None, None)
     assert all(r.check(stale, 8)["margin_km"] is None for r in choices)
+
+
+def test_two_riders_maximize_the_lower_margin_and_do_not_reuse_one_vehicle():
+    routes = [RouteOption(1, 18, None), RouteOption(2, 24, None)]
+
+    def available(km):
+        return TripRangeReading("reported", km, None, None)
+
+    pair = [("A", available(40)), ("B", available(33))]
+    best = route_assignment(routes, pair, 8)
+    assert [row["device_id"] for row in best["choices"]] == ["B", "A"]
+    assert best["minimum_margin_km"] == 7 and best["tied_count"] == 1
+    tied = route_assignment(routes, [("B", available(40)), ("A", available(40))], 8)
+    assert tied["tied_count"] == 2 and tied["choices"][0]["device_id"] == "B"
+    stale = TripRangeReading("stale", None, None, None)
+    unknown = route_assignment(routes, [pair[0], ("C", stale)], 8)
+    assert unknown["state"] == "incomplete" and not unknown["choices"]
+    other = TripRangeReading("reported", 50, None, ChargeThreshold(59, 1))
+    assert route_assignment(routes, [pair[0], ("C", other)], 8)["state"] == "no_match"
+    partial = route_assignment(routes, [*pair, ("C", stale)], 8)
+    assert partial["choices"] == best["choices"] and partial["has_unconfirmed"]
+    assert (
+        route_assignment([routes[0], RouteOption(2, None, None)], pair, 8)["state"] == "incomplete"
+    )
+
+
+async def test_assignment_authorizes_duplicates_before_reading_a_shared_vehicle_once(hass):
+    call = ServiceCall(hass, "ninebot", "compare_trip_range", {"device_id": ["A", "alias", "B"]})
+    primary, alias, other = (Mock() for _ in range(3))
+    with (
+        patch("custom_components.ninebot.services._trip_vehicle") as authorize,
+        patch("custom_components.ninebot.services._trip_range_reading") as read,
+    ):
+        authorize.side_effect = [(primary, "shared"), Unauthorized()]
+        with pytest.raises(Unauthorized):
+            trip_range_readings(hass, call, None, deduplicate=True)
+        read.assert_not_called()
+        authorize.side_effect = [(primary, "shared"), (alias, "shared"), (other, "other")]
+        rows = trip_range_readings(hass, call, None, deduplicate=True)
+        assert [device for device, _ in rows] == ["A", "B"]
+        assert [args.args[0] for args in read.call_args_list] == [primary, other]
 
 
 def test_comparison_requires_distinct_devices_and_finite_distances():

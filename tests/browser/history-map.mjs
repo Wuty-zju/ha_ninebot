@@ -50,6 +50,23 @@ try {
   assert.deepEqual(await summaryValues('.metric-label'), ['里程', '时长', '能耗', '每公里能耗', '平均速度']);
   assert.deepEqual(await summaryValues('td.selected-value'),
     ['2.4 km', '20分钟', '180 Wh', '75.0 Wh/km', '7.2 km/h']);
+  const pair = page.locator('.ride-departure');
+  await pair.locator('summary').click();
+  await pair.locator('input[value=assign_vehicles]').check();
+  const pickVehicles = pair.locator('[name=vehicle]');
+  await pickVehicles.first().check();
+  const suggest = pair.locator('button[type=submit]');
+  assert.ok(await suggest.isDisabled());
+  await pickVehicles.last().check();
+  await suggest.click();
+  const offers = pair.locator('.departure-routes button');
+  await offers.last().waitFor();
+  assert.match(await offers.first().innerText(), /Synthetic A/);
+  assert.match(await offers.last().innerText(), /Synthetic B/);
+  assert.match(await pair.innerText(), /2 组并列/);
+  await pair.locator('[name=reserve]').fill('8');
+  assert.equal(await offers.count(), 0);
+  await pair.locator('summary').click();
   const routePin = page.getByRole('button', { name: /1 · Synthetic A/ }).and(page.locator('.ninebot-route-pin'));
   await closeRideSheet(page);
   await routePin.press('Enter');
