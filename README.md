@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 See the latest battery reading, compare a week of commutes or find out how much electricity a charge used. Ninebot keeps each account’s ride archive on your Home Assistant system. Your dashboards can read it even when the vehicle is offline.
 
-**2.6.0** · [What’s new](CHANGELOG.md#260) · [Upgrade](docs/migration.md#upgrade-from-24-to-26) · [Latest stable package](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
+[2.6 previews](docs/roadmap.md#preview-26) · **Stable 2.6.0** · [What’s new](CHANGELOG.md#260) · [Upgrade](docs/migration.md#upgrade-from-24-to-26) · [Latest stable package](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 | Question | Where to look |
 |---|---|

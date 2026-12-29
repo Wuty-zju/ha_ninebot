@@ -2,6 +2,14 @@
 
 [Stable installation / 正式版安装](../README.md#installation) · [中文安装](../README_zh.md#安装) · [Release notes / 版本记录](https://github.com/Wuty-zju/ha_ninebot/releases)
 
+<a id="preview-26"></a>
+
+## 2.6 previews / 预览版
+
+| Version / 版本 | What changed | 使用变化 |
+|---|---|---|
+| [2.6.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.6.1) | [Pick a route](history.md#map-departure) using one vehicle’s reported range, reserve and optional charge threshold. Select a result to return to the map. | [选一条骑](history_zh.md#map-departure)用一辆车的同一份读数逐趟比较。可设置预留里程和最低电量，点结果回到原图。 |
+
 <a id="stable-26"></a>
 
 ## 2.6.0

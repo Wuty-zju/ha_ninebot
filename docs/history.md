@@ -37,6 +37,8 @@ For a new archive, [enable scanning and detail synchronization](#enable-preserva
 2. For a single ride, choose **One way** or **Round trip**. For several rides, **All legs** adds every distance once. **Round trip** doubles only the reference ride. **Same route** uses its distance once for every vehicle you check. Choose the reference by its map number.
 3. Select up to five vehicles in the current view. Enter the reserve in km and an optional minimum battery level. Select **Check range**. Vehicles with the same name keep their map numbers.
 
+**One vehicle, several possible trips** · Select **Pick a route** and one vehicle. The map checks each ride at its recorded length against the same range reading. With 31.9 km reported and an 8 km reserve, an 18 km ride leaves 5.9 km to spare. A 24 km ride falls short by 0.1 km. Include the return leg in the saved distance if you need it. A missing or zero distance stays unconfirmed. Select a result to highlight that ride on the same map. Past duration is shown for reference.
+
 The result shows when you checked, when Home Assistant received each reading and how much range remains after the reserve. Each account’s distances come from one local archive snapshot. A reading below either requirement rules that vehicle out. When a reading expires, its verdict disappears. Check again to use the latest local readings. Range is an estimate.
 
 The check uses existing local readings, including rides with no saved track. It needs history access for the source vehicles, range access for each vehicle being checked and battery access if you set a minimum. It runs in the signed-in map, outside shared replay links and offline copies. [Assistant examples and follow-ups](assistant.md#ride-departure)

@@ -1,7 +1,9 @@
 """Battery observation identity, separate from unverified physical device identity."""
 
+from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any, NamedTuple
 
 from .models import Battery, BatteryInfo
 
@@ -30,6 +32,47 @@ def meets_trip_plan(margin_km: float | None, gap_pp: float | None) -> bool | Non
     if margin_km is None or gap_pp is None:
         return None
     return True
+
+
+class ChargeThreshold(NamedTuple):
+    soc: float | None
+    remaining_pp: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class TripRangeReading:
+    """One authorized status receipt shared by every alternative on a map."""
+
+    state: str
+    precise_range_km: float | None
+    received_at: str | None
+    charge: ChargeThreshold | None
+
+    def summary(self) -> dict[str, Any]:
+        fields: dict[str, Any] = {
+            "state": self.state,
+            "precise_range_km": self.precise_range_km,
+            "received_at": self.received_at,
+        }
+        if self.charge is not None:
+            fields.update(
+                battery_soc_percent=self.charge.soc, remaining_to_target_pp=self.charge.remaining_pp
+            )
+        return fields
+
+    def assess(self, distance: float | None, reserve: float) -> dict[str, Any]:
+        """A missing route never qualifies. Keep the range and SOC decisions separate."""
+        margin = None
+        state = self.state
+        if distance is None:
+            state = "missing_distance"
+        elif self.precise_range_km is not None:
+            margin = trip_range_margin(self.precise_range_km, distance, reserve)
+            state = "within_reported_range" if margin >= 0 else "exceeds_reported_range"
+        decision: dict[str, Any] = {"state": state, "margin_km": margin}
+        if self.charge is not None:
+            decision["meets_plan"] = meets_trip_plan(margin, self.charge.remaining_pp)
+        return decision
 
 
 def current_battery(info: BatteryInfo) -> Battery | None:

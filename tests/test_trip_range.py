@@ -16,7 +16,19 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.script import Script
 from homeassistant.util.yaml import load_yaml, substitute
 
+from custom_components.ninebot.battery import TripRangeReading
+from custom_components.ninebot.ride_departure import RouteOption
 from custom_components.ninebot.services import COMPARE_TRIP_RANGE_SCHEMA
+
+
+def test_alternatives_apply_the_reserve_once_per_full_ride():
+    choices = [RouteOption(i, km, None) for i, km in enumerate((18, 24, 31, None), 1)]
+    reading = TripRangeReading("reported", 31.9, None, None)
+    reports = [route.check(reading, 8) for route in choices]
+    assert [row["margin_km"] for row in reports] == [5.9, -0.1, -7.1, None]
+    assert reports[-1]["state"] == "missing_distance"
+    stale = TripRangeReading("stale", None, None, None)
+    assert all(r.check(stale, 8)["margin_km"] is None for r in choices)
 
 
 def test_comparison_requires_distinct_devices_and_finite_distances():
