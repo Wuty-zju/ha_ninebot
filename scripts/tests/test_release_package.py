@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from scripts.build_release import build_package, committed_files, verify_package
@@ -19,6 +20,7 @@ class FakeGitHub:
     def __init__(self, sha):
         self.sha = sha
         self.current = None
+        self.older = []
         self.assets = []
         self.tag = None
         self.writes = []
@@ -85,7 +87,7 @@ class FakeGitHub:
         if path == "releases/latest":
             return self.latest
         if path.startswith("releases?per_page"):
-            return [self.current] if self.current else []
+            return ([self.current] if self.current else []) + self.older
         if path == "releases" and method == "POST":
             self.current = payload | {"id": 2, "html_url": "https://example.invalid/release"}
             return self.current
@@ -226,6 +228,26 @@ class PackageAndPublication(unittest.TestCase):
         count = len(self.api.writes)
         self.run_publish(apply=True)
         self.assertEqual(len(self.api.writes), count)
+
+    @patch("builtins.print")
+    def test_preview_preserves_a_visible_stable_release(self, notice):
+        preview = {"tag_name": "v2.0.0b1", "draft": False, "prerelease": True}
+        self.api.older = [
+            dict(preview, draft=True),
+            *[dict(preview, tag_name=f"v2.0.0b{i}") for i in range(28)],
+            {"tag_name": "v1.0.0", "draft": False, "prerelease": False},
+        ]
+        self.assertEqual(self.run_publish(apply=True)["projected_stable_position"], 30)
+        self.assertIn("::warning::Stable release would be at position 30", notice.call_args.args[0])
+        # Verifying an existing public tag does not insert another release.
+        self.assertEqual(self.run_publish(apply=True)["projected_stable_position"], 30)
+        self.api.current = self.api.tag = None
+        self.api.older.insert(0, dict(preview, tag_name="v2.0.0b28"))
+        self.api.writes.clear()
+        self.assertEqual(self.run_publish()["projected_stable_position"], 31)
+        with self.assertRaisesRegex(ValueError, "prepared CI artifact"):
+            self.run_publish(apply=True)
+        self.assertEqual(self.api.writes, [])
 
     def test_numeric_preview_keeps_prerelease_flag_and_latest(self):
         manifest = self.repo / "custom_components/ninebot/manifest.json"
