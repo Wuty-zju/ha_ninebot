@@ -16,7 +16,7 @@
 
 从主电池还剩多少电，到过去一周哪趟通勤更省电，都可以在 Home Assistant 查看。每个账号的行程档案独立保存在本机，车辆离线时也能查询已保存的行程。
 
-**2.6.0** · [版本变化](docs/roadmap.md#stable-26) · [升级指南](docs/migration_zh.md#upgrade-from-24-to-26) · [最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
+[2.6 预览](docs/roadmap.md#preview-26) · **正式版 2.6.0** · [版本变化](docs/roadmap.md#stable-26) · [升级指南](docs/migration_zh.md#upgrade-from-24-to-26) · [最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 | 想知道什么 | 从哪里看 |
 |---|---|

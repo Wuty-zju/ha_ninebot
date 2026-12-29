@@ -1,7 +1,11 @@
 /** Check the active HA map selection. The server resolves distances and vehicle status. */
+import { formatRideDuration } from './trip-format.js';
+
 const labels = {
   zh: {
     title: '出发检查', mode: '怎么骑', continuous: '连续骑行', round_trip: '往返', same_route: '同路线比较',
+    compare_routes: '选一条骑', separate: '选一辆车，每趟按完整里程分别核算。', previous: '上次用时',
+    show: '在地图查看', missing_distance: '缺少有效里程', oneVehicle: '选择一辆车', fits: '符合',
     single: '单程', reference: '参考行程', choose: '请选择一趟', vehicles: '准备骑哪辆车', route: '地图',
     intro: '选择行程的用法', sum: '把所选各段各骑一次', double: '按参考行程的两倍里程计算',
     once: '同一路线只计参考行程一次', reserve: '预留里程 (km)', target: '最低电量 (%)', optional: '可选',
@@ -14,6 +18,8 @@ const labels = {
   },
   en: {
     title: 'Departure check', mode: 'Trip type', continuous: 'All legs', round_trip: 'Round trip', same_route: 'Same route',
+    compare_routes: 'Pick a route', separate: 'Check each full ride separately on one vehicle.', previous: 'Past duration',
+    show: 'Show on map', missing_distance: 'Missing distance', oneVehicle: 'Choose one vehicle', fits: 'Meet plan',
     single: 'One way', reference: 'Reference ride', choose: 'Choose one ride', vehicles: 'Vehicles to check', route: 'Map',
     intro: 'Choose how to use these rides', sum: 'Count each selected leg once', double: 'Double the reference distance',
     once: 'Use just one ride as the reference', reserve: 'Reserve (km)', target: 'Min. battery (%)', optional: 'Optional',
@@ -45,10 +51,12 @@ const template = `
     </div>
     <button type="submit"></button>
     <div role="status" aria-atomic="true"></div>
+    <div class="departure-routes"></div>
   </form>`;
 
 export class RideDeparture {
-  constructor() {
+  constructor(showRoute) {
+    this.showRoute = showRoute;
     this.expirations = [];
     this.element = document.createElement('details');
     this.element.className = 'ride-departure';
@@ -58,6 +66,7 @@ export class RideDeparture {
     this.reference = this.form.querySelector('select');
     this.submit = this.form.querySelector('button');
     this.output = this.form.querySelector('[role=status]');
+    this.choices = this.form.querySelector('.departure-routes');
     this.form.addEventListener('input', () => this.configure());
     this.form.addEventListener('submit', event => {
       event.preventDefault();
@@ -72,6 +81,7 @@ export class RideDeparture {
     for (const timer of this.expirations) clearTimeout(timer);
     this.expirations.length = 0;
     this.output.replaceChildren();
+    this.choices.replaceChildren();
   }
 
   clear() {
@@ -108,13 +118,14 @@ export class RideDeparture {
     this.hass = hass;
     this.element.hidden = false;
     const c = this.copy = labels[locale.startsWith('zh') ? 'zh' : 'en'];
+    this.locale = locale;
     this.number = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 });
     this.clock = new Intl.DateTimeFormat(locale, { timeZone, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     this.element.querySelector('summary').textContent = c.title;
     const single = ordered.length === 1;
     const modes = this.form.querySelector('.departure-modes');
     modes.replaceChildren(text('legend', c.mode));
-    for (const mode of single ? ['same_route', 'round_trip'] : ['continuous', 'round_trip', 'same_route']) {
+    for (const mode of single ? ['same_route', 'round_trip'] : ['continuous', 'round_trip', 'same_route', 'compare_routes']) {
       const label = document.createElement('label'), radio = document.createElement('input');
       radio.type = 'radio';
       radio.name = 'mode';
@@ -166,7 +177,18 @@ export class RideDeparture {
     const needsRide = mode === 'same_route' || mode === 'round_trip';
     this.reference.parentElement.hidden = this.reference.disabled = !needsRide || this.routes.length === 1;
     const position = needsRide ? Number(this.reference.value) : null;
-    this.form.querySelector('small').textContent = !mode ? c.intro : mode === 'continuous' ? c.sum :
+    const separate = mode === 'compare_routes';
+    const boxes = this.form.querySelectorAll('[name=vehicle]');
+    const type = separate ? 'radio' : 'checkbox';
+    if (boxes[0]?.type !== type) {
+      const selected = [...boxes].filter(box => box.checked);
+      for (const box of boxes) {
+        box.type = type;
+        box.checked = selected.includes(box) && (!separate || selected.length === 1);
+      }
+    }
+    this.form.querySelector('.departure-vehicles legend').textContent = separate ? c.oneVehicle : c.vehicles;
+    this.form.querySelector('small').textContent = separate ? c.separate : !mode ? c.intro : mode === 'continuous' ? c.sum :
       mode === 'round_trip' ? c.double : this.routes.length === 1 ? c.estimate : c.once;
     const vehicles = this.form.querySelectorAll('input[name=vehicle]:checked');
     this.submit.disabled = !mode || (needsRide && !position) || !vehicles.length || vehicles.length > 5;
@@ -182,7 +204,7 @@ export class RideDeparture {
       rides: this.routes.map(({ ride: { device_id, ride_id, query_month } }) => ({ device_id, ride_id, query_month })),
       route_mode: mode.value, device_ids: [...form.querySelectorAll('input[name=vehicle]:checked')].map(box => box.value),
       reserve_km: reserve.value ? reserve.valueAsNumber : 0,
-      ...(mode.value === 'continuous' ? {} : { ride_position: Number(this.reference.value) }),
+      ...(['continuous', 'compare_routes'].includes(mode.value) ? {} : { ride_position: Number(this.reference.value) }),
       ...(target.value ? { target_percent: target.valueAsNumber } : {}),
     };
     const token = this.pending = {};
@@ -210,9 +232,13 @@ export class RideDeparture {
     const c = this.copy;
     if (result?.route_mode !== request.route_mode || result.ride_position !== (request.ride_position ?? null) ||
         result.reserve_km !== request.reserve_km || result.target_percent !== request.target_percent ||
-        !Number.isFinite(result.distance_km) || result.distance_km <= 0 ||
         result.vehicles?.length !== request.device_ids.length ||
         result.vehicles.some((row, i) => row.device_id !== request.device_ids[i])) throw new Error('invalid_response');
+    if (request.route_mode === 'compare_routes') {
+      this.presentRoutes(result, started);
+      return;
+    }
+    if (!Number.isFinite(result.distance_km) || result.distance_km <= 0) throw new Error('invalid_response');
     const plan = [c.distance + ' ' + this.km(result.distance_km), c.extra + ' ' + this.km(result.reserve_km)];
     if (result.target_percent) plan.push(c.soc + ' ≥ ' + result.target_percent + '%');
     const fragment = document.createDocumentFragment();
@@ -221,11 +247,7 @@ export class RideDeparture {
     fragment.append(text('strong', plan.join(' · ')));
     for (const row of result.vehicles) {
       const { state, margin_km: margin, battery_soc_percent: soc } = row;
-      const match = result.target_percent ? row.meets_plan :
-        state === 'within_reported_range' ? true : state === 'exceeds_reported_range' ? false : null;
-      const lowCharge = row.remaining_to_target_pp > 0;
-      const verdict = match === true ? c.yes : match !== false ? c.unknown :
-        lowCharge ? (margin < 0 ? c.bothLow : c.batteryLow) : c.rangeLow;
+      const verdict = this.verdict(row, row, result.target_percent);
       const reading = Number.isFinite(margin) ?
         [c.range + ' ' + this.km(row.precise_range_km), (margin < 0 ? c.short : c.left) + ' ' + this.km(Math.abs(margin))] :
         [c[state] ?? c.unavailable];
@@ -233,16 +255,84 @@ export class RideDeparture {
       const item = document.createElement('div');
       item.append(text('b', this.targets.get(row.device_id)), text('b', verdict), text('span', reading.join(' · ')));
       if (row.received_at) item.append(text('small', c.observed + ' ' + this.clock.format(new Date(row.received_at))));
-      if (state !== 'stale' && state !== 'unavailable') {
-        // Anchor the server's remaining lifetime to request start, independent of phone clock skew.
-        const ttl = row.valid_for_s * 1000 - (performance.now() - started);
-        const expire = () => item.replaceChildren(text('b', this.targets.get(row.device_id)), text('span', c.expired));
-        if (Number.isFinite(ttl) && ttl > 0) this.expirations.push(setTimeout(expire, ttl));
-        else expire();
-      }
+      this.expire(row, started, () => item.replaceChildren(text('b', this.targets.get(row.device_id)), text('span', c.expired)));
       fragment.append(item);
     }
     fragment.append(text('small', c.estimate));
     this.output.replaceChildren(fragment);
+  }
+
+  expire(row, started, clear) {
+    if (row.state === 'stale' || row.state === 'unavailable') return;
+    // Count down from request start so a slow network cannot extend a receipt's lifetime.
+    const ttl = row.valid_for_s * 1000 - (performance.now() - started);
+    if (Number.isFinite(ttl) && ttl > 0) this.expirations.push(setTimeout(clear, ttl));
+    else clear();
+  }
+
+  outcome(route, target) {
+    if (route.state === 'missing_distance') return null;
+    if (target) return route.meets_plan;
+    if (route.state === 'within_reported_range') return true;
+    return route.state === 'exceeds_reported_range' ? false : null;
+  }
+
+  verdict(route, reading, target) {
+    const c = this.copy, { state, margin_km: margin } = route;
+    if (state === 'missing_distance') return c.missing_distance;
+    const match = this.outcome(route, target);
+    if (match !== false) return match ? c.yes : c.unknown;
+    return reading.remaining_to_target_pp > 0 ? (margin < 0 ? c.bothLow : c.batteryLow) : c.rangeLow;
+  }
+
+  presentRoutes(result, started) {
+    const { routes, target_percent: target, vehicles: [reading] } = result, c = this.copy;
+    if (routes?.length !== this.routes.length ||
+        routes.some((route, i) => route.ride_position !== i + 1)) throw new Error('invalid_response');
+    const known = Number.isFinite(reading.precise_range_km);
+    const info = [
+      known ? c.range + ' ' + this.km(reading.precise_range_km) : c[reading.state] ?? c.unavailable,
+      c.extra + ' ' + this.km(result.reserve_km)];
+    if (target) info.push(Number.isFinite(reading.battery_soc_percent) ?
+      c.soc + ' ' + reading.battery_soc_percent + '%' : c.batteryMissing);
+    const previous = Date.parse(reading.received_at);
+    const times = [];
+    if (Number.isFinite(previous)) times.push(c.observed + ' ' + this.clock.format(previous));
+    const choices = document.createDocumentFragment();
+    let count = 0, unknown = 0;
+    for (const [i, route] of routes.entries()) {
+      const { key, slot } = this.routes[i];
+      const link = document.createElement('button');
+      link.type = 'button';
+      const label = c.route + ' ' + (slot + 1);
+      const verdict = this.verdict(route, reading, target);
+      const metrics = Number.isFinite(route.distance_km) ? [this.km(route.distance_km)] : [];
+      if (Number.isFinite(route.duration_s)) metrics.push(c.previous + ' ' + formatRideDuration(route.duration_s, null, this.locale));
+      if (Number.isFinite(route.margin_km)) metrics.push((route.margin_km < 0 ? c.short : c.left) + ' ' + this.km(Math.abs(route.margin_km)));
+      const match = this.outcome(route, target);
+      if (match == null) unknown++;
+      if (match) {
+        link.classList.add('meets-plan');
+        count++;
+      }
+      link.append(text('b', label), text('b', verdict));
+      if (metrics.length) link.append(text('span', metrics.join(' · ')));
+      link.setAttribute('aria-label', [label, verdict, ...metrics, c.show].join(', '));
+      link.addEventListener('click', () => this.showRoute(key));
+      choices.append(link);
+    }
+    const checked = Date.parse(result.checked_at);
+    if (Number.isFinite(checked)) times.push(c.checked + ' ' + this.clock.format(checked));
+    const tally = [c.fits + ' ' + count + '/' + routes.length];
+    if (unknown) tally.push(c.unknown + ' ' + unknown);
+    const receipt = document.createElement('div');
+    receipt.append(text('b', this.targets.get(reading.device_id)), text('b', tally.join(' · ')),
+      text('span', info.join(' · ')), text('small', times.join(' · ')));
+    this.output.replaceChildren(receipt);
+    this.choices.replaceChildren(choices, text('small', c.estimate));
+    this.expire(reading, started, () => {
+      this.choices.replaceChildren();
+      this.output.textContent = c.expired;
+    });
   }
 }

@@ -2,6 +2,10 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.6 previews
+
+[Changes by version / 逐版变化](docs/roadmap.md#preview-26)
+
 ## 2.6.0
 
 [Upgrade from 2.4](docs/migration.md#upgrade-from-24-to-26) · [简体中文](docs/roadmap.md#stable-26) · [2.5 preview history](docs/roadmap.md#preview-25)

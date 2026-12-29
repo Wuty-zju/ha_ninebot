@@ -26,7 +26,7 @@ from custom_components.ninebot.archive_codec import (
 from custom_components.ninebot.models import VehicleProfile
 from custom_components.ninebot.raw import Endpoint
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure, RideArchive
-from custom_components.ninebot.ride_departure import async_route_distance
+from custom_components.ninebot.ride_departure import async_route_distance, async_route_options
 from custom_components.ninebot.ride_models import FieldState
 from custom_components.ninebot.ride_selection import RideSource, async_read_selection
 from custom_components.ninebot.statistics_store import TravelStatisticsStore
@@ -700,6 +700,8 @@ async def test_selection_keeps_order_and_fails_closed_across_accounts(tmp_path):
         ]
         rows = await async_read_selection(rides, sources)
         assert [row.ride.distance_m for row in rows] == [1200, 0, 1200]
+        options = await async_route_options(rides, sources)
+        assert [route.distance_km for route in options] == [1.2, None, 1.2]
         assert all(row.detail_saved is None for row in rows)
         assert await async_read_selection([{**rides[0], "query_month": "202608"}], sources) is None
         with pytest.raises(ValueError, match="selection size"):

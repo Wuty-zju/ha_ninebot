@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DurationConverter
 
 from . import adapters
-from .battery import charge_gap_points, meets_trip_plan, trip_range_margin
+from .battery import ChargeThreshold, TripRangeReading, charge_gap_points
 from .compat import device_entry_ids, is_child_device
 from .compat import validation as vol
 from .const import CONF_COORDINATES, DEFAULT_COORDINATES, DOMAIN
@@ -907,38 +907,27 @@ def _trip_vehicle(
 
 
 def _trip_range_reading(
-    coordinator: NinebotCoordinator, sn: str, distance: float, reserve: float, target: int | None
-) -> dict[str, Any]:
-    """Apply one plan to a committed receipt. Never substitute a different estimate."""
+    coordinator: NinebotCoordinator, sn: str, target: int | None
+) -> TripRangeReading:
+    """Read the authorized fields once. A different estimate cannot stand in for precise range."""
     snapshot = coordinator.data[sn]
     observation = coordinator.status_observation(sn)
     received_at = snapshot.status_freshness.succeeded_at
     precise_range = snapshot.status.range_precise if observation else None
-    margin = None
     if precise_range is not None:
-        margin = trip_range_margin(precise_range, distance, reserve)
-        state = "within_reported_range" if margin >= 0 else "exceeds_reported_range"
+        state = "reported"
     elif observation is not None:
         state = "not_reported"
     elif received_at is not None and not coordinator.fresh(sn, "status"):
         state = "stale"
     else:
         state = "unavailable"
-    reading: dict[str, Any] = {
-        "state": state,
-        "precise_range_km": precise_range,
-        "margin_km": margin,
-        "received_at": iso(received_at),
-    }
+    charge = None
     if target is not None:
         soc = observation.battery_percent if observation else None
         gap = charge_gap_points(target, soc, observation is not None)
-        reading.update(
-            battery_soc_percent=soc if gap is not None else None,
-            remaining_to_target_pp=gap,
-            meets_plan=meets_trip_plan(margin, gap),
-        )
-    return reading
+        charge = ChargeThreshold(soc if gap is not None else None, gap)
+    return TripRangeReading(state, precise_range, iso(received_at), charge)
 
 
 def _trip_plan(call: ServiceCall) -> dict[str, Any]:
@@ -959,12 +948,8 @@ async def async_check_trip_range(hass: HomeAssistant, call: ServiceCall) -> dict
     user = await hass.auth.async_get_user(user_id) if user_id else None
     co, sn = _trip_vehicle(hass, call, user, check_battery="target_percent" in call.data)
     plan = _trip_plan(call)
-    return {
-        **plan,
-        **_trip_range_reading(
-            co, sn, plan["distance_km"], plan["reserve_km"], plan.get("target_percent")
-        ),
-    }
+    reading = _trip_range_reading(co, sn, plan.get("target_percent"))
+    return {**plan, **reading.summary(), **reading.assess(plan["distance_km"], plan["reserve_km"])}
 
 
 async def async_compare_trip_range(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
@@ -974,8 +959,10 @@ async def async_compare_trip_range(hass: HomeAssistant, call: ServiceCall) -> di
     return trip_range_report(hass, call, user)
 
 
-def trip_range_report(hass: HomeAssistant, call: ServiceCall, user: User | None) -> dict[str, Any]:
-    """Apply the same sensor checks and ordered status readings to an Action or map plan."""
+def trip_range_readings(
+    hass: HomeAssistant, call: ServiceCall, user: User | None
+) -> list[tuple[str, TripRangeReading]]:
+    """Authorize the whole group before reading any status, including shared vehicles."""
     vehicles = []
     for device_id in call.data["device_id"]:
         scoped = ServiceCall(
@@ -986,15 +973,22 @@ def trip_range_report(hass: HomeAssistant, call: ServiceCall, user: User | None)
     if len({sn for _, _, sn in vehicles}) != len(vehicles):
         raise validation_error("household_duplicate_vehicle")
 
+    return [
+        (device_id, _trip_range_reading(co, sn, call.data.get("target_percent")))
+        for device_id, co, sn in vehicles
+    ]
+
+
+def trip_range_report(hass: HomeAssistant, call: ServiceCall, user: User | None) -> dict[str, Any]:
+    """Apply the same sensor checks and ordered status readings to an Action or map plan."""
     plan = _trip_plan(call)
     rows = [
         {
             "device_id": device_id,
-            **_trip_range_reading(
-                co, sn, plan["distance_km"], plan["reserve_km"], plan.get("target_percent")
-            ),
+            **reading.summary(),
+            **reading.assess(plan["distance_km"], plan["reserve_km"]),
         }
-        for device_id, co, sn in vehicles
+        for device_id, reading in trip_range_readings(hass, call, user)
     ]
     known = sum(row["margin_km"] is not None for row in rows)
     within = sum(row["state"] == "within_reported_range" for row in rows)

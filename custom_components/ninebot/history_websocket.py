@@ -38,7 +38,13 @@ from .ride_comparison import (
     async_ride_selection,
     async_validate_ride_view,
 )
-from .ride_departure import ROUTE_MODES, MissingDistance, async_route_distance
+from .ride_departure import (
+    ROUTE_MODES,
+    MissingDistance,
+    RouteOption,
+    async_route_distance,
+    async_route_options,
+)
 from .ride_receipt import async_open_ride_receipt
 from .ride_selection import RideSource, async_read_selection
 from .services import (
@@ -50,6 +56,7 @@ from .services import (
     resolve_vehicle,
     ride_identifier,
     trip_range_km,
+    trip_range_readings,
     trip_range_report,
 )
 
@@ -704,7 +711,7 @@ async def _check_selection(
     {
         vol.Required("type"): "ninebot/history/check_departure",
         vol.Required("rides"): MAP_RIDES,
-        vol.Required("route_mode"): vol.In(ROUTE_MODES),
+        vol.Required("route_mode"): vol.In((*ROUTE_MODES, "compare_routes")),
         vol.Optional("ride_position"): partial(bounded_integer, maximum=5),
         vol.Required("device_ids"): vol.All(DEVICE_IDS, vol.Unique()),
         vol.Optional("reserve_km", default=0): trip_range_km,
@@ -723,12 +730,16 @@ async def async_check_departure(
         origins = {ref: _capture(hass, ref) for ref in dict.fromkeys(r["device_id"] for r in rides)}
         targets = {ref: _capture(hass, ref) for ref in message["device_ids"]}
         await _check_selection(hass, context, origins, include_track=False)
-        distance = await async_route_distance(
-            [{**row, "vehicle_ref": row["device_id"]} for row in rides],
-            _selection_sources(origins),
-            mode,
-            position,
-        )
+        selection = [{**row, "vehicle_ref": row["device_id"]} for row in rides]
+        sources = _selection_sources(origins)
+        plan: dict[str, Any] = {"device_id": list(targets), "reserve_km": message["reserve_km"]}
+        options: list[RouteOption] = []
+        if mode == "compare_routes":
+            if len(targets) != 1 or position is not None:
+                raise vol.Invalid("Compare all selected rides for one vehicle")
+            options = await async_route_options(selection, sources)
+        else:
+            plan["distance_km"] = await async_route_distance(selection, sources, mode, position)
         user = await _check_selection(hass, context, origins, include_track=False)
         for scope in targets.values():
             assert_query_scope(hass, scope.device, scope.entry, scope.sn, False, require_live=False)
@@ -739,16 +750,23 @@ async def async_check_departure(
                 or not scope.vehicle_current()
             ):
                 raise Unauthorized(context=context)
-        plan = {
-            "device_id": list(targets),
-            "distance_km": distance,
-            "reserve_km": message["reserve_km"],
-        }
         if "target_percent" in message:
             plan["target_percent"] = message["target_percent"]
         call = ServiceCall(hass, DOMAIN, "compare_trip_range", plan, context=context)
         # No await between history, current entity permissions and publication.
-        report = trip_range_report(hass, call, user)
+        if options:
+            [(device, reading)] = trip_range_readings(hass, call, user)
+            report: dict[str, Any] = {
+                "reserve_km": plan["reserve_km"],
+                "source": "local_status",
+                "source_field": "precise_estimate_mileage",
+                "vehicles": [{"device_id": device, **reading.summary()}],
+                "routes": [option.check(reading, plan["reserve_km"]) for option in options],
+            }
+            if "target_percent" in plan:
+                report["target_percent"] = plan["target_percent"]
+        else:
+            report = trip_range_report(hass, call, user)
         checked = dt_util.utcnow()
         report["checked_at"] = checked.isoformat()
         for row in report["vehicles"]:

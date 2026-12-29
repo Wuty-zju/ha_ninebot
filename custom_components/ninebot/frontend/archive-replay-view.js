@@ -92,7 +92,11 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   let overlay = null, linked = false, pendingRead = null, pickerOrigin = null;
   const getExportHass = getQuestionsHass ?? getMapHass;
   const portable = !synthetic && new RideSelectionExport(() => ({ hass: linked ? null : getExportHass(), epoch }));
-  const departure = !synthetic && getQuestionsHass ? new RideDeparture() : null;
+  const departure = !synthetic && getQuestionsHass ? new RideDeparture(key => {
+    if (archive.busy || !selection.selected.has(key)) return;
+    chooseOnMap([key]);
+    stage.close();
+  }) : null;
   const trackExport = !synthetic && new TrackCsvDownload(detail, ride => {
     const activeEpoch = epoch, key = trackKey(ride.device_id, ride), hass = getExportHass();
     return () => {

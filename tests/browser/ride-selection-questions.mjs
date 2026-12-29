@@ -37,6 +37,17 @@ async function connectQuestions(isArchive) {
   map.hass = { ...hass, config: { ...hass.config, time_zone: 'America/New_York' }, async callWS(message) {
     if (message.type === 'ninebot/history/check_departure') {
       state.departures.push(message);
+      if (message.route_mode === 'compare_routes') {
+        return { route_mode: message.route_mode, checked_at: rides[0].start_time, ride_position: null,
+          reserve_km: 8, target_percent: 80, vehicles: [{ device_id: device, state: 'reported',
+            precise_range_km: 10.3, battery_soc_percent: 90, valid_for_s: 60, remaining_to_target_pp: 0, received_at: rides[0].start_time }],
+          routes: [
+            { ride_position: 1, distance_km: 1.2, duration_s: 300, margin_km: 1.1, state: 'within_reported_range', meets_plan: true },
+            { ride_position: 2, distance_km: 2.4, duration_s: 120, margin_km: -0.1, state: 'exceeds_reported_range', meets_plan: false },
+            { ride_position: 3, distance_km: null, duration_s: null, margin_km: null, state: 'missing_distance', meets_plan: null },
+          ],
+        };
+      }
       return { checked_at: '2026-09-26T08:11:00Z', route_mode: 'round_trip', ride_position: 2, distance_km: 4.8, reserve_km: 5, target_percent: 80,
         vehicles: [{ device_id: device, precise_range_km: 12, margin_km: 2.2, battery_soc_percent: 90,
           state: 'within_reported_range', valid_for_s: 60, remaining_to_target_pp: 0, received_at: rides[0].start_time, meets_plan: true }] };
@@ -163,6 +174,25 @@ async function check(browser, origin, isArchive) {
     assert.equal(await page.evaluate(() => questionsTest.departures.length), 1);
     await departure.locator('[name=reserve]').fill('8');
     assert.equal(await departure.locator('[role=status]').textContent(), '');
+    await departure.locator('[value="compare_routes"]').check();
+    await checkPlan.click();
+    const choices = departure.locator('.departure-routes button');
+    await choices.first().waitFor();
+    const compared = await page.evaluate(() => questionsTest.departures.at(-1));
+    assert.equal(compared.ride_position, undefined);
+    assert.deepEqual(compared.rides.map(r => r.ride_id), initialIds);
+    assert.equal(await choices.count(), 3);
+    assert.match(await verdict.innerText(), /1\/3/);
+    assert.match(await choices.nth(1).innerText(), /0\.1/);
+    assert.match(await choices.nth(2).innerText(), /Missing distance|缺少有效里程/);
+    assert.ok(await choices.evaluateAll(items => items.every(b => b.scrollWidth <= b.clientWidth + 1 && b.clientHeight >= 44)));
+    await page.clock.fastForward(61000);
+    assert.equal(await choices.count(), 0);
+    await checkPlan.click();
+    await choices.nth(1).click();
+    if (isArchive) assert.equal(await page.locator('#rides .ride').nth(1).getAttribute('aria-pressed'), 'true');
+    else assert.equal(await page.evaluate(() => fixtureCard.activeRide.ride_id), initialIds[1]);
+    await openRideSheet(page, 'details');
     await departure.locator('summary').click();
     await ask.press('Enter');
     await input.waitFor();

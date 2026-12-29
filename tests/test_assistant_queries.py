@@ -2264,6 +2264,24 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
     assert not (await check(4, route_mode="same_route"))["success"]
     alias = {**identities[0], "query_month": "202608"}
     assert not (await check(5, route_mode="continuous", rides=[identities[0], alias]))["success"]
+    assert not (await check(6, route_mode="compare_routes"))["success"]
+    alternatives = {"route_mode": "compare_routes", "device_ids": targets[:1], "reserve_km": 11}
+    archive = co.statistics.archive
+    with (
+        patch.object(co, "status_observation", wraps=co.status_observation) as observe,
+        patch.object(archive, "async_selected_rides", wraps=archive.async_selected_rides) as batch,
+    ):
+        choices = (await check(7, **alternatives))["result"]
+        observe.assert_called_once_with("SyntheticPeer")
+        batch.assert_awaited_once()
+    assert choices["vehicles"][0]["precise_range_km"] == 12.2
+    assert "distance_km" not in choices
+    assert [
+        (r["ride_position"], r["distance_km"], r["margin_km"], r["meets_plan"])
+        for r in choices["routes"]
+    ] == [(1, 1.2, 0, True), (2, 2.4, -1.2, False), (3, 0.7, 0.5, True)]
+    assert choices["routes"][2]["duration_s"] == 300
+    assert not (await check(8, **alternatives, ride_position=1))["success"]
 
     source, error = await async_query(hass, "compare_recorded_trips", {"rides": rides}, context)
     assert not error
@@ -2350,7 +2368,9 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
         return summary
 
     with patch.object(archive, "async_selected_rides", side_effect=reassign):
-        changed = await check(6, route_mode="same_route", ride_position=1, rides=identities[:1])
+        changed = await check(9, route_mode="same_route", ride_position=1, rides=identities[:1])
+        assert not changed["success"] and "result" not in changed
+        changed = await check(10, **alternatives, rides=identities[:1])
         assert not changed["success"] and "result" not in changed
     denied, error = await async_query(
         hass, "get_vehicle_status", {"departure_ref": result["departure_ref"]}, context

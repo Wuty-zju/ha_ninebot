@@ -139,7 +139,11 @@ export class TripCardView {
     const interval = element('p', 'note interval'), metrics = metricsTable();
     const quality = element('p', 'note route-note'), more = element('div');
     this.questions = new RideSelectionQuestions();
-    this.departure = new RideDeparture();
+    this.departure = new RideDeparture(key => {
+      if (card.busy || !card.selection.selected.has(key)) return;
+      card.activate(key);
+      this.stage.close();
+    });
     this.portable = new RideSelectionExport(() => ({ hass: card.browser.active && !card.pageHidden &&
       !card.suspended ? card.browser.hass : null, epoch: card.browser.epoch }));
     this.trackExport = new TrackCsvDownload(card.tracks.invoke, ride => this.trackExportScope(ride),
