@@ -185,9 +185,10 @@ class NativeRouteMap {
   }
   followPoint(point, center) {
     const coords = location(point);
-    if (this.canFollow && (center || !this.map.containsLocation(coords))) {
-      this.map.setView(coords, this.map.getView()?.zoom);
-    }
+    if (!center && (!this.canFollow || this.map.containsLocation(coords))) return;
+    const zoom = this.map.getView()?.zoom;
+    if (typeof this.map.setView === 'function') this.map.setView(coords, zoom);
+    else this.map.fitBounds([coords], { zoom: zoom ?? 16 });
   }
   highlight(point, color, peers = []) {
     if (color) this.cursor.style.backgroundColor = color;
@@ -479,6 +480,9 @@ export class RouteMap {
     this.peers = peers;
     this.renderer?.highlight(point, color, peers);
     if (follow) this.followPoint(false);
+  }
+  centerSample([latitude, longitude]) {
+    this.renderer?.followPoint({ latitude, longitude }, true);
   }
   followPoint(center) {
     if (this.point) this.renderer?.followPoint(this.point, center);

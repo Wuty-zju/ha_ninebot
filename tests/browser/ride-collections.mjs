@@ -1,4 +1,4 @@
-import { openArchiveFilters, openRideSheet } from './ride-stage.mjs';
+import { closeRideSheet, openArchiveFilters, openRideSheet } from './ride-stage.mjs';
 /** Download through the synthetic standalone UI with fresh, isolated browser storage. */
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -267,6 +267,12 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
     const summary = 'Local GPX · 4 points · 294 m · 2 min';
     await page.waitForFunction(text => document.getElementById('gpx-status').textContent === text, summary);
     assert.deepEqual(await current(), stats);
+    await closeRideSheet(page);
+    await page.getByRole('button', { name: 'Compared with GPX' }).click({ timeout: 3500 });
+    const areas = page.locator('.stage-footprints [role=status]');
+    assert.match(await areas.textContent(), /New sampled cells · .*Compared with GPX/);
+    assert.deepEqual(await current(), stats);
+    await openArchiveFilters(page);
     const incomplete = await page.evaluate(async xml => {
       const { readGpx } = await import('/replay/gpx.mjs');
       const variants = [xml.replace('T00:01:00Z', 'T00:01:00'),
@@ -283,6 +289,8 @@ export async function checkRideCollections(browser, origin, mobile = false, outp
       'Could not read a GPX track. ' + summary);
     await page.getByRole('button', { name: 'Remove GPX' }).click();
     assert.equal(await page.locator('#gpx-status').textContent(), '');
+    assert.equal(await areas.textContent(), '');
+    assert.deepEqual(await current(), stats);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);

@@ -276,7 +276,7 @@ export function mountReplay(root, locale, { detail, readPositions, synthetic = f
   function render(fit) {
     if (resetting) return;
     const { routes, primaryKey, replay, statistics } = selection.snapshot(archive.tracks);
-    footprints.update(routes, labels, locale);
+    footprints.update(routes, labels, locale, primaryKey, overlay?.track);
     if (picker.open && pickerOrigin && !pickerOrigin.isConnected) {
       closeRoutePicker();
       el('choices').replaceChildren();

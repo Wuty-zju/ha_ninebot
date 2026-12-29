@@ -544,7 +544,7 @@ export class TripCardView {
     const active = routes.find(route => route.key === primaryKey);
     const { ride, track } = active ?? {};
     const permitted = routes.filter(route => card.locations.get(route.ride.device_id)?.grant);
-    this.footprints.update(permitted, labels, this.language);
+    this.footprints.update(permitted, labels, this.language, primaryKey);
     if (ui.picker.open && this.returnToChoice && !this.returnToChoice.isConnected) {
       ui.picker.close();
       ui.choices.replaceChildren();

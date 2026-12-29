@@ -115,6 +115,8 @@ The sidebar collection passes authorized summaries to `commute-comparison.js`. I
 
 Start in `frontend/history-selection.js`, `trip-card-view.js` and `route-map.js`. Use the actual dashboard entry point with the bundled card and the same synthetic two-device set on the native map and fallback. Verify keyboard focus, overlapping touch markers, narrow layout, empty/endpoint-only tracks and light/dark contrast. Keep physical screen-reader speech verification distinct from DOM semantics.
 
+For [sampled areas](history.md#new-sampled-areas), `frontend/shared-footprints.js` indexes loaded archive points when the user opens the comparison. The selected route, reference set, track freshness or GPX file can change the result. Moving the replay cursor cannot. Keep the grid independent of zoom and skip unsampled gaps. Run `tests/browser/shared-footprints.mjs` for the card and HA map, or `tests/browser/ride-collections.mjs` for local GPX.
+
 For v2.2.12, compare one and several rides, including zero readings, missing inputs and an unusable denominator. For the average speed case, use rides that overlap in time. Check that **Keep current ride** keeps cursor, playing state and zoom while the other tracks clear, and leaves archive request counts unchanged. Change date and then revoke or disconnect access to verify both selection preservation and stale-result clearing at their respective boundaries. [Playback and privacy behavior](history.md#replay-saved-routes)
 
 ### Reuse selection and playback in another frontend

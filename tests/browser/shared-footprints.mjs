@@ -54,6 +54,10 @@ async function checkCard(page) {
   assert.equal(await markers.count(), 0);
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
   const before = await page.evaluate(() => fixtureRequests.length);
+  const explore = page.getByRole('button', { name: '本趟新增区域' });
+  await explore.click();
+  assert.match(await status.textContent(), /请高亮一趟/);
+  assert.equal(await markers.count(), 0);
   await toggle.press('Enter');
   assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
   assert.match(await status.textContent(), /共同区域 · 2.*参与统计的行程 · 2.*仅有端点或单点的行程 · 1/);
@@ -76,6 +80,10 @@ async function checkCard(page) {
   const bounds = await area.boundingBox();
   assert.ok(bounds.height >= 44 && bounds.x + bounds.width <= 320);
 
+  await explore.click();
+  assert.match(await status.textContent(), /新增采样格 · 0\/2.*未计入的行程 · 1/);
+  assert.equal(await markers.count(), 0);
+  await toggle.click();
   await page.locator('[data-control="recorded-time"]').click();
   await page.waitForFunction(() => fixtureCard.routeMap.tracks.some(track => track.kind === 'recorder_observations'));
   assert.match(await status.textContent(), /共同区域 · 2/);
@@ -114,6 +122,28 @@ async function checkArchive(page) {
   await page.waitForFunction(() => fixture.requests.filter(({ message }) => message.service === 'get_trip_detail').length === 2,
     null, { timeout: 5000 });
   const before = await page.evaluate(() => fixture.requests.length);
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true,
+    value: { writeText: async text => { window.copiedCounts = text; } } }));
+  await page.getByRole('button', { name: 'New sampled areas' }).click();
+  const firstCell = page.getByRole('button', { name: 'New cell 1' });
+  await firstCell.click({ timeout: 4000 });
+  assert.equal(await firstCell.getAttribute('aria-pressed'), 'true');
+  const cell = await map.evaluate(node => {
+    const pins = node.editableLocations.filter(m => m.id.startsWith('ninebot-footprint-'));
+    return { bounds: node.bounds, markers: pins.map(pin => pin.location) };
+  });
+  assert.equal(cell.markers.length, 1);
+  assert.deepEqual(cell.bounds, cell.markers, 'The basic HA map must pan to the selected sample');
+  const view = await map.evaluate(node => {
+    node.setView = (point, zoom) => { node.centered = { point, zoom }; };
+    const pin = node.editableLocations.find(m => m.id.startsWith('ninebot-footprint-'));
+    node.dispatchEvent(new CustomEvent('editable-location-clicked', { detail: { id: pin.id } }));
+    return node.centered;
+  });
+  assert.deepEqual(view, { point: cell.markers[0], zoom: 14 });
+  await page.getByRole('button', { name: 'Copy counts' }).click();
+  assert.equal(await page.evaluate(() => window.copiedCounts), 'New sampled cells · 1 of 3');
+  assert.equal(await page.evaluate(() => fixture.requests.length), before);
   await page.getByRole('button', { name: 'Shared sampled areas' }).click();
   assert.match(await page.locator('.stage-footprints [role=status]').textContent(), /Shared areas · 2/);
   assert.equal(await map.count(), 1);
@@ -132,6 +162,7 @@ async function checkArchive(page) {
   await page.evaluate(() => fixture.close('denied'));
   assert.equal(await map.count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Shared sampled areas' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'New sampled areas' }).count(), 0);
 }
 
 try {
