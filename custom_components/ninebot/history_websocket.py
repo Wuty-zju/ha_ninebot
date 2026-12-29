@@ -804,7 +804,7 @@ async def async_export_selection(
         rows = []
         for (device, month, ride_id), row in zip(refs, selected, strict=True):
             ride = row.ride
-            measurements = {
+            measurements: dict[str, Any] = {
                 "distance_m": ride.distance_m,
                 "duration_s": ride.duration_s,
                 "energy_wh": number(ride.energy_raw, 0),
