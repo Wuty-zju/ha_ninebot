@@ -304,6 +304,16 @@ Select at least two saved rides on the card or in **Ninebot Ride Archive**. Open
 
 The browser compares the already loaded archive samples. Zooming or dragging the Recorder clock keeps the grid fixed. Multiple samples from one ride count once per cell. Endpoint-only, thinned and incomplete tracks have separate coverage counts. A shared cell shows where both routes have observations. Simultaneous travel requires timestamps from both vehicles.
 
+<a id="new-sampled-areas"></a>
+
+### Where does this ride have different samples?
+
+Select two or more saved rides, highlight one and open **New sampled areas**. The other selected rides form the reference. If the map shows **1 of 3**, one of this ride’s three sampled cells has no sample in the reference. Highlight another ride to reverse the comparison. Choose a numbered cell to center the same map on a saved point.
+
+The browser counts each fixed cell once per ride. It skips endpoint-only, single-point, stale, thinned and partially loaded tracks. A reference with no usable tracks gives no result. A valid comparison can give zero. Gaps in the samples and differences in coordinate systems affect the count. A new cell is relative to this selection, so it cannot establish a first visit.
+
+The [standalone viewer](#standalone-replay) can use a local GPX file as the sole reference. Choose **Compared with GPX** to compare the highlighted ride. Removing or replacing the file clears that comparison. Where clipboard access is available, **Copy counts** copies just the two counts and their label. Coordinates, vehicle names and dates stay out of the clipboard.
+
 ### Export one ride’s track samples
 
 In the dashboard card or the **Ninebot Ride Archive** sidebar, select a saved ride, open **Details** and choose **Download archived track samples (CSV)**. The file stays on your device and contains precise coordinates. Each row preserves the source sequence, coordinates, speed and auxiliary reading. A sequence gap identifies a missing source sample. The two ends of a simplified ride are labeled separately.

@@ -62,6 +62,7 @@ jobs:
             node tests/browser/archive-replay.mjs
           else
             node tests/browser/history-map.mjs
+            node tests/browser/shared-footprints.mjs
           fi
           node tests/browser/ride-selection-questions.mjs
       - name: Exercise standalone collections and local files

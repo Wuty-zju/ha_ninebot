@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { syntheticDetail, syntheticRide } from '../../examples/ride-replay/synthetic-archive.mjs';
 import { LocalTracks, trackKey } from '../../custom_components/ninebot/frontend/local-tracks.js';
-import { sharedSampleAreas } from '../../custom_components/ninebot/frontend/shared-footprints.js';
+import { newSampleAreas, sharedSampleAreas } from '../../custom_components/ninebot/frontend/shared-footprints.js';
 
 async function archivedRoutes() {
   const rides = [
@@ -65,4 +65,31 @@ test('does not fill cells along the line between distant samples', () => {
   ]);
   assert.equal(result.coverage.sampled, 2);
   assert.deepEqual(result.areas, []);
+});
+
+test('new cells require usable samples on both sides and follow the highlighted ride', async () => {
+  const [first, second, endpoints] = (await archivedRoutes()).map((route, slot) => ({ ...route, slot }));
+  const rides = [first, second, endpoints];
+  const added = newSampleAreas(rides, second.key);
+  assert.equal(added.ready, true);
+  assert.deepEqual(added.referenceSlots, [1]);
+  assert.deepEqual([added.total, added.areas.length, added.excluded, added.gaps], [3, 1, 1, 2]);
+  const reverse = newSampleAreas(rides, first.key);
+  assert.deepEqual([reverse.ready, reverse.total, reverse.areas.length], [true, 2, 0]);
+  assert.equal(newSampleAreas(rides, endpoints.key).ready, false);
+  for (const change of [{ complete: false }, { capped: true }, { partial: true },
+    { stale: true }, { kind: 'recorder_observations' }]) {
+    const stale = { ...first, track: { ...first.track, ...change } };
+    assert.equal(newSampleAreas([second, endpoints, stale], second.key).ready, false);
+    assert.equal(newSampleAreas([second, endpoints, stale], first.key).ready, false);
+  }
+  const gpx = { overlay: true, kind: 'sampled_unverified', points: first.track.points };
+  assert.equal(newSampleAreas([second], second.key, gpx).areas.length, 1);
+  const point = first.track.points[0];
+  for (const points of [[point], [point, { latitude: 88, longitude: 120 }]]) {
+    assert.equal(newSampleAreas(rides, second.key, { ...gpx, points }).ready, false);
+    const single = { ...first, track: { ...first.track, points } };
+    assert.equal(newSampleAreas([second, single], second.key).ready, false);
+  }
+  assert.equal(newSampleAreas([second], second.key).ready, false);
 });
