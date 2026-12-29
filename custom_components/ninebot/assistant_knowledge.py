@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
@@ -12,6 +13,7 @@ from typing import Any
 CATALOG = Path(__file__).with_name("assistant_knowledge") / "catalog.json"
 MAX_CATALOG_BYTES = 192 * 1024
 MAX_HELP_BYTES = 4 * 1024
+MAX_ACTIVE_TOPICS = 64
 SOURCE_PREFIX = "https://github.com/Wuty-zju/ha_ninebot/blob/"
 STOP_WORDS = {"a", "an", "the", "is", "are", "why", "how", "my", "of", "to", "for", "and"}
 READ_TOOLS = {
@@ -98,7 +100,7 @@ def validate_catalog(catalog: Any) -> dict[str, Any]:
             or type(catalog["schema_version"]) is not int
             or catalog["schema_version"] != 2
             or not isinstance(catalog["entries"], list)
-            or not 1 <= len(catalog["entries"]) <= 64
+            or not catalog["entries"]
         ):
             raise ValueError
         release_tuple(catalog["corpus_version"])
@@ -153,6 +155,8 @@ def validate_catalog(catalog: Any) -> dict[str, Any]:
                 ):
                     raise ValueError
             procedures[procedure["id"]] = procedure
+        # Closed revisions are kept for citations. Bound the live set at every release.
+        changes: Counter[tuple[int, ...]] = Counter()
         identifiers = set()
         for entry in catalog["entries"]:
             if not isinstance(entry, dict) or set(entry) != {
@@ -182,6 +186,8 @@ def validate_catalog(catalog: Any) -> dict[str, Any]:
                 raise ValueError
             identifiers.add(identifier)
             low, high = _bounds(entry["applicable_versions"])
+            changes[low] += 1
+            changes[high] -= 1
             procedure_id = entry["procedure_id"]
             if procedure_id is not None:
                 if procedure_id not in procedures:
@@ -203,6 +209,11 @@ def validate_catalog(catalog: Any) -> dict[str, Any]:
                     or any(not _text(word, 64) for word in translation["keywords"])
                 ):
                     raise ValueError
+        active = 0
+        for version in sorted(changes):
+            active += changes[version]
+            if active > MAX_ACTIVE_TOPICS:
+                raise ValueError
         if any(entry["id"] in entry["supersedes"] for entry in catalog["entries"]):
             raise ValueError
     except (KeyError, TypeError, AttributeError, ValueError, RecursionError) as err:
