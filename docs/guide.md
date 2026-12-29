@@ -2,7 +2,7 @@
 
 [简体中文](guide_zh.md) · [Documentation](README.md) · [History and maps](history.md)
 
-This branch covers the **2.5 preview**. For the current stable release, use the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/guide.md).
+This guide covers the 2.6 series. For the previous stable release, see the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/guide.md).
 
 ## Requirements
 

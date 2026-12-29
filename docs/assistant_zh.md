@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.3.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.4.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -374,6 +374,8 @@ response_variable: next_answer
 ## 任务流程
 
 需要分步处理问题时传入 `include_procedures: true`。匹配的清单包含所需输入、可用读取方式、调用上限、停止条件与核对依据。例如 **SK05** 先确认车辆、周期和指标；后续读取仍遵守同一辆车的权限。普通检索默认只返回主题和引用。
+
+<a id="reviewable-history-tasks-development"></a>
 
 ## 可审核的历史任务（Beta）
 

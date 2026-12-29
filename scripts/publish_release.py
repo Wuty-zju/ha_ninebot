@@ -99,6 +99,23 @@ def version_key(tag: str) -> tuple | None:
     )
 
 
+# HA Marketplace 2026.12 reads the first 30 releases before filtering previews.
+MARKETPLACE_WINDOW = 30
+
+
+def preview_stable_position(catalog: list[dict], *, already_public: bool) -> int | None:
+    """Project the first stable release in public API order, ignoring drafts."""
+    position = 0 if already_public else 1
+    for release in catalog:
+        if release["draft"]:
+            continue
+        position += 1
+        key = version_key(release["tag_name"])
+        if not release["prerelease"] and key is not None and key[3] == 3:
+            return position
+    return None
+
+
 def release_body(
     repository: str,
     tag: str,
@@ -273,6 +290,18 @@ def publish(
         "full_validation": validation,
         "prerelease": channel == "preview",
     }
+    if channel == "preview":
+        already_public = existing is not None and not existing["draft"]
+        position = preview_stable_position(catalog, already_public=already_public)
+        report["projected_stable_position"] = position
+        if position is not None and position > MARKETPLACE_WINDOW - 5:
+            message = (
+                f"Stable release would be at position {position} in the public catalog. "
+                f"Marketplace reads the first {MARKETPLACE_WINDOW} releases."
+            )
+            if apply and not already_public and position > MARKETPLACE_WINDOW:
+                raise ValueError(f"{message} Use the prepared CI artifact for testing.")
+            print(f"::warning::{message}")
     if not apply:
         return report
     latest = api.request("releases/latest")

@@ -16,7 +16,7 @@ English · [简体中文](README_zh.md)
 
 See the latest battery reading, compare a week of commutes or find out how much electricity a charge used. Ninebot keeps each account’s ride archive on your Home Assistant system. Your dashboards can read it even when the vehicle is offline.
 
-**2.5 preview** · [Changes by version](docs/roadmap.md) · [2.4 stable guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/README.md) · [Latest stable package](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
+**2.6.0** · [What’s new](CHANGELOG.md#260) · [Upgrade](docs/migration.md#upgrade-from-24-to-26) · [Latest stable package](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 | Question | Where to look |
 |---|---|
@@ -79,6 +79,10 @@ Download `ninebot.zip` from [the latest stable release](https://github.com/Wuty-
 **Trying a preview?** Back up Home Assistant first. If your installer does not list the version you want, use `ninebot.zip` from that release and follow the manual steps above. Keep existing accounts in place. After restarting, check the installed version and open a saved ride.
 
 <!-- ha-marketplace:exclude-end -->
+
+### Upgrading from 2.4 or a 2.5 preview
+
+Update in place and restart Home Assistant. Keep your accounts, recorded rides and current permissions. Reload open dashboards. If you use a departure automation, review its distance, reserve and battery threshold. [Upgrade and rollback](docs/migration.md#upgrade-from-24-to-26)
 
 ### Upgrading from 2.3
 

@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Development](development.md) · [History behavior](history.md)
 
-This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/architecture.md).
+This guide covers the 2.6 series. For the previous stable release, see the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/architecture.md).
 
 The runtime lives in `custom_components/ninebot`. Trace a reported value from the account's cloud session through normalization to a current entity or the private archive. Trace a query in the opposite direction, starting with the HA user's context and selected vehicle.
 
@@ -138,6 +138,8 @@ Timeline, calendar, recorded pages and the latest local ride share a membership 
 | Renderer | On newer HA frontends, one native map stays mounted while `ha-map.paths` changes and the location interface moves the replay cursor. Older frontends use the bundled Leaflet display without tiles. Check the Canvas redraw hook in `route-renderer.js` when upgrading Leaflet. |
 
 The card and sidebar share HA’s map component. Saved route chunks provide geometry and relative sample colors. The map’s clock reads actual tracker updates from Recorder for each authorized vehicle. It distinguishes an observed moment, a cursor between repeated reports of the same location, a recent earlier observation and a gap. Dragging the clock uses the already loaded window.
+
+`ride_selection.async_read_selection` groups one to five ordered ride references by account. Each archive worker opens one read transaction, checks month membership and returns summaries to their original slots. A correction cannot split that account’s total across two revisions. Different accounts have independent snapshots. Callers recheck ownership and access before returning a result. Exact routes have a separate permission and read path.
 
 Both the focused ride and the selected total use the selected summaries. Keep distance, recorded duration and Wh separate, compute weighted ratios from matching sums and preserve valid zero inputs. Incomplete inputs carry per-metric coverage and no aggregate value. **Keep current ride** drops other selections while keeping the current sample position, playback and map view. [Replay and comparison behavior](history.md#replay-saved-routes)
 

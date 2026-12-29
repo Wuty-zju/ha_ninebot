@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Architecture](architecture.md) · [Contributing](../CONTRIBUTING.md)
 
-This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/development.md).
+This guide covers the 2.6 series. For the previous stable release, see the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/development.md).
 
 For frontend work, the [archive panel](history.md#local-archive-replay) and [synthetic replay example](history.md#standalone-replay) share the card’s selection and playback logic. Reuse the same two synthetic rides when checking account changes, late reads and revoked GPS permissions. The [statistics receipt contract](assistant.md#compound-statistics) describes multi-field follow-ups.
 
@@ -28,7 +28,7 @@ Read [AGENTS](../AGENTS.md), record the base SHA and reproduce the reported beha
 | [Assistant diagnosis](assistant.md#data-diagnosis) | `assistant_queries`, `assistant_views`, `assistant_diagnosis`, `assistant_evidence` | Compare a closed zero with a running zero, a stale day and a list gap. With only statistics access, assert that no sync read occurs. Check the next eligible request separately from retry delays. |
 | Household month and metering | `household_month`, `household_statistics`, `blueprints/`, `examples/home-charging/` | Compare a closed month with a partial one, missing energy, a shared meter and a reset. Check the time zone for each report. |
 | [Current charge](guide.md#charge-progress) | `vehicle_events`, `event`, `charge_report`, `assistant_policy` | Match the active cursor to the same committed status receipt. Exercise a missed start, stale or repeated observations, zero SOC and access loss. The default completed report keeps its meter checks. |
-| [Departures from saved rides](assistant.md#ride-departure) | `ride_departure`, `history_websocket`, `frontend/ride-departure.js`, `assistant_departure` | Map and tools resolve ordered, local ride identities. Recheck archive ownership and current sensor access at delivery. A plan reference stores inputs for at most ten minutes. Test changed ownership and edited thresholds in `tests/test_assistant_queries.py` and both map hosts in `tests/browser/ride-selection-questions.mjs`. |
+| [Departures from saved rides](assistant.md#ride-departure) | `ride_selection`, `ride_departure`, `history_websocket`, `frontend/ride-departure.js`, `assistant_departure` | Map and tools resolve ordered, local ride identities. Recheck archive ownership and current sensor access at delivery. A plan reference stores inputs for at most ten minutes. Test changed ownership and edited thresholds in `tests/test_assistant_queries.py` and both map hosts in `tests/browser/ride-selection-questions.mjs`. |
 | [Departure range](guide.md#compare-trip-range) | `services`, `battery` and the `trip_range` automation blueprint | Keep the range-only response stable. For a [charge threshold](guide.md#departure-plan), check both sensors before reading a single status receipt. [Assistant](assistant.md#departure-plan) and MCP use the same action. Recheck grants on delivery. Exercise split conditions across vehicles in `tests/test_trip_range.py`, then alter a receipt in `tests/test_assistant_queries.py` to verify rejection. |
 | [Scheduled departures](guide.md#calendar-departure) | `trip_range.yaml` and `tests/test_trip_range.py` | Check a single selection with `check_trip_range` and two to five with `compare_trip_range`. Filter triggers before the action. Keep ready and undecided IDs in selection order. Re-import the blueprint separately from the integration. |
 | [Charge and range trigger](guide.md#charge-ready) | `trigger`, `triggers.yaml`, `battery` and `services.registered_vehicle` | Bind one vehicle across entry reloads. Require an observed shortfall and a later qualifying status during charging. Use `tests/test_vehicle_events.py` to cover both arrival orders, duplicate reports, unknowns and cleanup. |
@@ -171,6 +171,8 @@ See [native review](#native-task-review-panel) and [task notices](#task-notices)
 
 ### Versioned public help
 
+Keep the packaged catalog within 192 KiB and each result within 4 KiB. Each release may expose up to 64 topics. End a superseded topic at the replacement’s first version. Closed revisions keep their original source.
+
 The bilingual catalog records each topic or checklist with its applicability interval, source commit, anchor and content digest. When behavior changes, keep the old topic's source and close its interval at the first new version. Check both versions and the upper boundary. Keep superseded topics and retired API routes out of current answers. The manifest regression queries every active title from the reviewed source version in both languages. Test the new upper bound with an unsupported version and keep immutable sources reachable.
 
 ```sh
@@ -236,6 +238,8 @@ A stable release summarizes the full version cycle and compares against the prev
 4. After promotion, verify the `main` tip and its tree against the approved candidate. Prepare the stable artifact with publication off. Review package membership, checksums, release comparison and language links before publishing.
 
 ### Packaged publication workflow
+
+Check the public release order before publishing a preview. [HA Marketplace 2026.12.4](https://github.com/home-assistant/core/blob/2026.12.4/homeassistant/components/marketplace/repositories/base.py#L1601-L1636) uses up to 30 releases from the GitHub API before filtering previews for a manually added repository. The workflow projects the first stable version’s position, skips drafts and counts an existing public tag once. It warns at 26 and blocks new public previews above 30. Use the prepared artifact for internal testing until the next stable release.
 
 Run **Publish packaged release** from `main`, providing channel (`preview`, `candidate` or `stable`), version, source branch, full candidate SHA and bilingual notes. RC and stable publication also requires the ID of a successful full **Checks** dispatch. `publish=false` prepares artifacts for inspection; `publish=true` creates a draft, verifies its assets, then publishes it. The candidate must pass Core lint, Release policy, Documentation, HACS and Hassfest. The maintained workflow reads candidate Git objects and checks the source tip again before publication.
 

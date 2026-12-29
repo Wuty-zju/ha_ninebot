@@ -2,6 +2,15 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.6.0
+
+[Upgrade from 2.4](docs/migration.md#upgrade-from-24-to-26) · [简体中文](docs/roadmap.md#stable-26) · [2.5 preview history](docs/roadmap.md#preview-25)
+
+- Build a [departure check](docs/history.md#map-departure) from saved rides. Add legs, double a one-way ride or use one ride as a reference. A missing Wh value no longer hides known distance.
+- Compare the reported range and charge on the same vehicle. Check up to five vehicles before a [calendar event](docs/guide.md#calendar-departure), review [charging progress](docs/guide.md#charge-progress) or trigger a [ready notification](docs/guide.md#charge-ready).
+- Ask the [Assistant](docs/assistant.md#ride-departure) to change the reserve or battery threshold. Each check reads local data and verifies access again.
+- Read each account’s selected rides in one archive transaction. Clear expired map decisions and invalidate old ride references when access changes.
+
 ## 2.5.9
 
 - [Check a departure from the map](docs/history.md#map-departure). Add the selected legs, double a single ride for a round trip or use one ride to compare vehicles. The check uses saved distances and current local readings.

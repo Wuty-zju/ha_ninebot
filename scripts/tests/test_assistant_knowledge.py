@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from scripts.check_assistant_knowledge import knowledge as k
 
-FIRST_UNREVIEWED = "2.6.0"
+FIRST_UNREVIEWED = "2.7.0"
 
 
 class KnowledgeTests(unittest.TestCase):
@@ -79,9 +79,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_catalog_provenance_and_two_languages(self):
         catalog = k.load_catalog()
-        self.assertEqual(len(catalog["entries"]), 64)
-        self.assertEqual(catalog["corpus_version"], "1.9.7")
-        self.assertEqual(catalog["source_version"], "2.5.9")
+        self.assertEqual(len(catalog["entries"]), 65)
+        self.assertEqual(catalog["corpus_version"], "1.10.0")
+        self.assertEqual(catalog["source_version"], "2.6.0")
         self.assertEqual(
             {row["id"] for row in catalog["procedures"]}, {f"SK{i:02}" for i in range(1, 13)}
         )
@@ -89,6 +89,22 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(set(entry["translations"]), {"en", "zh-Hans"})
             self.assertEqual(k.content_hash(entry), entry["content_sha256"])
             self.assertIn(entry["source"]["commit"], entry["source"]["url"])
+
+    def test_retired_revisions_do_not_consume_an_active_topic_slot(self):
+        catalog = copy.deepcopy(k.load_catalog())
+        catalog["entries"] = [
+            row
+            for row in catalog["entries"]
+            if row["id"] in {"ride_departure", "ride_departure_recheck"}
+        ]
+        self.assertEqual(len(catalog["entries"]), 2)
+        with patch.object(k, "MAX_ACTIVE_TOPICS", 1):
+            k.validate_catalog(catalog)
+            previous = catalog["entries"][0]
+            previous["applicable_versions"]["max_exclusive"] = "2.6.1"
+            previous["content_sha256"] = k.content_hash(previous)
+            with self.assertRaises(k.KnowledgeUnavailable):
+                k.validate_catalog(catalog)
 
     def test_live_charge_help_starts_with_the_current_report_option(self):
         for language, question in (
@@ -194,6 +210,9 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(first["source_id"], "ride_departure")
             self.assertTrue(first["source"]["url"].endswith("#ride-departure"))
             self.assertIn("departure_ref", first["text"])
+            revised = k.search_help(query, lang, "2.6.0")["matches"]
+            self.assertEqual(revised[0]["source_id"], "ride_departure_recheck")
+            self.assertNotIn("ride_departure", {row["source_id"] for row in revised})
 
     def test_range_comparison_is_available_with_its_action(self):
         for language, question in (("en", "compare vehicle ranges"), ("zh-Hans", "比较多车续航")):

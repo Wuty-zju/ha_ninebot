@@ -145,6 +145,7 @@
         "custom_components/ninebot/page_reference_audit.py",
         "custom_components/ninebot/month_enumeration.py",
         "custom_components/ninebot/archive_browse.py",
+        "custom_components/ninebot/ride_selection.py",
         "custom_components/ninebot/bootstrap.py",
         "custom_components/ninebot/coordinator.py",
         "custom_components/ninebot/preservation.py",
@@ -308,6 +309,7 @@
       "paths": [
         "custom_components/ninebot/history_websocket.py",
         "custom_components/ninebot/ride_departure.py",
+        "custom_components/ninebot/ride_selection.py",
         "custom_components/ninebot/portable_rides.py",
         "custom_components/ninebot/recorder_positions.py",
         "custom_components/ninebot/__init__.py"
@@ -373,6 +375,7 @@
         "custom_components/ninebot/assistant_knowledge/**",
         "custom_components/ninebot/ride_comparison.py",
         "custom_components/ninebot/ride_departure.py",
+        "custom_components/ninebot/ride_selection.py",
         "custom_components/ninebot/battery.py"
       ],
       "tests": [
@@ -445,7 +448,7 @@
   ],
   "native_boundary": {
     "python": "3.14",
-    "ha": "2026.11.0",
+    "ha": "2026.12.4",
     "integrations": [
       "mcp_server"
     ]
