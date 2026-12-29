@@ -1,6 +1,5 @@
 """Small reviewed Assistant projections; never forward an Action response wholesale."""
 
-import math
 import re
 from collections import Counter
 from collections.abc import Mapping
@@ -12,12 +11,12 @@ from zoneinfo import ZoneInfo
 from .archive_browse import DATE_BASES
 from .archive_timeline import SELECTION_BASIS
 from .assistant_errors import AssistantError
-from .battery import charge_gap_points, trip_range_margin
+from .battery import charge_gap_points, meets_trip_plan, trip_range_margin
 from .const import BUSINESS_TIMEZONE, CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY
 from .exceptions import Endpoint as FailureEndpoint
 from .exceptions import EnvelopeCode, ErrorKind
 from .models import Battery, VehicleSnapshot
-from .parsing import boolean
+from .parsing import boolean, numeric
 from .polling_policy import DAY_OBSERVATION_MAX_AGE
 from .ride_archive import MAX_PAGE
 from .ride_models import GeometryKind
@@ -51,6 +50,7 @@ STATUS_GROUPS = {
     **{key: (group,) for key, (_, _, group) in STATUS_READINGS.items()},
     "battery_packs": ("battery",),
     "charging_report": ("status", "battery"),
+    "charge_progress": ("status",),
 }
 PACK_UNITS = {"voltage_v": "V", "temperature_c": "°C", "cycles": None}
 PACK_WINDOW = 4
@@ -196,17 +196,56 @@ def departure_profile_view(
     )
 
 
-def numeric(value: object) -> int | float | None:
-    if not isinstance(value, (int, float)) or isinstance(value, bool):
+def _trip_charge_view(
+    report: dict[str, Any], target: object, margin: int | float | None, zh: bool
+) -> tuple[dict[str, Any], str] | None:
+    """Verify the charge reading, gap and decision against the same status receipt."""
+    if (
+        type(target) is not int
+        or not 1 <= target <= 100
+        or type(report.get("target_percent")) is not int
+        or report["target_percent"] != target
+        or not {"battery_soc_percent", "remaining_to_target_pp", "meets_plan"} <= report.keys()
+    ):
         return None
-    try:
-        return value if math.isfinite(value) else None
-    except OverflowError:
+    soc = report["battery_soc_percent"]
+    gap = charge_gap_points(target, soc, report["state"] not in ("stale", "unavailable"))
+    matches = meets_trip_plan(margin, gap)
+    if (
+        (soc is not None and gap is None)
+        or (report["remaining_to_target_pp"] is not None and gap is None)
+        or numeric(report["remaining_to_target_pp"]) != gap
+        or report["meets_plan"] is not matches
+    ):
         return None
+    if gap is None:
+        text = "主电池电量未知。" if zh else "Main battery unknown."
+    elif zh:
+        text = f"主电池 {soc:g}%" + (f"，还差 {gap:g} 个百分点。" if gap else "。")
+    else:
+        unit = "percentage point" if gap == 1 else "percentage points"
+        text = f"Main battery {soc:g}%" + (f", short by {gap:g} {unit}." if gap else ".")
+    if matches is None:
+        verdict = "依据不足" if zh else "Undetermined"
+    elif matches:
+        verdict = "两项均满足" if zh else "Both criteria met"
+    else:
+        verdict = "未满足" if zh else "Criteria not met"
+    return {
+        "battery_soc_percent": soc,
+        "remaining_to_target_pp": gap,
+        "meets_plan": matches,
+    }, f"{text}{verdict}。" if zh else f"{text} {verdict}."
 
 
 def trip_range_view(
-    report: dict[str, Any], distance: object, reserve: object, language: str
+    report: dict[str, Any],
+    distance: object,
+    reserve: object,
+    language: str,
+    *,
+    target: object = None,
+    include_plan: bool = True,
 ) -> AssistantView | None:
     """Keep only a coherent native precise-range comparison for this plan."""
     route, buffer = numeric(distance), numeric(reserve)
@@ -234,7 +273,7 @@ def trip_range_view(
         if (
             received is None
             or precise is None
-            or precise < 0
+            or not 0 <= precise <= 5000
             or margin is None
             or margin != trip_range_margin(precise, route, buffer)
             or (margin >= 0) != (state == "within_reported_range")
@@ -268,11 +307,21 @@ def trip_range_view(
         )
     else:
         reading = "当前无法读取车辆状态。" if zh else "The vehicle status is currently unavailable."
-    summary = f"{plan} {reading}"
-    if received is not None:
+    charge: dict[str, Any] = {}
+    if target is not None:
+        extra = _trip_charge_view(report, target, margin, zh)
+        if extra is None:
+            return None
+        charge, charge_text = extra
+        plan += f"主电池至少 {target}%。" if zh else f" Minimum main battery {target}%."
+        reading += charge_text if zh else " " + charge_text
+    elif "meets_plan" in report:
+        return None
+    summary = f"{plan} {reading}" if include_plan else reading
+    if include_plan and received is not None:
         summary += f" · {received}"
     return AssistantView(
-        data={"state": state, "precise_range_km": precise, "margin_km": margin},
+        data={"state": state, "precise_range_km": precise, "margin_km": margin, **charge},
         quality={"received_at": received},
         evidence={
             "source_kind": "local_status",
@@ -373,6 +422,7 @@ def status_view(
     pack_index: int | None = None,
     target_percent: int | None = None,
     include_precise_range: bool = True,
+    include_main_battery: bool = True,
 ) -> AssistantView:
     status, battery = snapshot.status, snapshot.battery
     values = {
@@ -390,6 +440,8 @@ def status_view(
     }
     if metric is None and not include_precise_range:
         del values["precise_range_km"]
+    if metric is None and not include_main_battery:
+        del values["battery_soc_percent"]
     groups = {}
     for group in fresh:
         stamp = getattr(snapshot, f"{group}_freshness")

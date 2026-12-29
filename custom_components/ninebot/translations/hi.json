@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "चार्जिंग रिपोर्ट देखें",
-      "description": "अंतिम दर्ज चार्ज देखें। खपत मापने के लिए अलग सॉकेट का संचयी Wh या kWh मीटर ज़रूरी है।",
+      "description": "मौजूदा चार्जिंग या पिछला पूरा सत्र देखें। खपत मापने के लिए अलग सॉकेट का संचयी Wh या kWh मीटर ज़रूरी है।",
       "fields": {
         "device_id": {
           "name": "वाहन"
+        },
+        "current": {
+          "name": "मौजूदा चार्जिंग की प्रगति दिखाएँ",
+          "description": "मीटर और समाप्ति समय खाली छोड़ें। अवधि और चार्ज में बदलाव दिखाने के लिए चार्जिंग की शुरुआत दर्ज होनी चाहिए।"
         },
         "meter_entity_id": {
           "name": "सॉकेट की कुल ऊर्जा"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "रसीद का समाप्ति समय मिलाएँ (ISO 8601)"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "वाहनों की रेंज की तुलना करें",
+      "description": "दो से पाँच वाहनों की सबसे हाल की सटीक रेंज से यात्रा और आरक्षित दूरी की तुलना करें।",
+      "fields": {
+        "device_id": {
+          "name": "वाहन"
+        },
+        "distance_km": {
+          "name": "यात्रा की दूरी"
+        },
+        "reserve_km": {
+          "name": "आरक्षित दूरी"
+        },
+        "target_percent": {
+          "name": "मुख्य बैटरी का न्यूनतम चार्ज",
+          "description": "सिर्फ़ रेंज जाँचने के लिए खाली छोड़ें। न्यूनतम चार्ज देने पर हर वाहन की रेंज और चार्ज एक ही अपडेट से जाँचे जाते हैं।"
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "आरक्षित दूरी"
+        },
+        "target_percent": {
+          "name": "मुख्य बैटरी का न्यूनतम चार्ज",
+          "description": "सिर्फ़ रेंज जाँचने के लिए खाली छोड़ें। न्यूनतम चार्ज देने पर हर वाहन की रेंज और चार्ज एक ही अपडेट से जाँचे जाते हैं।"
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "ऐसा मॉडल चुनें जो सीधे टूल इस्तेमाल कर सके। पहले चुनी गई यात्राओं या रवानगी की पिछली जाँच पर सवाल पूछते समय इसे खाली छोड़ दें।"
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "रवानगी की पिछली जाँच",
+          "description": "उसी रास्ते और वाहनों की दोबारा जाँच करने या अतिरिक्त दूरी या न्यूनतम बैटरी स्तर बदलने के लिए नवीनतम departure_ref दें।"
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "फिर से साइन इन करें",
         "failed": "विफल",
         "next_request": "अगला नियमित अनुरोध"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "चार्ज और रेंज के लक्ष्य पूरे हुए",
+      "description": "चार्ज करते समय मुख्य बैटरी और सटीक रेंज दोनों के लक्ष्य पूरे होने पर एक बार चलता है। यात्रा में वापसी की दूरी भी जोड़ें।",
+      "fields": {
+        "device_id": {
+          "name": "वाहन"
+        },
+        "distance_km": {
+          "name": "यात्रा की दूरी"
+        },
+        "reserve_km": {
+          "name": "आरक्षित दूरी"
+        },
+        "target_percent": {
+          "name": "मुख्य बैटरी का न्यूनतम चार्ज"
+        }
       }
     }
   }

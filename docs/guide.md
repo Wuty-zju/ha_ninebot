@@ -2,7 +2,7 @@
 
 [简体中文](guide_zh.md) · [Documentation](README.md) · [History and maps](history.md)
 
-This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide.md).
+This guide covers the 2.6 series. For the previous stable release, see the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/guide.md).
 
 ## Requirements
 
@@ -206,11 +206,65 @@ Choose a target and an action, such as a Companion notification. Select the main
 
 For a notification, use `Current charge: {{ current_pct | round(1) }}%` in its message. When charge crosses the target, the automation allows up to 30 seconds for the charging sensor to turn on and checks the battery level again. One observed charging session sends one alert. A confirmed 30 seconds off arms the next session. Startup or a return from an unknown battery level waits for a new crossing. The automation uses local entity updates.
 
+<a id="charge-ready"></a>
+
+### Get a notification when the vehicle has enough charge for the round trip
+
+From 2.5.5, go to **Settings → Automations & scenes**, create an automation and add the Ninebot **Charge and range targets reached** trigger. Pick the vehicle, set the full distance, reserve and main battery target, then choose an action such as a phone notification. The example requires a 24 km round trip, 8 km in reserve and at least 80% charge. Either reading can reach its target first.
+
+For YAML, replace `YOUR_VEHICLE_DEVICE_ID` with the vehicle's Home Assistant device ID.
+
+```yaml
+triggers:
+  - trigger: ninebot.charge_ready
+    options:
+      device_id: YOUR_VEHICLE_DEVICE_ID
+      distance_km: 24
+      reserve_km: 8
+      target_percent: 80
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Charge and range targets reached
+      message: >-
+        Battery {{ trigger.battery_soc_percent }}%, reported range {{ trigger.precise_range_km }} km.
+        Margin after the trip and reserve is {{ trigger.margin_km | round(1) }} km.
+```
+
+Home Assistant subscribes to the vehicle's shared status updates. While charging, it must first see a shortfall, then see both targets met on one fresh update. In the example, 32 km and 80% qualify. It fires once per observed session and resets on a confirmed stop. Starting, reloading or reconnecting above the targets sends no catch-up alert. Use the [departure check](#departure-plan) to check now.
+
+The action can also read `trigger.received_at` (receipt time), `trigger.device_id` and all three targets. Reported range is an estimate and varies with riding conditions.
+
 ### Charging receipts
 
 Turn on vehicle events in the account options to receive a receipt when Home Assistant observes a complete charging session. Import the blueprint, select the **Vehicle state event** for your vehicle, then choose your notification action. Automations can also listen for `ninebot_charge_receipt` and filter on the event entity ID. [Import the charging receipt blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.51%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_receipt.yaml)
 
 For example, two charging transitions observed 48 minutes apart, from 42% to 80%, produce a 48-minute receipt with a change of +38 percentage points. Use `receipt.observed_duration_s`, `receipt.start_percent`, `receipt.end_percent` and `receipt.change_percentage_points` in your notification template. A missing level leaves the change empty. Connecting or unplugging can precede the next poll. Following a restart, ownership change or interrupted status stream, receipts resume with the next fully observed session.
+
+<a id="charge-progress"></a>
+
+### How long has this charge been running?
+
+Enable vehicle events before plugging in. Open **Developer tools → Actions → Ninebot → Get charging session report**, choose a vehicle and turn on **Show current charging progress**. Leave the meter, dedicated plug and end time fields unset.
+
+```yaml
+action: ninebot.get_charge_report
+data:
+  device_id: YOUR_VEHICLE_DEVICE_ID
+  current: true
+response_variable: charge
+```
+
+If Home Assistant observes charging start at 40% and receives a 58% reading 35 minutes later, `session.observed_duration_s` is 2100 and `session.change_percentage_points` is 18. The clock stops at `received_at` until a new status arrives. A missing SOC leaves the change unknown. Zero is a valid reading.
+
+| `status` | What you can use |
+|---|---|
+| `charging` | Observed start and duration, plus the change when both readings exist. |
+| `start_unobserved` | Charging is active. Home Assistant joined mid-charge, lost continuity or had no event observer. Use the current level if available. |
+| `not_charging` / `not_reported` | The charging flag is off or missing, respectively. |
+| `unavailable` | No valid recent status. Wait for the next successful update. |
+
+Only `charging` has a `session`. Users with restricted access need the battery level, charging sensor and vehicle event. The report reads local observations without polling or requesting plug history. For measured energy, turn off the current-progress option after charging stops.
 
 <a id="charge-session"></a>
 
@@ -285,6 +339,81 @@ response_variable: trip_range
 ```
 
 Use `state` before displaying a margin. A missing precise reading (`not_reported`), an expired status (`stale`) or an unavailable vehicle reading (`unavailable`) leaves the margin empty. Home Assistant reads its local status once. The caller needs read access to the vehicle’s precise range sensor.
+
+<a id="compare-trip-range"></a>
+
+### Which vehicle has the range for this trip?
+
+Starting in 2.5.0, select **Ninebot → Compare vehicle ranges** in **Developer tools → Actions**. Choose two to five vehicles. Enter the **whole distance**, including the return leg if needed, and how many kilometres you want left on arrival. The comparison reuses each vehicle’s last successful status. It makes no cloud requests and needs no location access.
+
+```yaml
+action: ninebot.compare_trip_range
+data:
+  device_id: [FIRST_DEVICE_ID, SECOND_DEVICE_ID]
+  distance_km: 24
+  reserve_km: 8
+response_variable: comparison
+```
+
+| Reported precise range | Margin after 24 km and 8 km in reserve | Result |
+|---|---|---|
+| 32 km | 0 km | Meets the requested reserve exactly |
+| 28 km | −4 km | Falls short by 4 km |
+| Stale or missing | Unknown | Check the last observation or wait for an update |
+
+`vehicles` preserves the selected order. Each row includes the HA device ID, `received_at`, `state`, `precise_range_km` and `margin_km`. The integration uses only the precise estimate. A failed status read, an expired reading or a missing estimate leaves both distances empty. The caller needs access to the precise range sensor on **every** selected vehicle.
+
+The [departure automation blueprint](../blueprints/automation/ninebot/trip_range.yaml) lets you choose a trigger and an action for each outcome. For example, check at 07:30 or when you scan a tag. Use `comparison.any_within_range` in your own script with the same three outcomes.
+
+| Value | Meaning |
+|---|---|
+| `true` | At least one reading covers the distance and reserve. `within_count` counts the matches. |
+| `false` | All vehicles have a current reading and every one falls short. |
+| `null` | No match is confirmed and some readings are missing. `known_count` counts usable readings. |
+
+The readings can be from different times. Check the age of each estimate and allow for riding conditions.
+
+<a id="departure-plan"></a>
+
+### Require both range and battery level
+
+From 2.5.3, add `target_percent` to either `ninebot.check_trip_range` or `ninebot.compare_trip_range`. Each vehicle uses the precise range and main battery level from one status update. Both sensors must be readable. Omit the field to keep the range-only check and its permissions.
+
+```yaml
+action: ninebot.compare_trip_range
+data:
+  device_id: [FIRST_DEVICE_ID, SECOND_DEVICE_ID]
+  distance_km: 24
+  reserve_km: 8
+  target_percent: 80
+response_variable: comparison
+```
+
+| Precise range | Main battery | `meets_plan` | Reason |
+|---|---|---|---|
+| 32 km | 79% | `false` | One percentage point below the target |
+| 31.9 km | 90% | `false` | 0.1 km short |
+| 32 km | 80% | `true` | Both thresholds met |
+| 32 km | Missing | `null` | Waiting for a valid battery level |
+
+With only the first two vehicles selected, `any_within_range` is true and `any_meets_plan` is false. Check `any_meets_plan` for a combined decision. It stays unknown when no match is confirmed and at least one vehicle remains undecided. `matching_count` counts confirmed matches. Each row includes `battery_soc_percent` and the shortfall in percentage points, `remaining_to_target_pp`. A known failure on either measurement rules that vehicle out.
+
+In the [automation blueprint](../blueprints/automation/ninebot/trip_range.yaml), set **Minimum main battery level** to 1–100%. Set it to 0 for the original range-only behavior. A match describes the last reported values. Check the vehicle and riding conditions before leaving.
+
+<a id="calendar-departure"></a>
+
+### Check before a calendar event
+
+[Import the departure blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.5.6%2Fblueprints%2Fautomation%2Fninebot%2Ftrip_range.yaml) from v2.5.6. Home Assistant stores a separate copy of imported blueprints. Re-import yours to get single-vehicle checks, optional conditions and queued runs. Review the automations that use it before replacing a local copy.
+
+1. Select **one to five vehicles** and enter the trip distance and reserve. Set a minimum charge if needed. One device calls `ninebot.check_trip_range`. Two to five call `ninebot.compare_trip_range`. Both read cached status.
+2. Under **When to check**, select the start of an event on your personal calendar. Set the offset to **30 minutes before**. A ride at 00:20 runs the check at 23:50 the previous day. Use a planning calendar here. The Ninebot calendar contains rides you already took.
+3. For a shared calendar, add a **Template** under **Additional conditions**. With a calendar trigger, `{{ not trigger.calendar_event.all_day and trigger.calendar_event.summary == 'Ride' }}` selects timed events titled *Ride*. Leave conditions empty for an unfiltered trigger.
+4. Choose what happens when a vehicle qualifies, every vehicle falls short, or a decision needs another reading. For example, send a notification with `{{ ready_device_ids | count }} ready · {{ unknown_device_ids | count }} awaiting data`.
+
+The lists hold device IDs in selection order, so two vehicles can share a name. A match still runs the first action if another vehicle lacks a reading. `readings` contains one row per vehicle. `comparison` holds the original action response. Times, event descriptions and locations stay out of the Ninebot action.
+
+[Home Assistant checks calendars periodically](https://www.home-assistant.io/integrations/calendar/). Schedule a test well before the alert time. Simultaneous runs queue in order. A cancellation after HA schedules the alert may still produce a reminder.
 
 <a id="charging-history"></a>
 

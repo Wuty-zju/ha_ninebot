@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Ladebericht abrufen",
-      "description": "Zeigt den letzten vollständig erfassten Ladevorgang. Der Stromverbrauch erfordert einen separaten kumulativen Zähler in Wh oder kWh.",
+      "description": "Zeigt den aktuellen oder den letzten vollständig erfassten Ladevorgang. Der Stromverbrauch erfordert einen separaten kumulativen Zähler in Wh oder kWh.",
       "fields": {
         "device_id": {
           "name": "Fahrzeug"
+        },
+        "current": {
+          "name": "Aktuellen Ladefortschritt anzeigen",
+          "description": "Zähler und Endzeit leer lassen. Für Dauer und Änderung des Ladestands muss der Ladestart erfasst worden sein."
         },
         "meter_entity_id": {
           "name": "Zählerstand der Steckdose"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "Endzeit des Belegs abgleichen (ISO 8601)"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "Reichweiten vergleichen",
+      "description": "Strecke und Reserve mit der zuletzt gemeldeten präzisen Reichweite von zwei bis fünf Fahrzeugen vergleichen.",
+      "fields": {
+        "device_id": {
+          "name": "Fahrzeuge"
+        },
+        "distance_km": {
+          "name": "Fahrtstrecke"
+        },
+        "reserve_km": {
+          "name": "Reichweitenreserve"
+        },
+        "target_percent": {
+          "name": "Mindestladung des Hauptakkus",
+          "description": "Leer lassen, um nur die Reichweite zu prüfen. Andernfalls werden Reichweite und Ladestand aus derselben Fahrzeugmeldung geprüft."
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "Reichweitenreserve"
+        },
+        "target_percent": {
+          "name": "Mindestladung des Hauptakkus",
+          "description": "Leer lassen, um nur die Reichweite zu prüfen. Andernfalls werden Reichweite und Ladestand aus derselben Fahrzeugmeldung geprüft."
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Wähle ein Modell mit nativer Werkzeugunterstützung. Bei einer früheren Fahrtauswahl oder Abfahrtsprüfung kann dieses Feld leer bleiben."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Letzte Abfahrtsprüfung",
+          "description": "Mit der letzten departure_ref dieselbe Strecke und dieselben Fahrzeuge erneut prüfen oder Reserve und Mindestladestand anpassen."
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "Erneut anmelden",
         "failed": "Fehlgeschlagen",
         "next_request": "Nächste reguläre Anfrage"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Akkustand und Reichweite erreicht",
+      "description": "Löst beim Laden einmal aus, sobald Akkustand und genaue Reichweite beide ausreichen. Die Strecke umfasst auch die Rückfahrt.",
+      "fields": {
+        "device_id": {
+          "name": "Fahrzeug"
+        },
+        "distance_km": {
+          "name": "Fahrtstrecke"
+        },
+        "reserve_km": {
+          "name": "Reichweitenreserve"
+        },
+        "target_percent": {
+          "name": "Mindestladung des Hauptakkus"
+        }
       }
     }
   }

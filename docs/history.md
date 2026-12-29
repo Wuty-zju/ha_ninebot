@@ -2,7 +2,7 @@
 
 [简体中文](history_zh.md) · [Setup and options](guide.md) · [Documentation](README.md)
 
-This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/history.md).
+This guide covers the 2.6 series. For the previous stable release, see the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/history.md).
 
 Use the bundled dashboard card to replay and compare saved rides, or use native Home Assistant views for position, dates and trends. The replay interface is a preview. Its archive Actions and storage run independently.
 
@@ -23,11 +23,23 @@ For a new archive, [enable scanning and detail synchronization](#enable-preserva
 
 ## Compare commutes, receive a receipt and keep your favourites
 
-- **Ask about the selection.** With two to five rides on the map, open **⋯ → Ask about these rides**. Follow up with “What if we drop the second ride?” to see the revised Wh/km and its coverage. [Worked example](assistant.md#ask-map-selection)
+- **Ask about the selection.** With two to five rides on the map, open **⋯ → Ask about these rides**. Ask “How far did we ride in total?” or “What if we drop the second ride?” [Compare total distance with the rides that have energy readings](assistant.md#selected-distance).
 - **Compare routes.** Open the map link in an [Assistant comparison](assistant.md#compare-saved-rides). A numbered pin identifies each saved route. Where routes overlap, choose by vehicle and departure time. Selecting a ride updates its distance, duration and energy. A ride with only endpoints still contributes its recorded measurements.
 - **Receive a ride receipt.** [Import the Companion automation blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.18%2Fblueprints%2Fautomation%2Fninebot%2Fride_receipt.yaml), select the vehicle’s Ninebot ride event entity and enter your phone’s `notify.mobile_app_…` action. One fresh completion sends distance, duration and available Wh. Tap the notification to open that ride. A timely correction uses the same notification tag; on platforms that support notification replacement it updates the existing receipt. Late history and startup catch-up do not send new arrival alerts.
 - **Make a monthly postcard.** From the HA sidebar, open **Ninebot Ride Archive**, choose an account, open the date above the map, then expand **Ride collections** to select rides. Save them to **Weekend routes** or **Commute routes** on this browser. Choose the month and create the PNG. Only distance, duration and energy appear by default. Select the route sketch separately to include up to five saved shapes. Open and export check access again. This month's totals cover the selected rides with coverage shown for missing data.
 - **Compare a phone GPX locally.** In the [standalone example](#standalone-replay), choose a file to see its dashed route, GPS distance and recorded duration alongside your rides. The browser sums distances between adjacent points inside each segment and excludes breaks between segments. A duration appears when point times carry explicit UTC offsets, follow the route order and give separate segments non-overlapping time windows. Ninebot ride totals and postcards use the vehicle archive.
+
+<a id="map-departure"></a>
+
+### Check range before leaving
+
+1. Select one to five saved rides on the dashboard card or the Ninebot sidebar map. Open **⋯ → Departure check** in Ride details.
+2. For a single ride, choose **One way** or **Round trip**. For several rides, **All legs** adds every distance once. **Round trip** doubles only the reference ride. **Same route** uses its distance once for every vehicle you check. Choose the reference by its map number.
+3. Select up to five vehicles in the current view. Enter the reserve in km and an optional minimum battery level. Select **Check range**. Vehicles with the same name keep their map numbers.
+
+The result shows when you checked, when Home Assistant received each reading and how much range remains after the reserve. Each account’s distances come from one local archive snapshot. A reading below either requirement rules that vehicle out. When a reading expires, its verdict disappears. Check again to use the latest local readings. Range is an estimate.
+
+The check uses existing local readings, including rides with no saved track. It needs history access for the source vehicles, range access for each vehicle being checked and battery access if you set a minimum. It runs in the signed-in map, outside shared replay links and offline copies. [Assistant examples and follow-ups](assistant.md#ride-departure)
 
 <a id="offline-ride-journal"></a>
 

@@ -5,6 +5,10 @@ get_charge_report:
       selector:
         device:
           integration: ninebot
+    current:
+      default: false
+      selector:
+        boolean:
     meter_entity_id:
       selector:
         entity:
@@ -65,6 +69,53 @@ check_trip_range:
           step: any
           unit_of_measurement: km
           mode: box
+    target_percent:
+      example: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
+
+compare_trip_range:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ninebot
+          multiple: true
+    distance_km:
+      required: true
+      example: 24
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: any
+          unit_of_measurement: km
+          mode: box
+    reserve_km:
+      default: 0
+      example: 8
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: any
+          unit_of_measurement: km
+          mode: box
+    target_percent:
+      example: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
 
 ask:
   fields:
@@ -85,6 +136,9 @@ ask:
       selector:
         object:
     selection_ref:
+      selector:
+        text:
+    departure_ref:
       selector:
         text:
 get_first_ride_date:

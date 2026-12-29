@@ -14,10 +14,10 @@ from homeassistant.helpers import llm
 
 from .assistant import API_ID
 from .assistant_catalog import REQUEST_TOOL, SPECS, ToolSpec, parameter_schema
-from .assistant_queries import STATISTIC_MENUS, async_query, async_visible_keys
+from .assistant_queries import async_query, async_visible_keys
+from .assistant_references import discard_references
 from .assistant_task_queries import async_task_query
 from .compat import validation as vol
-from .ride_comparison import SELECTIONS, VIEWS
 
 PROMPT = (
     "Use the Ninebot tools for the vehicles and local data the user has allowed. "
@@ -32,6 +32,13 @@ PROMPT = (
     "Ask for an authorized selection instead of reading another vehicle. "
     "For a shared day, week or closed month across selected vehicles, use get_household_statistics "
     "with their exact references. Use its weighted energy and coverage. "
+    "When available, use compare_trip_range for selected vehicles with their exact "
+    "references and preserve their order. Include any requested minimum battery as "
+    "target_percent in the same call. Use whole-trip km and separate reserve_km. "
+    "For rides, confirm continuous legs or the reference ride and return leg explicitly. "
+    "For a change to an existing departure, call the SAME tool with exactly two fields: "
+    "departure_ref copied from the newest result and reserve_km or target_percent. "
+    "Omit vehicle refs, distances and unchanged conditions. Use the new receipt. "
     "Ask when names are ambiguous. "
     "For a specified past period, query statistics directly; current status cannot establish "
     "past trips. "
@@ -56,9 +63,11 @@ PROMPT = (
     "Options > Assistant access. The query Action can select a device but cannot grant access. "
     "To compare specific recorded rides use compare_recorded_trips with the selected rides "
     "in order. If necessary list the relevant dates with get_recorded_trips to identify them. "
-    "For 'without the second ride', reuse the last selection_ref with exclude_position=2. "
     "Use the returned order for the next turn. Report the weighted known_subset separately "
     "when some selected rides lack energy or positive distance. "
+    "For a departure from these rides, use the latest selection_ref and ask how to ride them. "
+    "Never use the energy subtotal as a trip distance. "
+    "If the reference is unavailable, confirm the full plan before checking again. "
     "Distinguish total energy (Wh) and average energy per distance (Wh/km). Report unknown "
     "metrics and coverage. Include the returned map_url verbatim as a clickable Markdown link. "
     "For saved trip totals and sync progress use get_sync_health. For individual "
@@ -177,6 +186,11 @@ class NinebotTool(llm.Tool):
         self.period_now = period_now
         self.name, self.title = f"ninebot__{spec.key}", spec.title
         self.description, self.parameters = spec.description, spec.parameters
+        if spec.key in ("compare_trip_range", "get_vehicle_status") and selected_vehicle is None:
+            # A follow-up supplies a user-scoped reference instead of repeating the targets.
+            self.parameters = vol.Schema(
+                {vol.Optional(str(key)): value for key, value in spec.parameters.schema.items()}
+            )
         if spec.key == "get_statistics" and selected_vehicle is None:
             # The ordinary query still requires vehicle and period. A menu reply needs just choice.
             self.parameters = vol.Schema(
@@ -239,9 +253,7 @@ def async_register(hass: HomeAssistant) -> Callable[[], None]:
         raise
 
     def remove() -> None:
-        hass.data.pop(STATISTIC_MENUS, None)
-        hass.data.pop(VIEWS, None)
-        hass.data.pop(SELECTIONS, None)
+        discard_references(hass)
         remove_ask()
         remove_api()
 

@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "충전 보고서 조회",
-      "description": "마지막으로 관측한 충전 기록을 확인합니다. 실측 사용량에는 전용 콘센트의 누적 전력량계(Wh 또는 kWh)가 필요합니다.",
+      "description": "현재 충전 진행 상황 또는 마지막으로 완료된 충전 기록을 확인합니다. 실측 사용량에는 전용 콘센트의 누적 전력량계(Wh 또는 kWh)가 필요합니다.",
       "fields": {
         "device_id": {
           "name": "차량"
+        },
+        "current": {
+          "name": "현재 충전 진행 상황 표시",
+          "description": "전력량계와 종료 시간은 비워 두세요. 충전 시작을 감지한 경우에만 경과 시간과 잔량 변화가 표시됩니다."
         },
         "meter_entity_id": {
           "name": "콘센트 누적 전력량"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "기록 종료 시각 일치 확인(ISO 8601)"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "차량별 주행 가능 거리 비교",
+      "description": "차량 2~5대가 최근 보고한 정밀 주행 가능 거리를 계획한 주행 거리와 예비 거리의 합과 비교합니다.",
+      "fields": {
+        "device_id": {
+          "name": "차량"
+        },
+        "distance_km": {
+          "name": "이동 거리"
+        },
+        "reserve_km": {
+          "name": "예비 거리"
+        },
+        "target_percent": {
+          "name": "주 배터리 최소 잔량",
+          "description": "비워 두면 주행 가능 거리만 확인합니다. 최솟값을 입력하면 각 차량이 한 번에 보고한 주행 가능 거리와 배터리 잔량을 함께 확인합니다."
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "예비 거리"
+        },
+        "target_percent": {
+          "name": "주 배터리 최소 잔량",
+          "description": "비워 두면 주행 가능 거리만 확인합니다. 최솟값을 입력하면 각 차량이 한 번에 보고한 주행 가능 거리와 배터리 잔량을 함께 확인합니다."
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "도구를 직접 호출할 수 있는 모델을 선택하세요. 이전에 선택한 주행 기록이나 출발 점검을 이어서 사용할 때는 비워 두세요."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "이전 출발 점검",
+          "description": "최신 departure_ref로 같은 경로와 차량을 다시 확인하거나 예비 주행거리 또는 최소 배터리 잔량을 변경하세요."
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "다시 로그인 필요",
         "failed": "실패",
         "next_request": "다음 일반 요청 시"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "충전 중 배터리 잔량과 주행 가능 거리 목표 달성",
+      "description": "충전 중 주 배터리 잔량과 정밀 주행 가능 거리가 모두 목표에 도달하면 한 번 실행됩니다. 돌아오는 거리도 포함하세요.",
+      "fields": {
+        "device_id": {
+          "name": "차량"
+        },
+        "distance_km": {
+          "name": "이동 거리"
+        },
+        "reserve_km": {
+          "name": "예비 거리"
+        },
+        "target_percent": {
+          "name": "주 배터리 최소 잔량"
+        }
       }
     }
   }

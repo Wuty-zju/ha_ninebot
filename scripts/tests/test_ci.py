@@ -256,7 +256,7 @@ class ScopeTests(unittest.TestCase):
         manifest = json.loads((ROOT / "custom_components/ninebot/manifest.json").read_text())
         self.assertIn(f"ninecli=={self.config['tools']['ninecli']}", manifest["requirements"])
         for row in self.config["boundaries"].values():
-            self.assertEqual(set(row), {"python", "ha", "plugin"})
+            self.assertEqual(set(row), {"python", "ha", "plugin", "habluetooth"})
 
     def test_complete_selected_suite_collects_coverage_without_a_second_run(self):
         command = pytest_command(sorted(self.available), self.available)
@@ -334,15 +334,19 @@ class ScopeTests(unittest.TestCase):
     @patch("scripts.ci.version")
     @patch("scripts.ci.subprocess.run")
     def test_install_checks_the_exact_boundary_and_dependency_consistency(self, run, installed):
-        selected = self.config["boundaries"]["current"]
-        installed.side_effect = lambda name: {
-            "homeassistant": selected["ha"],
-            "pytest-homeassistant-custom-component": selected["plugin"],
-            **self.config["tools"],
-        }[name]
-        install(self.config, "current")
-        self.assertIn(f"homeassistant=={selected['ha']}", run.call_args_list[0].args[0])
-        self.assertEqual(run.call_args_list[1].args[0][-2:], ["pip", "check"])
+        for boundary, selected in self.config["boundaries"].items():
+            installed.side_effect = {
+                "homeassistant": selected["ha"],
+                "pytest-homeassistant-custom-component": selected["plugin"],
+                "habluetooth": selected["habluetooth"],
+                **self.config["tools"],
+            }.__getitem__
+            run.reset_mock()
+            install(self.config, boundary)
+            packages = run.call_args_list[0].args[0]
+            self.assertIn(f"homeassistant=={selected['ha']}", packages)
+            self.assertIn(f"habluetooth=={selected['habluetooth']}", packages)
+            self.assertEqual(run.call_args_list[1].args[0][-2:], ["pip", "check"])
         installed.return_value = "incorrect"
         installed.side_effect = None
         with self.assertRaises(ValueError):

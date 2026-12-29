@@ -29,19 +29,26 @@ class ChargeSession:
     end: StatusObservation
 
     def receipt(self) -> dict[str, str | float | None]:
-        before, after = self.start.battery_percent, self.end.battery_percent
         return {
-            "started_at": self.start.received_at.isoformat(),
+            **charge_interval(self.start, self.end),
             "ended_at": self.end.received_at.isoformat(),
-            "observed_duration_s": int(
-                (self.end.received_at - self.start.received_at).total_seconds()
-            ),
-            "start_percent": before,
-            "end_percent": after,
-            "change_percentage_points": (
-                round(after - before, 10) if before is not None and after is not None else None
-            ),
+            "end_percent": self.end.battery_percent,
         }
+
+
+def charge_interval(
+    start: StatusObservation, current: StatusObservation
+) -> dict[str, str | float | None]:
+    """Measure only the interval between successful status receipts."""
+    before, after = start.battery_percent, current.battery_percent
+    return {
+        "started_at": start.received_at.isoformat(),
+        "observed_duration_s": int((current.received_at - start.received_at).total_seconds()),
+        "start_percent": before,
+        "change_percentage_points": (
+            round(after - before, 10) if before is not None and after is not None else None
+        ),
+    }
 
 
 @dataclass
@@ -51,6 +58,12 @@ class StatusEventCursor:
     previous: StatusObservation | None = None
     charge_started: StatusObservation | None = None
     completed_charge: tuple[StatusObservation, StatusObservation] | None = None
+
+    def active_interval(self, sample: StatusObservation) -> dict[str, str | float | None] | None:
+        """Require a continuous edge and the exact receipt the event listener processed."""
+        if self.charge_started is None or self.previous != sample or sample.values[1] is not True:
+            return None
+        return charge_interval(self.charge_started, sample)
 
     def observe(self, sample: StatusObservation | None, *, max_gap_s: int) -> tuple[str, ...]:
         previous = self.previous

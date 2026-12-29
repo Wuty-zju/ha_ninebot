@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Lihat laporan pengisian",
-      "description": "Lihat pengisian terakhir yang teramati. Pengukuran memerlukan meter energi kumulatif khusus dalam Wh atau kWh.",
+      "description": "Lihat pengisian yang sedang berlangsung atau sesi terakhir yang selesai. Pengukuran memerlukan meter energi kumulatif khusus dalam Wh atau kWh.",
       "fields": {
         "device_id": {
           "name": "Kendaraan"
+        },
+        "current": {
+          "name": "Tampilkan kemajuan pengisian saat ini",
+          "description": "Kosongkan meter dan waktu selesai. Durasi dan perubahan daya baterai memerlukan catatan awal pengisian."
         },
         "meter_entity_id": {
           "name": "Energi kumulatif stopkontak"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "Cocokkan waktu selesai pada bukti (ISO 8601)"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "Bandingkan jarak tempuh kendaraan",
+      "description": "Bandingkan jarak perjalanan dan cadangan dengan jarak tempuh presisi terakhir dari dua hingga lima kendaraan.",
+      "fields": {
+        "device_id": {
+          "name": "Kendaraan"
+        },
+        "distance_km": {
+          "name": "Jarak perjalanan"
+        },
+        "reserve_km": {
+          "name": "Jarak cadangan"
+        },
+        "target_percent": {
+          "name": "Tingkat minimum baterai utama",
+          "description": "Kosongkan untuk memeriksa jarak tempuh saja. Jika diisi, jarak tempuh dan daya baterai diperiksa dari pembaruan yang sama untuk setiap kendaraan."
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "Jarak cadangan"
+        },
+        "target_percent": {
+          "name": "Tingkat minimum baterai utama",
+          "description": "Kosongkan untuk memeriksa jarak tempuh saja. Jika diisi, jarak tempuh dan daya baterai diperiksa dari pembaruan yang sama untuk setiap kendaraan."
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Pilih model yang dapat memanggil alat secara langsung. Kosongkan jika menggunakan pilihan perjalanan atau pemeriksaan keberangkatan sebelumnya."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Pemeriksaan keberangkatan terakhir",
+          "description": "Gunakan departure_ref terbaru untuk memeriksa kembali rute dan kendaraan yang sama atau mengubah jarak cadangan atau daya minimum."
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "Masuk kembali",
         "failed": "Gagal",
         "next_request": "Permintaan rutin berikutnya"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Target daya dan jarak tempuh tercapai",
+      "description": "Dipicu sekali saat pengisian daya ketika baterai utama dan jarak tempuh presisi memenuhi kedua target. Sertakan jarak pulang.",
+      "fields": {
+        "device_id": {
+          "name": "Kendaraan"
+        },
+        "distance_km": {
+          "name": "Jarak perjalanan"
+        },
+        "reserve_km": {
+          "name": "Jarak cadangan"
+        },
+        "target_percent": {
+          "name": "Tingkat minimum baterai utama"
+        }
       }
     }
   }

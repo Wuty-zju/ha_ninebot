@@ -2,7 +2,7 @@
 
 [English](assistant.md) · [启用](#开启方式) · [工具参考](#查询本地数据) · [数据授权](#隐私与限额) · [历史任务](#可审核的历史任务beta)
 
-你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.3.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
+你可以询问某辆车最近一次上报的电量、找出一次已保存的行程，或核对昨天的骑行次数。Ninebot 将本地证据交给你选择的对话宿主。旧版本请查看 [2.4.0 正式版指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/assistant_zh.md)和[统一工具入口迁移说明](#升级至统一的-ninebot-api)。
 
 <a id="ninebot-assistant--21-预览"></a>
 
@@ -24,7 +24,11 @@
 
 <a id="charging-report"></a>
 
+<a id="charge-progress"></a>
+
 ## 在手机上查充电情况
+
+问“这次充了多久，主电池涨了几个百分点？”MCP 使用 `get_vehicle_status` 和 `metric: charge_progress`。[当前充电进度](guide_zh.md#charge-progress)只算到最近一次成功上报。HA 没有连续观测到充电起点时，助手可报告有效的当前电量，时长和变化量保持未知。助手不会读取电表数据。
 
 问“我的车正在充电吗？上报了多少瓦？”。开放该车的**车辆状态**权限后，Assist 和 MCP 可一起读取主电池电量、充电标志和充电功率。前两项来自车况，功率来自电池上报，两者分别显示观测时间和新鲜度。实测 0 W 保留为零。预计充满时间缺报或格式未经验证时显示未知。
 
@@ -58,9 +62,71 @@
 
 1. 在 Ninebot 仪表盘地图卡片或侧栏 **Ninebot Ride Archive** 选择 2–5 趟行程，点**问这几趟**。结果按地图选择顺序编号，跨车行程也使用同一份清单。
 2. 输入“去掉第二趟呢”。回答会按原顺序列出剩余行程，并重新编号供下次追问。原地图选择可用于重新比较。
-3. 看清平均能耗的统计范围。假设三趟分别为 1.2 km／90 Wh、2.4 km／120 Wh、0.7 km／耗电缺失。去掉第二趟还剩 1.9 km，两趟合计的平均能耗未知。有耗电记录的 1 趟为 1.2 km、**75 Wh/km**。若从原选择去掉第三趟，则两趟共 3.6 km，平均 **58.3 Wh/km**。
+3. 追问“这几趟一共骑了多远？” 回答按当前编号合计。查看能耗时，核对小计旁标出的行程序号。
 
 地图直接读取本地档案，配置对话模型前也可使用。自动化可将结果里的 `selection_ref` 和 `question` 一起传给 `ninebot.ask`。选择自首次查询起最多保留十分钟。每次追问都会重新核对原用户对最初所选各车的权限，包括已从比较中去掉的车辆。撤回授权后，地图会清除当前回答。
+
+<a id="selected-distance"></a>
+
+### 所选行程总里程
+
+从 2.5.7 起，即使一趟没有上报耗电，地图仍可合计里程。例如三趟分别为 1.2 km／90 Wh、2.4 km／120 Wh、0.7 km／耗电缺失。
+
+| 所选行程 | 总里程 | 耗电有记录的行程 | 全部行程平均能耗 |
+|---|---:|---|---:|
+| 1、2、3 | 4.3 km | 前两趟共 3.6 km、210 Wh，平均 58.3 Wh/km | 未知 |
+| 去掉第 2 趟 | 1.9 km | 第 1 趟 1.2 km、90 Wh，平均 75 Wh/km | 未知 |
+| 从原选择去掉第 3 趟 | 3.6 km | 两趟共 210 Wh | 58.3 Wh/km |
+
+工具调用可在 `compare_recorded_trips` 中指定 `metric: distance_km`。总里程取 `combined.distance_km`。任一趟缺里程时，总里程为未知，`quality.known.distance_km` 给出有记录的趟数。0 km 算有记录。能耗小计的分母 `known_subset.distance_km` 只包括有耗电且里程大于零的行程。
+
+<a id="ride-departure"></a>
+
+### 根据历史行程检查出发条件
+
+从 2.5.9 起，在 [HA 地图](history_zh.md#map-departure)上选好行程，打开 **行程详情 → 出发检查**，选择准备骑的车、预留里程和可选的最低电量。地图直接读取本地行程里程和各车最近一次有效上报，无需模型或轨迹点。
+
+| 以上面三趟为例 | 检查里程 | 助手工具参数 |
+|---|---:|---|
+| 连续骑行，每段各骑一次 | 4.3 km | `route_mode: continuous` |
+| 往返，沿第 2 趟原路返回 | 4.8 km | `route_mode: round_trip`，`ride_position: 2` |
+| 同路线比较，用第 2 趟的里程比较各车 | 2.4 km | `route_mode: same_route`，`ride_position: 2` |
+
+**Assist 和 MCP**　取 `compare_recorded_trips` 最新返回的 `selection_ref`，加上表中一组参数。检查 2–5 辆车时用 `compare_trip_range` 和有序的 `vehicle_refs`，单车用 `get_vehicle_status`、`vehicle_ref` 和 `metric: precise_range_km`。序号从本轮清单的 1 开始。使用历史行程时省略 `distance_km`。所需路段缺少里程或全程为零时，请另选路线。缺少能耗不影响里程计算。
+
+**只改一个条件**　检查成功后，工具会返回 `departure_ref`，手填里程的计划也适用。若只改预留里程，用同一个工具传入该引用和 `reserve_km: 5` 即可。也可以在 HA 操作中使用上次返回的引用。
+
+```yaml
+action: ninebot.ask
+data:
+  departure_ref: "<上次返回的 departure_ref>"
+  question: "那如果只留 5 公里呢？"
+response_variable: updated_check
+```
+
+下一轮用新的 `updated_check.departure_ref` 追问“电量改为 90%”或“再查一次”。这些明确的追问直接在本地处理，无需再次调用 AI Task。每轮保留车辆顺序、骑法和未修改的条件，重新读取本地数据并复核所有行程来源车和待检查车辆的权限。换路线或换车需重新发起检查。引用仅限原用户使用，从首次检查或最初选择行程起最多十分钟，取较早的截止时间。追问不会延长有效期。
+
+每个数字请连续输入，例如“预留 5.5 公里”。移除账号或变更助手权限后，涉及该账号的计划需要重新检查。
+
+<a id="ride-follow-up"></a>
+
+### 去掉第二趟还剩多少公里？
+
+从 2.5.8 起，首次调用 `ninebot.ask` 的 AI Task 可以直接问总里程或行程时间重叠。指定设备后，HA 自动绑定该车。未指定设备时，工具按所选车次分别核实车辆。总里程用 `metric: distance_km`，时间重叠用 `include_clock_overlap: true`，每次选一项。起止时刻不全时无法判断重叠，确实错开才是零秒。
+
+在上面的三趟示例中，用同一 HA 管理员身份取得 `selection_ref` 后，可在脚本的下一步做以下查询。这里的 `first` 是上一步比较行程的 `response_variable`。
+
+```yaml
+- condition: template
+  value_template: "{{ first.selection_ref is defined and first.outcome == 'evidence' }}"
+- action: ninebot.ask
+  data:
+    selection_ref: "{{ first.selection_ref }}"
+    question: 去掉第二趟还剩多少公里？
+  response_variable: remaining
+```
+
+这一步直接查本地档案，无需模型再选一次。结果为 **1.9 km**，原第 1、3 趟成为第 1、2 趟。再次提问用 `remaining.selection_ref`。第二趟指清单中的行程，若想更换车辆，需重新选车。仅在有回放权限时提供地图链接。
 
 ## 开启方式
 
@@ -92,7 +158,7 @@
 
 总入口 `/api/mcp` 遵循原生 MCP Server 的配置。要使用指定工具集，先关闭**公开所有 AI 工具**，再选择所需集合。总入口的**只读**设置会过滤可创建申请的写工具。若开启公开全部工具，后续新增的集合也会被公开。
 
-专用入口 `/api/mcp/ninebot` 直接选择 Ninebot API。总入口的集合选择与只读过滤独立生效。要在所有宿主上阻止某辆车提交申请，可将该车任务级别设为**关闭**或**仅预览**。目录有十个查询工具、四个任务预览或查询工具和一个申请工具。至少两辆不同的车开放汇总统计时，才会出现多车合计工具。发现列表取各车授权的并集，调用时仍需目标车辆的对应权限。[MCP 配置说明](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
+专用入口 `/api/mcp/ninebot` 直接选择 Ninebot API。总入口的集合选择与只读过滤独立生效。要在所有宿主上阻止某辆车提交申请，可将该车任务级别设为**关闭**或**仅预览**。目录有十一个查询工具、四个任务预览或查询工具和一个申请工具。至少两辆不同的车开放汇总统计时，可查多车合计。至少两辆车开放状态且可读精准续航时，可比较多车续航。发现列表取各车授权的并集，调用时仍需目标车辆的对应权限。[MCP 配置说明](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
 
 ## 通过已有AI任务查询
 
@@ -136,9 +202,27 @@ response_variable: ninebot_answer
 
 追问“另一辆呢？”会沿用刚才的起止日期，重新核对另一辆车当前的统计权限。回答只包含本地档案的汇总。在 MCP 客户端可使用 `get_statistics`，传入 `metric: departure_hours`、`period: last_28_days`。回执中的 `start_date` 和 `end_date` 可合成 `YYYY-MM-DD/YYYY-MM-DD` 再查。
 
+<a id="compare-trip-range"></a>
+
 ### 精准续航够走完这趟吗？
 
 可以问“往返 24 公里，我想留 8 公里，还剩多少余量？”路程包含准备骑的全程。车辆最近上报精准续航 40 km 时，回答会给出 8 km 余量和观测时间。读数缺失或过期时会显示原因。返回结果前会核对当前车辆授权和精准续航实体的读取权限。MCP 的 `get_vehicle_status` 使用 `metric: precise_range_km`、`distance_km` 和可选的 `reserve_km`。
+
+比较两到五辆车时，先不要把对话绑定到单辆车。拿到车辆列表后，可以问“比较第一辆和第三辆，往返 24 公里，还想留 8 公里，哪辆够用？”同名车辆按 `get_vehicles` 列出的 HA 设备引用区分。回答按选择顺序排列。上报 32 km 刚好够用。如果一辆不足、另一辆读数过期，暂时无法判断是否有车符合。
+
+助手与自动化共用[同一项本地操作](guide_zh.md#compare-trip-range)，无需读取坐标或向车辆发起请求。任一所选车辆失去权限时，整次比较不返回车辆读数。
+
+<a id="departure-plan"></a>
+
+### 哪辆车的续航和电量都够？
+
+> 刚才这两辆车，往返共 24 公里，还要留 8 公里，出发时电量至少 80%，哪辆符合？
+
+第一辆上报 32 km、电量 79%，还差 1 个百分点。第二辆上报 31.9 km、电量 90%，续航差 0.1 km。两辆都没达到要求。可以追问“那如果只留 5 公里呢？”核对回答里的全程、预留里程、最低电量和各车上报时间。读数不变时，第二辆符合。
+
+从 2.5.4 起，MCP 用一次 `compare_trip_range` 同时传入 `distance_km`、`reserve_km` 和 `target_percent`（1–100）。单车用 `get_vehicle_status`，指定 `metric: precise_range_km` 和同一组条件。看[每辆车的 `meets_plan`](guide_zh.md#departure-plan)。已知一项不足就能排除这辆车，另一项达标但缺读数时暂时无法判断。同时核对两项需要车况授权和两个传感器的读取权限。省略电量要求时只比较续航。
+
+条件变化后需要重新比较。对话客户端应保留上一轮工具调用和选车顺序。只剩文字摘要时，建议把条件说全并确认有新回执。模型跳过查询时，`ninebot.ask` 不会生成核验答案。主电池读取权限被撤销后，车况概览会省略这项读数，直接查询电量或充电报告将被拒绝。
 
 ### 一个月内骑得最远、最久的行程
 
@@ -212,12 +296,13 @@ response_variable: next_answer
 | 原生工具（统一前缀 `ninebot__`） | 参数 | 读取内容 |
 |---|---|---|
 | `get_vehicles` | 无 | 已授权的 HA 车辆引用、名称、`allowed_reads` 和本地数据是否就绪。 |
-| `get_vehicle_status` | 车辆，可选 `metric`、`pack_index` 或 `target_percent` | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。 |
+| `get_vehicle_status` | 车辆、可选的 `metric` 和对应条件 | 查充电差值可用 `metric: charging_report` 和 `target_percent: 80`（1–100）。查单个[电池包](#battery-pack-readings)用 `metric: battery_packs` 和本次上报序号。[出发检查](#ride-departure)用 `precise_range_km`。 |
+| `compare_trip_range` | 2–5 辆不同车辆的 `vehicle_refs` 和全程里程或[所选行程](#ride-departure)。可选 `reserve_km`、`target_percent` 和 `language`，追问用 `departure_ref`。 | 按各车精准续航给出余量、接收时间和比较结果。每辆车均需开放当前状态。 |
 | `get_household_statistics` | 2–5 辆不同车辆的 `vehicle_refs`、`period`，可选 `language` | 按上海时间查询日、周或已结束的自然月（`last_month` 或 `YYYY-MM`）。返回里程、总耗电、加权平均能耗和各指标覆盖范围。每辆车都需开放汇总统计。[家庭月报](guide_zh.md#household-calendar-month) |
 | `get_statistics` | 车辆、`period`，可选 `metric` 和 `other_vehicle` | 按业务日或月份统计。询问一个数值时指定单项指标。 |
 | `explain_statistics` | 车辆、`period`、`metric`，可选 `language` | 指定指标、质量，以及这辆车获准取得的进一步依据。 |
 | `get_recorded_trips` | 车辆、`start_date`、`end_date`，可选 `sort`、`date_basis`、`limit`、`cursor` | 最多 31 天，默认每页 10 趟、上限 20 趟。默认按出发时间从近到远，包含午夜前已经出发的跨日行程。查询时段内最早出发的一趟，使用 `date_basis: departure`、`sort: asc`、`limit: 1`。周回顾中的某一天使用 `date_basis: end`。出发列表的第一页会说明是否有时刻不全、可能落在所选日期的已存行程。每页另报因时刻冲突而跳过的车次。 |
-| `compare_recorded_trips` | 初次传入 2–5 个有序 `rides`，各含 `vehicle_ref`、`query_month`、`ride_id`。追问传 `selection_ref`，可用从 1 起算的 `exclude_position` 排除一趟 | 逐趟 Wh 和 Wh/km、加权结果，以及参与计算的行程序号和里程。回放链接另行核对定位权限。 |
+| `compare_recorded_trips` | 初次传入 2–5 个有序 `rides`，各含 `vehicle_ref`、`query_month`、`ride_id`。追问传 `selection_ref`，可用从 1 起算的 `exclude_position` 排除一趟 | [总里程](#selected-distance)、逐趟 Wh 和 Wh/km、加权结果，以及参与计算的行程序号和里程。回放链接另行核对定位权限。 |
 | `get_trip_detail` | 车辆、`ride_id`、`query_month`，可选 `open_map` | 按行程列表给出的标识和月份读取已存读数。需要回放时可请求[地图链接](#open-one-ride)，打开已保存在本机的轨迹。 |
 | `get_sync_health` | 车辆 | 已保存的不同车次、详情及简化轨迹数量、计划进度和请求节奏。 |
 | `search_help` | `query`，可选 `language`、`include_procedures` | 检索适用于已安装版本的公开帮助。输入完整中英文标题可直接打开该条目；比较通勤或从周报回看行程时，可以一并取得操作步骤。 |
@@ -289,6 +374,8 @@ response_variable: next_answer
 ## 任务流程
 
 需要分步处理问题时传入 `include_procedures: true`。匹配的清单包含所需输入、可用读取方式、调用上限、停止条件与核对依据。例如 **SK05** 先确认车辆、周期和指标；后续读取仍遵守同一辆车的权限。普通检索默认只返回主题和引用。
+
+<a id="reviewable-history-tasks-development"></a>
 
 ## 可审核的历史任务（Beta）
 

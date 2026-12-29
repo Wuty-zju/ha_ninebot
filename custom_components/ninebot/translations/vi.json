@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Xem báo cáo sạc",
-      "description": "Xem lần sạc gần nhất được ghi nhận. Cần công tơ tích lũy riêng theo Wh hoặc kWh để đo điện năng.",
+      "description": "Xem lần sạc đang diễn ra hoặc lần sạc hoàn tất gần nhất. Cần công tơ tích lũy riêng theo Wh hoặc kWh để đo điện năng.",
       "fields": {
         "device_id": {
           "name": "Xe"
+        },
+        "current": {
+          "name": "Hiển thị tiến độ sạc hiện tại",
+          "description": "Để trống công tơ và thời gian kết thúc. Chỉ hiển thị thời lượng và mức thay đổi dung lượng khi ghi nhận được lúc bắt đầu sạc."
         },
         "meter_entity_id": {
           "name": "Điện năng tích lũy của ổ cắm"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "Đối chiếu thời gian kết thúc trên biên nhận (ISO 8601)"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "So sánh tầm hoạt động của các xe",
+      "description": "So sánh quãng đường dự kiến và dự phòng với tầm hoạt động chính xác do 2 đến 5 xe báo cáo gần nhất.",
+      "fields": {
+        "device_id": {
+          "name": "Xe"
+        },
+        "distance_km": {
+          "name": "Quãng đường chuyến đi"
+        },
+        "reserve_km": {
+          "name": "Quãng đường dự phòng"
+        },
+        "target_percent": {
+          "name": "Mức pin chính tối thiểu",
+          "description": "Để trống nếu chỉ muốn kiểm tra quãng đường còn đi được. Khi đặt mức tối thiểu, cả quãng đường và mức pin của mỗi xe được kiểm tra từ cùng một lần cập nhật."
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "Quãng đường dự phòng"
+        },
+        "target_percent": {
+          "name": "Mức pin chính tối thiểu",
+          "description": "Để trống nếu chỉ muốn kiểm tra quãng đường còn đi được. Khi đặt mức tối thiểu, cả quãng đường và mức pin của mỗi xe được kiểm tra từ cùng một lần cập nhật."
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Chọn mô hình hỗ trợ gọi công cụ trực tiếp. Để trống nếu dùng lại các chuyến đã chọn hoặc lần kiểm tra trước khi đi gần nhất."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Lần kiểm tra trước khi đi gần nhất",
+          "description": "Dùng departure_ref mới nhất để kiểm tra lại tuyến đường và các xe đã chọn hoặc thay đổi quãng đường dự phòng hay mức pin tối thiểu."
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "Cần đăng nhập lại",
         "failed": "Thất bại",
         "next_request": "Yêu cầu định kỳ tiếp theo"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Đã đạt mục tiêu pin và quãng đường",
+      "description": "Kích hoạt một lần trong lúc sạc khi pin chính và quãng đường còn đi được đều đạt mục tiêu. Hãy tính cả quãng đường về.",
+      "fields": {
+        "device_id": {
+          "name": "Xe"
+        },
+        "distance_km": {
+          "name": "Quãng đường chuyến đi"
+        },
+        "reserve_km": {
+          "name": "Quãng đường dự phòng"
+        },
+        "target_percent": {
+          "name": "Mức pin chính tối thiểu"
+        }
       }
     }
   }

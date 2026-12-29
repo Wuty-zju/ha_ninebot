@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "查询单次充电报告",
-      "description": "查看最近一次完整观测的充电记录。仅专用插座的累计电量（Wh 或 kWh）用于计算实测用电。",
+      "description": "查看当前充电进度或最近一次完整观测的充电记录。仅专用插座的累计电量（Wh 或 kWh）用于计算实测用电。",
       "fields": {
         "device_id": {
           "name": "车辆"
+        },
+        "current": {
+          "name": "查看当前充电进度",
+          "description": "请留空电表和结束时间。连续观测到充电起点后，才会显示时长和电量变化。"
         },
         "meter_entity_id": {
           "name": "插座累计电量"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "匹配小票结束时间（ISO 8601）"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "比较多车续航",
+      "description": "选择 2 至 5 辆车，分别核对上报的精准续航能否覆盖全程和预留里程。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "预留里程"
+        },
+        "target_percent": {
+          "name": "主电池最低电量",
+          "description": "留空时只比较续航。填写后，用同一次车辆上报同时核对续航和电量。"
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "预留里程"
+        },
+        "target_percent": {
+          "name": "主电池最低电量",
+          "description": "留空时只比较续航。填写后，用同一次车辆上报同时核对续航和电量。"
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI 任务",
-          "description": "选择支持原生工具调用的已配置模型。没有上一次行程选择时必填。"
+          "description": "选择支持原生工具调用的模型。追问上次选择的行程或上次出发检查时，此项可留空。"
         },
         "device_id": {
           "name": "车辆",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "上一次选择的行程",
           "description": "传入上一次行程比较返回的 selection_ref，即可追问这组行程。"
+        },
+        "departure_ref": {
+          "name": "上一次出发检查",
+          "description": "传入最新的 departure_ref，沿用路线和车辆重新检查，也可调整预留里程或最低电量。"
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "需要重新登录",
         "failed": "失败",
         "next_request": "下次常规请求"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "充电时电量和续航达标",
+      "description": "充电过程中，主电池电量和精准续航从未达标变为同时达标时触发一次。行程里程请包含返程。",
+      "fields": {
+        "device_id": {
+          "name": "车辆"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "预留里程"
+        },
+        "target_percent": {
+          "name": "主电池最低电量"
+        }
       }
     }
   }

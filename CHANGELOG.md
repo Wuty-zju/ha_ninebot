@@ -2,6 +2,67 @@
 
 Choose a version to see what shipped. The [user guides](docs/README.md) cover setup and current behavior. For the original account, entity and archive redesign, read the [2.0 development history](docs/releases/2.0.md). The stable [2.2.0 release](#220) includes the optional Assistant.
 
+## 2.6.0
+
+[Upgrade from 2.4](docs/migration.md#upgrade-from-24-to-26) · [简体中文](docs/roadmap.md#stable-26) · [2.5 preview history](docs/roadmap.md#preview-25)
+
+- Build a [departure check](docs/history.md#map-departure) from saved rides. Add legs, double a one-way ride or use one ride as a reference. A missing Wh value no longer hides known distance.
+- Compare the reported range and charge on the same vehicle. Check up to five vehicles before a [calendar event](docs/guide.md#calendar-departure), review [charging progress](docs/guide.md#charge-progress) or trigger a [ready notification](docs/guide.md#charge-ready).
+- Ask the [Assistant](docs/assistant.md#ride-departure) to change the reserve or battery threshold. Each check reads local data and verifies access again.
+- Read each account’s selected rides in one archive transaction. Clear expired map decisions and invalidate old ride references when access changes.
+
+## 2.5.9
+
+- [Check a departure from the map](docs/history.md#map-departure). Add the selected legs, double a single ride for a round trip or use one ride to compare vehicles. The check uses saved distances and current local readings.
+- [Change the reserve or minimum charge](docs/assistant.md#ride-departure) without re-entering the route and vehicle order. The Assistant checks access and reads the data again on each turn.
+
+## 2.5.8
+
+- Bring distance and ride-time overlap questions to the first `ninebot.ask` tool call. Keep the vehicle fixed when the caller chose a device. Assist and MCP use the same reading options.
+- Ask “What is the total distance without the second ride?” to recalculate once from the current list. The answer numbers the remaining rides and links to the map when replay is authorized.
+
+## 2.5.7
+
+- Show total distance and energy coverage separately on the history map and in Assistant answers. Ask “How far did we ride in total?” or drop a ride to recalculate from the local archive.
+- Return an unknown total when a ride lacks distance. Keep rides with a recorded zero in the distance count and exclude zero distances from Wh/km.
+
+## 2.5.6
+
+- Select one vehicle in the departure blueprint or compare up to five. The blueprint selects the appropriate local action and exposes the IDs of qualifying vehicles and vehicles with missing readings separately.
+- Apply native automation conditions before checking a trip. Queue simultaneous triggers and follow the calendar example to check ahead of a commute. Re-import the [blueprint](blueprints/automation/ninebot/trip_range.yaml) to use these changes.
+
+## 2.5.5
+
+- Add `ninebot.charge_ready` to the automation editor. While a vehicle charges, trigger once when a fresh status update first meets the battery and range targets together.
+- Share the vehicle’s status updates with the existing departure check. Ignore repeated reports, gaps and restarts above the thresholds.
+
+## 2.5.4
+
+- Ask the [Assistant or an MCP client](docs/assistant.md#departure-plan) to check the full route, reserve and minimum battery together. A vehicle can qualify only on its own readings.
+- See the shortfall for each selected vehicle and distinguish an unknown result from a confirmed mismatch. The tools recheck both sensor permissions before returning the comparison.
+- Respect a restricted main battery sensor in the status overview, individual battery queries and charging reports.
+
+## 2.5.3
+
+- Set a minimum main battery level in the [departure checks](docs/guide.md#departure-plan) and the optional automation blueprint. Each vehicle must satisfy both the range and charge thresholds on one status update.
+- Identify a confirmed shortfall even if the other reading is missing. Leave the new input blank in actions to keep the range-only response.
+
+## 2.5.2
+
+- Check [charging progress](docs/guide.md#charge-progress) in Home Assistant or ask the Assistant how long this charge has been observed and how much the main battery level changed.
+- After a gap in observations, a new battery reading can still be shown even when the start time is unknown. Completed receipts and dedicated meter reports keep their existing behavior.
+
+## 2.5.1
+
+- Ask the [Assistant](docs/assistant.md#compare-trip-range) which selected vehicles have enough reported range for the same trip. The answer keeps your selection order and shows the margin and observation time for each vehicle.
+- Compare only vehicles with current status and precise-range access. If permission changes before delivery, the comparison returns no private readings.
+
+## 2.5.0
+
+- [Compare reported range](docs/guide.md#compare-trip-range) for two to five vehicles with one local Home Assistant action. Check the margin against a full trip and your chosen reserve, with the receipt time for each vehicle.
+- Use the optional [departure blueprint](blueprints/automation/ninebot/trip_range.yaml) to handle a confirmed match, a shortfall on every vehicle or insufficient readings separately.
+- Keep public help and task checklists available in the 2.5 series. The integration now declares cloud connectivity for Marketplace filters.
+
 ## 2.4.0
 
 Changes since [v2.3.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.3.0) include the [2.3.1–2.3.16 previews](docs/roadmap.md) and the following release fixes.

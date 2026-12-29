@@ -2,6 +2,33 @@
 
 [Stable installation / 正式版安装](../README.md#installation) · [中文安装](../README_zh.md#安装) · [Release notes / 版本记录](https://github.com/Wuty-zju/ha_ninebot/releases)
 
+<a id="stable-26"></a>
+
+## 2.6.0
+
+[Upgrade from 2.4](migration.md#upgrade-from-24-to-26) · [从 2.4 升级](migration_zh.md#upgrade-from-24-to-26)
+
+Plan trips from [saved rides](history.md#map-departure), compare the reported range and charge of up to five vehicles, and check again before a [calendar event](guide.md#calendar-departure). Each account supplies one consistent set of ride summaries. The map shows when HA received the readings and clears a decision when the readings expire. The [Assistant](assistant.md#ride-departure) checks the same route and current permissions when you change a condition.
+
+从[历史行程](history_zh.md#map-departure)生成出发检查，比较最多五辆车的续航和电量，也可以在[日历活动前](guide_zh.md#calendar-departure)自动检查。同一账号的行程摘要一次读齐。地图标明上报时间，读数过期后撤下结论。通过[助手](assistant_zh.md#ride-departure)更改预留里程或电量条件时，会重新核对行程与当前权限。
+
+<a id="preview-25"></a>
+
+## 2.5 previews / 预览版
+
+| Version / 版本 | What changed | 使用变化 |
+|---|---|---|
+| [2.5.9](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.9) | [Check a departure on the map](history.md#map-departure) and [change one condition](assistant.md#ride-departure) in the Assistant. | [从地图选中的行程检查出发条件](history_zh.md#map-departure)，[连续追问](assistant_zh.md#ride-departure)保留车序和骑法。 |
+| [2.5.8](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.8) | [Ask about distance or overlap through an AI Task](assistant.md#ride-follow-up) and remove one numbered ride in a distance question. | [通过 AI Task 查总里程或时间重叠](assistant_zh.md#ride-follow-up)，可在追问总里程时排除指定车次。 |
+| [2.5.7](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.7) | [See total distance for selected rides](assistant.md#selected-distance) even when one ride lacks energy data. | [查看所选行程总里程](assistant_zh.md#selected-distance)，独立核对能耗的统计范围。 |
+| [2.5.6](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.6) | [Check one to five vehicles before a calendar event](guide.md#calendar-departure) with optional Home Assistant conditions. | [出发前按日历核对 1–5 辆车](guide_zh.md#calendar-departure)，按附加条件过滤日程。 |
+| [2.5.5](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.5) | [Notify on a charging threshold](guide.md#charge-ready) when the same vehicle reaches both the range and battery targets. | 用[原生触发器](guide_zh.md#charge-ready)在充电时提醒，电量和精准续航须同时达标。 |
+| [2.5.4](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.4) | [Ask which vehicles meet both requirements](assistant.md#departure-plan) with current permissions and one local reading per vehicle. | [问助手哪辆车的续航和电量都够](assistant_zh.md#departure-plan)，按当前权限读取每辆车同一次上报。 |
+| [2.5.3](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.3) | [Check charge and range together](guide.md#departure-plan) for each selected vehicle from one observed status. | [出发前同时核对电量与续航](guide_zh.md#departure-plan)，同一辆车的两项读数来自同一次上报。 |
+| [2.5.2](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.2) | [Check charging progress](guide.md#charge-progress) through the latest vehicle observation, even without a smart plug. | [查看本次充电进度](guide_zh.md#charge-progress)，以最近成功上报为准，无需智能插座。 |
+| [2.5.1](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.1) | [Ask the Assistant](assistant.md#compare-trip-range) to compare a planned journey across authorized vehicles. | [让助手比较续航](assistant_zh.md#compare-trip-range)，逐车核对授权、余量和读数时间。 |
+| [2.5.0](https://github.com/Wuty-zju/ha_ninebot/releases/tag/v2.5.0) | [Check the same route](guide.md#compare-trip-range) against each vehicle’s latest reported range. Use a separate automation branch for missing readings. | [比较多车续航](guide_zh.md#compare-trip-range)，按实际路程和预留里程逐车计算余量，读数不全时可单独提醒。 |
+
 ## 2.4 scope / 版本范围
 
 2.4 brings the 2.3 previews together. The release keeps the account archive, vehicle identities and existing permissions. Start with the [upgrade checklist](migration.md#upgrade-from-23-to-24) and [cycle summary](../CHANGELOG.md#240). The ride map and reviewable Assistant tasks retain their individual preview labels.

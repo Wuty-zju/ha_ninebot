@@ -8,8 +8,8 @@ const COPY = {
   zh: {
     title: '所选行程问答', ask: '问这几趟', askAgain: '重新问地图所选行程',
     mapSelection: '地图所选行程', current: '本轮行程 · 追问按以下编号', mapRoute: '地图 {n} 号',
-    total: '总耗电', average: '平均能耗', unknown: '未知', coverage: '有值 {known}/{total}',
-    subtotal: '已知小计（第 {positions} 趟）', follow: '追问这组行程',
+    distance: '总里程', total: '总耗电', average: '平均能耗', unknown: '未知', coverage: '有值 {known}/{total}',
+    subtotal: '能耗小计（第 {positions} 趟）', follow: '追问这组行程',
     tradeoffs: '兼顾用时和能耗', positions: '第 {n} 趟', comparable: '{known}/{total} 趟可比较',
     overlap: '行程重叠时长 · 上海时间', overlapPair: '第 {left}、{right} 趟',
     overlapDuration: '重叠 {duration}', overlapUnknown: '未知（缺少可比较的起止时间）',
@@ -21,8 +21,8 @@ const COPY = {
   en: {
     title: 'Questions about selected rides', ask: 'Ask about these rides', askAgain: 'Ask again about the map selection',
     mapSelection: 'Selected map rides', current: 'Current rides · Use these numbers in follow-up questions', mapRoute: 'Map route {n}',
-    total: 'Total energy', average: 'Average energy per distance', unknown: 'Unknown', coverage: '{known}/{total} known',
-    subtotal: 'Known subtotal (rides {positions})', follow: 'Follow up about these rides',
+    distance: 'Total distance', total: 'Total energy', average: 'Average energy per distance', unknown: 'Unknown', coverage: '{known}/{total} known',
+    subtotal: 'Energy subtotal (rides {positions})', follow: 'Follow up about these rides',
     tradeoffs: 'Time and energy together', positions: 'Ride positions {n}', comparable: '{known}/{total} rides comparable',
     overlap: 'Ride time overlap · Shanghai time', overlapPair: 'Rides {left} and {right}',
     overlapDuration: '{duration} of overlap', overlapUnknown: 'Unknown (ride timing unavailable)',
@@ -239,7 +239,7 @@ export class RideSelectionQuestions {
     const average = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
     const date = new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'medium', timeStyle: 'medium' });
     const metric = (value, unit, missing = '—') => Number.isFinite(value) ?
-      `${(unit === 'Wh/km' ? average : number).format(value)} ${unit}` : missing;
+      `${(unit === 'Wh/km' ? average : number).format(value)}\u00a0${unit}` : missing;
     this.title.textContent = copy.title;
     this.scope.textContent = result ? copy.current : copy.mapSelection;
     this.rides.replaceChildren(...(result?.routes ?? this.routes).map(({ ride, slot }) => {
@@ -287,8 +287,8 @@ export class RideSelectionQuestions {
         row.textContent = text;
         this.summary.append(row);
       };
-      for (const [key, label, unit] of [['energy_wh', copy.total, 'Wh'],
-        ['energy_intensity_wh_per_km', copy.average, 'Wh/km']]) {
+      for (const [key, label, unit] of [['distance_km', copy.distance, 'km'],
+        ['energy_wh', copy.total, 'Wh'], ['energy_intensity_wh_per_km', copy.average, 'Wh/km']]) {
         const known = result.known?.[key];
         const coverage = copy.coverage.replace('{known}', Number.isInteger(known) ? number.format(known) : '—')
           .replace('{total}', number.format(result.routes.length));

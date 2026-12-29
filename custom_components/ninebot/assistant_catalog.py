@@ -13,6 +13,7 @@ from .assistant_views import METRIC_UNITS, STATUS_GROUPS
 from .compat import validation as vol
 from .history_actions import cursor_value
 from .recorded_actions import business_date
+from .ride_departure import ROUTE_MODES
 from .services import bounded_integer, query_month, ride_identifier, trip_range_km
 
 RELATIVE_PERIODS = ("today", "yesterday", "this_month", "last_month")
@@ -129,7 +130,26 @@ def vehicle_reference(value: object) -> str:
 
 
 HOUSEHOLD_TOOL = "get_household_statistics"
+RANGE_TOOL = "compare_trip_range"
+MULTI_VEHICLE_TOOLS = (HOUSEHOLD_TOOL, RANGE_TOOL)
 HOUSEHOLD_VEHICLES = vol.All(vol.Length(min=2, max=5), [vehicle_reference], vol.Unique())
+DEPARTURE_FIELDS = {
+    vol.Optional("distance_km"): trip_range_km,
+    vol.Optional("reserve_km"): trip_range_km,
+    vol.Optional("target_percent"): partial(bounded_integer, maximum=100),
+    vol.Optional("language"): vol.In(("en", "zh-Hans")),
+    vol.Optional("selection_ref"): cursor_value,
+    vol.Optional("route_mode"): vol.In(ROUTE_MODES),
+    vol.Optional("ride_position"): partial(bounded_integer, maximum=5),
+    vol.Optional("departure_ref"): cursor_value,
+}
+DEPARTURE_HELP = (
+    " Instead of distance_km use selection_ref from compare_recorded_trips with an explicit "
+    "route_mode: continuous adds all legs, round_trip doubles one ride, same_route uses one "
+    "reference ride once. The latter two require ride_position (1-based). Ask if unclear. "
+    "Follow-up: send ONLY departure_ref from the latest result plus the changed reserve_km "
+    "or target_percent. Never reconstruct the plan from old readings."
+)
 HOUSEHOLD_PERIOD = vol.Any(
     vol.In(("today", "yesterday", "this_week", "last_week", "last_month")),
     business_date,
@@ -155,6 +175,19 @@ def ride_selections(value: Any, *, bound: bool = False) -> list[dict[str, str]]:
 
 
 BOUND_RIDES = partial(ride_selections, bound=True)
+RIDE_COMPARISON_OPTIONS = {
+    vol.Optional("metric"): vol.In(("distance_km",)),
+    vol.Optional("include_clock_overlap"): bool,
+    vol.Optional("language"): vol.In(("en", "zh-Hans")),
+}
+RIDE_COMPARISON_HELP = (
+    "For total distance use metric=distance_km and combined.distance_km. A missing distance "
+    "leaves the total unknown. For overlapping times use include_clock_overlap=true instead. "
+    "Zero seconds means no overlap. Null means missing timing. Use the user's language. "
+    "Distinguish total Wh from weighted Wh/km. known_subset.distance_km covers only rides "
+    "with energy and positive distance. Report ties and missing coverage. "
+    "Use data.map_url verbatim for a map link when available."
+)
 
 
 def help_query(value: object) -> str:
@@ -281,14 +314,36 @@ QUERY_SPECS = (
         read_only=True,
     ),
     ToolSpec(
+        RANGE_TOOL,
+        "Compare reported range for a planned trip",
+        "Compare precise range for two to five vehicles the user explicitly selected, in "
+        "that order. Use their exact vehicle_refs and the whole distance in km including "
+        "any return leg. Ask if vehicles or distance are unclear. Use only the requested "
+        "reserve. If the user requires a minimum main battery level, include target_percent "
+        "(1–100) in this call and use meets_plan for each vehicle. Give the observed "
+        "margins and times in selection order. Null means unknown. Range is an estimate."
+        + DEPARTURE_HELP,
+        vol.Schema(
+            {
+                vol.Required("vehicle_refs"): HOUSEHOLD_VEHICLES,
+                **DEPARTURE_FIELDS,
+            }
+        ),
+        operation=Operation.STATUS,
+        read_only=True,
+    ),
+    ToolSpec(
         "get_vehicle_status",
         "Read cached vehicle status",
         "Read cached status for the user's selected vehicle. For one reading, select its metric. "
+        "For elapsed charging time or SOC change during the current charge, use "
+        "charge_progress. Only an observed start supports elapsed time. "
         "For a charging check, use charging_report in the user’s language. It reports main SOC, "
         "charging flag and measured W with separate observation times. For a user-specified "
         "charge level add target_percent (1–100) to see the remaining percentage points. "
         "For a planned ride, use precise_range_km with distance_km for the whole journey "
-        "and the user's optional reserve_km. Ask for distance if it is unknown. "
+        "plus any requested reserve_km. Include target_percent in the same call if the "
+        "user also requires a minimum charge. Ask for distance if it is unknown. "
         "Leave time to full unknown when the format is unverified. For up to four packs in "
         "report order, battery chemistry, Find My or cycle-count support use battery_packs. "
         "Set pack_index for one numbered pack. Find My support is a vehicle-reported feature. "
@@ -301,16 +356,13 @@ QUERY_SPECS = (
         "The lock_latch_only evidence applies only to seat_locked, not other readings. "
         "Failure context describes the observed local query stage and proxy response; "
         "it does not establish a cloud region, hardware fault or cloud-side cause. "
-        "Does not refresh the cloud or return GPS.",
+        "Does not refresh the cloud or return GPS." + DEPARTURE_HELP,
         vol.Schema(
             {
                 **VEHICLE,
                 vol.Optional("metric"): vol.In(tuple(STATUS_GROUPS)),
-                vol.Optional("language"): vol.In(("en", "zh-Hans")),
                 vol.Optional("pack_index"): partial(bounded_integer, maximum=1_000_000),
-                vol.Optional("target_percent"): partial(bounded_integer, maximum=100),
-                vol.Optional("distance_km"): trip_range_km,
-                vol.Optional("reserve_km"): trip_range_km,
+                **DEPARTURE_FIELDS,
             }
         ),
         operation=Operation.STATUS,
@@ -393,20 +445,15 @@ QUERY_SPECS = (
         "Compare selected recorded rides",
         "Compare two to five specific locally recorded rides, in the requested order. Copy "
         "vehicle_ref, query_month and ride_id from discovery or the user's explicit selection. "
-        "For a follow-up use the last selection_ref alone, or add exclude_position (one-based "
-        "in the last displayed list). Do not combine a reference with rides. If the selection "
-        "is ambiguous ask which rides. Report total energy in Wh and average "
-        "energy per distance in Wh/km separately, including ties and missing coverage. "
-        "For faster and more efficient rides together, use time_energy_tradeoffs.choices and "
-        "state how many selected rides were eligible. Keep equally measured rides tied. "
-        "For simultaneous clock intervals, set include_clock_overlap=true. Use the returned "
-        "pairs in selection order. A zero is disjoint and null means missing timing. "
-        "Use data.map_url verbatim as a clickable Markdown link when available. No GPS or cloud.",
+        "For a follow-up replace rides with the last selection_ref. To drop a ride add "
+        "exclude_position (one-based in the last displayed list). Ask which rides if "
+        "ambiguous. For faster and more efficient rides together, use "
+        "time_energy_tradeoffs.choices and state how many selected rides were eligible. "
+        "Keep the returned order. No GPS or cloud. " + RIDE_COMPARISON_HELP,
         vol.Schema(
             {
                 vol.Optional("rides"): ride_selections,
-                vol.Optional("include_clock_overlap"): bool,
-                vol.Optional("language"): vol.In(("en", "zh-Hans")),
+                **RIDE_COMPARISON_OPTIONS,
                 vol.Optional("selection_ref"): cursor_value,
                 vol.Optional("exclude_position"): partial(
                     bounded_integer, maximum=MAX_COMPARED_RIDES

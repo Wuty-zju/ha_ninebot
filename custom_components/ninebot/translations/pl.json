@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Pobierz raport ładowania",
-      "description": "Sprawdź ostatnie zaobserwowane ładowanie. Pomiar zużycia wymaga osobnego licznika energii w Wh lub kWh.",
+      "description": "Sprawdź trwające lub ostatnie zakończone ładowanie. Pomiar zużycia wymaga osobnego licznika energii w Wh lub kWh.",
       "fields": {
         "device_id": {
           "name": "Pojazd"
+        },
+        "current": {
+          "name": "Pokaż bieżący postęp ładowania",
+          "description": "Pozostaw pola licznika i czasu zakończenia puste. Czas trwania i zmiana poziomu naładowania wymagają zarejestrowania początku ładowania."
         },
         "meter_entity_id": {
           "name": "Łączna energia gniazda"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "Porównaj czas zakończenia ładowania (ISO 8601)"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "Porównaj zasięg pojazdów",
+      "description": "Porównaj planowaną odległość i zapas z ostatnim precyzyjnym zasięgiem zgłoszonym przez 2–5 pojazdów.",
+      "fields": {
+        "device_id": {
+          "name": "Pojazdy"
+        },
+        "distance_km": {
+          "name": "Długość trasy"
+        },
+        "reserve_km": {
+          "name": "Zapas na trasę"
+        },
+        "target_percent": {
+          "name": "Minimalny poziom naładowania głównej baterii",
+          "description": "Pozostaw puste, aby sprawdzić tylko zasięg. Po ustawieniu minimum zasięg i poziom naładowania pochodzą z tego samego odczytu dla każdego pojazdu."
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "Zapas na trasę"
+        },
+        "target_percent": {
+          "name": "Minimalny poziom naładowania głównej baterii",
+          "description": "Pozostaw puste, aby sprawdzić tylko zasięg. Po ustawieniu minimum zasięg i poziom naładowania pochodzą z tego samego odczytu dla każdego pojazdu."
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Wybierz model z natywną obsługą narzędzi. Pozostaw to pole puste, jeśli korzystasz z poprzedniego wyboru tras lub kontroli przed wyjazdem."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Ostatnia kontrola przed wyjazdem",
+          "description": "Użyj najnowszego departure_ref, aby ponownie sprawdzić trasę i pojazdy lub zmienić rezerwę albo minimalny poziom naładowania."
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "Zaloguj się ponownie",
         "failed": "Niepowodzenie",
         "next_request": "Następne zwykłe żądanie"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Osiągnięto wymaganą wartość naładowania i zasięgu",
+      "description": "Uruchamia się raz podczas ładowania, gdy poziom głównego akumulatora i dokładny zasięg spełnią oba warunki. Uwzględnij drogę powrotną.",
+      "fields": {
+        "device_id": {
+          "name": "Pojazd"
+        },
+        "distance_km": {
+          "name": "Długość trasy"
+        },
+        "reserve_km": {
+          "name": "Zapas na trasę"
+        },
+        "target_percent": {
+          "name": "Minimalny poziom naładowania głównej baterii"
+        }
       }
     }
   }

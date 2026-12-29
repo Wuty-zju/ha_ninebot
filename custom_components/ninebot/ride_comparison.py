@@ -5,9 +5,8 @@ from copy import deepcopy
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
-from math import isclose
 from time import monotonic
-from typing import Any
+from typing import Any, Protocol
 from uuid import uuid4
 
 from homeassistant.components import websocket_api
@@ -16,33 +15,34 @@ from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
 from .assistant_errors import AssistantError
 from .assistant_policy import AssistantScope
-from .assistant_views import AssistantView, numeric
+from .assistant_references import SELECTIONS, VIEWS
+from .assistant_views import AssistantView
 from .compat import validation as vol
 from .const import DOMAIN
+from .parsing import numeric
 from .ride_archive import ArchiveError, ArchiveFailure, RideArchive
-from .services import assert_query_scope, check_user_history_access, iso, status_sensor_scope
-from .travel_statistics import clock_overlap, energy_statistics
+from .ride_models import Ride
+from .ride_selection import RideSource, async_read_selection
+from .services import (
+    assert_query_scope,
+    check_user_history_access,
+    iso,
+    main_battery_scope,
+    precise_range_scope,
+)
+from .travel_statistics import clock_overlap, energy_statistics, recorded_metres, selected_distance
 
-VIEWS = "ninebot_assistant_ride_views"
-SELECTIONS = "ninebot_assistant_ride_selections"
 VIEW_LIFETIME = 600
 MAX_VIEWS = 64
-METRICS = {"energy_wh": "Wh", "energy_intensity_wh_per_km": "Wh/km"}
+ENERGY_UNITS = {"energy_wh": "Wh", "energy_intensity_wh_per_km": "Wh/km"}
 
 
 def _energy_rate(row: dict[str, Any]) -> Fraction | None:
     """Compare decimal Wh per metre independently of the displayed Wh/km."""
-    distance = numeric(row.get("distance_m"))
+    metres = recorded_metres(row)
     energy = numeric(row.get("energy_wh"))
-    if distance is None or distance <= 0 or energy is None or energy < 0:
+    if metres is None or metres <= 0 or energy is None or energy < 0:
         return None
-    metres = Fraction(str(distance))
-    digits = row.get("precision", {}).get("mileages")
-    if type(digits) is int and 0 <= digits <= 12:
-        # Undo only the binary tail introduced by the archive's km-to-m conversion.
-        km = round(distance / 1000, digits)
-        if isclose(km * 1000, distance, rel_tol=1e-15):
-            metres = Fraction(str(km)) * 1000
     return Fraction(str(energy)) / metres
 
 
@@ -106,10 +106,19 @@ async def async_archive_ride_row(
     guard: Callable[[], bool],
 ) -> dict[str, Any] | None:
     """Project canonical local membership and scalar metrics, including summary-only rides."""
-    if query_month is None:
-        ride = await archive.async_current_detail_summary(sn, ride_id, guard=guard)
-    else:
-        ride = await archive.async_detail_summary(sn, ride_id, query_month, guard=guard)
+    if query_month is not None:
+        selected = await archive.async_selected_rides(
+            ((sn, ride_id, query_month),), guard=guard, include_saved=True
+        )
+        if not guard():
+            raise ArchiveError(ArchiveFailure.OWNER)
+        if not selected:
+            return None
+        return _ride_row(
+            selected[0].ride, ride_id, device_id, vehicle_label, bool(selected[0].detail_saved)
+        )
+
+    ride = await archive.async_current_detail_summary(sn, ride_id, guard=guard)
     if not guard():
         raise ArchiveError(ArchiveFailure.OWNER)
     if ride is None:
@@ -117,6 +126,12 @@ async def async_archive_ride_row(
     saved = await archive.async_saved_detail_ids(sn, (ride_id,))
     if not guard():
         raise ArchiveError(ArchiveFailure.OWNER)
+    return _ride_row(ride, ride_id, device_id, vehicle_label, ride_id in saved)
+
+
+def _ride_row(
+    ride: Ride, ride_id: str, device_id: str, vehicle_label: str, detail_saved: bool
+) -> dict[str, Any]:
     distance = ride.distance_m
     energy = energy_statistics(
         distance / 1000 if distance is not None else None, ride.energy_raw, basis="ride_metrics"
@@ -139,7 +154,7 @@ async def async_archive_ride_row(
         "average_speed_m_s": None if conflict else ride.average_speed_m_s,
         "energy_wh": energy["energy_wh"],
         "energy_intensity_wh_per_km": energy["energy_intensity_wh_per_km"],
-        "detail_saved": ride_id in saved,
+        "detail_saved": detail_saved,
         "precision": {k: v for k, v in ride.precision if k in {"mileages", "ec"}},
         "warnings": [
             issue
@@ -160,6 +175,10 @@ class RideView:
     scopes: tuple[AssistantScope, ...]
     rides: tuple[dict[str, Any], ...]
 
+    @property
+    def entry_ids(self) -> frozenset[str]:
+        return frozenset(s.entry.entry_id for s in self.scopes)
+
 
 async def async_check_ride_scopes(
     hass: HomeAssistant,
@@ -168,16 +187,30 @@ async def async_check_ride_scopes(
     *,
     track: bool,
     precise_ranges: Collection[str] = (),
+    main_batteries: Collection[str] = (),
+    charge_vehicle: str | None = None,
 ) -> None:
     """One fresh user lookup, then validate every grant and registry entry without yielding."""
     user = await hass.auth.async_get_user(context.user_id) if context.user_id else None
     if user is None or not user.is_active or not user.is_admin:
         raise Unauthorized(context=context)
+    if charge_vehicle is not None:
+        from .charge_report import charge_scope
+
+        call = ServiceCall(
+            hass, DOMAIN, "get_charge_report", {"device_id": charge_vehicle}, context=context
+        )
+        charge_scope(hass, call, user, current=True)
     for device_id in precise_ranges:
         call = ServiceCall(
             hass, DOMAIN, "check_trip_range", {"device_id": device_id}, context=context
         )
-        status_sensor_scope(hass, call, user, "endurance", aliases=("remaining_range",))
+        precise_range_scope(hass, call, user)
+    for device_id in main_batteries:
+        call = ServiceCall(
+            hass, DOMAIN, "get_vehicle_status", {"device_id": device_id}, context=context
+        )
+        main_battery_scope(hass, call, user)
     for scope in scopes:
         scope.assert_current(hass)
         if context.user_id != scope.context.user_id or (
@@ -198,9 +231,14 @@ def _current(scope: AssistantScope, hass: HomeAssistant) -> bool:
     return True
 
 
-def store_ride_view(hass: HomeAssistant, bucket: str, view: RideView) -> str:
-    """Keep scalar selections and map links in separate bounded namespaces."""
-    views: dict[str, RideView] = hass.data.setdefault(bucket, {})
+class Expiring(Protocol):
+    @property
+    def expires(self) -> float: ...
+
+
+def store_ride_view(hass: HomeAssistant, bucket: str, view: Expiring) -> str:
+    """Keep scalar selections, departure plans and map links in separate bounded namespaces."""
+    views: dict[str, Expiring] = hass.data.setdefault(bucket, {})
     now = monotonic()
     for key in tuple(views):
         if views[key].expires <= now:
@@ -317,33 +355,35 @@ async def async_compare_rides(
     overlap_language: str | None = None,
 ) -> AssistantView:
     selected_scopes = tuple(scopes.values())
-    rows = []
     try:
         await async_check_ride_scopes(hass, context, selected_scopes, track=False)
-        for selection in selections:
-            scope = scopes[selection["vehicle_ref"]]
-            archive = scope.runtime.coordinator.statistics
-            if not archive.archive_ready:
+        sources = {}
+        for ref, scope in scopes.items():
+            stats = scope.runtime.coordinator.statistics
+            if not stats.archive_ready:
                 raise AssistantError("local_data_missing")
-            row = await async_archive_ride_row(
-                archive.archive,
-                scope.sn,
-                selection["query_month"],
-                selection["ride_id"],
-                device_id=scope.vehicle_ref,
-                vehicle_label=labels[scope.vehicle_ref],
-                guard=partial(_current, scope, hass),
+            sources[ref] = RideSource(stats.archive, scope.sn, partial(_current, scope, hass))
+        selected = await async_read_selection(selections, sources, include_saved=True)
+        if selected is None:
+            raise AssistantError("local_data_missing")
+        rows = [
+            _ride_row(
+                row.ride,
+                item["ride_id"],
+                item["vehicle_ref"],
+                labels[item["vehicle_ref"]],
+                bool(row.detail_saved),
             )
-            if row is None:
-                raise AssistantError("local_data_missing")
-            rows.append(row)
+            for row, item in zip(selected, selections, strict=True)
+        ]
         await async_check_ride_scopes(hass, context, selected_scopes, track=False)
     except ArchiveError as err:
         if err.kind is ArchiveFailure.OWNER:
             raise AssistantError("not_authorized") from err
         raise AssistantError("retry_later") from err
 
-    counts = {key: sum(row[key] is not None for row in rows) for key in METRICS}
+    counts = {key: sum(row[key] is not None for row in rows) for key in ENERGY_UNITS}
+    distance, counts["distance_km"] = selected_distance(rows)
     total = len(rows)
     energy = (
         numeric(sum(row["energy_wh"] for row in rows)) if counts["energy_wh"] == total else None
@@ -352,7 +392,7 @@ async def async_compare_rides(
         i for i, row in enumerate(rows, 1) if row["energy_intensity_wh_per_km"] is not None
     ]
     paired = [rows[i - 1] for i in positions]
-    paired_km = sum(row["distance_m"] for row in paired) / 1000 if paired else None
+    paired_km, _ = selected_distance(paired)
     paired_wh = numeric(sum(row["energy_wh"] for row in paired)) if paired else None
     paired_intensity = energy_statistics(paired_km, paired_wh, basis="selected_rides")[
         "energy_intensity_wh_per_km"
@@ -372,11 +412,15 @@ async def async_compare_rides(
     return AssistantView(
         data={
             "rides": rows,
-            "units": METRICS,
+            "units": {"distance_km": "km", **ENERGY_UNITS},
             "lowest_ride_positions": lowest_ride_positions(rows),
             "time_energy_tradeoffs": commute_tradeoffs(rows),
             **({"clock_overlap": clock_overlap(rows)} if overlap_language else {}),
-            "combined": {"energy_wh": energy, "energy_intensity_wh_per_km": intensity},
+            "combined": {
+                "distance_km": distance,
+                "energy_wh": energy,
+                "energy_intensity_wh_per_km": intensity,
+            },
             "known_subset": {
                 "positions": positions,
                 "energy_wh": paired_wh,

@@ -196,3 +196,20 @@ async def test_review_failure_never_registers_tasks_or_breaks_read(hass, caplog)
         assert hass.data[DATA_KEY].unregister is not None
         read.assert_called_once()
     assert "PRIVATE_PAYLOAD" not in caplog.text
+
+
+async def test_unload_releases_only_references_touching_that_account(hass):
+    from custom_components.ninebot.assistant import async_close_task_owner
+    from custom_components.ninebot.assistant_references import BUCKETS
+
+    entry = SimpleNamespace(
+        entry_id="source", runtime_data=SimpleNamespace(assistant_task_blocks=0)
+    )
+    for bucket in BUCKETS:
+        hass.data[bucket] = {
+            "mixed": SimpleNamespace(entry_ids=frozenset(("source", "other"))),
+            "independent": SimpleNamespace(entry_ids=frozenset(("other",))),
+        }
+    await async_close_task_owner(hass, entry, permanent=True)
+    for bucket in BUCKETS:
+        assert list(hass.data[bucket]) == ["independent"]

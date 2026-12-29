@@ -25,7 +25,7 @@ async function connectQuestions(isArchive) {
   const map = isArchive ? fixture.panel : fixtureCard;
   const hass = isArchive ? map._hass : fixtureHass;
   const subscribe = hass.connection.subscribeMessage.bind(hass.connection);
-  const state = window.questionsTest = { calls: [], watches: [], pending: null, rejectWatch: false, hold: false };
+  const state = window.questionsTest = { calls: [], departures: [], watches: [], pending: null, rejectWatch: false, hold: false };
   const contexts = new Map();
   hass.connection.subscribeMessage = async (listener, message, options) => {
     if (message.type !== 'ninebot/assistant_selection_watch') return subscribe(listener, message, options);
@@ -35,6 +35,12 @@ async function connectQuestions(isArchive) {
     return () => { watch.active = false; };
   };
   map.hass = { ...hass, config: { ...hass.config, time_zone: 'America/New_York' }, async callWS(message) {
+    if (message.type === 'ninebot/history/check_departure') {
+      state.departures.push(message);
+      return { checked_at: '2026-09-26T08:11:00Z', route_mode: 'round_trip', ride_position: 2, distance_km: 4.8, reserve_km: 5, target_percent: 80,
+        vehicles: [{ device_id: device, precise_range_km: 12, margin_km: 2.2, battery_soc_percent: 90,
+          state: 'within_reported_range', valid_for_s: 60, remaining_to_target_pp: 0, received_at: rides[0].start_time, meets_plan: true }] };
+    }
     if (message.type === 'ninebot/ask_ride_selection') {
       state.calls.push(message);
       if (message.question === 'unsupported') throw { code: 'invalid_arguments' };
@@ -46,16 +52,18 @@ async function connectQuestions(isArchive) {
       const known = selected.filter(row => row.energy_wh !== null);
       const energy = known.reduce((sum, row) => sum + row.energy_wh, 0);
       const km = known.reduce((sum, row) => sum + row.distance_m / 1000, 0);
+      const totalKm = selected.reduce((sum, row) => sum + row.distance_m, 0) / 1000;
       const all = selected.length === known.length;
       const receipt = { data: { selection_ref: ref, rides: selected,
         map_url: '/ninebot-archive?view=' + 'a'.repeat(32),
         time_energy_tradeoffs: { eligible: known.map(row => selected.indexOf(row) + 1),
           choices: known.filter(row => row.energy_intensity_wh_per_km === Math.min(...known.map(ride => ride.energy_intensity_wh_per_km)))
             .map(row => selected.indexOf(row) + 1) },
-        combined: { energy_wh: all ? energy : null, energy_intensity_wh_per_km: all ? energy / km : null },
+        combined: { distance_km: totalKm, energy_wh: all ? energy : null, energy_intensity_wh_per_km: all ? energy / km : null },
         known_subset: { positions: known.map(row => selected.indexOf(row) + 1), distance_km: km,
           energy_wh: energy, energy_intensity_wh_per_km: energy / km } },
-      quality: { selected: selected.length, known: { energy_wh: known.length, energy_intensity_wh_per_km: known.length } } };
+      quality: { selected: selected.length, known: { distance_km: selected.length,
+        energy_wh: known.length, energy_intensity_wh_per_km: known.length } } };
       if (timing) {
         const pairs = selected.flatMap((left, index) => selected.slice(index + 1).map((right, offset) => {
           const start = Math.max(Date.parse(left.start_time), Date.parse(right.start_time));
@@ -127,18 +135,47 @@ async function check(browser, origin, isArchive) {
     }
     await openRideSheet(page, 'details');
     assert.equal(await rows.count(), 3);
-    await ask.press('Enter');
-    await input.waitFor();
     const initialIds = isArchive ? ['a', 'b', 'c'] : ['a', 'd', 'c'];
     const device = isArchive ? 'synthetic-c' : 'synthetic-a';
+    const departure = page.locator('.ride-departure');
+    await departure.locator('summary').click();
+    const checkPlan = departure.locator('button[type=submit]');
+    assert.ok(await checkPlan.isDisabled());
+    await departure.locator('[value="round_trip"]').check();
+    assert.ok(await checkPlan.isDisabled());
+    await departure.locator('select').selectOption('2');
+    await departure.locator('[name=reserve]').fill('5');
+    await departure.locator('[name=target]').fill('80');
+    await page.clock.install();
+    await checkPlan.click();
+    await departure.getByRole('status').getByText(/4\.8/).waitFor();
+    assert.deepEqual(await page.evaluate(() => questionsTest.departures), [{
+      type: 'ninebot/history/check_departure', route_mode: 'round_trip', ride_position: 2,
+      rides: initialIds.map(id => ({ device_id: device, query_month: '202609', ride_id: id })),
+      device_ids: [device], reserve_km: 5, target_percent: 80,
+    }]);
+    const verdict = departure.getByRole('status');
+    assert.match(await verdict.innerText(), isArchive ? /Last checked.*4.8/ : /上次检查.*4.8/);
+    assert.match(await verdict.innerText(), isArchive ? /Meets plan/ : /符合/);
+    await page.clock.fastForward(61000);
+    assert.match(await verdict.innerText(), isArchive ? /Stale reading/ : /读数已过期/);
+    assert.doesNotMatch(await verdict.innerText(), /Meets plan|符合|2\.2/);
+    assert.equal(await page.evaluate(() => questionsTest.departures.length), 1);
+    await departure.locator('[name=reserve]').fill('8');
+    assert.equal(await departure.locator('[role=status]').textContent(), '');
+    await departure.locator('summary').click();
+    await ask.press('Enter');
+    await input.waitFor();
     assert.deepEqual(await page.evaluate(() => questionsTest.calls), [{
       type: 'ninebot/ask_ride_selection',
       rides: initialIds.map(id => ({ vehicle_ref: device, query_month: '202609', ride_id: id })),
     }]);
-    const summary = await form.locator('[data-summary]').innerText();
+    const readSummary = async () => (await form.locator('[data-summary]').innerText()).replaceAll('\u00a0', ' ');
+    const summary = await readSummary();
+    assert.match(summary, isArchive ? /Total distance · 6 km · 3\/3 known/ : /总里程 · 6 km · 有值 3\/3/);
     assert.match(summary, isArchive ? /Total energy · Unknown · 2\/3 known/ : /总耗电 · 未知 · 有值 2\/3/);
     assert.match(summary, isArchive ? /Average energy per distance · Unknown · 2\/3 known/ : /平均能耗 · 未知 · 有值 2\/3/);
-    assert.match(summary, /210 Wh · 58\.3 Wh\/km/);
+    assert.match(summary, /3\.6 km · 210 Wh · 58\.3 Wh\/km/);
     assert.match(summary, isArchive ? /Time and energy together · Ride positions 2 · 2\/3 rides comparable/ :
       /兼顾用时和能耗 · 第 2 趟 · 2\/3 趟可比较/);
     assert.equal(await input.evaluate(node => node.getRootNode().activeElement === node), true);
@@ -178,8 +215,10 @@ async function check(browser, origin, isArchive) {
     });
     assert.equal(await overlap.count(), 0);
     assert.match(await rows.nth(1).innerText(), isArchive ? /Map route 3/ : /地图 3 号/);
-    assert.match(await form.locator('[data-summary]').innerText(), /1\.2 km · 90 Wh · 75 Wh\/km/);
-    assert.match(await form.locator('[data-summary]').innerText(), isArchive ? /1\/2 known/ : /有值 1\/2/);
+    const narrowed = await readSummary();
+    assert.match(narrowed, isArchive ? /Total distance · 3\.6 km · 2\/2 known/ : /总里程 · 3\.6 km · 有值 2\/2/);
+    assert.match(narrowed, /1\.2 km · 90 Wh · 75 Wh\/km/);
+    assert.match(narrowed, isArchive ? /1\/2 known/ : /有值 1\/2/);
     assert.equal(await form.getByRole('link').getAttribute('href'), '/ninebot-archive?view=' + 'a'.repeat(32));
     assert.deepEqual(await page.evaluate(() => questionsTest.watches.map(watch => [watch.active, watch.options])),
       [[false, { resubscribe: false }], [false, { resubscribe: false }], [true, { resubscribe: false }]]);
@@ -195,6 +234,7 @@ async function check(browser, origin, isArchive) {
     await input.waitFor({ state: 'hidden' });
     assert.equal(await overlap.count(), 0);
     assert.match(await status.innerText(), isArchive ? /expired/ : /已失效/);
+    assert.equal(await form.locator('[data-summary]').textContent(), '');
     assert.equal(await form.locator('a').getAttribute('href'), null);
 
     await page.evaluate(() => { questionsTest.rejectWatch = true; });
@@ -258,6 +298,7 @@ try {
   await offline.goto(origin + '/replay/');
   await offline.locator('#rides .ride').first().waitFor({ state: 'attached' });
   assert.equal(await offline.locator('.ride-questions').count(), 0);
+  assert.equal(await offline.locator('.ride-departure').count(), 0);
   console.log('Ride questions passed on both maps, including clock overlap, follow-ups, and single-ride links.');
 } finally {
   try { await browser?.close(); }

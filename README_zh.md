@@ -16,11 +16,16 @@
 
 从主电池还剩多少电，到过去一周哪趟通勤更省电，都可以在 Home Assistant 查看。每个账号的行程档案独立保存在本机，车辆离线时也能查询已保存的行程。
 
-**2.4 新变化** · [从 2.3 升级](docs/migration_zh.md#upgrade-from-23-to-24) · [逐版记录](docs/roadmap.md) · [最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
+**2.6.0** · [版本变化](docs/roadmap.md#stable-26) · [升级指南](docs/migration_zh.md#upgrade-from-24-to-26) · [最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
 | 想知道什么 | 从哪里看 |
 |---|---|
+| 今天还能按昨天的路线骑个来回吗？ | 在[历史地图](docs/history_zh.md#map-departure)上选一趟，按单程或往返检查。选多趟时可以连骑，也可以按一条路线比较不同车辆。 |
+| 哪辆车的续航够骑一个来回？ | 按全程和预留里程[比较最多五辆车](docs/guide_zh.md#compare-trip-range)的上报续航。[问助手](docs/assistant_zh.md#departure-plan)和[设置自动化](docs/guide_zh.md#departure-plan)时还可以指定主电池最低电量。 |
+| 车充到可以骑一个来回时，能提醒我吗？ | [设置充电达标提醒](docs/guide_zh.md#charge-ready)。充电时，同一条上报里的精准续航够往返加预留里程，主电池也达到目标，就触发一次。 |
+| 日历上有通勤安排，出发前能自动检查吗？ | [导入出发检查蓝图](docs/guide_zh.md#calendar-departure)，选 1–5 辆车，按日历提前检查，也可以扫标签触发。 |
 | 上个月家里几辆车一共骑了多远？ | 选择 [2–5 辆车](docs/guide_zh.md#household-calendar-month)，按已结束的自然月汇总里程、耗电和加权平均能耗，逐项查看统计范围。 |
+| 这次充了多久，电量涨了多少？ | [查看当前充电进度](docs/guide_zh.md#charge-progress)，或[问助手](docs/assistant_zh.md#charge-progress)观测时长和主电池电量变化。 |
 | 家里给车充电用了多少电？ | 用专用插座核对[单次充电](docs/guide_zh.md#charge-session)，或在仪表盘[对照整月行程耗电与插座用电](docs/guide_zh.md#home-charging-comparison)。 |
 | 以后还能看到这条路线吗？ | [检查临近 180 天的行程](docs/history_zh.md#saved-track-review)，确认哪些轨迹已保存在本机。可[导出离线副本](docs/history_zh.md#portable-rides)，按需附带路线。 |
 | 数据为什么停在昨天？ | 分别核对[自动续期和手动刷新记录](docs/guide_zh.md#session-renewal)。也可让[助手](docs/assistant_zh.md#data-diagnosis)区分观测过期、记录缺失和真实零值。 |
@@ -31,7 +36,7 @@
 |---|---|
 | **设备页面** | 查看车辆上报的主电池电量、续航、温度、位置和已确认的锁状态。这些实体可直接用于仪表盘与自动化。 |
 | **行程档案** | 查询日／月统计，启用行程日历，长期保存已经取得的详细轨迹。 |
-| **历史地图** | 跨车辆和日期选择最多五趟行程同图比较。切到**记录时间**，可回看 HA 当时观测到的车辆位置。 |
+| **历史地图** | 跨车辆和日期同图比较最多五趟行程，[查看总里程和能耗小计](docs/assistant_zh.md#selected-distance)。切到**记录时间**，可回看 HA 当时观测到的车辆位置。 |
 | **家庭自动化** | 保存[骑行和充电手账](docs/guide_zh.md#ride-activity-log)，生成[骑行年报](docs/history_zh.md#ride-yearbook)，或用专用插座核对[上月家充电费](docs/guide_zh.md#home-charging-cost)。 |
 | **Assistant** · 可选 | 查询单车最近读数、已存行程和使用指南。可选择 2–5 辆车，询问[合计耗电与里程](docs/guide_zh.md#household-ride-totals)，每辆车单独授权。 |
 
@@ -74,6 +79,10 @@
 **试用预览版** 先备份 Home Assistant。若安装器未列出所需版本，可从对应版本的发布页下载 `ninebot.zip`，按手动安装步骤更新。保留已有账号，在重启后检查版本并打开一趟已保存的行程。
 
 <!-- ha-marketplace:exclude-end -->
+
+### 从 2.4 或 2.5 预览版升级
+
+直接更新并重启 Home Assistant，保留原账号、行程和权限。重新载入已打开的仪表盘。若已配置出发提醒，请核对全程里程、预留里程和电量条件。[升级与回滚](docs/migration_zh.md#upgrade-from-24-to-26)
 
 ### 从 2.3 升级
 

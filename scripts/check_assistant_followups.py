@@ -281,6 +281,10 @@ async def check(hass, entry, co, primary, other, ask, *, model_smoke=False):
             "outcome"
         ] == "evidence"
         grants(**{primary_sn: statistics, target_sn: status})
+        revoked, failed = await async_query(
+            hass, "get_statistics", picked, Context(user_id="synthetic-admin")
+        )
+        assert failed and "data" not in revoked and "query_context" not in revoked
         denied = await ask("第二辆", {}, selected)
         assert denied["outcome"] == "denied" and not denied["results"]
         assert (

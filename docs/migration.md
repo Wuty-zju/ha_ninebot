@@ -2,7 +2,7 @@
 
 [简体中文](migration_zh.md) · [Documentation](README.md)
 
-This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/migration.md).
+This guide covers the 2.6 series. For the previous stable release, see the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/migration.md).
 
 Keep the account entry when upgrading. For a downgrade, check which archive schema the target version reads before restarting.
 
@@ -11,6 +11,16 @@ Keep the account entry when upgrading. For a downgrade, check which archive sche
 1. Back up the full matching HA configuration and storage, including registries, account entries, private sessions, settings and archive/recovery files.
 2. To move saved rides or keep a separate copy of new data before restoring an older HA backup, use [archive export/import](guide.md#export-and-import-history-databases). Treat exports as private GPS records.
 3. Keep the account entry installed. After changing code, follow the restart prompt and refresh the dashboard browser. If moving to an older archive schema or identity store, use [storage rollback](#archive-schema-and-rollback).
+
+## Upgrade from 2.4 to 2.6
+
+Use the existing account entry when upgrading from 2.4.0 or a 2.5 preview. The archive stays on schema 9. No export, import or new history scan is required for this upgrade.
+
+1. Update the integration, restart HA and reload any dashboard with the ride card. Open a previously saved ride to verify the archive.
+2. If you use the [departure blueprint](guide.md#calendar-departure), reimport the updated blueprint to use its calendar and minimum charge options. Check the selected vehicles and the notification action before enabling it.
+3. Verify the displayed reading time in [Departure check](history.md#map-departure). An expired estimate needs a new vehicle report. If an Assistant conversation was open during restart, select the rides again.
+
+To return to 2.4.0, disable automations that use the new actions or triggers and restore the matching blueprint and dashboard configuration before downgrading. Keep the pre-update HA backup for recovery.
 
 ## Upgrade from 2.3 to 2.4
 

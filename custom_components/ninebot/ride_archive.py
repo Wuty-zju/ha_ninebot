@@ -32,12 +32,14 @@ from .archive_browse import (
     RecordedCursor,
     RecordedCursorMismatch,
     RecordedPage,
+    SelectedRide,
     current_detail_mapping_sql,
     current_detail_mappings,
     first_observation_day,
     recorded_date_basis,
     recorded_page,
     retained_month_parameter,
+    selected_rides,
 )
 from .archive_codec import (
     decoded,
@@ -2687,27 +2689,31 @@ class RideArchive:
 
         return await self._run(read)
 
+    async def async_selected_rides(
+        self,
+        keys: tuple[tuple[str, str, str], ...],
+        *,
+        guard: Callable[[], bool],
+        include_saved: bool = False,
+    ) -> tuple[SelectedRide, ...] | None:
+        """Resolve 1–5 (vehicle, ride, month) keys in a single guarded worker turn."""
+        if not 1 <= len(keys) <= 5:
+            raise ValueError("Invalid ride selection size")
+        for _, ride_id, month in keys:
+            previous_month(month)
+            if not isinstance(ride_id, str) or opaque_id(ride_id) != ride_id:
+                raise ValueError("Invalid ride identity")
+        members = tuple((vehicle_key(sn), ride, month) for sn, ride, month in keys)
+        return await self._run(
+            lambda: selected_rides(self._db(), members, include_saved=include_saved), guard=guard
+        )
+
     async def async_detail_summary(
         self, sn: str, ride_id: str, month: str, *, guard: Callable[[], bool]
     ) -> Ride | None:
         """Resolve one retained membership, not only the latest upstream page."""
-        previous_month(month)
-        if not isinstance(ride_id, str) or opaque_id(ride_id) != ride_id:
-            raise ValueError("Invalid ride identity")
-
-        def read() -> Ride | None:
-            db, vehicle = self._db(), vehicle_key(sn)
-            row = db.execute(
-                "SELECT r.data FROM rides r JOIN membership m "
-                "ON m.vehicle=r.vehicle AND m.ride=r.id "
-                "WHERE r.vehicle=? AND r.id=? AND m.month=? "
-                "AND (m.latest=1 OR m.month IN (SELECT value FROM json_each(?))) "
-                f"AND {archive_membership.visible_sql('m')}",
-                (vehicle, ride_id, month, retained_month_parameter(db, vehicle)),
-            ).fetchone()
-            return replace(restored_ride(decoded(row[0])), query_month=month) if row else None
-
-        return await self._run(read, guard=guard)
+        found = await self.async_selected_rides(((sn, ride_id, month),), guard=guard)
+        return found[0].ride if found else None
 
     async def async_current_detail_summary(
         self, sn: str, ride_id: str, *, guard: Callable[[], bool]

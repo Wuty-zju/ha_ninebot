@@ -2,7 +2,7 @@
 
 [English](guide.md) · [文档入口](README.md) · [历史与地图](history_zh.md)
 
-本文对应 2.4 系列。仍在使用 2.3.0 时，请查阅[随该版本发布的指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide_zh.md)。
+本文对应 2.6 系列。旧版请查阅 [2.4.0 指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/guide_zh.md)。
 
 ## 环境要求
 
@@ -208,11 +208,65 @@ HA 2026.11+ 在启用控制时显示允许控制的车辆；开启自动同步�
 
 通知正文可写「当前电量 {{ current_pct | round(1) }}%」。电量越线后，如果充电状态稍后才上报，自动化最多等 30 秒，并在提醒前复核电量。自动化持续运行时，同一轮充电只提醒一次。充电状态连续 30 秒为关闭后可再次提醒。重启或从未知电量恢复时，等待下一次实际越线。提醒使用本地实体更新。
 
+<a id="charge-ready"></a>
+
+### 充到够往返时提醒我
+
+从 2.5.5 起，在 **设置 → 自动化与场景** 中新建自动化，添加 Ninebot 的 **充电时电量和续航达标** 触发器。选一辆车，填写全程、预留里程和主电池目标电量，再选择手机通知等动作。下面的例子要求往返 24 km，另留 8 km，电量至少 80%。电量和精准续航谁先达标都可以。
+
+使用 YAML 时，把 `YOUR_VEHICLE_DEVICE_ID` 换成 HA 车辆设备 ID。
+
+```yaml
+triggers:
+  - trigger: ninebot.charge_ready
+    options:
+      device_id: YOUR_VEHICLE_DEVICE_ID
+      distance_km: 24
+      reserve_km: 8
+      target_percent: 80
+actions:
+  - action: persistent_notification.create
+    data:
+      title: 出行电量和续航已达标
+      message: >-
+        主电池 {{ trigger.battery_soc_percent }}%，精准续航 {{ trigger.precise_range_km }} km，
+        扣除往返和预留里程后还剩 {{ trigger.margin_km | round(1) }} km。
+```
+
+HA 订阅这辆车已有的状态更新。充电期间先观察到至少一项不足，随后在同一条有效上报中看到两项都达标，才会提醒。上述例子中 32 km 和 80% 刚好达标。一次连续充电只提醒一次，明确停止充电后才能再次触发。启动、重载或数据中断后首次看到已经达标，均不补发。如需立即核对，请使用[出行检查](#departure-plan)。
+
+动作还可读取 `trigger.received_at`（收到上报的时间）、`trigger.device_id` 和三个目标值。提醒使用车辆上报的续航估算，实际里程受路况和骑行方式影响。
+
 ### 充电结束小票
 
 开启账号的车辆事件后，可以在每次观察到一轮充电结束时，把观测时长和主电池起止电量发到手机。导入蓝图，选这辆车的**车辆状态事件**及自己的通知动作。也可以在自动化中直接订阅 `ninebot_charge_receipt`，用事件实体 ID 选车。[导入充电小票](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.2.51%2Fblueprints%2Fautomation%2Fninebot%2Fcharge_receipt.yaml)
 
 例如，两次充电状态转折相隔 48 分钟，电量从 42% 到 80%，小票记录 48 分钟和 +38 个百分点。通知模板可使用 `receipt.observed_duration_s`、`receipt.start_percent`、`receipt.end_percent`、`receipt.change_percentage_points`。缺少任一端的电量时，变化量留空。轮询只能确定观察到转折的时间，实际插拔时刻可能略早。重启、换车或状态采集中断后，从下一段完整观测重新计数。
+
+<a id="charge-progress"></a>
+
+### 这次充了多久，电量涨了多少？
+
+在接上充电器前开启车辆事件。打开 **开发者工具 → 动作 → 九号 → 查询单次充电报告**，选车并勾选**查看当前充电进度**。电表和结束时间留空，无需勾选专用插座。
+
+```yaml
+action: ninebot.get_charge_report
+data:
+  device_id: YOUR_VEHICLE_DEVICE_ID
+  current: true
+response_variable: charge
+```
+
+假如 HA 观察到开始充电时电量为 40%，35 分钟后收到 58% 的读数，`session.observed_duration_s` 为 2100 秒，`session.change_percentage_points` 为 18 个百分点。时长只算到 `received_at`，下次成功上报前保持不变。缺少任一端电量时，变化量未知。0% 是有效读数。
+
+| `status` | 如何理解 |
+|---|---|
+| `charging` | 有连续观测的起点和时长，两端电量均有效时可查看变化量。 |
+| `start_unobserved` | 正在充电。中途上线、连续观测中断或未启用事件时，只能使用当前上报的电量。 |
+| `not_charging` / `not_reported` | 分别表示当前未充电、未上报充电标志。 |
+| `unavailable` | 暂无有效的新读数，等待下一次成功更新。 |
+
+只有 `charging` 会返回 `session`。权限受限的用户需要能读取主电池电量、充电状态和车辆状态事件。查询只读本地观测，不触发轮询，也不查插座历史。充电结束后取消勾选，可查询下面的实测用电。
 
 <a id="charge-session"></a>
 
@@ -287,6 +341,81 @@ response_variable: trip_range
 ```
 
 在自动化中先读 `state`。精准续航缺报（`not_reported`）、状态过期（`stale`）或读数不可用（`unavailable`）时，余量 `margin_km` 留空。动作读取 HA 已有的状态，调用者需要这辆车精准续航实体的读取权限。
+
+<a id="compare-trip-range"></a>
+
+### 出发前选哪辆车？
+
+从 2.5.0 起，在 **开发者工具 → 动作** 中选 **Ninebot → 比较多车续航**。选 2 至 5 辆车，填入**全程里程**和到达时希望保留的里程。如果还要骑回来，把返程也算进去。比较直接读取 HA 已有的车辆状态，无需定位权限，也不会请求云端。
+
+```yaml
+action: ninebot.compare_trip_range
+data:
+  device_id: [FIRST_DEVICE_ID, SECOND_DEVICE_ID]
+  distance_km: 24
+  reserve_km: 8
+response_variable: comparison
+```
+
+| 上报精准续航 | 扣除全程 24 km 和预留 8 km 后 | 判断 |
+|---|---|---|
+| 32 km | 0 km | 刚好满足预留要求 |
+| 28 km | −4 km | 还差 4 km |
+| 过期或缺报 | 未知 | 查看接收时间或等待下一次更新 |
+
+`vehicles` 按选车顺序返回 HA 设备 ID、接收时间 `received_at`、状态 `state`、精准续航 `precise_range_km` 和余量 `margin_km`。只采用精准续航。最近一次查询失败、读数过期或精准续航缺报时，两项距离都留空。调用者须能读取**每一辆**所选车辆的精准续航实体。
+
+[出发前续航比较蓝图](../blueprints/automation/ninebot/trip_range.yaml)可以自选触发条件并为三种结果分别安排动作。例如早上 7:30 检查一次，或扫标签时检查。自己写脚本时可判断 `comparison.any_within_range`。
+
+| 返回值 | 含义 |
+|---|---|
+| `true` | 至少一辆车的读数能覆盖全程和预留。符合的车辆数见 `within_count`。 |
+| `false` | 所有车辆都有有效读数，且全部不足。 |
+| `null` | 暂时没有符合的车辆，部分车辆缺少有效读数。可用读数的车辆数见 `known_count`。 |
+
+每辆车的接收时间可能不同。出发前请留意读数时间，并为实际路况留出余量。
+
+<a id="departure-plan"></a>
+
+### 续航够用，电量也够吗？
+
+从 2.5.3 起，在 `ninebot.check_trip_range` 或 `ninebot.compare_trip_range` 中填写**主电池最低电量**。每辆车的精准续航与主电池电量取自同一次上报，调用者需能读取这两项实体。留空时沿用原来的续航检查和权限。
+
+```yaml
+action: ninebot.compare_trip_range
+data:
+  device_id: [FIRST_DEVICE_ID, SECOND_DEVICE_ID]
+  distance_km: 24
+  reserve_km: 8
+  target_percent: 80
+response_variable: comparison
+```
+
+| 精准续航 | 主电池电量 | `meets_plan` | 判断依据 |
+|---|---|---|---|
+| 32 km | 79% | `false` | 电量差 1 个百分点 |
+| 31.9 km | 90% | `false` | 续航差 0.1 km |
+| 32 km | 80% | `true` | 两项刚好达标 |
+| 32 km | 缺报 | `null` | 还需等待电量读数 |
+
+只选择前两辆车时，`any_within_range` 为真，`any_meets_plan` 为假。自动化用后者判断是否有车同时满足两项条件。没有确认达标的车且仍有待定车辆时，结果为未知。`matching_count` 为确认达标的车辆数。每辆车还会返回主电池电量 `battery_soc_percent` 和距目标所差的百分点 `remaining_to_target_pp`。任一项确定不足，就能排除该车。
+
+在[出发前自动化蓝图](../blueprints/automation/ninebot/trip_range.yaml)中把最低电量设为 1% 至 100% 即可启用，设为 0 时只比较续航。结果只反映最近一次有效上报，出发前仍需留意实际车况和路况。
+
+<a id="calendar-departure"></a>
+
+### 按日历提前检查
+
+[导入 v2.5.6 出发检查蓝图](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FWuty-zju%2Fha_ninebot%2Fblob%2Fv2.5.6%2Fblueprints%2Fautomation%2Fninebot%2Ftrip_range.yaml)。HA 会单独保存已导入的蓝图。已有用户重新导入后才能使用单车检查、附加条件和排队执行。替换本地副本前，请先核对使用它的自动化。
+
+1. 选 **1–5 辆车**，填写全程和预留里程，可选最低电量。选一辆时调用 `ninebot.check_trip_range`，选多辆时调用 `ninebot.compare_trip_range`，均仅读取本地状态。
+2. 在 **When to check** 里选个人日历上的日程开始时间，设为**提前 30 分钟**。例如次日 00:20 出发，会在前一天 23:50 检查。请用安排未来出行的日历，Ninebot 行程日历记录的是已完成的行程。
+3. 在共用日历上可用 **Additional conditions** 添加模板条件。日历触发时，`{{ not trigger.calendar_event.all_day and trigger.calendar_event.summary == '骑行' }}` 只接受标题为“骑行”的非全天日程。无需筛选时留空。
+4. 为至少一辆达标、全部不足、暂时无法判断分别选择动作。通知内容可写成 `{{ ready_device_ids | count }} 辆达标，{{ unknown_device_ids | count }} 辆数据待补`。
+
+两个列表按选车顺序保留 HA 设备 ID，同名车也可区分。若一辆达标、另一辆缺报，走达标分支，缺报车辆仍可单独列出。`readings` 每辆车一行，`comparison` 保留原始动作响应。日程时间、描述和地点均不传给 Ninebot 动作。
+
+[HA 定期读取日历](https://www.home-assistant.io/integrations/calendar/)，测试时应在提醒时间之前留足同步时间。同时触发的检查按顺序排队。HA 已经排好提醒后临时取消日程，仍可能收到一次提醒。
 
 <a id="charging-history"></a>
 

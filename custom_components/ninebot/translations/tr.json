@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Şarj raporunu al",
-      "description": "Son gözlemlenen şarjı inceleyin. Tüketim ölçümü için Wh veya kWh cinsinden özel bir birikimli sayaç gerekir.",
+      "description": "Devam eden veya son tamamlanan şarjı inceleyin. Tüketim ölçümü için Wh veya kWh cinsinden özel bir birikimli sayaç gerekir.",
       "fields": {
         "device_id": {
           "name": "Araç"
+        },
+        "current": {
+          "name": "Geçerli şarj ilerlemesini göster",
+          "description": "Sayaç ve bitiş saatini boş bırakın. Süre ve şarj değişimi için başlangıç kaydedilmiş olmalıdır."
         },
         "meter_entity_id": {
           "name": "Prizin toplam enerjisi"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "Makbuzdaki bitiş zamanını doğrula (ISO 8601)"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "Araç menzillerini karşılaştır",
+      "description": "Planlanan yol ve yedek mesafeyi iki ila beş aracın son bildirdiği hassas menzil ile karşılaştırır.",
+      "fields": {
+        "device_id": {
+          "name": "Araçlar"
+        },
+        "distance_km": {
+          "name": "Yolculuk mesafesi"
+        },
+        "reserve_km": {
+          "name": "Yedek mesafe"
+        },
+        "target_percent": {
+          "name": "Ana pilin minimum şarj seviyesi",
+          "description": "Yalnızca menzili kontrol etmek için boş bırakın. Alt sınır belirtirseniz her aracın menzili ve şarjı aynı güncellemeden alınır."
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "Yedek mesafe"
+        },
+        "target_percent": {
+          "name": "Ana pilin minimum şarj seviyesi",
+          "description": "Yalnızca menzili kontrol etmek için boş bırakın. Alt sınır belirtirseniz her aracın menzili ve şarjı aynı güncellemeden alınır."
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Doğrudan araç çağırabilen bir model seçin. Önceki yolculuk seçimini veya yola çıkış kontrolünü kullanıyorsanız bu alanı boş bırakın."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Son yolculuk öncesi kontrol",
+          "description": "Aynı rotayı ve araçları tekrar kontrol etmek veya yedek menzili ya da en düşük pil seviyesini değiştirmek için son departure_ref değerini kullanın."
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "Tekrar oturum açın",
         "failed": "Başarısız",
         "next_request": "Sonraki normal istek"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Şarj ve menzil hedeflerine ulaşıldı",
+      "description": "Şarj sırasında ana pil seviyesi ve hassas menzil iki hedefi de karşıladığında bir kez tetiklenir. Dönüş yolunu toplam mesafeye ekleyin.",
+      "fields": {
+        "device_id": {
+          "name": "Araç"
+        },
+        "distance_km": {
+          "name": "Yolculuk mesafesi"
+        },
+        "reserve_km": {
+          "name": "Yedek mesafe"
+        },
+        "target_percent": {
+          "name": "Ana pilin minimum şarj seviyesi"
+        }
       }
     }
   }

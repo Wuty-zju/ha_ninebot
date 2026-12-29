@@ -26,7 +26,9 @@ from custom_components.ninebot.archive_codec import (
 from custom_components.ninebot.models import VehicleProfile
 from custom_components.ninebot.raw import Endpoint
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure, RideArchive
+from custom_components.ninebot.ride_departure import async_route_distance
 from custom_components.ninebot.ride_models import FieldState
+from custom_components.ninebot.ride_selection import RideSource, async_read_selection
 from custom_components.ninebot.statistics_store import TravelStatisticsStore
 from custom_components.ninebot.sync_job import SyncJob, SyncState
 from custom_components.ninebot.travel import parse_ride
@@ -623,3 +625,91 @@ async def test_month_summary_cannot_claim_more_identities_than_its_actual_list(a
     assert err.value.kind == ArchiveFailure.SCHEMA
     assert await archive.async_month(SN, "202609") is None
     assert not (await archive.async_page(SN)).rides
+
+
+async def test_departure_reads_one_account_snapshot_across_months(tmp_path, monkeypatch):
+    """A correction between two worker turns must never turn 4.3 km into 4.0 km."""
+    archive = RideArchive(tmp_path / "rides.sqlite3", OWNER)
+
+    def month_data(month, *legs):
+        return travel(
+            {
+                "times": len(legs),
+                "list": [
+                    {
+                        "travel_id": name,
+                        "mileages": km,
+                        "duration": 300,
+                        "start_time_format": f"2026-{month[4:]}-08 {10 + i}:00:00",
+                        "end_time_format": f"2026-{month[4:]}-08 {10 + i}:05:00",
+                    }
+                    for i, (name, km) in enumerate(legs)
+                ],
+            },
+            month,
+        )
+
+    rides = [
+        {"vehicle_ref": "car", "ride_id": name, "query_month": month}
+        for name, month in (("A", "202609"), ("B", "202609"), ("C", "202608"))
+    ]
+    sources = {"car": RideSource(archive, SN, lambda: True)}
+    await archive.async_open()
+    try:
+        await archive.async_record_month(SN, month_data("202609", ("A", 1.2), ("B", 2.4)), NOW)
+        await archive.async_record_month(SN, month_data("202608", ("C", 0.7)), NOW)
+        original = archive._run
+        reads = 0
+
+        async def revise_after_first_read(operation, **kwargs):
+            nonlocal reads
+            result = await original(operation, **kwargs)
+            if kwargs.get("guard"):
+                reads += 1
+                if reads == 1:
+                    assert await archive.async_record_month(
+                        SN, month_data("202609", ("A", 1.5), ("B", 2.1)), NOW + timedelta(minutes=1)
+                    )
+            return result
+
+        monkeypatch.setattr(archive, "_run", revise_after_first_read)
+        assert await async_route_distance(rides, sources, "continuous", None) == 4.3
+        assert reads == 1
+        assert await async_route_distance(rides, sources, "continuous", None) == 4.3
+        assert await async_route_distance(rides, sources, "round_trip", 2) == 4.2
+    finally:
+        await archive.async_close()
+
+
+async def test_selection_keeps_order_and_fails_closed_across_accounts(tmp_path):
+    first = RideArchive(tmp_path / "one.db", OWNER)
+    peer = RideArchive(tmp_path / "two.db", "a" * 64)
+    await first.async_open()
+    await peer.async_open()
+    try:
+        await first.async_record_month(SN, sample(), NOW)
+        await peer.async_record_month("peer", sample(distance="0"), NOW)
+        allowed = True
+        sources = {
+            "one": RideSource(first, SN, lambda: allowed),
+            "two": RideSource(peer, "peer", lambda: True),
+        }
+        rides = [
+            {"vehicle_ref": ref, "ride_id": name, "query_month": "202609"}
+            for ref, name in (("one", "first"), ("two", "first"), ("one", "second"))
+        ]
+        rows = await async_read_selection(rides, sources)
+        assert [row.ride.distance_m for row in rows] == [1200, 0, 1200]
+        assert all(row.detail_saved is None for row in rows)
+        assert await async_read_selection([{**rides[0], "query_month": "202608"}], sources) is None
+        with pytest.raises(ValueError, match="selection size"):
+            await async_read_selection([], sources)
+        with pytest.raises(ValueError, match="selection size"):
+            await async_read_selection(rides * 2, sources)
+        allowed = False
+        with pytest.raises(ArchiveError) as denied:
+            await async_read_selection(rides, sources)
+        assert denied.value.kind is ArchiveFailure.OWNER
+    finally:
+        await first.async_close()
+        await peer.async_close()

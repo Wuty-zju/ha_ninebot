@@ -41,7 +41,7 @@ async def check(directory: str) -> None:
     )
     from custom_components.ninebot.assistant_api import NinebotTool, async_register
     from custom_components.ninebot.assistant_ask import EvidenceTurn, failed, turn_api
-    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, QUERY_SPECS
+    from custom_components.ninebot.assistant_catalog import MULTI_VEHICLE_TOOLS, QUERY_SPECS
     from custom_components.ninebot.models import (
         Freshness,
         VehicleProfile,
@@ -124,7 +124,7 @@ async def check(directory: str) -> None:
     provider_calls = []
     all_reads = frozenset({READ_STATUS, READ_STATISTICS, READ_TRIPS, READ_SYNC})
     single_vehicle_queries = {
-        f"ninebot__{spec.key}" for spec in QUERY_SPECS if spec.key != HOUSEHOLD_TOOL
+        f"ninebot__{spec.key}" for spec in QUERY_SPECS if spec.key not in MULTI_VEHICLE_TOOLS
     }
 
     def configure(reads):
@@ -153,11 +153,11 @@ async def check(directory: str) -> None:
 
         async def _async_generate_test_data(self, task, chat_log):
             if "comparison" in current:
-                # The Action binds the selected HA vehicle. The model only returns the ride keys.
+                # The Action binds the vehicle. The provider selects ride keys and a reading.
                 value = await chat_log.llm_api.async_call_tool(
                     llm.ToolInput(
                         tool_name="ninebot__compare_recorded_trips",
-                        tool_args={"rides": current["comparison"]},
+                        tool_args={"rides": current["comparison"], **current["reading"]},
                     )
                 )
                 assert not value.error and value.data["data"]["map_url"]
@@ -194,7 +194,10 @@ async def check(directory: str) -> None:
                 custom_serializer=chat_log.llm_api.custom_serializer,
                 openapi_version="3.1.0",
             )
-            assert "vehicle_ref" in public_schema["required"]
+            # A public tool takes an explicit vehicle or resolves a prior departure.
+            # The device-bound task below can omit both and still has exactly one target.
+            assert {"vehicle_ref", "departure_ref"} <= public_schema["properties"].keys()
+            assert not public_schema.get("required")
             value = await chat_log.llm_api.async_call_tool(
                 llm.ToolInput(tool_name="ninebot__get_vehicle_status", tool_args={})
             )
@@ -308,26 +311,43 @@ async def check(directory: str) -> None:
             current["comparison"] = [
                 {"ride_id": row["travel_id"], "query_month": "202001"} for row in rides
             ]
-            result = await hass.services.async_call(
-                "ninebot",
-                "ask",
-                {
-                    "question": "Compare rides A and B in Wh and Wh/km. Link to the map.",
-                    "device_id": device.id,
-                    "ai_task_entity_id": entity_id,
-                },
-                context=Context(user_id=principal.id),
-                blocking=True,
-                return_response=True,
+
+            async def compare(question, **reading):
+                current["reading"] = reading
+                result = await hass.services.async_call(
+                    "ninebot",
+                    "ask",
+                    {"question": question, "device_id": device.id, "ai_task_entity_id": entity_id},
+                    context=Context(user_id=principal.id),
+                    blocking=True,
+                    return_response=True,
+                )
+                assert result["outcome"] == "evidence", result
+                evidence = result["results"][0]
+                assert all(r["vehicle_ref"] == device.id for r in evidence["arguments"]["rides"])
+                assert all(evidence["arguments"][key] == val for key, val in reading.items())
+                assert evidence["result"]["data"]["rides"][0]["energy_wh"] == 90
+                return result["answer"]["text"], evidence["result"]["data"]
+
+            answer, details = await compare(
+                "Compare rides A and B in Wh and Wh/km. Link to the map."
             )
-            assert result["outcome"] == "evidence", result
-            answer = result["answer"]["text"]
-            link = result["results"][0]["result"]["data"]["map_url"]
-            assert f"]({link})" in answer and "9999" not in answer
+            assert f"]({details['map_url']})" in answer
             assert "Lowest total energy: ride 1." in answer
             assert "Lowest average energy per distance: ride 2." in answer
+            distance, measured = await compare(
+                "两趟共多少公里？", metric="distance_km", language="zh-Hans"
+            )
+            assert "总里程：3.6 km" in distance and "Wh" not in distance
+            assert "1. A" in distance and "2. B" in distance
+            assert f"]({measured['map_url']})" in distance
+            overlap, _ = await compare(
+                "两趟时间重叠了吗？", include_clock_overlap=True, language="zh-Hans"
+            )
+            assert "起止时间不完整，无法比较" in overlap
         finally:
             current.pop("comparison", None)
+            current.pop("reading", None)
             await archive.async_close()
         other_sn = "second-synthetic-sn"
         co.data[other_sn] = VehicleSnapshot(VehicleProfile(other_sn, "Vehicle A", "Synthetic"))

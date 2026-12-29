@@ -1,6 +1,6 @@
 """Per-call Assistant consent and identity, independent of model instructions."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from homeassistant.auth.models import User
 from homeassistant.core import Context, HomeAssistant, ServiceCall
@@ -13,7 +13,12 @@ from .assistant_errors import AssistantError as AssistantError
 from .backup import backup_active
 from .const import DOMAIN
 from .runtime import NinebotConfigEntry, RuntimeData
-from .services import check_user_history_access, resolve_vehicle, status_sensor_scope
+from .services import (
+    check_user_history_access,
+    main_battery_scope,
+    precise_range_scope,
+    resolve_vehicle,
+)
 
 
 async def _active_admin(hass: HomeAssistant, context: Context | None) -> User:
@@ -64,6 +69,8 @@ class AssistantScope:
     revision: int = 0
     operation: str | None = None
     precise_range: bool = False
+    main_battery: bool = False
+    charge_progress: bool = False
 
     def assert_current(self, hass: HomeAssistant) -> None:
         try:
@@ -101,6 +108,29 @@ class AssistantScope:
         ):
             raise AssistantError("not_authorized")
 
+    async def async_status_overview(self, hass: HomeAssistant) -> "AssistantScope":
+        """Omit an unreadable sensor from the overview without losing the other readings."""
+        user = await _active_admin(hass, self.context)
+        self.assert_current(hass)
+        call = ServiceCall(
+            hass,
+            DOMAIN,
+            "get_vehicle_status",
+            {"device_id": self.vehicle_ref},
+            context=self.context,
+        )
+        try:
+            precise_range_scope(hass, call, user)
+            precise = True
+        except Unauthorized:
+            precise = False
+        try:
+            main_battery_scope(hass, call, user)
+            battery = True
+        except Unauthorized:
+            battery = False
+        return replace(self, precise_range=precise, main_battery=battery)
+
     async def async_validate(self, hass: HomeAssistant) -> None:
         try:
             user = await _active_admin(hass, self.context)
@@ -114,7 +144,13 @@ class AssistantScope:
             )
             check_user_history_access(hass, call, user, self.entry.entry_id)
             if self.precise_range:
-                status_sensor_scope(hass, call, user, "endurance", aliases=("remaining_range",))
+                precise_range_scope(hass, call, user)
+            if self.main_battery:
+                main_battery_scope(hass, call, user)
+            if self.charge_progress:
+                from .charge_report import charge_scope
+
+                charge_scope(hass, call, user, current=True)
         except Unauthorized as err:
             raise AssistantError("not_authorized") from err
 

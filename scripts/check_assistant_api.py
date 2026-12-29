@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, patch
 
 def check_task_evaluation_catalog(api_id: str, names: set[str]) -> None:
     """Bind unexecuted task specifications to real tools and named native tests."""
-    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, QUERY_SPECS, SPECS
+    from custom_components.ninebot.assistant_catalog import MULTI_VEHICLE_TOOLS, QUERY_SPECS, SPECS
 
     root = Path(__file__).resolve().parents[1]
     catalog = json.loads((root / "tests/fixtures/assistant/evaluation-tasks.json").read_text())
@@ -26,7 +26,7 @@ def check_task_evaluation_catalog(api_id: str, names: set[str]) -> None:
         "queries": len(QUERY_SPECS),
         "preview": len(SPECS) - 1,
         "apply": len(SPECS),
-        "ask_maximum": sum(spec.key != HOUSEHOLD_TOOL for spec in QUERY_SPECS),
+        "ask_maximum": sum(spec.key not in MULTI_VEHICLE_TOOLS for spec in QUERY_SPECS),
     }
     assert contract["model_cloud_call_limit"] == 0
     assert contract["approval_channel"] == contract["cancellation_channel"] == "native_human_review"
@@ -62,7 +62,12 @@ async def check(config_dir: str) -> None:
     from homeassistant.helpers import llm
 
     from custom_components.ninebot.assistant_api import async_register, native_result
-    from custom_components.ninebot.assistant_catalog import HOUSEHOLD_TOOL, QUERY_SPECS
+    from custom_components.ninebot.assistant_catalog import (
+        HOUSEHOLD_TOOL,
+        MULTI_VEHICLE_TOOLS,
+        QUERY_SPECS,
+    )
+    from custom_components.ninebot.assistant_references import BUCKETS
     from custom_components.ninebot.compat import validation
 
     context = llm.LLMContext(
@@ -92,12 +97,19 @@ async def check(config_dir: str) -> None:
         assert set(formatted.input_schema["properties"]) == {
             marker.schema for marker in tool.parameters.schema
         }
-        if tool.name == f"ninebot__{HOUSEHOLD_TOOL}":
+        if tool.name in {f"ninebot__{key}" for key in MULTI_VEHICLE_TOOLS}:
             array = formatted.input_schema["properties"]["vehicle_refs"]
             assert array["minItems"] == 2 and array["maxItems"] == 5
             assert array["uniqueItems"] is True
             assert array["items"]["type"] == "string"
-            assert set(formatted.input_schema["required"]) == {"vehicle_refs", "period"}
+            if tool.name == f"ninebot__{HOUSEHOLD_TOOL}":
+                assert set(formatted.input_schema["required"]) == {"vehicle_refs", "period"}
+            else:
+                # A user-bound reference supplies both the vehicle order and the route.
+                assert not formatted.input_schema.get("required")
+                assert {"selection_ref", "route_mode", "ride_position", "departure_ref"} <= set(
+                    formatted.input_schema["properties"]
+                )
         if tool.name == "ninebot__compare_recorded_trips":
             array = formatted.input_schema["properties"]["rides"]
             assert array["minItems"] == 2 and array["maxItems"] == 5
@@ -120,13 +132,15 @@ async def check(config_dir: str) -> None:
                     "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}/20[0-9]{2}-[0-9]{2}-[0-9]{2}$",
                 },
             ]
-    invalid = await api.async_call_tool(
-        llm.ToolInput(
-            tool_name="ninebot__get_vehicle_status",
-            tool_args={"vehicle_ref": "synthetic", "refresh": True},
+    for name, arguments in (
+        ("get_vehicle_status", {"vehicle_ref": "synthetic", "refresh": True}),
+        ("get_vehicle_status", {}),
+        ("compare_trip_range", {"reserve_km": 5}),
+    ):
+        invalid = await api.async_call_tool(
+            llm.ToolInput(tool_name=f"ninebot__{name}", tool_args=arguments)
         )
-    )
-    assert invalid.error and invalid.data["error"]["code"] == "invalid_arguments"
+        assert invalid.error and invalid.data["error"]["code"] == "invalid_arguments"
     hass.auth.async_get_user.return_value = SimpleNamespace(is_admin=False, is_active=True)
     try:
         await llm.async_get_api(hass, "ninebot", context)
@@ -158,7 +172,10 @@ async def check(config_dir: str) -> None:
     with patch.object(llm, "async_get_api", AsyncMock(return_value=api)):
         readonly = await async_get_api_instance(hass, "ninebot", context, True)
     assert readonly.tools == api.tools
+    for bucket in BUCKETS:
+        hass.data[bucket] = {"pending": object()}
     unregister()
+    assert all(bucket not in hass.data for bucket in BUCKETS)
     assert llm.async_get_apis(hass) == []
     await check_confirmation_boundary(hass, context)
     check_review_schema(hass, api)

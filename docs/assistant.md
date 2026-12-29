@@ -2,7 +2,7 @@
 
 [简体中文](assistant_zh.md) · [Setup](#enable-it) · [Tool reference](#ask-about-local-data) · [Permissions](#privacy-and-limits) · [History tasks](#reviewable-history-tasks-beta)
 
-Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
+Ask about a vehicle’s latest reading, an archived ride or a statistic. Ninebot returns local evidence to the conversation host you already use. For earlier versions see the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/assistant.md) and the [single-API upgrade](#upgrade-to-the-single-ninebot-api).
 
 <a id="ninebot-assistant--21-preview"></a>
 
@@ -24,7 +24,11 @@ Select two to five saved rides and ask “Did these rides overlap?” The answer
 
 <a id="charging-report"></a>
 
+<a id="charge-progress"></a>
+
 ## Check charging from your phone
+
+Ask “How long have you seen this vehicle charging, and how much has the battery level changed?” Use `get_vehicle_status` with `metric: charge_progress`. The [current report](guide.md#charge-progress) runs through the last successful vehicle update. If Home Assistant missed the start, the Assistant can still report a fresh battery level. It leaves elapsed time and change unknown. No meter data goes to the Assistant.
 
 Ask “Is my vehicle charging, and how much power did it report?” **Vehicle status** access lets Assist or MCP get a charging report from one cached vehicle. The status reading gives the main battery percentage and charging flag. The separate battery reading gives charging power in W. Each shows its own observation time and freshness. A reported 0 W stays zero. The time to full is unknown when the time field is empty or its format is unverified.
 
@@ -58,9 +62,71 @@ A single-ride map link lasts ten minutes and belongs to the signed-in Home Assis
 
 1. On the Ninebot dashboard card or in **Ninebot Ride Archive**, select two to five rides, then choose **Ask about these rides**. The numbered list follows the map selection order, including rides on different vehicles.
 2. Enter “What if we drop the second ride?” The answer lists the remaining rides in order and numbers them again for the next question. The original map selection stays available for a new comparison.
-3. Read the coverage next to the numbers. Suppose the three rides are 1.2 km at 90 Wh, 2.4 km at 120 Wh and 0.7 km with no energy reading. Removing ride 2 leaves 1.9 km. Average energy for those two rides is unknown. The one measured ride covers 1.2 km at **75 Wh/km**. Removing ride 3 from the original selection gives **58.3 Wh/km** across 3.6 km.
+3. Ask “How far did we ride in total?” The answer uses the current list. Check the ride numbers beside the energy subtotal to see which rides it covers.
 
 The map reads scalar values directly from the local archive. These questions work without configuring a conversation model. Automations can send the returned `selection_ref` and a `question` to `ninebot.ask`. The reference is valid for up to ten minutes from the initial selection. Every follow-up checks the original user's current access to all participating vehicles, including a vehicle removed from the comparison. The map clears the answer when access is withdrawn.
+
+<a id="selected-distance"></a>
+
+### Total distance for selected rides
+
+From 2.5.7, rides count towards the distance total even if the vehicle reported no energy use for a ride. Take three rides of 1.2 km at 90 Wh, 2.4 km at 120 Wh and 0.7 km with no energy reading.
+
+| Selection | Total distance | Rides with measured energy | Average across all selected rides |
+|---|---:|---|---:|
+| Rides 1, 2 and 3 | 4.3 km | Rides 1 and 2 cover 3.6 km at 210 Wh, or 58.3 Wh/km | Unknown |
+| Drop ride 2 | 1.9 km | Ride 1 covers 1.2 km at 90 Wh, or 75 Wh/km | Unknown |
+| Drop ride 3 from the original list | 3.6 km | Both rides total 210 Wh | 58.3 Wh/km |
+
+For a distance question, pass `metric: distance_km` to `compare_recorded_trips`. Read the total from `combined.distance_km`. A missing distance leaves that total unknown. The count in `quality.known.distance_km` includes recorded zeroes. The energy subtotal uses `known_subset.distance_km` for rides with both a positive distance and a recorded energy value.
+
+<a id="ride-departure"></a>
+
+### Check a departure using saved rides
+
+In 2.5.9, select rides on the [Home Assistant map](history.md#map-departure) and open **Ride details → Departure check**. Choose the vehicles you might take, the reserve and, optionally, a minimum charge. The check reads the local archive and the most recent valid status for each vehicle. It works without a model or track points.
+
+| Plan for the three rides above | Distance checked | Assistant tool inputs |
+|---|---:|---|
+| Ride all legs once | 4.3 km | `route_mode: continuous` |
+| Follow ride 2 out and back | 4.8 km | `route_mode: round_trip`, `ride_position: 2` |
+| Compare vehicles on the route of ride 2 | 2.4 km | `route_mode: same_route`, `ride_position: 2` |
+
+**Assist and MCP.** Take the latest `selection_ref` from `compare_recorded_trips`. Send it with one of the choices above to `compare_trip_range` for two to five selected `vehicle_refs`, or `get_vehicle_status` with a single `vehicle_ref` and `metric: precise_range_km`. Positions start at 1 in the current list. Leave out `distance_km`. If a required leg has no distance or the total is zero, choose another route. A missing energy reading does not change the distance.
+
+**Change one condition.** A successful check returns a `departure_ref` for the plan, including plans entered in kilometres. To change just the reserve, call the same tool with that reference and `reserve_km: 5`. The rider can also use the following Home Assistant action with the returned reference.
+
+```yaml
+action: ninebot.ask
+data:
+  departure_ref: "<latest departure_ref>"
+  question: "Reserve 5 km"
+response_variable: updated_check
+```
+
+Use the new `updated_check.departure_ref` to ask “Minimum battery 90%” or “Check again”. These specific follow-ups run locally without an AI Task. Each check preserves the vehicle order, route and unchanged thresholds, reads the current local data and checks access to every source and target again. A new route or vehicle list needs a new check. Only the original user can reuse a reference, for up to ten minutes from the first check or the original ride selection, whichever expires first. A follow-up does not extend that time.
+
+Keep each number together, for example “reserve 5.5 km”. If you remove an account or change its Assistant permissions, start a new check for any plan that used that account.
+
+<a id="ride-follow-up"></a>
+
+### What is the total distance without the second ride?
+
+From 2.5.8, the first AI Task call in `ninebot.ask` can ask for total distance or overlap between rides. Selecting a device binds the task to that vehicle. Otherwise each ride needs its own vehicle reference. For a tool call choose either `metric: distance_km` or `include_clock_overlap: true`. Missing times leave overlap unknown. Two recorded intervals that do not intersect give zero seconds.
+
+For the three rides above, run these next steps as the same Home Assistant administrator. Here `first` is the `response_variable` from the initial ride comparison.
+
+```yaml
+- condition: template
+  value_template: "{{ first.selection_ref is defined and first.outcome == 'evidence' }}"
+- action: ninebot.ask
+  data:
+    selection_ref: "{{ first.selection_ref }}"
+    question: What is the total distance without the second ride?
+  response_variable: remaining
+```
+
+The follow-up reads the local archive without another model call. The answer is **1.9 km**. Rides 1 and 3 become 1 and 2. Use `remaining.selection_ref` for the next question. The second ride means position 2 in that list. Choose the vehicle again to switch vehicles. A map link appears only with replay access.
 
 ## Enable it
 
@@ -92,7 +158,7 @@ The model can run locally or with a provider. A host that offers MCP prompts can
 
 The main URL `/api/mcp` follows the native MCP Server options. Turn off **Expose all AI tools** to restrict it to the selected collections. **Read-only** on that URL filters out the application-writing tool. With **Expose all AI tools** enabled, newly registered collections also become available.
 
-The dedicated `/api/mcp/ninebot` URL selects the Ninebot API directly. It uses the per-vehicle permissions even when the main endpoint’s selection or read-only filter differs. Set a vehicle’s task level to **Off** or **Preview only** to prevent applications across all hosts. The catalog has ten query tools, four task preview/status tools and one application tool. The household query appears when two distinct vehicles grant statistics access. Discovery is the union of permitted operations. Calling a listed tool for another vehicle still requires that vehicle’s grant. [MCP configuration](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
+The dedicated `/api/mcp/ninebot` URL selects the Ninebot API directly. It uses the per-vehicle permissions even when the main endpoint’s selection or read-only filter differs. Set a vehicle’s task level to **Off** or **Preview only** to prevent applications across all hosts. The catalog has eleven query tools, four task preview/status tools and one application tool. Household totals require two distinct vehicles with statistics access. Range comparison needs two with status and precise-range access. Discovery is the union of permitted operations. Calling a listed tool for another vehicle still requires that vehicle’s grant. [MCP configuration](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
 
 ## Query through an existing AI task
 
@@ -136,9 +202,27 @@ Ask “What time did I usually leave in the last four weeks?” Choose a vehicle
 
 “And the other vehicle?” reuses the exact dates in the preceding answer and checks the other vehicle’s current statistics permission. The report comes from the local archive and contains only counts. In an MCP client use `get_statistics` with `metric: departure_hours` and `period: last_28_days`. A receipt’s `start_date` and `end_date` can be reused as `YYYY-MM-DD/YYYY-MM-DD`.
 
+<a id="compare-trip-range"></a>
+
 ### Will the reported range cover a planned trip?
 
 Ask “I have 24 km to ride and want to keep 8 km in reserve. How much range would remain?” Supply the whole route, including the return if relevant. With 40 km of fresh **precise range**, the answer gives a margin of 8 km and the observation time. When the reading is missing or stale, the answer explains the gap. The tool checks current vehicle consent and permission to read its precise-range sensor before returning the result. In MCP use `get_vehicle_status` with `metric: precise_range_km`, `distance_km` and optional `reserve_km`.
+
+For two to five vehicles, leave the conversation unbound and select the vehicles by their Home Assistant references. Ask “Compare the first and third vehicles for a 24 km round trip with 8 km in reserve.” For matching names, use the references shown by `get_vehicles`. Results follow your selection order. A reading of 32 km just meets the plan. If the first vehicle is short and the other has a stale reading, the answer stays open.
+
+The [same local action](guide.md#compare-trip-range) serves automations and the Assistant. It reads no coordinates and makes no vehicle requests. Losing access to one of the selected vehicles prevents the comparison from returning any readings.
+
+<a id="departure-plan"></a>
+
+### Which vehicle meets both requirements?
+
+> Compare the two vehicles above for a 24 km round trip. Keep 8 km in reserve and start with at least 80% charge.
+
+A scooter reporting 32 km at 79% falls short by one percentage point. A second reporting 31.9 km at 90% falls short by 0.1 km. Neither qualifies. To try a shorter reserve, ask “What if I keep just 5 km?” Check the answer for the total distance, reserve, charge threshold and each vehicle’s observation time. The second scooter qualifies if the readings stay the same.
+
+From 2.5.4, pass `target_percent` (1–100) with `distance_km` and `reserve_km` in **one** `compare_trip_range` call. For one vehicle, use `get_vehicle_status` with `metric: precise_range_km` and the same plan. Use [`meets_plan` for each vehicle](guide.md#departure-plan). A known shortfall rules it out. Without a shortfall, a missing reading leaves the decision open. Checking both values requires status access and read permission for both sensors. Omit the threshold for a range-only answer.
+
+A changed plan needs a new comparison. In a conversation, keep the previous tool call and the vehicle order available. If a client only has a text summary, restate the full plan and verify the new receipt. The `ninebot.ask` action produces no verified answer when the model skips the read. The status overview omits a restricted main battery level. A direct request for it or for the charging report requires read access.
 
 ### Longest rides in a month
 
@@ -212,12 +296,13 @@ The new receipt identifies the source, observation time and coverage. If access 
 | Native tool (`ninebot__` prefix) | Inputs | Reads |
 |---|---|---|
 | `get_vehicles` | None | Authorized HA references, labels, `allowed_reads` and local readiness flags. |
-| `get_vehicle_status` | `vehicle_ref`, optional `metric`, `pack_index` or `target_percent` | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. |
+| `get_vehicle_status` | `vehicle_ref`, optional `metric` and metric-specific inputs | For a charge target, use `metric: charging_report` with `target_percent: 80` (1–100). For one [battery pack](#battery-pack-readings), use `metric: battery_packs` with its report position. Use `precise_range_km` for a [departure](#ride-departure). |
+| `compare_trip_range` | Two to five distinct `vehicle_refs` and a distance or [ride selection](#ride-departure). Optional `reserve_km`, `target_percent` and `language`. Resume with `departure_ref`. | Returns each vehicle’s margin, receipt time and result. Requires current status access for every vehicle. |
 | `get_household_statistics` | Two to five distinct `vehicle_refs`, `period`, optional `language` | Shared day, week or closed Shanghai month (`last_month` or `YYYY-MM`). Returns distance, total Wh, weighted Wh/km and per-metric coverage. Each vehicle requires Summary statistics access. [Monthly report](guide.md#household-calendar-month) |
 | `get_statistics` | Vehicle, `period`, optional `metric`, `other_vehicle`, `through_date`, `change` | Business-day or monthly statistics. Use one metric for a numerical question. |
 | `explain_statistics` | Vehicle, `period`, `metric`, optional `language` | One metric, its quality and any further evidence justified for that vehicle. |
 | `get_recorded_trips` | Vehicle, `start_date`, `end_date`, optional `sort`, `date_basis`, `limit`, `cursor` | Lists up to 31 days, default 10 and maximum 20 rides per page. Newest first by default. Use `date_basis: departure` for the first departure in a period (`sort: asc`, `limit: 1`) and `end` for a weekly report day. The default, `overlap`, includes rides underway at midnight. The first departure page flags saved rides with incomplete times that could fall in the range. Each page reports any entries omitted for conflicting timestamps. |
-| `compare_recorded_trips` | Two to five ordered `rides` with `vehicle_ref`, `query_month`, `ride_id`; for follow-ups, `selection_ref` and an optional one-based `exclude_position` | Per-ride Wh and Wh/km, weighted results, measured positions and their distance. A separate map link requires replay access. |
+| `compare_recorded_trips` | Two to five ordered `rides` with `vehicle_ref`, `query_month`, `ride_id`; for follow-ups, `selection_ref` and an optional one-based `exclude_position` | [Total distance](#selected-distance), per-ride Wh and Wh/km, weighted results, measured positions and their distance. A separate map link requires replay access. |
 | `get_trip_detail` | Vehicle, `ride_id`, `query_month`, optional `open_map` | Read saved measurements for the ID and month from the ride list. Request a [map link](#open-one-ride) to replay its locally saved geometry. |
 | `get_sync_health` | Vehicle | Distinct saved rides, verified/simplified details, plan progress and request pacing. |
 | `search_help` | `query`, optional `language`, `include_procedures` | Public help for the installed version. Enter a topic’s English or Chinese title to open it directly. Request its checklist for steps such as comparing commutes or reopening a weekly ride. |
@@ -289,6 +374,8 @@ Public instructions, field meanings and support cases are bundled with the integ
 ## Task checklists
 
 Set `include_procedures: true` when you want a guided task. A matching checklist gives the required inputs, permitted reads, maximum number of calls, stop conditions and the evidence to inspect. For example, **SK05** starts with the selected period and metric. Follow-up reads use the same vehicle and its own permissions. The default search returns topics and citations only.
+
+<a id="reviewable-history-tasks-development"></a>
 
 ## Reviewable history tasks (Beta)
 

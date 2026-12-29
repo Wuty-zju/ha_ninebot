@@ -20,9 +20,12 @@ from .assistant import current_access
 from .assistant_catalog import (
     BOUND_RIDES,
     DEPARTURE_METRIC,
-    HOUSEHOLD_TOOL,
     HOUSEHOLD_VEHICLES,
+    MULTI_VEHICLE_TOOLS,
     QUERY_SPECS,
+    RANGE_TOOL,
+    RIDE_COMPARISON_HELP,
+    RIDE_COMPARISON_OPTIONS,
     ToolSpec,
     business_month,
     changed_statistic,
@@ -32,6 +35,7 @@ from .assistant_catalog import (
     statistic_change,
     vehicle_reference,
 )
+from .assistant_departure import current_departure
 from .assistant_evidence import CONTRACT, MAX_RECEIPTS, render_evidence_answer
 from .assistant_policy import (
     AssistantError,
@@ -49,16 +53,17 @@ from .assistant_queries import (
     period_dates,
     vehicle_selection_step,
 )
-from .assistant_ride_question import RIDE_QUESTION_HINT, ride_question_arguments
+from .assistant_ride_question import RIDE_QUESTION_HINT, departure_changes, ride_question_arguments
 from .assistant_views import METRIC_UNITS
 from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, DOMAIN
 from .recorded_actions import business_date
-from .ride_comparison import async_check_ride_scopes
+from .ride_comparison import async_check_ride_scopes, current_ride_selection
 
 ACTION = "ask"
 COMPARE_RIDES = "compare_recorded_trips"
 COMPARE_TOOL = f"ninebot__{COMPARE_RIDES}"
+MULTI_TOOL_NAMES = {f"ninebot__{key}": key for key in MULTI_VEHICLE_TOOLS}
 MAX_TOOL_CALLS = MAX_RECEIPTS
 MAX_SECONDS = 180
 MAX_RESPONSE_BYTES = 32 * 1024
@@ -146,11 +151,14 @@ QUERY_CONTEXT = vol.Any(
 
 
 def _validate_ask_input(value: dict[str, Any]) -> dict[str, Any]:
-    if "selection_ref" in value:
-        if "query_context" in value:
-            raise vol.Invalid("Use either selection_ref or query_context")
-    elif "ai_task_entity_id" not in value:
-        raise vol.Invalid("An AI task entity is required without a ride selection")
+    refs = value.keys() & {"selection_ref", "departure_ref", "query_context"}
+    if len(refs) > 1:
+        raise vol.Invalid("Use one previous receipt at a time")
+    if (
+        not refs.intersection({"selection_ref", "departure_ref"})
+        and "ai_task_entity_id" not in value
+    ):
+        raise vol.Invalid("Choose an AI task or a previous ride or departure reference")
     return value
 
 
@@ -162,6 +170,7 @@ SCHEMA = vol.Schema(
             vol.Optional("device_id"): vol.All(str, vol.Length(min=1, max=128)),
             vol.Optional("query_context"): QUERY_CONTEXT,
             vol.Optional("selection_ref"): vol.Match(SELECTION_REF),
+            vol.Optional("departure_ref"): vol.Match(SELECTION_REF),
         },
         _validate_ask_input,
     )
@@ -180,6 +189,9 @@ class EvidenceTurn:
         self.scopes: dict[str, AssistantScope] = {}
         self.archive_scopes: dict[tuple[str, str], AssistantScope] = {}
         self.precise_ranges: set[str] = set()
+        self.departures: set[str] = set()
+        self.main_batteries: set[str] = set()
+        self.charge_vehicle: str | None = None
         self.previous: dict[str, Any] | None = call.data.get("query_context")
         self.selected: str | None = call.data.get("device_id") or (
             self.previous["device_id"] if self.previous else None
@@ -202,17 +214,26 @@ class EvidenceTurn:
             await async_require_admin(self.hass, self.call.context)
             for scope in tuple(self.scopes.values()):
                 await scope.async_validate(self.hass)
-            if self.archive_scopes or self.precise_ranges:
+            if (
+                self.archive_scopes
+                or self.precise_ranges
+                or self.main_batteries
+                or self.charge_vehicle
+            ):
                 await async_check_ride_scopes(
                     self.hass,
                     self.call.context,
                     tuple(self.archive_scopes.values()),
                     track=False,
                     precise_ranges=self.precise_ranges,
+                    main_batteries=self.main_batteries,
+                    charge_vehicle=self.charge_vehicle,
                 )
             # A later permission await may revoke an already checked vehicle.
             for scope in self.scopes.values():
                 scope.assert_current(self.hass)
+            for token in self.departures:
+                current_departure(self.hass, self.call.context, token)
         except (AssistantError, Unauthorized):
             self.denied = True
             raise
@@ -292,6 +313,25 @@ class EvidenceTurn:
         )
         return self.response()
 
+    async def async_departure(self, token: str) -> dict[str, Any]:
+        """A deterministic follow-up, with no model task or cached response."""
+        await async_require_admin(self.hass, self.call.context)
+        plan = current_departure(self.hass, self.call.context, token)
+        try:
+            changes = departure_changes(self.call.data["question"])
+        except vol.Invalid:
+            return failed("invalid_arguments")
+        args = {"departure_ref": token, **changes}
+        payload, error = await async_query(
+            self.hass, plan.tool, args, self.call.context, _selected_vehicle=self.selected
+        )
+        if error:
+            return failed(payload["error"]["code"])
+        self.results.append(
+            {"tool": f"ninebot__{plan.tool}", "arguments": args, "result": payload, "error": False}
+        )
+        return self.response()
+
     async def async_call(
         self,
         tool: Any,
@@ -329,14 +369,20 @@ class EvidenceTurn:
                 items = BOUND_RIDES(tool_input.tool_args.get("rides"))
                 tool_input = replace(
                     tool_input,
-                    tool_args={"rides": [{**item, "vehicle_ref": self.selected} for item in items]},
+                    tool_args={
+                        **tool_input.tool_args,
+                        "rides": [{**item, "vehicle_ref": self.selected} for item in items],
+                    },
                 )
             rides = ride_selections(tool_input.tool_args.get("rides"))
             selection = COMPARE_RIDES, list(dict.fromkeys(row["vehicle_ref"] for row in rides))
-        elif tool_input.tool_name == f"ninebot__{HOUSEHOLD_TOOL}":
+        elif tool_input.tool_name in MULTI_TOOL_NAMES:
             if self.selected is not None:
                 self.deny()
-            selection = HOUSEHOLD_TOOL, HOUSEHOLD_VEHICLES(tool_input.tool_args.get("vehicle_refs"))
+            selection = (
+                MULTI_TOOL_NAMES[tool_input.tool_name],
+                HOUSEHOLD_VEHICLES(tool_input.tool_args.get("vehicle_refs")),
+            )
         if selection is not None:
             operation, targets = selection
             for target in targets:
@@ -344,17 +390,40 @@ class EvidenceTurn:
                     self.deny()
                 scope = replace(self.scopes[target], operation=operation)
                 scope.assert_current(self.hass)
-                self.archive_scopes[(operation, target)] = scope
+                if operation == RANGE_TOOL:
+                    self.precise_ranges.add(target)
+                    if "target_percent" in tool_input.tool_args:
+                        self.main_batteries.add(target)
+                    self.scopes[target] = replace(
+                        scope, precise_range=True, main_battery=target in self.main_batteries
+                    )
+                else:
+                    self.archive_scopes[(operation, target)] = scope
         result = await tool.async_call(self.hass, tool_input, context)
-        if (
-            tool_input.tool_name == "ninebot__get_vehicle_status"
-            and not result.error
-            and "precise_range_km" in result.data.get("data", {})
-        ):
-            range_target = tool_input.tool_args.get("vehicle_ref")
-            if not isinstance(range_target, str) or range_target not in self.scopes:
+        if not result.error and (token := result.data.get("departure_ref")):
+            plan = current_departure(self.hass, self.call.context, token)
+            self.departures.add(token)
+            for planned in plan.targets:
+                self.precise_ranges.add(planned.vehicle_ref)
+                if planned.main_battery:
+                    self.main_batteries.add(planned.vehicle_ref)
+            if ref := plan.inputs.get("selection_ref"):
+                original = current_ride_selection(self.hass, self.call.context, ref)
+                for captured in original.scopes:
+                    self.archive_scopes[(COMPARE_RIDES, captured.vehicle_ref)] = captured
+        if tool_input.tool_name == "ninebot__get_vehicle_status" and not result.error:
+            status_target = tool_input.tool_args.get("vehicle_ref")
+            if not isinstance(status_target, str) or status_target not in self.scopes:
                 self.deny()
-            self.precise_ranges.add(range_target)
+            if "precise_range_km" in result.data.get("data", {}):
+                self.precise_ranges.add(status_target)
+            if "battery_soc_percent" in result.data.get("data", {}):
+                self.main_batteries.add(status_target)
+            if tool_input.tool_args.get("metric") == "charge_progress":
+                self.charge_vehicle = status_target
+                self.scopes[status_target] = replace(
+                    self.scopes[status_target], operation="get_vehicle_status"
+                )
         await self.async_validate()
         payload = copy.deepcopy(result.data)
         if tool_input.tool_name == "ninebot__get_vehicles" and not result.error:
@@ -476,6 +545,13 @@ class EvidenceTurn:
         }
         if len(ride_refs) == 1:
             response["selection_ref"] = ride_refs.pop()
+        departures = [
+            row["result"]["departure_ref"]
+            for row in self.results
+            if not row["error"] and "departure_ref" in row["result"]
+        ]
+        if len(departures) == 1:
+            response["departure_ref"] = departures[0]
         if (
             len(json.dumps(response, ensure_ascii=False, allow_nan=False).encode())
             > MAX_RESPONSE_BYTES
@@ -537,7 +613,9 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
             )
             if spec.key == COMPARE_RIDES:
                 validate_rides = BOUND_RIDES if turn.selected is not None else ride_selections
-                self.parameters = vol.Schema({vol.Required("rides"): validate_rides})
+                self.parameters = vol.Schema(
+                    {vol.Required("rides"): validate_rides, **RIDE_COMPARISON_OPTIONS}
+                )
                 vehicle_instruction = (
                     "Use rides of the selected vehicle. "
                     if turn.selected is not None
@@ -546,9 +624,12 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                 self.description = (
                     "Compare two to five recorded rides in order. "
                     + vehicle_instruction
-                    + "Use each ride_id and query_month exactly as listed. Compare Wh and Wh/km "
-                    "separately and use the returned map_url for a clickable map link."
+                    + "Use each ride_id and query_month exactly as listed. "
+                    + RIDE_COMPARISON_HELP
                 )
+            if spec.key == RANGE_TOOL:
+                # Within an AI Task the caller must explicitly select each target.
+                self.parameters = spec.parameters
             if self.bound_vehicle is not None:
                 parameters = {
                     key: value
@@ -598,7 +679,7 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                 visible = visible.intersection({"get_statistics"})
             elif turn.selected is None:
                 visible = visible.intersection(
-                    {"get_vehicles", "search_help", "compare_recorded_trips", HOUSEHOLD_TOOL}
+                    {"get_vehicles", "search_help", "compare_recorded_trips", *MULTI_VEHICLE_TOOLS}
                 )
             tools: list[llm.Tool] = [
                 EvidenceTool(spec) for spec in QUERY_SPECS if spec.key in visible
@@ -626,7 +707,8 @@ def turn_api(turn: EvidenceTurn) -> llm.API:
                     "choices and ask the user to select the HA device. For a comparison with exact "
                     "ride and vehicle references, use compare_recorded_trips. For explicitly "
                     "selected vehicles and a shared day, week or closed month, use "
-                    "get_household_statistics. "
+                    "get_household_statistics. For a planned trip with selected vehicles, "
+                    "use compare_trip_range. "
                     "For general help, search the guide directly."
                 )
             if COMPARE_RIDES in visible:
@@ -663,6 +745,8 @@ def async_register(hass: HomeAssistant) -> Callable[[], None]:
         active.add(task)
         try:
             async with asyncio.timeout(MAX_SECONDS):
+                if departure_ref := call.data.get("departure_ref"):
+                    return await turn.async_departure(departure_ref)
                 if selection_ref := call.data.get("selection_ref"):
                     return await turn.async_compare_selection(selection_ref)
                 if turn.previous and turn.previous.get("selection") == "other_vehicle":

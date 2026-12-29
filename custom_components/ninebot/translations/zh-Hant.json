@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "查詢單次充電報告",
-      "description": "查看最近一次完整觀測的充電紀錄。僅使用專用插座的累計電量（Wh 或 kWh）計算實測用電。",
+      "description": "查看目前充電進度或最近一次完整觀測的充電紀錄。僅使用專用插座的累計電量（Wh 或 kWh）計算實測用電。",
       "fields": {
         "device_id": {
           "name": "車輛"
+        },
+        "current": {
+          "name": "查看目前充電進度",
+          "description": "請將電表和結束時間留空。持續觀測到充電起點後，才會顯示時長與電量變化。"
         },
         "meter_entity_id": {
           "name": "插座累計電量"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "比對充電紀錄結束時間（ISO 8601）"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "比較多車續航",
+      "description": "選擇 2 至 5 輛車，逐一核對回報的精準續航能否涵蓋全程和預留里程。",
+      "fields": {
+        "device_id": {
+          "name": "車輛"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "預留里程"
+        },
+        "target_percent": {
+          "name": "主電池最低電量",
+          "description": "留空時只比較續航。填寫後，使用同一次車輛回報同時核對續航和電量。"
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "預留里程"
+        },
+        "target_percent": {
+          "name": "主電池最低電量",
+          "description": "留空時只比較續航。填寫後，使用同一次車輛回報同時核對續航和電量。"
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "選擇支援原生工具呼叫的已設定模型。未提供上一次行程選擇時為必填。"
+          "description": "選擇支援原生工具呼叫的模型。追問上次選擇的行程或上次出發檢查時，此欄可留空。"
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "上一次選取的行程",
           "description": "傳入上一次行程比較傳回的 selection_ref，即可追問這組行程。"
+        },
+        "departure_ref": {
+          "name": "上一次出發檢查",
+          "description": "傳入最新的 departure_ref，沿用路線和車輛重新檢查，也可調整預留里程或最低電量。"
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "需要重新登入",
         "failed": "失敗",
         "next_request": "下次一般請求"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "充電時電量和續航達標",
+      "description": "充電期間，主電池電量與精準續航由未達標變為同時達標時觸發一次。行程里程請包含回程。",
+      "fields": {
+        "device_id": {
+          "name": "車輛"
+        },
+        "distance_km": {
+          "name": "行程里程"
+        },
+        "reserve_km": {
+          "name": "預留里程"
+        },
+        "target_percent": {
+          "name": "主電池最低電量"
+        }
       }
     }
   }

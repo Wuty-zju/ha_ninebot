@@ -32,12 +32,14 @@ from custom_components.ninebot.assistant_queries import (
     async_query,
     period_dates,
 )
-from custom_components.ninebot.assistant_ride_question import ride_question_arguments
+from custom_components.ninebot.assistant_ride_question import (
+    departure_changes,
+    ride_question_arguments,
+)
 from custom_components.ninebot.assistant_task_queries import SPEC_BY_KEY as TASK_SPECS
 from custom_components.ninebot.assistant_views import (
     AssistantView,
     detail_view,
-    numeric,
     query_failure_view,
     statistics_view,
     trips_view,
@@ -47,8 +49,10 @@ from custom_components.ninebot.compat import validation as vol
 from custom_components.ninebot.exceptions import ErrorKind
 from custom_components.ninebot.history_websocket import (
     async_ask_ride_selection,
+    async_check_departure,
     async_watch_ride_selection,
 )
+from custom_components.ninebot.parsing import numeric
 from custom_components.ninebot.raw import Endpoint, build_record
 from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
 from custom_components.ninebot.ride_comparison import async_open_ride_view, async_validate_ride_view
@@ -305,7 +309,7 @@ async def test_trip_plan_keeps_precise_range_and_rechecks_sensor_access(hass, as
     snapshot = assistant.co.data[SN]
     other_ranges = {"estimate_mileage": 70, "ai_estimate_mileage": 85}
     assistant.co.data[SN] = replace(
-        snapshot, status=status({**other_ranges, "precise_estimate_mileage": 40})
+        snapshot, status=status({**other_ranges, "precise_estimate_mileage": 40, "dump_energy": 79})
     )
     result, error = await query(hass, assistant, "get_vehicle_status", **args)
     assert not error
@@ -321,6 +325,13 @@ async def test_trip_plan_keeps_precise_range_and_rechecks_sensor_access(hass, as
     result["data"]["margin_km"] = 24
     assert render_evidence_answer([receipt]) is None
 
+    joint, error = await query(hass, assistant, "get_vehicle_status", **args, target_percent=80)
+    assert not error and joint["data"]["meets_plan"] is False
+    assert "还差 1 个百分点" in joint["evidence"]["summary"]
+    assert render_evidence_answer([{**receipt, "result": joint}]) is not None
+    joint["data"]["remaining_to_target_pp"] = 0
+    assert render_evidence_answer([{**receipt, "result": joint}]) is None
+
     assistant.co.data[SN] = replace(snapshot, status=status(other_ranges))
     missing, error = await query(hass, assistant, "get_vehicle_status", **args)
     assert not error and missing["data"] == {
@@ -335,9 +346,33 @@ async def test_trip_plan_keeps_precise_range_and_rechecks_sensor_access(hass, as
         for row in er.async_entries_for_device(er.async_get(hass), assistant.device)
         if row.platform == "ninebot" and row.translation_key == "endurance"
     )
-    blocked = set()
+    battery_id = next(
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), assistant.device)
+        if row.translation_key == "battery" and row.domain == "sensor"
+    )
+    blocked = {battery_id}
     assistant.principal.permissions.access_all_entities.return_value = False
     assistant.principal.permissions.check_entity = lambda entity_id, _: entity_id not in blocked
+    denied, error = await query(hass, assistant, "get_vehicle_status", **args, target_percent=80)
+    assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
+    _, error = await query(hass, assistant, "get_vehicle_status", **args)
+    assert not error
+    for metric in ("charging_report", "battery_soc_percent"):
+        denied, error = await query(hass, assistant, "get_vehicle_status", metric=metric)
+        assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
+    partial, error = await query(hass, assistant, "get_vehicle_status")
+    assert not error and "precise_range_km" in partial["data"]
+    assert all(
+        "battery_soc_percent" not in block
+        for block in (partial["data"], partial["data"]["units"], partial["quality"]["metrics"])
+    )
+    turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=assistant.context))
+    turn.precise_ranges.add(assistant.device)
+    turn.main_batteries.add(assistant.device)
+    with pytest.raises(Unauthorized):
+        await turn.async_validate()
+    blocked.clear()
     original = hass.services.async_call
 
     async def on_return(domain, service, *values, **options):
@@ -484,6 +519,134 @@ async def test_followup_receipts_on_supported_core_versions(hass, assistant):
             await check_period_metrics(hass, entry, primary, other, ask)
         finally:
             remove()
+
+
+async def test_selected_ranges_recheck_both_vehicles_and_match_the_action(hass, assistant):
+    from custom_components.ninebot.assistant_access import (
+        AssistantAccess,
+        VehicleAccess,
+        with_assistant_access,
+    )
+    from custom_components.ninebot.assistant_catalog import RANGE_TOOL
+    from custom_components.ninebot.assistant_queries import async_visible_keys
+    from custom_components.ninebot.identity import account_scope
+
+    entry, context, co = assistant.entry, assistant.context, assistant.co
+    other_sn = "RangeFixtureB"
+    other = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={("ninebot", f"account:{account_scope(entry)}:{other_sn}")},
+    )
+    base = co.data[SN]
+    for sn, km, soc in ((SN, 32.0, 79), (other_sn, 31.9, 90)):
+        co.data[sn] = replace(
+            base,
+            profile=replace(base.profile, sn=sn, name="City"),
+            status=status({"precise_estimate_mileage": km, "dump_energy": soc}),
+        )
+        co._committed[sn, "status"] = 1
+
+    def grant(other_read):
+        hass.config_entries.async_update_entry(
+            entry,
+            options=with_assistant_access(
+                dict(entry.options),
+                AssistantAccess(
+                    True,
+                    {
+                        SN: VehicleAccess(frozenset({"status"})),
+                        other_sn: VehicleAccess(frozenset({other_read})),
+                    },
+                ),
+            ),
+        )
+
+    grant("status")
+    await hass.async_block_till_done()
+    refs = [other.id, assistant.device]
+    args = {"vehicle_refs": refs, "distance_km": 24, "reserve_km": 8, "language": "zh-Hans"}
+    name = f"ninebot__{RANGE_TOOL}"
+    assert RANGE_TOOL in await async_visible_keys(hass, context, queries_only=True)
+    assert RANGE_TOOL not in await async_visible_keys(hass, context, vehicle_ref=other.id)
+    result, error = await async_query(hass, RANGE_TOOL, args, context)
+    assert not error
+    rows = result["data"]["vehicles"]
+    assert [v["vehicle_ref"] for v in rows] == refs
+    assert [v["margin_km"] for v in rows] == [-0.1, 0]
+    assert result["data"]["any_within_range"] is True
+    assert other_sn not in json.dumps(result)
+    receipt = {"tool": name, "arguments": args, "result": result, "error": False}
+    answer = render_evidence_answer([receipt])
+    assert answer and answer["text"].index("还差 0.1 km") < answer["text"].index("余量 0 km")
+    assert answer["text"].index(other.id) < answer["text"].index(assistant.device)
+    assert (
+        "+08:00" in answer["text"]
+        and result["data"]["vehicles"][0]["received_at"] == NOW.isoformat()
+    )
+    tampered = deepcopy(receipt)
+    tampered["result"]["data"]["vehicles"].reverse()
+    assert render_evidence_answer([tampered]) is None
+    tampered = deepcopy(receipt)
+    tampered["result"]["data"]["any_within_range"] = False
+    assert render_evidence_answer([tampered]) is None
+    assert all("battery_soc_percent" not in row for row in rows)
+    plan = {**args, "target_percent": 80}
+    combined, error = await async_query(hass, RANGE_TOOL, plan, context)
+    assert not error and combined["data"]["any_within_range"] is True
+    assert combined["data"]["any_meets_plan"] is False
+    assert [v["remaining_to_target_pp"] for v in combined["data"]["vehicles"]] == [0, 1]
+    followup = EvidenceTurn(
+        hass,
+        ServiceCall(hass, "ninebot", "ask", {"question": "那如果只留 5 公里呢？"}, context=context),
+    )
+    reply = await followup.async_departure(combined["departure_ref"])
+    resumed = reply["results"][0]["result"]
+    assert resumed["query"] == {**combined["query"], "reserve_km": 5}
+    assert [v["meets_plan"] for v in resumed["data"]["vehicles"]] == [True, False]
+    receipt = {**receipt, "arguments": plan, "result": combined}
+    answer = render_evidence_answer([receipt])
+    assert answer and "没有车辆同时满足两项要求" in answer["text"]
+    tampered = deepcopy(receipt)
+    tampered["result"]["data"]["vehicles"][0]["meets_plan"] = True
+    assert render_evidence_answer([tampered]) is None
+    tampered = deepcopy(receipt)
+    tampered["result"]["data"]["matching_count"] = 1
+    assert render_evidence_answer([tampered]) is None
+
+    co.data[SN] = replace(base, status=status({"ai_estimate_mileage": 80}))
+    missing, error = await async_query(hass, RANGE_TOOL, plan, context)
+    assert not error and missing["data"]["any_meets_plan"] is None
+    assert "1 辆依据不足" in missing["evidence"]["summary"]
+    missing, error = await async_query(hass, RANGE_TOOL, args, context)
+    assert not error and missing["data"]["any_within_range"] is None
+    assert "尚未上报" in missing["evidence"]["summary"]
+
+    turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=context))
+    await turn.async_prepare()
+    with patch(
+        "custom_components.ninebot.assistant_api.native_result", side_effect=lambda data, **kw: data
+    ):
+        await turn.async_call(
+            SimpleNamespace(
+                async_call=AsyncMock(return_value=SimpleNamespace(data=combined, error=False))
+            ),
+            llm.ToolInput(tool_name=name, tool_args=plan),
+            SimpleNamespace(context=context),
+        )
+    assert turn.main_batteries == turn.precise_ranges == set(refs)
+    grant("statistics")
+    await hass.async_block_till_done()
+    with pytest.raises(AssistantError, match="not_authorized"):
+        await turn.async_validate()
+    assert RANGE_TOOL not in await async_visible_keys(hass, context, queries_only=True)
+    with patch.object(type(hass.services), "async_call", new=AsyncMock()) as read:
+        denied, error = await async_query(hass, RANGE_TOOL, args, context)
+        assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
+        denied, error = await async_query(
+            hass, RANGE_TOOL, {"departure_ref": reply["departure_ref"]}, context
+        )
+        assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
+        read.assert_not_awaited()
 
 
 async def test_household_tool_uses_two_selected_statistics_grants_and_rechecks_delivery(
@@ -1120,6 +1283,74 @@ async def test_cached_status_keeps_zero_false_stale_and_excludes_private_fields(
         assert render_evidence_answer([receipt]) is None
 
 
+async def test_live_charge_requires_an_observed_edge_and_current_permissions(hass, assistant):
+    from custom_components.ninebot.vehicle_events import StatusEventCursor
+
+    sn, co = SN, assistant.co
+    base = co.data[sn]
+    co.data[sn] = replace(base, status=status({"charging": 1, "dump_energy": 15}))
+    sample = co.status_observation(sn)
+    assert sample is not None
+    cursor = StatusEventCursor()
+    assistant.entry.runtime_data.charge_cursors[sn] = cursor
+    args = {"metric": "charge_progress", "language": "zh-Hans"}
+    missing, error = await query(hass, assistant, "get_vehicle_status", **args)
+    assert not error and missing["data"]["status"] == "start_unobserved"
+    assert missing["data"]["observed_duration_s"] is None
+    assert "未知" in missing["evidence"]["summary"]
+
+    cursor.charge_started = replace(
+        sample, received_at=NOW - timedelta(seconds=72), battery_percent=10
+    )
+    cursor.previous = sample
+    result, error = await query(hass, assistant, "get_vehicle_status", **args)
+    assert not error
+    assert result["data"]["change_percentage_points"] == 5
+    receipt = {"tool": "ninebot__get_vehicle_status", "result": result, "error": False}
+    answer = render_evidence_answer([receipt])
+    assert answer and "00:01:12" in answer["text"] and "+5 个百分点" in answer["text"]
+    assert "outlet" not in result["data"]
+    turn = EvidenceTurn(
+        hass,
+        ServiceCall(
+            hass, "ninebot", "ask", {"device_id": assistant.device}, context=assistant.context
+        ),
+    )
+    await turn.async_prepare()
+    with patch(
+        "custom_components.ninebot.assistant_api.native_result", side_effect=lambda data, **kw: data
+    ):
+        await turn.async_call(
+            SimpleNamespace(
+                async_call=AsyncMock(return_value=SimpleNamespace(data=result, error=False))
+            ),
+            llm.ToolInput(
+                tool_name=receipt["tool"], tool_args={**args, "vehicle_ref": assistant.device}
+            ),
+            SimpleNamespace(context=assistant.context),
+        )
+    assert turn.charge_vehicle == assistant.device
+    result["data"]["observed_duration_s"] += 1
+    assert render_evidence_answer([receipt]) is None
+    original = hass.services.async_call
+
+    async def revoke(domain, service, *values, **options):
+        report = await original(domain, service, *values, **options)
+        if service == "get_charge_report":
+            assistant.principal.permissions.access_all_entities.return_value = False
+            assistant.principal.permissions.check_entity = lambda key, _: (
+                not key.startswith("event.")
+            )
+        return report
+
+    with patch.object(type(hass.services), "async_call", new=AsyncMock(side_effect=revoke)):
+        blocked, error = await query(hass, assistant, "get_vehicle_status", **args)
+        assert error and blocked["error"]["code"] == "not_authorized"
+    with pytest.raises(Unauthorized):
+        await turn.async_validate()
+    assert turn.denied
+
+
 async def test_charging_report_uses_two_independent_observations_and_keeps_eta_private(
     hass, assistant
 ):
@@ -1706,7 +1937,7 @@ async def test_unmeasured_commutes_cannot_recommend_a_winner(hass, assistant):
         (ArchiveFailure.BUSY, "retry_later"),
     ):
         with patch.object(
-            assistant.co.statistics.archive, "async_detail_summary", side_effect=ArchiveError(kind)
+            assistant.co.statistics.archive, "async_selected_rides", side_effect=ArchiveError(kind)
         ):
             result, error = await async_query(
                 hass, "compare_recorded_trips", {"rides": selections}, assistant.context
@@ -1732,10 +1963,16 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
     assert combined["energy_wh"] == 210
     assert payload["data"]["time_energy_tradeoffs"] == {"eligible": [1, 2], "choices": [2]}
     assert combined["energy_intensity_wh_per_km"] == pytest.approx(210 / 3.6)
-    assert payload["quality"]["known"] == {"energy_wh": 2, "energy_intensity_wh_per_km": 2}
+    assert payload["quality"]["known"] == {
+        "energy_wh": 2,
+        "energy_intensity_wh_per_km": 2,
+        "distance_km": 2,
+    }
+    assert combined["distance_km"] == 3.6
     turn = EvidenceTurn(hass, ServiceCall(hass, "ninebot", "ask", {}, context=assistant.context))
     turn.results = [{"tool": "ninebot__compare_recorded_trips", "result": payload, "error": False}]
     answer = turn.response()["answer"]["text"]
+    assert "Total distance: 3.6 km (2/2 rides with distance)." in answer
     assert "Lowest total energy: ride 1." in answer
     assert "Lowest average energy per distance: ride 2." in answer
     assert "ride positions 2 (2/2 rides comparable)" in answer
@@ -1750,7 +1987,7 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
     await async_validate_ride_view(hass, assistant.context, token, devices)
     with patch.object(
         assistant.co.statistics.archive,
-        "async_detail_summary",
+        "async_selected_rides",
         new=AsyncMock(side_effect=AssertionError("Must not read revoked archive")),
     ):
         hass.config_entries.async_update_entry(
@@ -1764,7 +2001,9 @@ async def test_compare_summary_only_rides_and_open_the_exact_selection(hass, ass
     assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
 
 
-@pytest.mark.parametrize("energy,distance,known", [(None, 2.4, (1, 1)), (0, 0, (2, 1))])
+@pytest.mark.parametrize(
+    "energy,distance,known", [(None, 2.4, (1, 1)), (0, 0, (2, 1)), (0, None, (2, 1))]
+)
 async def test_compare_keeps_missing_measurements_unknown(hass, assistant, energy, distance, known):
     selections, payload = await compare_sample(
         hass, assistant, energy=energy, distance=distance, coordinates=False
@@ -1776,12 +2015,49 @@ async def test_compare_keeps_missing_measurements_unknown(hass, assistant, energ
     assert data["combined"]["energy_wh"] == (None if energy is None else 90)
     assert data["combined"]["energy_intensity_wh_per_km"] is None
     assert data["lowest_ride_positions"]["energy_intensity_wh_per_km"] == []
-    assert payload["quality"]["known"] == dict(
-        zip(("energy_wh", "energy_intensity_wh_per_km"), known, strict=True)
-    )
+    assert payload["quality"]["known"] == {
+        "energy_wh": known[0],
+        "energy_intensity_wh_per_km": known[1],
+        "distance_km": 1 if distance is None else 2,
+    }
+    assert data["combined"]["distance_km"] == {None: None, 0: 1.2, 2.4: 3.6}[distance]
+    if distance is None:
+        denied, error = await async_query(
+            hass,
+            "get_vehicle_status",
+            {
+                "vehicle_ref": assistant.device,
+                "metric": "precise_range_km",
+                "route_mode": "continuous",
+                "selection_ref": data["selection_ref"],
+            },
+            assistant.context,
+        )
+        assert (
+            error
+            and denied["error"]["code"] == "local_data_missing"
+            and "departure_ref" not in denied
+        )
     text = render_evidence_answer(
         [{"tool": "ninebot__compare_recorded_trips", "result": payload, "error": False}]
     )["text"]
+    for question, expected in (
+        ("这几趟一共骑了多远？", "总里程：未知" if distance is None else "总里程："),
+        ("What is the total distance?", "unknown (1/2" if distance is None else "(2/2"),
+    ):
+        args = ride_question_arguments(data["selection_ref"], question)
+        reread, error = await async_query(hass, "compare_recorded_trips", args, assistant.context)
+        assert not error
+        receipt = {"tool": "ninebot__compare_recorded_trips", "result": reread, "error": False}
+        answer = render_evidence_answer([receipt])["text"]
+        assert expected in answer and "Wh" not in answer and "/ninebot-archive" not in answer
+        if distance is not None:
+            assert f"{data['combined']['distance_km']} km" in answer
+        reread["quality"]["known"]["distance_km"] = 0
+        assert render_evidence_answer([receipt]) is None
+        reread["quality"]["known"]["distance_km"] = payload["quality"]["known"]["distance_km"]
+        reread["data"]["combined"]["distance_km"] = 0.4
+        assert render_evidence_answer([receipt]) is None
     assert "Lowest average energy per distance: unknown (1/2 rides measured)." in text
     assert "/ninebot-archive" not in text
     missing, error = await async_query(
@@ -1871,23 +2147,215 @@ async def test_compare_map_websocket_rechecks_tracker_permission(
     assert reread["data"]["map_url"] is None
 
 
-async def test_compare_drops_all_rows_on_revocation_during_another_vehicle_read(hass, assistant):
+async def test_compare_drops_all_rows_on_revocation_during_shared_archive_read(hass, assistant):
     selections, _ = await compare_sample(hass, assistant, coordinates=False)
     archive = assistant.co.statistics.archive
-    original = archive.async_saved_detail_ids
+    original = archive.async_selected_rides
 
-    async def revoke_on_second(sn, ids):
-        if sn == "SyntheticPeer":
-            hass.config_entries.async_update_entry(
-                assistant.entry, options={**assistant.entry.options, "assistant_vehicles": [sn]}
-            )
-        return await original(sn, ids)
+    async def revoke_during_batch(keys, **options):
+        assert {sn for sn, *_ in keys} == {SN, "SyntheticPeer"}
+        rows = await original(keys, **options)
+        hass.config_entries.async_update_entry(
+            assistant.entry,
+            options={**assistant.entry.options, "assistant_vehicles": ["SyntheticPeer"]},
+        )
+        return rows
 
-    with patch.object(archive, "async_saved_detail_ids", side_effect=revoke_on_second):
+    with patch.object(archive, "async_selected_rides", side_effect=revoke_during_batch):
         result, error = await async_query(
             hass, "compare_recorded_trips", {"rides": selections}, assistant.context
         )
     assert error and result["error"]["code"] == "not_authorized" and "data" not in result
+
+
+async def three_ride_sample(hass, assistant):
+    rides, _ = await compare_sample(
+        hass, assistant, coordinates=assistant.entry.options["enable_coordinates"]
+    )
+    third = {
+        "travel_id": "Ride-C",
+        "mileages": 0.7,
+        "duration": 300,
+        "start_time_format": "2026-08-06 19:00:00",
+        "end_time_format": "2026-08-06 19:05:00",
+    }
+    await assistant.co.statistics.archive.async_record_month(
+        SN, travel({"times": 1, "list": [third]}, "202608"), NOW
+    )
+    rides.append({"vehicle_ref": assistant.device, "ride_id": "Ride-C", "query_month": "202608"})
+    return rides
+
+
+async def test_departure_rejects_missing_or_reassigned_legs_without_a_verdict(hass, assistant):
+    from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
+
+    rides = await three_ride_sample(hass, assistant)
+    source, error = await async_query(
+        hass, "compare_recorded_trips", {"rides": rides}, assistant.context
+    )
+    assert not error
+    args = {
+        "selection_ref": source["data"]["selection_ref"],
+        "route_mode": "continuous",
+        "vehicle_refs": [r["vehicle_ref"] for r in rides[:2]],
+        "reserve_km": 5,
+    }
+    archive = assistant.co.statistics.archive
+    for failure, expected in (
+        (None, "local_data_missing"),
+        (ArchiveError(ArchiveFailure.OWNER), "not_authorized"),
+        (ArchiveError(ArchiveFailure.BUSY), "retry_later"),
+        (OSError(), "retry_later"),
+    ):
+        with patch.object(archive, "async_selected_rides", return_value=None, side_effect=failure):
+            reply, error = await async_query(hass, "compare_trip_range", args, assistant.context)
+        assert error and reply["error"]["code"] == expected
+        assert "departure_ref" not in reply and "data" not in reply
+
+
+async def test_departure_map_and_followups_share_distance_but_recheck_each_grant(
+    hass, assistant, hass_admin_user, hass_ws_client
+):
+    from custom_components.ninebot.assistant_departure import DEPARTURES
+
+    try:
+        client = await hass_ws_client(hass)
+    except TypeError:
+        client = await hass_ws_client()
+    websocket_api.async_register_command(hass, async_check_departure)
+    context = assistant.context = Context(user_id=hass_admin_user.id)
+    rides = await three_ride_sample(hass, assistant)
+    targets = [rides[1]["vehicle_ref"], assistant.device]
+    co = assistant.co
+    for sn, km, soc in (("SyntheticPeer", 12.2, 90), (SN, 12.3, 79)):
+        co.data[sn] = replace(
+            co.data[sn], status=status({"precise_estimate_mileage": km, "dump_energy": soc})
+        )
+        co._committed[sn, "status"] = 1
+    thresholds = {"reserve_km": 8, "target_percent": 80}
+    identities = [
+        {"device_id": r["vehicle_ref"], "query_month": r["query_month"], "ride_id": r["ride_id"]}
+        for r in rides
+    ]
+
+    async def check(seq, **options):
+        await client.send_json(
+            {
+                "id": seq,
+                "type": "ninebot/history/check_departure",
+                "device_ids": targets,
+                "rides": identities,
+                **thresholds,
+                **options,
+            }
+        )
+        return await asyncio.wait_for(client.receive_json(), 5)
+
+    joined = (await check(1, route_mode="continuous"))["result"]
+    assert joined["distance_km"] == 4.3 and not joined["any_meets_plan"]
+    assert joined["checked_at"]
+    for row in joined["vehicles"]:
+        assert 0 < row["valid_for_s"] <= co.polling.max_age("status")
+    assert [row["margin_km"] for row in joined["vehicles"]] == [-0.1, 0]
+    double = (await check(2, route_mode="round_trip", ride_position=2))["result"]
+    assert double["distance_km"] == 4.8 and double["within_count"] == 0
+    once = (await check(3, route_mode="same_route", ride_position=2))["result"]
+    assert once["distance_km"] == 2.4 and once["matching_count"] == 1
+    assert not (await check(4, route_mode="same_route"))["success"]
+    alias = {**identities[0], "query_month": "202608"}
+    assert not (await check(5, route_mode="continuous", rides=[identities[0], alias]))["success"]
+
+    source, error = await async_query(hass, "compare_recorded_trips", {"rides": rides}, context)
+    assert not error
+    selection = source["data"]["selection_ref"]
+    args = {
+        "selection_ref": selection,
+        "route_mode": "continuous",
+        "vehicle_refs": targets,
+        "language": "zh-Hans",
+        **thresholds,
+    }
+    key = "compare_trip_range"
+    first, error = await async_query(hass, key, args, context)
+    assert not error and first["data"]["matching_count"] == 0
+    assert first["query"]["distance_km"] == 4.3 and "连骑 3 段" in first["evidence"]["summary"]
+    malformed = deepcopy(first)
+    malformed["query"]["ride_position"] = 1
+    assert (
+        render_evidence_answer(
+            [{"tool": f"ninebot__{key}", "arguments": args, "result": malformed, "error": False}]
+        )
+        is None
+    )
+    ref = first["departure_ref"]
+    assert hass.data[DEPARTURES][ref].entry_ids == {assistant.entry.entry_id}
+    assert (
+        hass.data[DEPARTURES][ref].expires
+        == hass.data[ride_comparison.SELECTIONS][selection].expires
+    )
+    for bad, caller in (
+        ({"departure_ref": ref}, Context(user_id="other-admin")),
+        ({"departure_ref": ref, "vehicle_refs": targets[::-1]}, context),
+        ({"departure_ref": ref, "distance_km": 3.6}, context),
+        ({**args, "distance_km": 3.6}, context),
+    ):
+        denied, error = await async_query(hass, key, bad, caller)
+        assert error and "data" not in denied
+    next_read, error = await async_query(
+        hass, key, {"departure_ref": ref, "reserve_km": 5}, context
+    )
+    assert not error and next_read["data"]["matching_count"] == 1
+    assert (
+        next_read["query"]["vehicle_refs"] == targets and next_read["query"]["target_percent"] == 80
+    )
+    # A changed reading must be visible even when none of the route inputs changed.
+    co.data[SN] = replace(
+        co.data[SN], status=status({"precise_estimate_mileage": 10, "dump_energy": 95})
+    )
+    latest = EvidenceTurn(
+        hass, ServiceCall(hass, "ninebot", "ask", {"question": "电量改为 91%"}, context=context)
+    )
+    reply = await latest.async_departure(next_read["departure_ref"])
+    receipt = reply["results"][0]["result"]
+    assert receipt["query"]["reserve_km"] == 5 and receipt["query"]["target_percent"] == 91
+    assert [v["meets_plan"] for v in receipt["data"]["vehicles"]] == [False, True]
+    assert "余量 0.7 km" in reply["answer"]["text"]
+    assert (
+        hass.data[DEPARTURES][reply["departure_ref"]].expires == hass.data[DEPARTURES][ref].expires
+    )
+
+    # The second vehicle remains an original source, even when checking only the first leg.
+    single = {
+        "vehicle_ref": assistant.device,
+        "metric": "precise_range_km",
+        "selection_ref": selection,
+        "route_mode": "round_trip",
+        "ride_position": 1,
+    }
+    result, error = await async_query(hass, "get_vehicle_status", single, context)
+    assert not error and result["query"]["distance_km"] == 2.4
+    with patch(
+        "custom_components.ninebot.assistant_departure.monotonic",
+        return_value=hass.data[DEPARTURES][ref].expires,
+    ):
+        expired, error = await async_query(hass, key, {"departure_ref": ref}, context)
+        assert error and expired["error"]["code"] == "not_authorized" and "data" not in expired
+    # A target can be reassigned while the reference ride is read from another vehicle.
+    archive = co.statistics.archive
+    read = archive.async_selected_rides
+
+    async def reassign(*args, **kwargs):
+        summary = await read(*args, **kwargs)
+        co._ownership["SyntheticPeer"] = co._ownership.get("SyntheticPeer", 0) + 1
+        return summary
+
+    with patch.object(archive, "async_selected_rides", side_effect=reassign):
+        changed = await check(6, route_mode="same_route", ride_position=1, rides=identities[:1])
+        assert not changed["success"] and "result" not in changed
+    denied, error = await async_query(
+        hass, "get_vehicle_status", {"departure_ref": result["departure_ref"]}, context
+    )
+    assert error and denied["error"]["code"] == "not_authorized" and "data" not in denied
 
 
 @pytest.mark.parametrize("assistant", [{"enable_coordinates": True}], indirect=True)
@@ -1902,18 +2370,7 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
     websocket_api.async_register_command(hass, async_watch_ride_selection)
     websocket_api.async_register_command(hass, async_open_ride_view)
     assistant.context = Context(user_id=hass_admin_user.id)
-    rides, _ = await compare_sample(hass, assistant)
-    third = {
-        "travel_id": "Ride-C",
-        "mileages": 0.7,
-        "duration": 300,
-        "start_time_format": "2026-08-06 19:00:00",
-        "end_time_format": "2026-08-06 19:05:00",
-    }
-    await assistant.co.statistics.archive.async_record_month(
-        SN, travel({"times": 1, "list": [third]}, "202608"), NOW
-    )
-    rides.append({"vehicle_ref": assistant.device, "ride_id": "Ride-C", "query_month": "202608"})
+    rides = await three_ride_sample(hass, assistant)
 
     async def ask(message_id, **args):
         await client.send_json({"id": message_id, "type": "ninebot/ask_ride_selection", **args})
@@ -1922,14 +2379,23 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
     first = (await ask(1, rides=rides))["result"]
     source = first["data"]["selection_ref"]
     assert first["data"]["map_url"]
-    assert first["data"]["combined"] == {"energy_wh": None, "energy_intensity_wh_per_km": None}
+    assert first["data"]["combined"] == {
+        "distance_km": 4.3,
+        "energy_wh": None,
+        "energy_intensity_wh_per_km": None,
+    }
     assert first["data"]["known_subset"] == {
         "positions": [1, 2],
         "energy_wh": 210,
         "distance_km": 3.6,
         "energy_intensity_wh_per_km": pytest.approx(210 / 3.6),
     }
-    second = (await ask(2, selection_ref=source, question="去掉第二趟呢"))["result"]
+    second = (await ask(2, selection_ref=source, question="去掉第二趟还剩多少公里？"))["result"]
+    receipt = {"tool": "ninebot__compare_recorded_trips", "error": False, "result": second}
+    text = render_evidence_answer([receipt])["text"]
+    assert "总里程：1.9 km（2/2" in text
+    assert "1. Ride-A" in text and "2. Ride-C" in text and "Ride-B" not in text
+    assert f"]({second['data']['map_url']})" in text
     data = second["data"]
     assert [(row["device_id"], row["ride_id"]) for row in data["rides"]] == [
         (assistant.device, "Ride-A"),
@@ -1937,8 +2403,9 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
     ]
     assert second["quality"] == {
         "selected": 2,
-        "known": {"energy_wh": 1, "energy_intensity_wh_per_km": 1},
+        "known": {"distance_km": 2, "energy_wh": 1, "energy_intensity_wh_per_km": 1},
     }
+    assert data["combined"]["distance_km"] == 1.9
     assert data["combined"]["energy_intensity_wh_per_km"] is None
     assert data["known_subset"] == {
         "positions": [1],
@@ -1974,7 +2441,7 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
     options = dict(assistant.entry.options)
     with patch.object(
         assistant.co.statistics.archive,
-        "async_detail_summary",
+        "async_selected_rides",
         side_effect=AssertionError("Revoked archive read"),
     ):
         # The removed ride belongs to the other vehicle. It still fences both receipts.
@@ -1989,7 +2456,7 @@ async def test_map_questions_recalculate_in_display_order_and_revoke_the_whole_s
         await client.send_json({"id": 7, "type": "ninebot/open_ride_view", "view": map_token})
         assert (await asyncio.wait_for(client.receive_json(), 5))["error"]["code"] == "unauthorized"
         hass.config_entries.async_update_entry(assistant.entry, options=options)
-        assert (await ask(8, selection_ref=narrowed, question="去掉第二趟呢"))["error"][
+        assert (await ask(8, selection_ref=narrowed, question="这几趟一共骑了多远？"))["error"][
             "code"
         ] == "unauthorized"
 
@@ -2020,7 +2487,7 @@ async def test_selection_lifetime_and_invalid_questions_do_not_read_rides(
     assert [row["ride_id"] for row in last["rides"]] == ["Ride-B"]
     assert last["combined"]["energy_intensity_wh_per_km"] == 50
     narrowed = last["selection_ref"]
-    with patch.object(assistant.co.statistics.archive, "async_detail_summary") as read:
+    with patch.object(assistant.co.statistics.archive, "async_selected_rides") as read:
         for index, args in enumerate(
             [
                 {},
@@ -3076,3 +3543,12 @@ async def test_statistics_check_cancellation_releases_the_child_slot(hass, assis
         with pytest.raises(asyncio.CancelledError):
             await task
     assert hass.data[LIMITS_KEY].active == 0
+
+
+def test_departure_question_preserves_number_boundaries():
+    assert departure_changes("那预留 ５．５ 公里呢？") == {"reserve_km": 5.5}
+    assert departure_changes("电量 改为 ９０ ％") == {"target_percent": 90}
+    assert departure_changes("reserve 5.5 km") == {"reserve_km": 5.5}
+    for ambiguous in ("预留 1 5 公里", "电量改为 9 0 %", "预留 5 . 5 公里", "reserve 1 5 km"):
+        with pytest.raises(vol.Invalid):
+            departure_changes(ambiguous)

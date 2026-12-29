@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "充電レポートを取得",
-      "description": "直近の充電記録を確認します。消費電力量の計測には専用コンセントの積算電力量（Wh または kWh）が必要です。",
+      "description": "充電中の進み具合または前回完了した充電を確認します。消費電力量の計測には専用コンセントの積算電力量（Wh または kWh）が必要です。",
       "fields": {
         "device_id": {
           "name": "車両"
+        },
+        "current": {
+          "name": "現在の充電状況を表示",
+          "description": "電力量計と終了時刻は空欄にしてください。充電開始を検知した場合に経過時間と残量の変化を表示します。"
         },
         "meter_entity_id": {
           "name": "コンセントの積算電力量"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "記録の終了時刻を照合（ISO 8601）"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "車両の航続距離を比較",
+      "description": "2～5 台の車両が直近に報告した精密推定航続距離と、予定走行距離に予備の距離を加えた値を比較します。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "distance_km": {
+          "name": "予定の走行距離"
+        },
+        "reserve_km": {
+          "name": "余裕分の距離"
+        },
+        "target_percent": {
+          "name": "メインバッテリーの最低残量",
+          "description": "空欄の場合は航続距離のみを確認します。指定すると、車両ごとに同じ更新時点の航続距離とバッテリー残量を確認します。"
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "余裕分の距離"
+        },
+        "target_percent": {
+          "name": "メインバッテリーの最低残量",
+          "description": "空欄の場合は航続距離のみを確認します。指定すると、車両ごとに同じ更新時点の航続距離とバッテリー残量を確認します。"
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "ツールを直接呼び出せるモデルを選択します。前回の走行記録の選択や出発チェックを使う場合は空欄にします。"
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "前回の出発チェック",
+          "description": "最新の departure_ref で同じ経路と車両を再確認できます。予備の走行距離や最低充電率も変更できます。"
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "再ログインが必要",
         "failed": "失敗",
         "next_request": "次の通常リクエスト時"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "充電中に残量と航続距離が目標に到達",
+      "description": "充電中、メインバッテリー残量と高精度の航続距離が両方とも条件を満たした時に一度だけ作動します。走行距離には復路も含めてください。",
+      "fields": {
+        "device_id": {
+          "name": "車両"
+        },
+        "distance_km": {
+          "name": "予定の走行距離"
+        },
+        "reserve_km": {
+          "name": "余裕分の距離"
+        },
+        "target_percent": {
+          "name": "メインバッテリーの最低残量"
+        }
       }
     }
   }

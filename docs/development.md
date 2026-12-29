@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Architecture](architecture.md) · [Contributing](../CONTRIBUTING.md)
 
-This guide covers the 2.4 series. For the previous stable release, see the [2.3.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/development.md).
+This guide covers the 2.6 series. For the previous stable release, see the [2.4.0 guide](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/development.md).
 
 For frontend work, the [archive panel](history.md#local-archive-replay) and [synthetic replay example](history.md#standalone-replay) share the card’s selection and playback logic. Reuse the same two synthetic rides when checking account changes, late reads and revoked GPS permissions. The [statistics receipt contract](assistant.md#compound-statistics) describes multi-field follow-ups.
 
@@ -24,8 +24,14 @@ Read [AGENTS](../AGENTS.md), record the base SHA and reproduce the reported beha
 | Local history and maps | `recorded_actions`, `history_websocket`, `archive_browse`, `frontend/` | Service/authorization tests, Node tests and synthetic browser fixtures |
 | [Track review](history.md#saved-track-review) | `track_review`, `track_reminders`, `recorded_actions` | Check cross-page totals, changing archives, revoked access and reminder deduplication after reload |
 | [Charging session](guide.md#charge-session) | `vehicle_events`, `event`, `charge_report` and the `charge_session` template | Exercise the status cursor, scoped Action and card with missing SOC, interrupted observations, a shared plug, a counter reset and revoked read access |
+| [Selected rides](assistant.md#selected-distance) | `ride_comparison`, `assistant_views`, `assistant_evidence`, `frontend/ride-selection-questions.js` | Check total distance separately from the Wh/km sample. Use [the same selection](assistant.md#ride-follow-up) for missing data, zero, removal and revocation. `scripts/check_assistant_ask.py` verifies that a bound AI Task keeps the requested reading and vehicle. |
 | [Assistant diagnosis](assistant.md#data-diagnosis) | `assistant_queries`, `assistant_views`, `assistant_diagnosis`, `assistant_evidence` | Compare a closed zero with a running zero, a stale day and a list gap. With only statistics access, assert that no sync read occurs. Check the next eligible request separately from retry delays. |
 | Household month and metering | `household_month`, `household_statistics`, `blueprints/`, `examples/home-charging/` | Compare a closed month with a partial one, missing energy, a shared meter and a reset. Check the time zone for each report. |
+| [Current charge](guide.md#charge-progress) | `vehicle_events`, `event`, `charge_report`, `assistant_policy` | Match the active cursor to the same committed status receipt. Exercise a missed start, stale or repeated observations, zero SOC and access loss. The default completed report keeps its meter checks. |
+| [Departures from saved rides](assistant.md#ride-departure) | `ride_selection`, `ride_departure`, `history_websocket`, `frontend/ride-departure.js`, `assistant_departure` | Map and tools resolve ordered, local ride identities. Recheck archive ownership and current sensor access at delivery. A plan reference stores inputs for at most ten minutes. Test changed ownership and edited thresholds in `tests/test_assistant_queries.py` and both map hosts in `tests/browser/ride-selection-questions.mjs`. |
+| [Departure range](guide.md#compare-trip-range) | `services`, `battery` and the `trip_range` automation blueprint | Keep the range-only response stable. For a [charge threshold](guide.md#departure-plan), check both sensors before reading a single status receipt. [Assistant](assistant.md#departure-plan) and MCP use the same action. Recheck grants on delivery. Exercise split conditions across vehicles in `tests/test_trip_range.py`, then alter a receipt in `tests/test_assistant_queries.py` to verify rejection. |
+| [Scheduled departures](guide.md#calendar-departure) | `trip_range.yaml` and `tests/test_trip_range.py` | Check a single selection with `check_trip_range` and two to five with `compare_trip_range`. Filter triggers before the action. Keep ready and undecided IDs in selection order. Re-import the blueprint separately from the integration. |
+| [Charge and range trigger](guide.md#charge-ready) | `trigger`, `triggers.yaml`, `battery` and `services.registered_vehicle` | Bind one vehicle across entry reloads. Require an observed shortfall and a later qualifying status during charging. Use `tests/test_vehicle_events.py` to cover both arrival orders, duplicate reports, unknowns and cleanup. |
 | Portable rides | `portable_rides`, `history_websocket`, `frontend/ride-selection-export.js` | Open a synthetic dual-vehicle export offline. Check grouping, focus, withdrawn access and the per-export coordinate choice. |
 | Optional Assistant API | `assistant`, `assistant_api`, `assistant_ask`, `assistant_policy`, `assistant_queries`, `assistant_views`, `assistant_limits` | Account consent, active-user/ownership guards, native AI Task evidence queries, local Action queries, safe projections, read admission/cancellation and installed native API/MCP canaries |
 | Documentation and releases | `docs/`, `scripts/`, `.github/workflows/` | Link/diagram checks, release-policy and package tests |
@@ -79,6 +85,8 @@ For an RC or major compatibility change without that complete result, dispatch *
 |---|---|---|
 | 2026.1.0 | 3.13 | 0.13.305 |
 | 2026.10.4 | 3.14 | 0.13.375 |
+
+Both pytest plugins patch `habluetooth.util.recover_adapter`, removed in version 10. Each test environment pins a compatible release in `.github/ci.json`. Review it when changing Core or the plugin. Native API checks and the installed integration use Home Assistant’s own dependencies.
 
 The job verifies installed versions and dependency consistency, runs mypy and the full offline pytest suite, and uploads JUnit/coverage reports. Node tests run in the same dispatch. Both complete CI entry points use `python scripts/ci.py --run-full` or the equivalent full selection. The gate compares the covered and total statement-plus-branch counts from Coverage XML against 91% before rounding. The terminal report shows two decimal places. The complete run includes the bundled public-help tests. Documentation-only topics run the lightweight jobs. Same-repository PRs may reuse a successful full result only when runtime, tests and relevant execution inputs are unchanged; record the source SHA/run in the PR instead of launching another matrix. Both focused and complete HA jobs use the exact boundary/plugin pairs in `.github/ci.json`; update a boundary and its plugin together. Dependency consistency is checked after installation. Reuse unchanged successful evidence between candidates; repeat only affected checks after a fix.
 
@@ -141,7 +149,7 @@ Start with the failing boundary. The [user guide](assistant.md) owns the tool co
 
 Read-only tools run without cloud refresh. Recorded-list cursors bind the account, vehicle, date range and archive revision. Every page is authorized independently. Multi-vehicle queries need an explicit selection. A model host can phrase a reply differently from its inputs. Keep evidence fidelity and free-form answer quality as separate review decisions.
 
-The public catalog defines ten read-only queries and five history-task operations. A single eligible vehicle can expose up to nine queries. A second distinct vehicle with statistics access enables the household query for unbound sessions. Discovery and execution both verify the grants. Each selected vehicle must remain authorized when results are delivered. With all query grants, task preview adds four operations and human review can add the request tool. HA’s main MCP URL can filter the request tool in read-only mode. The dedicated `/api/mcp/ninebot` route selects the registered API directly.
+The public catalog defines eleven read-only queries and five history-task operations. A single eligible vehicle can expose up to nine queries. Unbound sessions gain household totals with two statistics grants, and range comparison with status and precise-range access to two vehicles. Discovery and execution both verify the grants. Each selected vehicle must remain authorized when results are delivered. With all query grants, task preview adds four operations and human review can add the request tool. HA’s main MCP URL can filter the request tool in read-only mode. The dedicated `/api/mcp/ninebot` route selects the registered API directly.
 
 Sync health projects whole-vehicle counts from the same local snapshot used by the diagnostic entities. The current history plan provides its own discovery denominator. Pass both scopes through the native tool and retain them in the rendered answer. An unavailable archive projection leaves the whole-archive counts unknown.
 
@@ -162,6 +170,8 @@ The account archive examines up to 31 business days and selects at most 20 missi
 See [native review](#native-task-review-panel) and [task notices](#task-notices) for frontend and notification ownership.
 
 ### Versioned public help
+
+Keep the packaged catalog within 192 KiB and each result within 4 KiB. Each release may expose up to 64 topics. End a superseded topic at the replacement’s first version. Closed revisions keep their original source.
 
 The bilingual catalog records each topic or checklist with its applicability interval, source commit, anchor and content digest. When behavior changes, keep the old topic's source and close its interval at the first new version. Check both versions and the upper boundary. Keep superseded topics and retired API routes out of current answers. The manifest regression queries every active title from the reviewed source version in both languages. Test the new upper bound with an unsupported version and keep immutable sources reachable.
 
@@ -228,6 +238,8 @@ A stable release summarizes the full version cycle and compares against the prev
 4. After promotion, verify the `main` tip and its tree against the approved candidate. Prepare the stable artifact with publication off. Review package membership, checksums, release comparison and language links before publishing.
 
 ### Packaged publication workflow
+
+Check the public release order before publishing a preview. [HA Marketplace 2026.12.4](https://github.com/home-assistant/core/blob/2026.12.4/homeassistant/components/marketplace/repositories/base.py#L1601-L1636) uses up to 30 releases from the GitHub API before filtering previews for a manually added repository. The workflow projects the first stable version’s position, skips drafts and counts an existing public tag once. It warns at 26 and blocks new public previews above 30. Use the prepared artifact for internal testing until the next stable release.
 
 Run **Publish packaged release** from `main`, providing channel (`preview`, `candidate` or `stable`), version, source branch, full candidate SHA and bilingual notes. RC and stable publication also requires the ID of a successful full **Checks** dispatch. `publish=false` prepares artifacts for inspection; `publish=true` creates a draft, verifies its assets, then publishes it. The candidate must pass Core lint, Release policy, Documentation, HACS and Hassfest. The maintained workflow reads candidate Git objects and checks the source tip again before publication.
 

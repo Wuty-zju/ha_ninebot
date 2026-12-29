@@ -1091,10 +1091,14 @@
   "services": {
     "get_charge_report": {
       "name": "Ottieni il rapporto di ricarica",
-      "description": "Consulta l’ultima ricarica osservata. Il consumo misurato richiede un contatore cumulativo dedicato in Wh o kWh.",
+      "description": "Consulta la ricarica in corso o l’ultima sessione completa. Il consumo misurato richiede un contatore cumulativo dedicato in Wh o kWh.",
       "fields": {
         "device_id": {
           "name": "Veicolo"
+        },
+        "current": {
+          "name": "Mostra la ricarica in corso",
+          "description": "Lascia vuoti il contatore e l’orario di fine. Durata e variazione della carica richiedono l’osservazione dell’inizio."
         },
         "meter_entity_id": {
           "name": "Energia cumulativa della presa"
@@ -1104,6 +1108,25 @@
         },
         "ended_at": {
           "name": "Verifica l’orario finale della ricevuta (ISO 8601)"
+        }
+      }
+    },
+    "compare_trip_range": {
+      "name": "Confronta le autonomie",
+      "description": "Confronta la distanza prevista e la riserva con l’ultima autonomia precisa comunicata da due a cinque veicoli.",
+      "fields": {
+        "device_id": {
+          "name": "Veicoli"
+        },
+        "distance_km": {
+          "name": "Distanza del tragitto"
+        },
+        "reserve_km": {
+          "name": "Distanza di riserva"
+        },
+        "target_percent": {
+          "name": "Livello minimo della batteria principale",
+          "description": "Lascia vuoto per verificare solo l’autonomia. Se imposti un minimo, autonomia e carica vengono verificate sullo stesso aggiornamento di ciascun veicolo."
         }
       }
     },
@@ -1119,6 +1142,10 @@
         },
         "reserve_km": {
           "name": "Distanza di riserva"
+        },
+        "target_percent": {
+          "name": "Livello minimo della batteria principale",
+          "description": "Lascia vuoto per verificare solo l’autonomia. Se imposti un minimo, autonomia e carica vengono verificate sullo stesso aggiornamento di ciascun veicolo."
         }
       }
     },
@@ -1415,7 +1442,7 @@
         },
         "ai_task_entity_id": {
           "name": "AI task",
-          "description": "Choose a configured model with native tool calling. Required when a previous ride selection is unavailable."
+          "description": "Scegli un modello che supporti le chiamate native agli strumenti. Lascia vuoto il campo per riprendere una selezione di viaggi o un controllo prima della partenza."
         },
         "device_id": {
           "name": "Vehicle",
@@ -1428,6 +1455,10 @@
         "selection_ref": {
           "name": "Previous ride selection",
           "description": "Pass selection_ref from the previous ride comparison to ask about those rides."
+        },
+        "departure_ref": {
+          "name": "Ultimo controllo prima della partenza",
+          "description": "Usa il valore departure_ref più recente per ricontrollare il percorso e i veicoli o modificare la riserva o la carica minima."
         }
       }
     },
@@ -1533,6 +1564,26 @@
         "reauth_required": "Accedi di nuovo",
         "failed": "Non riuscito",
         "next_request": "Prossima richiesta ordinaria"
+      }
+    }
+  },
+  "triggers": {
+    "charge_ready": {
+      "name": "Livello di carica e autonomia raggiunti",
+      "description": "Si attiva una volta durante la ricarica quando la batteria principale e l’autonomia precisa raggiungono entrambe le soglie. Includi il ritorno nella distanza.",
+      "fields": {
+        "device_id": {
+          "name": "Veicolo"
+        },
+        "distance_km": {
+          "name": "Distanza del tragitto"
+        },
+        "reserve_km": {
+          "name": "Distanza di riserva"
+        },
+        "target_percent": {
+          "name": "Livello minimo della batteria principale"
+        }
       }
     }
   }
