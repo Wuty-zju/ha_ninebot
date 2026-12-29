@@ -4,6 +4,10 @@ import { formatRideDuration } from './trip-format.js';
 const labels = {
   zh: {
     title: '出发检查', mode: '怎么骑', continuous: '连续骑行', round_trip: '往返', same_route: '同路线比较',
+    assign_vehicles: '两人分车', pendingPairs: '部分组合缺少读数', origin: '原车', assignHelp: '每条路线分一辆车，各留相同里程。', twoVehicles: '选 2–5 辆车',
+    assign: '查看分车建议', matched: '建议分配', no_match: '没有同时满足条件的两辆车',
+    incomplete: '读数或里程不全，暂不能确定', best: '在已确认的组合中，优先提高两车中较低的余量', ties: '组并列，按列表顺序显示一组',
+    shared: '同一辆车按列表中的首个账号计算', distinct: '请选择至少两辆不同的车',
     compare_routes: '选一条骑', separate: '选一辆车，每趟按完整里程分别核算。', previous: '上次用时',
     show: '在地图查看', missing_distance: '缺少有效里程', oneVehicle: '选择一辆车', fits: '符合',
     single: '单程', reference: '参考行程', choose: '请选择一趟', vehicles: '准备骑哪辆车', route: '地图',
@@ -18,6 +22,11 @@ const labels = {
   },
   en: {
     title: 'Departure check', mode: 'Trip type', continuous: 'All legs', round_trip: 'Round trip', same_route: 'Same route',
+    assign_vehicles: 'Two riders', pendingPairs: 'Some pairs lack readings', origin: 'From map', assignHelp: 'One vehicle per route, with the same reserve for each.', twoVehicles: 'Choose 2–5 vehicles',
+    assign: 'Suggest vehicles', matched: 'Suggested pair', no_match: 'No two vehicles meet these conditions',
+    incomplete: 'Missing readings or distances. No confirmed pair.', best: 'Largest minimum margin among confirmed pairs',
+    ties: 'tied pairs. Showing the first in list order.', shared: 'Shared vehicles use the first listed account',
+    distinct: 'Choose at least two different vehicles',
     compare_routes: 'Pick a route', separate: 'Check each full ride separately on one vehicle.', previous: 'Past duration',
     show: 'Show on map', missing_distance: 'Missing distance', oneVehicle: 'Choose one vehicle', fits: 'Meet plan',
     single: 'One way', reference: 'Reference ride', choose: 'Choose one ride', vehicles: 'Vehicles to check', route: 'Map',
@@ -125,7 +134,10 @@ export class RideDeparture {
     const single = ordered.length === 1;
     const modes = this.form.querySelector('.departure-modes');
     modes.replaceChildren(text('legend', c.mode));
-    for (const mode of single ? ['same_route', 'round_trip'] : ['continuous', 'round_trip', 'same_route', 'compare_routes']) {
+    const available = single ? ['same_route', 'round_trip'] :
+      ['continuous', 'round_trip', 'same_route', 'compare_routes'];
+    if (ordered.length === 2 && targets.size >= 2) available.push('assign_vehicles');
+    for (const mode of available) {
       const label = document.createElement('label'), radio = document.createElement('input');
       radio.type = 'radio';
       radio.name = 'mode';
@@ -156,7 +168,7 @@ export class RideDeparture {
       box.checked = targets.size === 1;
       const slots = ordered.filter(({ ride }) => ride.device_id === id).map(r => r.slot + 1);
       const label = document.createElement('label');
-      const tag = slots.length ? c.route + ' ' + slots.join(', ') : '#' + index;
+      const tag = slots.length ? c.origin + ' ' + slots.join(', ') : '#' + index;
       label.append(box, text('span', name), text('small', tag));
       this.targets.set(id, name + ' · ' + tag);
       vehicles.append(label);
@@ -187,12 +199,16 @@ export class RideDeparture {
         box.checked = selected.includes(box) && (!separate || selected.length === 1);
       }
     }
-    this.form.querySelector('.departure-vehicles legend').textContent = separate ? c.oneVehicle : c.vehicles;
-    this.form.querySelector('small').textContent = separate ? c.separate : !mode ? c.intro : mode === 'continuous' ? c.sum :
-      mode === 'round_trip' ? c.double : this.routes.length === 1 ? c.estimate : c.once;
+    const assigning = mode === 'assign_vehicles';
+    this.form.querySelector('.departure-vehicles legend').textContent = assigning ? c.twoVehicles :
+      separate ? c.oneVehicle : c.vehicles;
+    const help = { continuous: c.sum, round_trip: c.double, compare_routes: c.separate,
+      same_route: this.routes.length === 1 ? c.estimate : c.once, assign_vehicles: c.assignHelp };
+    this.form.querySelector('small').textContent = help[mode] ?? c.intro;
     const vehicles = this.form.querySelectorAll('input[name=vehicle]:checked');
-    this.submit.disabled = !mode || (needsRide && !position) || !vehicles.length || vehicles.length > 5;
-    this.submit.textContent = vehicles.length ? c.check : c.pick;
+    const enough = vehicles.length >= (assigning ? 2 : 1);
+    this.submit.disabled = !mode || (needsRide && !position) || !enough || vehicles.length > 5;
+    this.submit.textContent = assigning ? c.assign : enough ? c.check : c.pick;
   }
 
   async check() {
@@ -204,7 +220,7 @@ export class RideDeparture {
       rides: this.routes.map(({ ride: { device_id, ride_id, query_month } }) => ({ device_id, ride_id, query_month })),
       route_mode: mode.value, device_ids: [...form.querySelectorAll('input[name=vehicle]:checked')].map(box => box.value),
       reserve_km: reserve.value ? reserve.valueAsNumber : 0,
-      ...(['continuous', 'compare_routes'].includes(mode.value) ? {} : { ride_position: Number(this.reference.value) }),
+      ...(['same_route', 'round_trip'].includes(mode.value) ? { ride_position: Number(this.reference.value) } : {}),
       ...(target.value ? { target_percent: target.valueAsNumber } : {}),
     };
     const token = this.pending = {};
@@ -218,12 +234,12 @@ export class RideDeparture {
       if (current()) this.present(request, result, started);
     } catch (error) {
       if (current()) this.output.textContent = error?.code === 'unauthorized' ? c.denied :
-        error?.code === 'missing_distance' ? c.missing : c.error;
+        error?.code === 'shared_vehicle' ? c.distinct : error?.code === 'missing_distance' ? c.missing : c.error;
     } finally {
       if (this.pending === token) {
         this.pending = null;
         this.submit.disabled = false;
-        this.submit.textContent = c.check;
+        this.submit.textContent = mode.value === 'assign_vehicles' ? c.assign : c.check;
       }
     }
   }
@@ -232,7 +248,12 @@ export class RideDeparture {
     const c = this.copy;
     if (result?.route_mode !== request.route_mode || result.ride_position !== (request.ride_position ?? null) ||
         result.reserve_km !== request.reserve_km || result.target_percent !== request.target_percent ||
-        result.vehicles?.length !== request.device_ids.length ||
+        !Array.isArray(result.vehicles)) throw new Error('invalid_response');
+    if (request.route_mode === 'assign_vehicles') {
+      this.presentAssignment(request, result, started);
+      return;
+    }
+    if (result.vehicles.length !== request.device_ids.length ||
         result.vehicles.some((row, i) => row.device_id !== request.device_ids[i])) throw new Error('invalid_response');
     if (request.route_mode === 'compare_routes') {
       this.presentRoutes(result, started);
@@ -289,37 +310,17 @@ export class RideDeparture {
     const { routes, target_percent: target, vehicles: [reading] } = result, c = this.copy;
     if (routes?.length !== this.routes.length ||
         routes.some((route, i) => route.ride_position !== i + 1)) throw new Error('invalid_response');
-    const known = Number.isFinite(reading.precise_range_km);
-    const info = [
-      known ? c.range + ' ' + this.km(reading.precise_range_km) : c[reading.state] ?? c.unavailable,
-      c.extra + ' ' + this.km(result.reserve_km)];
-    if (target) info.push(Number.isFinite(reading.battery_soc_percent) ?
-      c.soc + ' ' + reading.battery_soc_percent + '%' : c.batteryMissing);
+    const info = [...this.statusLabels(reading, target), c.extra + ' ' + this.km(result.reserve_km)];
     const previous = Date.parse(reading.received_at);
     const times = [];
     if (Number.isFinite(previous)) times.push(c.observed + ' ' + this.clock.format(previous));
     const choices = document.createDocumentFragment();
     let count = 0, unknown = 0;
     for (const [i, route] of routes.entries()) {
-      const { key, slot } = this.routes[i];
-      const link = document.createElement('button');
-      link.type = 'button';
-      const label = c.route + ' ' + (slot + 1);
-      const verdict = this.verdict(route, reading, target);
-      const metrics = Number.isFinite(route.distance_km) ? [this.km(route.distance_km)] : [];
-      if (Number.isFinite(route.duration_s)) metrics.push(c.previous + ' ' + formatRideDuration(route.duration_s, null, this.locale));
-      if (Number.isFinite(route.margin_km)) metrics.push((route.margin_km < 0 ? c.short : c.left) + ' ' + this.km(Math.abs(route.margin_km)));
       const match = this.outcome(route, target);
       if (match == null) unknown++;
-      if (match) {
-        link.classList.add('meets-plan');
-        count++;
-      }
-      link.append(text('b', label), text('b', verdict));
-      if (metrics.length) link.append(text('span', metrics.join(' · ')));
-      link.setAttribute('aria-label', [label, verdict, ...metrics, c.show].join(', '));
-      link.addEventListener('click', () => this.showRoute(key));
-      choices.append(link);
+      if (match) count++;
+      choices.append(this.routeLink(i, route, this.verdict(route, reading, target), match));
     }
     const checked = Date.parse(result.checked_at);
     if (Number.isFinite(checked)) times.push(c.checked + ' ' + this.clock.format(checked));
@@ -330,9 +331,81 @@ export class RideDeparture {
       text('span', info.join(' · ')), text('small', times.join(' · ')));
     this.output.replaceChildren(receipt);
     this.choices.replaceChildren(choices, text('small', c.estimate));
-    this.expire(reading, started, () => {
+    this.expireGroup([reading], started);
+  }
+
+  routeLink(i, route, title, matches) {
+    const c = this.copy, { key, slot } = this.routes[i];
+    const link = document.createElement('button');
+    link.type = 'button';
+    const label = c.route + ' ' + (slot + 1);
+    const metrics = Number.isFinite(route.distance_km) ? [this.km(route.distance_km)] : [];
+    if (Number.isFinite(route.duration_s)) metrics.push(c.previous + ' ' + formatRideDuration(route.duration_s, null, this.locale));
+    if (Number.isFinite(route.margin_km)) metrics.push((route.margin_km < 0 ? c.short : c.left) + ' ' + this.km(Math.abs(route.margin_km)));
+    link.classList.toggle('meets-plan', Boolean(matches));
+    link.append(text('b', label), text('b', title));
+    if (metrics.length) link.append(text('span', metrics.join(' · ')));
+    link.setAttribute('aria-label', [label, title, ...metrics, c.show].join(', '));
+    link.addEventListener('click', () => this.showRoute(key));
+    return link;
+  }
+
+  statusLabels(row, target) {
+    const c = this.copy;
+    const labels = [Number.isFinite(row.precise_range_km) ?
+      c.range + ' ' + this.km(row.precise_range_km) : c[row.state] ?? c.unavailable];
+    if (target) labels.push(Number.isFinite(row.battery_soc_percent) ?
+      c.soc + ' ' + row.battery_soc_percent + '%' : c.batteryMissing);
+    return labels;
+  }
+
+  expireGroup(readings, started) {
+    const active = readings.filter(row => row.state !== 'stale' && row.state !== 'unavailable');
+    if (!active.length) return;
+    this.expire({ valid_for_s: Math.min(...active.map(row => row.valid_for_s)) }, started, () => {
       this.choices.replaceChildren();
-      this.output.textContent = c.expired;
+      this.output.textContent = this.copy.expired;
     });
+  }
+
+  presentAssignment(request, result, started) {
+    const c = this.copy, { assignment, vehicles, target_percent: target } = result;
+    const { state, choices, distance_km: distances } = assignment;
+    const ids = new Set(vehicles.map(row => row.device_id));
+    const matched = state === 'matched';
+    if (ids.size !== vehicles.length || ids.size < 2 ||
+        vehicles.some(row => !request.device_ids.includes(row.device_id)) ||
+        !['matched', 'no_match', 'incomplete'].includes(state) || distances.length !== 2 ||
+        choices.length !== (matched ? 2 : 0) || new Set(choices.map(row => row.device_id)).size !== choices.length ||
+        choices.some((row, i) => row.ride_position !== i + 1 || !ids.has(row.device_id) || row.meets_plan !== true ||
+          !Number.isFinite(row.margin_km) || row.margin_km < 0)) throw new Error('invalid_response');
+
+    const summary = document.createDocumentFragment();
+    summary.append(text('strong', c[state]));
+    const plan = distances.map((km, i) => c.route + ' ' + (this.routes[i].slot + 1) + ' · ' +
+      (Number.isFinite(km) ? this.km(km) : c.missing_distance));
+    const checks = [c.extra + ' ' + this.km(result.reserve_km)];
+    if (target) checks.push(c.soc + ' ≥ ' + target + '%');
+    const checked = Date.parse(result.checked_at);
+    if (Number.isFinite(checked)) checks.push(c.checked + ' ' + this.clock.format(checked));
+    const planNote = document.createElement('div');
+    if (!matched) planNote.append(text('span', plan.join(' / ')));
+    planNote.append(text('small', checks.join(' · ')));
+    summary.append(planNote);
+    const links = choices.map((choice, index) => this.routeLink(index, choice, this.targets.get(choice.device_id), true));
+    const notes = [];
+    if (matched) notes.push(c.best);
+    if (matched && assignment.has_unconfirmed) notes.push(c.pendingPairs);
+    if (assignment.tied_count > 1) notes.push(assignment.tied_count + ' ' + c.ties);
+    if (ids.size < request.device_ids.length) notes.push(c.shared);
+    for (const row of vehicles) {
+      const time = Date.parse(row.received_at);
+      const info = [this.targets.get(row.device_id), ...this.statusLabels(row, target)];
+      if (Number.isFinite(time)) info.push(c.observed + ' ' + this.clock.format(time));
+      notes.push(info.join(' · '));
+    }
+    this.output.replaceChildren(summary);
+    this.choices.replaceChildren(...links, ...notes.map(line => text('small', line)));
+    this.expireGroup(vehicles, started);
   }
 }

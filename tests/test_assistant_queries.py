@@ -2282,6 +2282,14 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
     ] == [(1, 1.2, 0, True), (2, 2.4, -1.2, False), (3, 0.7, 0.5, True)]
     assert choices["routes"][2]["duration_s"] == 300
     assert not (await check(8, **alternatives, ride_position=1))["success"]
+    pairs = {"route_mode": "assign_vehicles", "rides": identities[:2]}
+    result = (await check(9, **pairs))["result"]
+    assert result["assignment"]["state"] == "no_match"  # Only one vehicle meets the SOC floor.
+    with patch.object(co, "status_observation", wraps=co.status_observation) as readings:
+        assigned = (await check(10, **pairs, target_percent=70))["result"]
+        assert readings.call_count == 2
+    assert [row["device_id"] for row in assigned["assignment"]["choices"]] == targets
+    assert not (await check(11, **pairs, device_ids=targets[:1]))["success"]
 
     source, error = await async_query(hass, "compare_recorded_trips", {"rides": rides}, context)
     assert not error
@@ -2368,9 +2376,9 @@ async def test_departure_map_and_followups_share_distance_but_recheck_each_grant
         return summary
 
     with patch.object(archive, "async_selected_rides", side_effect=reassign):
-        changed = await check(9, route_mode="same_route", ride_position=1, rides=identities[:1])
+        changed = await check(12, route_mode="same_route", ride_position=1, rides=identities[:1])
         assert not changed["success"] and "result" not in changed
-        changed = await check(10, **alternatives, rides=identities[:1])
+        changed = await check(13, **alternatives, rides=identities[:1])
         assert not changed["success"] and "result" not in changed
     denied, error = await async_query(
         hass, "get_vehicle_status", {"departure_ref": result["departure_ref"]}, context

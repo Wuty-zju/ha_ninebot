@@ -89,3 +89,51 @@ async def async_route_distance(
     if distance is None or distance <= 0:
         raise MissingDistance
     return trip_range_km(distance * (2 if mode == "round_trip" else 1))
+
+
+def route_assignment(
+    routes: Sequence[RouteOption],
+    readings: Sequence[tuple[str, TripRangeReading]],
+    reserve: float,
+) -> dict[str, Any]:
+    """Choose distinct vehicles. Keep ties in display order and uncertainty separate."""
+    if len(routes) != 2 or not 2 <= len(readings) <= 5:
+        raise vol.Invalid("Choose two routes and at least two different vehicles")
+
+    # Evaluate each authorized receipt exactly once per route. At most 5 × 4 pairs.
+    def match(device: str, reading: TripRangeReading, route: RouteOption) -> dict[str, Any]:
+        result = route.check(reading, reserve)
+        margin = result["margin_km"]
+        result.setdefault("meets_plan", None if margin is None else margin >= 0)
+        return {"device_id": device, **result}
+
+    first, second = [
+        [match(device, reading, route) for device, reading in readings] for route in routes
+    ]
+    best: float | None = None
+    choices: list[dict[str, Any]] = []
+    ties = 0
+    uncertain = False
+    for left in first:
+        for right in second:
+            if left["device_id"] == right["device_id"]:
+                continue
+            decisions = left["meets_plan"], right["meets_plan"]
+            if False in decisions:
+                continue
+            if None in decisions:
+                uncertain = True
+                continue
+            margin = min(left["margin_km"], right["margin_km"])
+            if best is None or margin > best:
+                choices, best, ties = [left, right], margin, 1
+            elif margin == best:
+                ties += 1
+    return {
+        "state": "matched" if choices else "incomplete" if uncertain else "no_match",
+        "choices": choices,
+        "minimum_margin_km": best,
+        "tied_count": ties,
+        "has_unconfirmed": uncertain,
+        "distance_km": [route.distance_km for route in routes],
+    }

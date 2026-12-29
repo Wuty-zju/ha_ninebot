@@ -43,6 +43,16 @@ The result shows when you checked, when Home Assistant received each reading and
 
 The check uses existing local readings, including rides with no saved track. It needs history access for the source vehicles, range access for each vehicle being checked and battery access if you set a minimum. It runs in the signed-in map, outside shared replay links and offline copies. [Assistant examples and follow-ups](assistant.md#ride-departure)
 
+<a id="two-riders"></a>
+
+### Two riders leaving together
+
+Put exactly two rides on the map, one complete distance per rider. In **Departure check → Two riders**, choose two to five vehicles and a reserve for each. You can also require the same minimum battery level on both vehicles. Select **Suggest vehicles**.
+
+Each rider gets a different vehicle. Among confirmed pairs, Ninebot chooses the one that leaves the larger buffer for the rider with less range to spare. For example, routes of 18 and 24 km with an 8 km reserve fit vehicles reporting 33 and 40 km respectively. That leaves margins of 7 and 8 km. Swapping the vehicles would leave only 1 km on the longer route.
+
+Ties follow the displayed order. A vehicle shared by several accounts counts once, using the first selected entry in list order. Incomplete readings are shown separately from a definite shortfall. The suggestion clears when a contributing reading expires. Select a route to highlight it on the map. The vehicles receive no commands.
+
 <a id="ride-review"></a>
 
 ### After the ride

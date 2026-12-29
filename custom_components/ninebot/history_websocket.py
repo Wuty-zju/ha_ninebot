@@ -44,6 +44,7 @@ from .ride_departure import (
     RouteOption,
     async_route_distance,
     async_route_options,
+    route_assignment,
 )
 from .ride_receipt import async_open_ride_receipt
 from .ride_selection import RideSource, async_read_selection
@@ -711,7 +712,7 @@ async def _check_selection(
     {
         vol.Required("type"): "ninebot/history/check_departure",
         vol.Required("rides"): MAP_RIDES,
-        vol.Required("route_mode"): vol.In((*ROUTE_MODES, "compare_routes")),
+        vol.Required("route_mode"): vol.In((*ROUTE_MODES, "compare_routes", "assign_vehicles")),
         vol.Optional("ride_position"): partial(bounded_integer, maximum=5),
         vol.Required("device_ids"): vol.All(DEVICE_IDS, vol.Unique()),
         vol.Optional("reserve_km", default=0): trip_range_km,
@@ -734,9 +735,13 @@ async def async_check_departure(
         sources = _selection_sources(origins)
         plan: dict[str, Any] = {"device_id": list(targets), "reserve_km": message["reserve_km"]}
         options: list[RouteOption] = []
-        if mode == "compare_routes":
-            if len(targets) != 1 or position is not None:
+        if mode in ("compare_routes", "assign_vehicles"):
+            if position is not None:
+                raise vol.Invalid("This mode uses all selected rides")
+            if mode == "compare_routes" and len(targets) != 1:
                 raise vol.Invalid("Compare all selected rides for one vehicle")
+            if mode == "assign_vehicles" and (len(rides) != 2 or len(targets) < 2):
+                raise vol.Invalid("Choose two routes and at least two vehicles")
             options = await async_route_options(selection, sources)
         else:
             plan["distance_km"] = await async_route_distance(selection, sources, mode, position)
@@ -755,14 +760,26 @@ async def async_check_departure(
         call = ServiceCall(hass, DOMAIN, "compare_trip_range", plan, context=context)
         # No await between history, current entity permissions and publication.
         if options:
-            [(device, reading)] = trip_range_readings(hass, call, user)
+            readings = trip_range_readings(hass, call, user, deduplicate=mode == "assign_vehicles")
+            if len(readings) < 2 and mode == "assign_vehicles":
+                connection.send_error(
+                    message["id"], "shared_vehicle", "Choose two distinct vehicles"
+                )
+                return
             report: dict[str, Any] = {
                 "reserve_km": plan["reserve_km"],
                 "source": "local_status",
                 "source_field": "precise_estimate_mileage",
-                "vehicles": [{"device_id": device, **reading.summary()}],
-                "routes": [option.check(reading, plan["reserve_km"]) for option in options],
+                "vehicles": [
+                    {"device_id": device, **reading.summary()} for device, reading in readings
+                ],
             }
+            if mode == "assign_vehicles":
+                report["assignment"] = route_assignment(options, readings, plan["reserve_km"])
+            else:
+                report["routes"] = [
+                    option.check(readings[0][1], plan["reserve_km"]) for option in options
+                ]
             if "target_percent" in plan:
                 report["target_percent"] = plan["target_percent"]
         else:

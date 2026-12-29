@@ -83,6 +83,14 @@ window.fixtureHass = { user: { id: 'synthetic-reader' }, connection, connected: 
     window.fixtureRequests.push(request);
     if (request.type === 'config/entity_registry/get') return { device_id: 'synthetic-a' };
     if (window.fixtureDeny) throw { code: 'unauthorized' };
+    if (request.type === 'ninebot/history/check_departure' && request.route_mode === 'assign_vehicles') {
+      return { route_mode: request.route_mode, ride_position: null, reserve_km: request.reserve_km,
+        vehicles: request.device_ids.map(device_id => ({ device_id, valid_for_s: 60,
+          state: 'reported', precise_range_km: 16.2 })),
+        assignment: { state: 'matched', distance_km: [1.2, 1.2], tied_count: 2,
+          choices: request.device_ids.map((device_id, i) => ({ device_id, ride_position: i + 1,
+            distance_km: 1.2, margin_km: 15 - request.reserve_km, meets_plan: true })) } };
+    }
     if (request.type === 'ninebot/history/positions') {
       if (request.device_ids.some(id => fixtureTrackDenied.has(id))) throw { code: 'unauthorized' };
       const at = Date.parse(request.start_time) / 1000;
