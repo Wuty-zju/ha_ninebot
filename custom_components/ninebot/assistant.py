@@ -22,6 +22,7 @@ from .assistant_access import (
     AssistantAccess,
     parse_assistant_access,
 )
+from .assistant_references import discard_references
 from .const import DOMAIN
 
 if TYPE_CHECKING:
@@ -84,6 +85,7 @@ def async_sync_task_policy(hass: HomeAssistant, entry: "NinebotConfigEntry") -> 
     runtime.assistant_policy_options = snapshot
     if previous is not None and previous != snapshot:
         runtime.assistant_policy_revision += 1
+        discard_references(hass, entry.entry_id)
         async_dispatcher_send(hass, POLICY_CHANGED, entry.entry_id)
     before = previous.durable_task_vehicles if previous is not None else frozenset()
     after = snapshot.durable_task_vehicles
@@ -222,7 +224,9 @@ async def async_close_task_owner(
     permanent: bool = False,
     revoke_policy: bool = True,
 ) -> None:
-    """Keep unused task implementation cold on ordinary unloads."""
+    """Release session references without loading task execution on ordinary unloads."""
+    if permanent:
+        discard_references(hass, entry.entry_id)
     runtime = getattr(entry, "runtime_data", None)
     if not remove and getattr(runtime, "assistant_tasks", None) is None:
         if permanent and runtime is not None:

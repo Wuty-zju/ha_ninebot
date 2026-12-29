@@ -14,10 +14,10 @@ from homeassistant.helpers import llm
 
 from .assistant import API_ID
 from .assistant_catalog import REQUEST_TOOL, SPECS, ToolSpec, parameter_schema
-from .assistant_queries import STATISTIC_MENUS, async_query, async_visible_keys
+from .assistant_queries import async_query, async_visible_keys
+from .assistant_references import discard_references
 from .assistant_task_queries import async_task_query
 from .compat import validation as vol
-from .ride_comparison import SELECTIONS, VIEWS
 
 PROMPT = (
     "Use the Ninebot tools for the vehicles and local data the user has allowed. "
@@ -253,9 +253,7 @@ def async_register(hass: HomeAssistant) -> Callable[[], None]:
         raise
 
     def remove() -> None:
-        hass.data.pop(STATISTIC_MENUS, None)
-        hass.data.pop(VIEWS, None)
-        hass.data.pop(SELECTIONS, None)
+        discard_references(hass)
         remove_ask()
         remove_api()
 

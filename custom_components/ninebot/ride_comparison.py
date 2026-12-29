@@ -15,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
 from .assistant_errors import AssistantError
 from .assistant_policy import AssistantScope
+from .assistant_references import SELECTIONS, VIEWS
 from .assistant_views import AssistantView
 from .compat import validation as vol
 from .const import DOMAIN
@@ -31,8 +32,6 @@ from .services import (
 )
 from .travel_statistics import clock_overlap, energy_statistics, recorded_metres, selected_distance
 
-VIEWS = "ninebot_assistant_ride_views"
-SELECTIONS = "ninebot_assistant_ride_selections"
 VIEW_LIFETIME = 600
 MAX_VIEWS = 64
 ENERGY_UNITS = {"energy_wh": "Wh", "energy_intensity_wh_per_km": "Wh/km"}
@@ -175,6 +174,10 @@ class RideView:
     expires: float
     scopes: tuple[AssistantScope, ...]
     rides: tuple[dict[str, Any], ...]
+
+    @property
+    def entry_ids(self) -> frozenset[str]:
+        return frozenset(s.entry.entry_id for s in self.scopes)
 
 
 async def async_check_ride_scopes(

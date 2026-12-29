@@ -9,6 +9,7 @@ from homeassistant.core import Context, HomeAssistant
 from .assistant_catalog import RANGE_TOOL
 from .assistant_errors import AssistantError
 from .assistant_policy import AssistantScope
+from .assistant_references import DEPARTURES
 from .history_actions import cursor_value
 from .ride_archive import ArchiveError, ArchiveFailure
 from .ride_comparison import (
@@ -21,7 +22,6 @@ from .ride_comparison import (
 from .ride_departure import MissingDistance, async_route_distance
 from .ride_selection import RideSource
 
-DEPARTURES = "ninebot_assistant_departures"
 STATUS_TOOL = "get_vehicle_status"
 ROUTE_FIELDS = ("selection_ref", "route_mode", "ride_position")
 
@@ -31,6 +31,7 @@ class Departure:
     expires: float
     targets: tuple[AssistantScope, ...]
     inputs: dict[str, Any]
+    entry_ids: frozenset[str]
 
     @property
     def tool(self) -> str:
@@ -133,8 +134,10 @@ def remember_departure(
     if "vehicle_refs" in inputs:
         inputs["vehicle_refs"] = list(inputs["vehicle_refs"])
     inputs["language"] = language
+    entry_ids = frozenset(s.entry.entry_id for s in scopes)
     if source := inputs.get("selection_ref"):
         selected = current_ride_selection(hass, context, source)
+        entry_ids |= selected.entry_ids
         deadline = min(deadline, selected.expires)
         del inputs["distance_km"]  # Re-read the same archive identities on every turn.
-    return store_ride_view(hass, DEPARTURES, Departure(deadline, tuple(scopes), inputs))
+    return store_ride_view(hass, DEPARTURES, Departure(deadline, tuple(scopes), inputs, entry_ids))

@@ -67,6 +67,7 @@ async def check(config_dir: str) -> None:
         MULTI_VEHICLE_TOOLS,
         QUERY_SPECS,
     )
+    from custom_components.ninebot.assistant_references import BUCKETS
     from custom_components.ninebot.compat import validation
 
     context = llm.LLMContext(
@@ -171,7 +172,10 @@ async def check(config_dir: str) -> None:
     with patch.object(llm, "async_get_api", AsyncMock(return_value=api)):
         readonly = await async_get_api_instance(hass, "ninebot", context, True)
     assert readonly.tools == api.tools
+    for bucket in BUCKETS:
+        hass.data[bucket] = {"pending": object()}
     unregister()
+    assert all(bucket not in hass.data for bucket in BUCKETS)
     assert llm.async_get_apis(hass) == []
     await check_confirmation_boundary(hass, context)
     check_review_schema(hass, api)
