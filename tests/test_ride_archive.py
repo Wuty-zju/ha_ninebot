@@ -702,6 +702,10 @@ async def test_selection_keeps_order_and_fails_closed_across_accounts(tmp_path):
         assert [row.ride.distance_m for row in rows] == [1200, 0, 1200]
         assert all(row.detail_saved is None for row in rows)
         assert await async_read_selection([{**rides[0], "query_month": "202608"}], sources) is None
+        with pytest.raises(ValueError, match="selection size"):
+            await async_read_selection([], sources)
+        with pytest.raises(ValueError, match="selection size"):
+            await async_read_selection(rides * 2, sources)
         allowed = False
         with pytest.raises(ArchiveError) as denied:
             await async_read_selection(rides, sources)

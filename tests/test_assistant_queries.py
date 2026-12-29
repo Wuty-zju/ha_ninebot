@@ -2186,6 +2186,33 @@ async def three_ride_sample(hass, assistant):
     return rides
 
 
+async def test_departure_rejects_missing_or_reassigned_legs_without_a_verdict(hass, assistant):
+    from custom_components.ninebot.ride_archive import ArchiveError, ArchiveFailure
+
+    rides = await three_ride_sample(hass, assistant)
+    source, error = await async_query(
+        hass, "compare_recorded_trips", {"rides": rides}, assistant.context
+    )
+    assert not error
+    args = {
+        "selection_ref": source["data"]["selection_ref"],
+        "route_mode": "continuous",
+        "vehicle_refs": [r["vehicle_ref"] for r in rides[:2]],
+        "reserve_km": 5,
+    }
+    archive = assistant.co.statistics.archive
+    for failure, expected in (
+        (None, "local_data_missing"),
+        (ArchiveError(ArchiveFailure.OWNER), "not_authorized"),
+        (ArchiveError(ArchiveFailure.BUSY), "retry_later"),
+        (OSError(), "retry_later"),
+    ):
+        with patch.object(archive, "async_selected_rides", return_value=None, side_effect=failure):
+            reply, error = await async_query(hass, "compare_trip_range", args, assistant.context)
+        assert error and reply["error"]["code"] == expected
+        assert "departure_ref" not in reply and "data" not in reply
+
+
 async def test_departure_map_and_followups_share_distance_but_recheck_each_grant(
     hass, assistant, hass_admin_user, hass_ws_client
 ):

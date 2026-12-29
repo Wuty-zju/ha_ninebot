@@ -85,7 +85,7 @@ def async_sync_task_policy(hass: HomeAssistant, entry: "NinebotConfigEntry") -> 
     runtime.assistant_policy_options = snapshot
     if previous is not None and previous != snapshot:
         runtime.assistant_policy_revision += 1
-        discard_references(hass, entry.entry_id)
+        discard_references(hass, entry.entry_id, keep_menus=True)
         async_dispatcher_send(hass, POLICY_CHANGED, entry.entry_id)
     before = previous.durable_task_vehicles if previous is not None else frozenset()
     after = snapshot.durable_task_vehicles

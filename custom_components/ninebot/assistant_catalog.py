@@ -147,7 +147,8 @@ DEPARTURE_HELP = (
     " Instead of distance_km use selection_ref from compare_recorded_trips with an explicit "
     "route_mode: continuous adds all legs, round_trip doubles one ride, same_route uses one "
     "reference ride once. The latter two require ride_position (1-based). Ask if unclear. "
-    "For follow-ups use the last departure_ref and only changed reserve_km or target_percent."
+    "Follow-up: send ONLY departure_ref from the latest result plus the changed reserve_km "
+    "or target_percent. Never reconstruct the plan from old readings."
 )
 HOUSEHOLD_PERIOD = vol.Any(
     vol.In(("today", "yesterday", "this_week", "last_week", "last_month")),
