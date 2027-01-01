@@ -12,7 +12,7 @@ from homeassistant.helpers.entity import DeviceInfo, Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, MANUFACTURER
+from .const import CONF_ESTIMATION, DOMAIN, MANUFACTURER
 from .coordinator import NinebotCoordinator
 from .demand import entity_context
 from .identity import device_sn, legacy_uids, scoped_uid
@@ -35,7 +35,10 @@ class NinebotEntity(CoordinatorEntity[NinebotCoordinator]):
         unique_id: str | None = None,
     ) -> None:
         super().__init__(
-            entry.runtime_data.coordinator, context=entity_context(sn, platform, key, group)
+            entry.runtime_data.coordinator,
+            context=entity_context(
+                sn, platform, key, group, estimate_power=bool(entry.options.get(CONF_ESTIMATION))
+            ),
         )
         self.entry = entry
         self.sn = sn

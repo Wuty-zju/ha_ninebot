@@ -16,6 +16,7 @@ class Need(StrEnum):
     PROFILE = "profile"
     STATUS = "status"
     BATTERY = "battery"
+    CHARGING_POWER = "charging_power"
     MONTH = "month"
     DAY = "day"
     LAST_RIDE = "last_ride"
@@ -44,7 +45,9 @@ class PollingDemand:
         }
 
 
-def entity_context(vehicle: str, platform: str, key: str, group: str) -> ConsumerContext:
+def entity_context(
+    vehicle: str, platform: str, key: str, group: str, *, estimate_power: bool = False
+) -> ConsumerContext:
     """A disabled entity never adds this context to the coordinator."""
     if platform == "calendar":
         need = Need.MONTH  # Dates are local reads; no adjacent-month cloud backfill.
@@ -65,6 +68,8 @@ def entity_context(vehicle: str, platform: str, key: str, group: str) -> Consume
             need = Need.MONTH if key.startswith("month_") else Need.LAST_RIDE
     elif group == "status":
         need = Need.STATUS
+    elif key == "charging_power_raw" and estimate_power:
+        need = Need.CHARGING_POWER
     elif group == "battery":
         need = Need.BATTERY
     else:
@@ -91,6 +96,9 @@ def polling_demand(
         for context in contexts
         if isinstance(context, ConsumerContext) and context.vehicle == snapshot.profile.sn
     }
+    if Need.CHARGING_POWER in needs:
+        # Even in legacy polling, the power sensor can be the only enabled consumer.
+        needs.update((Need.STATUS, Need.BATTERY))
     groups: set[Group] = set()
     reasons = {f"entity_{need.value}" for need in needs}
     if needs & {Need.STATUS, Need.CONTROL}:
