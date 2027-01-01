@@ -2,7 +2,7 @@
 
 # Ninebot for Home Assistant
 
-**在 Home Assistant 中查看车况、保留行程，并按需使用车辆助手。**
+**在 Home Assistant 中查看车况、回看行程、核对充电用电。**
 
 [English](README.md) · 简体中文
 
@@ -14,9 +14,21 @@
 
 </div>
 
-把九号车辆接入 Home Assistant，查看实时车况，长期保存行程，并将数据用于日常自动化。每个账号分别管理车辆、授权和本地 SQLite 档案。
+从主电池还剩多少电，到过去一周哪趟通勤更省电，都可以在 Home Assistant 查看。每个账号的行程档案独立保存在本机，车辆离线时也能查询已保存的行程。
 
-日常使用可安装[当前正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)。本页介绍 2.3 的功能，包括多车同图回看、骑行小票，以及删除重加账号后仍能接续的原生统计。[版本记录](CHANGELOG.md) · [地图与行程档案](docs/history_zh.md)
+**2.6.0** · [版本变化](docs/roadmap.md#stable-26) · [升级指南](docs/migration_zh.md#upgrade-from-24-to-26) · [最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
+
+| 想知道什么 | 从哪里看 |
+|---|---|
+| 今天还能按昨天的路线骑个来回吗？ | 在[历史地图](docs/history_zh.md#map-departure)上选一趟，按单程或往返检查。选多趟时可以连骑，也可以按一条路线比较不同车辆。 |
+| 哪辆车的续航够骑一个来回？ | 按全程和预留里程[比较最多五辆车](docs/guide_zh.md#compare-trip-range)的上报续航。[问助手](docs/assistant_zh.md#departure-plan)和[设置自动化](docs/guide_zh.md#departure-plan)时还可以指定主电池最低电量。 |
+| 车充到可以骑一个来回时，能提醒我吗？ | [设置充电达标提醒](docs/guide_zh.md#charge-ready)。充电时，同一条上报里的精准续航够往返加预留里程，主电池也达到目标，就触发一次。 |
+| 日历上有通勤安排，出发前能自动检查吗？ | [导入出发检查蓝图](docs/guide_zh.md#calendar-departure)，选 1–5 辆车，按日历提前检查，也可以扫标签触发。 |
+| 上个月家里几辆车一共骑了多远？ | 选择 [2–5 辆车](docs/guide_zh.md#household-calendar-month)，按已结束的自然月汇总里程、耗电和加权平均能耗，逐项查看统计范围。 |
+| 这次充了多久，电量涨了多少？ | [查看当前充电进度](docs/guide_zh.md#charge-progress)，或[问助手](docs/assistant_zh.md#charge-progress)观测时长和主电池电量变化。 |
+| 家里给车充电用了多少电？ | 用专用插座核对[单次充电](docs/guide_zh.md#charge-session)，或在仪表盘[对照整月行程耗电与插座用电](docs/guide_zh.md#home-charging-comparison)。 |
+| 以后还能看到这条路线吗？ | [检查临近 180 天的行程](docs/history_zh.md#saved-track-review)，确认哪些轨迹已保存在本机。可[导出离线副本](docs/history_zh.md#portable-rides)，按需附带路线。 |
+| 数据为什么停在昨天？ | 分别核对[自动续期和手动刷新记录](docs/guide_zh.md#session-renewal)。也可让[助手](docs/assistant_zh.md#data-diagnosis)区分观测过期、记录缺失和真实零值。 |
 
 ## 可以做什么
 
@@ -24,7 +36,7 @@
 |---|---|
 | **设备页面** | 查看车辆上报的主电池电量、续航、温度、位置和已确认的锁状态。这些实体可直接用于仪表盘与自动化。 |
 | **行程档案** | 查询日／月统计，启用行程日历，长期保存已经取得的详细轨迹。 |
-| **历史地图** | 跨车辆和日期选择最多五趟行程同图比较。切到**记录时间**，可回看 HA 当时观测到的车辆位置。 |
+| **历史地图** | 跨车辆和日期同图比较最多五趟行程，[查看总里程和能耗小计](docs/assistant_zh.md#selected-distance)。切到**记录时间**，可回看 HA 当时观测到的车辆位置。 |
 | **家庭自动化** | 保存[骑行和充电手账](docs/guide_zh.md#ride-activity-log)，生成[骑行年报](docs/history_zh.md#ride-yearbook)，或用专用插座核对[上月家充电费](docs/guide_zh.md#home-charging-cost)。 |
 | **Assistant** · 可选 | 查询单车最近读数、已存行程和使用指南。可选择 2–5 辆车，询问[合计耗电与里程](docs/guide_zh.md#household-ride-totals)，每辆车单独授权。 |
 
@@ -37,7 +49,7 @@
 
 需要 Home Assistant **2026.1.0 或更新版本**、受支持的 64 位运行环境，以及在九号 App 中可以查看车辆的账号。登录和实时数据需要联网，已保存的行程可以在本地读取。可选的原生 Assistant 工具需要 **HA 2026.11 或更新版本**及支持工具调用的宿主。[运行环境与账号](docs/guide_zh.md#环境要求)
 
-支持平台和账号服务地区的验证情况见使用指南。
+目前已在中国大陆版九号 App 的账号上验证登录。其他地区的服务可用性仍待确认。
 
 <!-- ha-marketplace:exclude-start -->
 <a id="marketplacehome-assistant-202611"></a>
@@ -64,7 +76,17 @@
 
 从[最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)下载 `ninebot.zip`，解压至 `<config>/custom_components/ninebot/`，使该目录直接包含 `manifest.json`。重启后在「设备与服务」添加 Ninebot。发行版同时提供 `SHA256SUMS`。
 
+**试用预览版** 先备份 Home Assistant。若安装器未列出所需版本，可从对应版本的发布页下载 `ninebot.zip`，按手动安装步骤更新。保留已有账号，在重启后检查版本并打开一趟已保存的行程。
+
 <!-- ha-marketplace:exclude-end -->
+
+### 从 2.4 或 2.5 预览版升级
+
+直接更新并重启 Home Assistant，保留原账号、行程和权限。重新载入已打开的仪表盘。若已配置出发提醒，请核对全程里程、预留里程和电量条件。[升级与回滚](docs/migration_zh.md#upgrade-from-24-to-26)
+
+### 从 2.3 升级
+
+备份 Home Assistant，保留现有账号，直接更新 Ninebot 并按提示重启。2.4 可直接读取已有档案。重新载入仪表盘，打开一趟已保存的行程进行核对。[升级与回滚清单](docs/migration_zh.md#upgrade-from-23-to-24)
 
 ### 从 2.2 升级
 
@@ -76,9 +98,9 @@
 
 ## 添加账号
 
-进入 **设置 → 设备与服务 → 添加集成 → Ninebot** 登录。每个账号独立配置。新账号使用**均衡**轮询，位置和符合条件的车辆控制可分别设置。在**配置**中选择允许接收控制指令的车辆。
+在 **设置 → 设备与服务 → 添加集成 → Ninebot** 登录。新账号默认使用**均衡**档位，显示车辆位置，并为登录时验证的合资格车辆开启控制。在**配置**中可分别关闭位置与控制，或调整允许控制的车辆。
 
-如需建立轨迹库，可开启**自动扫描历史行程**和**自动同步历史详情**。行程日历与 Assistant 各有独立开关。主电池额定电压、容量可留空，知道铭牌值后再填。[默认值与选项](docs/guide_zh.md#配置选项)
+**建立本地轨迹库** 在配置中先开启**自动同步历史详情**，再开启**自动扫描历史行程**。两项默认关闭。HA 2026.11 起，开启第一项后才会显示第二项。行程日历与 Assistant 可单独启用。电池额定参数可留空。[默认值与选项](docs/guide_zh.md#配置选项)
 
 <a id="地图上的历史行程"></a>
 
@@ -103,7 +125,9 @@
 | 当前行程与全部所选行程 | 对照当前这趟和所选合计，含当前行程最多五趟。平均速度取总里程除以各趟时长之和，平均能耗取总耗电量除以总里程。缺少输入时显示有数据的行程数。 |
 | 专看一趟 | 选择只保留当前行程可移除其余路线，保留当前回放位置。仅有起终点的记录以两个独立点展示。 |
 
-卡片读取本地账号档案。自动化可使用 `ninebot.get_recorded_trips` 和 `ninebot.get_trip_detail` 查询同一批记录。[添加地图与理解覆盖情况](docs/history_zh.md)
+自动化只查本地档案时，用 `ninebot.get_recorded_trips` 列出行程，再给 `ninebot.get_trip_detail` 传入 `local_only: true`。省略这个选项时，缺少详情可能触发云端查询。[添加地图与理解覆盖情况](docs/history_zh.md)
+
+**离线副本**默认只带所选行程的里程、时长和耗电。每次导出时单独勾选**附带精确轨迹**才会写入已保存的坐标。持有文件的人都能看到其中的位置，请妥善保管。[导出与重新打开行程](docs/history_zh.md#portable-rides)
 
 <a id="optional-assistant--21-preview"></a>
 
@@ -122,6 +146,7 @@
 |---|---|
 | “昨天骑了几趟？” | 返回所选车辆的业务日期、次数、覆盖情况与观测时间。同名车辆可以用 HA 设备标识区分。 |
 | “这个次数为什么未知？” | 助手只查指定指标。已经结束、覆盖完整且值已核实的周期读一次即止。仍有疑问时可取带出处的帮助；获得该车的同步权限后才读取同步状态。 |
+| “上个月两辆车一共用了多少电？” | [家庭月报](docs/guide_zh.md#household-calendar-month)分别核对两辆车，区分完整合计与有数据部分的小计。 |
 | “把这几天缺少的详情存下来。” | 助手可预览本地缺口或提交有范围的申请。申请人在 Home Assistant 中审核日期和请求预算，确认后调度器才会开始。 |
 
 精确轨迹保存在地图与档案中。使用外部模型前可逐车检查允许传出的指标、日期和名称。[配置 Assistant 与逐车授权](docs/assistant_zh.md)

@@ -65,10 +65,11 @@ def snapshot(
     target: Path,
     vehicles: tuple[str, ...] | None = None,
     *,
-    compact_months: bool = False,
+    portable: bool = False,
 ) -> None:
-    """SQLite backup API gives a consistent committed image, including WAL sources."""
+    """Keep host-local metadata in recovery images but omit it from portable exports."""
     from . import month_payloads
+    from .ride_archive import LOCAL_CALENDAR_ORIGIN
 
     if db.in_transaction:
         raise ValueError("Cannot snapshot an uncommitted writer")
@@ -109,11 +110,13 @@ def snapshot(
                 if not any(v in key for v in allowed):
                     out.execute("DELETE FROM meta WHERE key=?", (key,))
             out.commit()
-        if (compact_months or vehicles is not None) and month_payloads.supported(out):
+        if portable or vehicles is not None:
             with out:
-                if compact_months:
-                    month_payloads.compact_inline(out)
-                month_payloads.prune(out)
+                out.execute("DELETE FROM meta WHERE key=?", (LOCAL_CALENDAR_ORIGIN,))
+                if month_payloads.supported(out):
+                    if portable:
+                        month_payloads.compact_inline(out)
+                    month_payloads.prune(out)
         out.execute("VACUUM")
     finally:
         out.close()

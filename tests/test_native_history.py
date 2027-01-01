@@ -359,7 +359,19 @@ async def test_motor_history_checks_owner_before_any_request(
 
 
 async def test_http401_only_refreshes_via_owner_once(tmp_path, peer_key, monkeypatch):
+    from custom_components.ninebot import passport
+
     credentials(tmp_path)
+    path = tmp_path / "tokens.json"
+    path.write_text(
+        json.dumps(
+            {
+                **json.loads(path.read_bytes()),
+                "accessTokenValidity": "4102444800000",
+                "refresh_token": "synthetic-refresh",
+            }
+        )
+    )
     calls = []
 
     async def handle(request):
@@ -373,16 +385,17 @@ async def test_http401_only_refreshes_via_owner_once(tmp_path, peer_key, monkeyp
     app.router.add_post(native.TRAVEL_PATH, handle)
     async with TestServer(app) as server, aiohttp.ClientSession() as http:
         monkeypatch.setattr(native, "TRAVEL_BASE", str(server.make_url("/")).rstrip("/"))
-        client = NinecliClient(tmp_path, http)
-
-        async def owner(method, path):
-            assert (method, path) == ("POST", "/auth/refresh")
-            credentials(tmp_path, token="synthetic-rotated")
-            return {}
-
-        client._request_locked = AsyncMock(side_effect=owner)
+        client = NinecliClient(tmp_path, http, expected_uid=UID)
+        owner = AsyncMock(
+            return_value={
+                "access_token": "synthetic-rotated",
+                "accessTokenValidity": "4102444800000",
+            }
+        )
+        monkeypatch.setattr(passport, "_exchange", owner)
         await client.async_get_travel_page("synthetic-vehicle", "202610", 1, expected_uid=UID)
-        client._request_locked.assert_awaited_once()
+        owner.assert_awaited_once_with(http, "synthetic-access", "synthetic-refresh")
+        assert json.loads(path.read_bytes())["refresh_token"] == "synthetic-refresh"
         await client.async_close()
     assert calls == ["synthetic-access", "synthetic-rotated"]
 

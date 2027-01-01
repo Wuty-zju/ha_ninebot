@@ -4,7 +4,7 @@ import asyncio
 import json
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 from functools import partial
 from time import monotonic
@@ -26,15 +26,28 @@ from .assistant_catalog import (
     COMPLETED_FOUR_WEEKS,
     DEPARTURE_METRIC,
     HOUSEHOLD_TOOL,
+    MULTI_VEHICLE_TOOLS,
     QUERY_SPECS,
+    RANGE_TOOL,
     RELATIVE_PERIODS,
     STATISTIC_METRICS,
     TASK_SPECS,
     changed_statistic,
     receipt_arguments,
 )
+from .assistant_departure import (
+    STATUS_TOOL,
+    async_resolve_departure,
+    remember_departure,
+    resume_departure,
+)
 from .assistant_errors import TOOL_ERRORS, TOOL_TIMEOUT, checked_result, tool_failure
-from .assistant_evidence import household_summary
+from .assistant_evidence import (
+    charge_progress_summary,
+    household_summary,
+    range_summary,
+    status_reading,
+)
 from .assistant_knowledge import KnowledgeUnavailable, search_help
 from .assistant_limits import ReadLimitExceeded, read_slot
 from .assistant_policy import (
@@ -44,6 +57,7 @@ from .assistant_policy import (
     async_require_admin,
     operation_allowed,
 )
+from .assistant_references import STATISTIC_MENUS
 from .assistant_views import (
     RIDE_UNITS,
     STATUS_GROUPS,
@@ -53,10 +67,9 @@ from .assistant_views import (
     detail_view,
     mapping,
     monthly_records_view,
-    numeric,
     riding_days_view,
     safe_label,
-    statistics_period_complete,
+    statistic_diagnosis,
     statistics_view,
     status_view,
     sync_view,
@@ -70,19 +83,23 @@ from .compat import validation as vol
 from .const import BUSINESS_TIMEZONE, CONF_ACCOUNT, CONF_BUSINESS_UID, CONF_SESSION_KEY, DOMAIN
 from .history_actions import cursor_value
 from .history_budget import configured_budget, request_interval
+from .household_month import ENDED_RIDES, RATE, SERVER_MONTH, household_window
 from .identity import device_sn
+from .parsing import full_month, numeric
 from .period_statistics import business_week
 from .recorded_actions import business_date
 from .ride_archive import ArchiveError, ArchiveFailure
 from .ride_comparison import (
     VIEW_LIFETIME,
+    RideView,
     async_check_ride_scopes,
     async_compare_rides,
     async_ride_map_link,
     async_ride_selection,
     current_ride_selection,
 )
-from .statistics_actions import METRICS, UNITS, receipt_window
+from .statistics_actions import METRICS, UNITS
+from .track_review import PRESERVATION_AGE
 
 MAX_RIDE_BYTES = 2 * 1024
 MAX_VEHICLES = 20
@@ -236,24 +253,29 @@ async def async_visible_keys(
     specs = (*QUERY_SPECS, *TASK_SPECS) if include_tasks else QUERY_SPECS
     witnesses: dict[str, AssistantScope] = {}
     targets = (vehicle_ref,) if vehicle_ref is not None else _vehicle_refs(hass)
-    household: dict[str, AssistantScope] = {}
+    pairs: dict[str, dict[str, AssistantScope]] = {key: {} for key in MULTI_VEHICLE_TOOLS}
     for target in targets:
         try:
             scope = await async_authorize(hass, context, target)
         except AssistantError:
             continue
         access = current_access(scope.entry)
-        if (
-            vehicle_ref is None
-            and len(household) < 2
-            and operation_allowed(access, scope.sn, HOUSEHOLD_TOOL)
-        ):
-            household.setdefault(scope.sn, replace(scope, operation=HOUSEHOLD_TOOL))
         for spec in specs:
-            if spec.key == HOUSEHOLD_TOOL and len(household) < 2:
+            if spec.key in witnesses or not operation_allowed(access, scope.sn, spec.key):
                 continue
-            if spec.key not in witnesses and operation_allowed(access, scope.sn, spec.key):
-                witnesses[spec.key] = scope
+            if spec.key in pairs:
+                if vehicle_ref is not None:
+                    continue
+                selected = replace(scope, operation=spec.key, precise_range=spec.key == RANGE_TOOL)
+                if selected.precise_range:
+                    try:
+                        await selected.async_validate(hass)
+                    except AssistantError:
+                        continue
+                pairs[spec.key].setdefault(scope.sn, selected)
+                if len(pairs[spec.key]) < 2:
+                    continue
+            witnesses[spec.key] = scope
         if len(witnesses) == len(specs):
             break
     await async_require_admin(hass, context)
@@ -266,12 +288,13 @@ async def async_visible_keys(
             continue
         if not BY_KEY[key].task or task_access:
             visible.add(key)
-    if HOUSEHOLD_TOOL in visible:
-        try:
-            for witness in household.values():
-                witness.assert_current(hass)
-        except AssistantError:
-            visible.discard(HOUSEHOLD_TOOL)
+    for key, pair in pairs.items():
+        if key in visible:
+            try:
+                for witness in pair.values():
+                    witness.assert_current(hass)
+            except AssistantError:
+                visible.discard(key)
     return frozenset(visible)
 
 
@@ -370,13 +393,24 @@ def other_vehicle_step(
 
 
 # Per-instance native menus hold only query parameters; every use enters the ordinary read gate.
-STATISTIC_MENUS = "ninebot.assistant_statistics_menus"
 _MENU_LIFETIME = 15 * 60
 _MENU_LIMIT = 64
 
 
+@dataclass(frozen=True)
+class _StatisticMenu:
+    expires: float
+    arguments: dict[str, Any]
+    order: tuple[str, ...]
+    entry_ids: frozenset[str]
+
+
 def _numbered_read(
-    hass: HomeAssistant, user_id: str, request_id: str, step: dict[str, Any]
+    hass: HomeAssistant,
+    user_id: str,
+    request_id: str,
+    step: dict[str, Any],
+    scopes: list[AssistantScope],
 ) -> None:
     pending = step.get("query_context")
     if pending is None:
@@ -385,7 +419,7 @@ def _numbered_read(
     now = monotonic()
     while menus:
         oldest = next(iter(menus))
-        if menus[oldest][0] > now and len(menus) < _MENU_LIMIT:
+        if menus[oldest].expires > now and len(menus) < _MENU_LIMIT:
             break
         del menus[oldest]
     key = request_id[:12]
@@ -395,7 +429,12 @@ def _numbered_read(
         "vehicle_ref": pending["device_id"],
         **receipt_arguments(pending),
     }
-    menus[user_id, key] = (now + _MENU_LIFETIME, arguments, tuple(pending["choice_ids"]))
+    menus[user_id, key] = _StatisticMenu(
+        now + _MENU_LIFETIME,
+        arguments,
+        tuple(pending["choice_ids"]),
+        frozenset(s.entry.entry_id for s in scopes),
+    )
     for row in step["choices"]:
         row["choice"] = f"{key}.{row['position']}"
     step["on_reply"] = "Call get_statistics with only the selected row's choice."
@@ -409,13 +448,31 @@ def _resume_numbered_read(hass: HomeAssistant, user_id: str, choice: object) -> 
     key, _, position = choice.partition(".")
     menus = hass.data.get(STATISTIC_MENUS, {})
     menu = menus.get((user_id, key))
-    if menu is None or menu[0] <= monotonic():
+    if menu is None or menu.expires <= monotonic():
         menus.pop((user_id, key), None)
         raise AssistantError("vehicle_selection_required")
-    _, arguments, order = menu
-    if int(position) > len(order):
+    if int(position) > len(menu.order):
         raise AssistantError("invalid_arguments")
-    return {**arguments, "selected_other_vehicle": order[int(position) - 1]}
+    return {**menu.arguments, "selected_other_vehicle": menu.order[int(position) - 1]}
+
+
+async def _status_scope(
+    hass: HomeAssistant, scope: AssistantScope, args: dict[str, Any]
+) -> AssistantScope:
+    """Validate explicit requests before reading and again when delivering the result."""
+    metric = args.get("metric")
+    if metric is None:
+        return await scope.async_status_overview(hass)
+    if metric == "charge_progress":
+        return replace(scope, charge_progress=True)
+    precise = metric == "precise_range_km"
+    battery = metric in ("battery_soc_percent", "charging_report") or (
+        precise and "target_percent" in args
+    )
+    if precise or battery:
+        scope = replace(scope, precise_range=precise, main_battery=battery)
+        await scope.async_validate(hass)
+    return scope
 
 
 async def _vehicle_query(
@@ -435,23 +492,45 @@ async def _vehicle_query(
         if pack_index is not None and metric != "battery_packs":
             raise AssistantError("invalid_arguments")
         target = args.get("target_percent")
-        if target is not None and metric != "charging_report":
+        if target is not None and metric != "charging_report" and "distance_km" not in args:
             raise AssistantError("invalid_arguments")
         if "reserve_km" in args and "distance_km" not in args:
             raise AssistantError("invalid_arguments")
         if "distance_km" in args and metric != "precise_range_km":
             raise AssistantError("invalid_arguments")
         groups = ("profile", "status", "battery") if metric is None else STATUS_GROUPS[metric]
+        query["language"] = args.get("language") or (
+            "zh-Hans" if hass.config.language.startswith("zh") else "en"
+        )
         if metric is not None:
-            query["language"] = args.get("language") or (
-                "zh-Hans" if hass.config.language.startswith("zh") else "en"
-            )
             query["metric"] = metric
+        if metric == "charge_progress":
+            result, attempts = await _action(hass, scope, "get_charge_report", {"current": True})
+            interval = mapping(result.get("session"))
+            return AssistantView(
+                data={
+                    "status": result.get("status"),
+                    "battery_soc_percent": result.get("battery_soc_percent"),
+                    **{
+                        key: interval.get(key)
+                        for key in (
+                            "started_at",
+                            "observed_duration_s",
+                            "start_percent",
+                            "change_percentage_points",
+                        )
+                    },
+                },
+                quality={"received_at": result.get("received_at")},
+                evidence={"source_kind": "local_charge_observation"},
+            ), {**query, "local_action_attempts": attempts}
         if "distance_km" in args:
             plan = {"distance_km": args["distance_km"], "reserve_km": args.get("reserve_km", 0)}
+            if target is not None:
+                plan["target_percent"] = target
             result, attempts = await _action(hass, scope, "check_trip_range", plan)
             view = trip_range_view(
-                result, plan["distance_km"], plan["reserve_km"], query["language"]
+                result, plan["distance_km"], plan["reserve_km"], query["language"], target=target
             )
             if view is None:
                 raise AssistantError("unsupported_capability")
@@ -468,6 +547,7 @@ async def _vehicle_query(
             pack_index=pack_index,
             target_percent=target,
             include_precise_range=scope.precise_range,
+            include_main_battery=scope.main_battery,
         ), query
     if key == "get_statistics":
         start, end, monthly = _statistic_window(args, period_now or now)
@@ -538,7 +618,7 @@ async def _vehicle_query(
             ):
                 raise AssistantError("invalid_arguments")
             today = (period_now or now).astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
-            first = today - timedelta(days=180)
+            first = today - timedelta(days=PRESERVATION_AGE)
             last = first + timedelta(days=args["preservation_days"] - 1)
         elif "start_date" in args and "end_date" in args:
             first, last = (date.fromisoformat(args[key]) for key in ("start_date", "end_date"))
@@ -564,9 +644,19 @@ async def _vehicle_query(
             basis = recorded_date_basis(data.get("date_basis"), args.get("departures_only", False))
         except ValueError as err:
             raise AssistantError("invalid_arguments") from err
-        response, attempts = await _action(
-            hass, scope, "get_recorded_trips", data, retry_busy=False
-        )
+        if review and "cursor" not in data:
+            # Keep the public tool and follow-up dates unchanged. Only the
+            # local Action takes a whole-window view. An AI call cannot notify.
+            response, attempts = await _action(
+                hass,
+                scope,
+                "review_track_window",
+                {k: data[k] for k in ("start_date", "end_date", "sort", "limit")},
+            )
+            if "track_summary" not in response:
+                raise AssistantError("local_data_missing")
+        else:
+            response, attempts = await _action(hass, scope, "get_recorded_trips", data)
         row_key = "track_availability" if review else "rides"
         rides = response.get(row_key)
         if not isinstance(rides, list) or any(not isinstance(row, dict) for row in rides):
@@ -650,7 +740,11 @@ async def _vehicle_query(
             "minimum_interval_s": request_interval(budget),
             "basis": "paced_account_requests",
         }
-        return view, {"local_action_attempts": attempts}
+        return view, {
+            "language": args.get("language")
+            or ("zh-Hans" if hass.config.language.startswith("zh") else "en"),
+            "local_action_attempts": attempts,
+        }
     raise AssistantError("unsupported_capability")
 
 
@@ -665,9 +759,11 @@ async def _explain_statistics(
     steps: list[dict[str, Any]] = []
     help_data: dict[str, Any] = {}
     metric_verified = False
+    diagnosis = {"observation": "unverified", "coverage": "unverified", "value_state": "unknown"}
+    sync_check = "not_checked" if may_read_sync else "outside_grant"
     for key, arguments in (
         ("get_statistics", {"vehicle_ref": scope.vehicle_ref, "period": period, "metric": metric}),
-        ("get_sync_health", {"vehicle_ref": scope.vehicle_ref}),
+        ("get_sync_health", {"vehicle_ref": scope.vehicle_ref, "language": args["language"]}),
         (
             "search_help",
             {
@@ -692,17 +788,18 @@ async def _explain_statistics(
         if error and result["error"]["code"] == "not_authorized":
             raise AssistantError("not_authorized")
         steps.append({"tool": f"ninebot__{key}", "error": error, "result": result})
+        if key == "get_sync_health":
+            sync_check = "unavailable" if error else "observed"
         if error:
             if "retry_after_seconds" in result["error"]:
                 break
         elif key == "get_statistics":
-            quality = result["quality"]
-            metric_verified = (
-                quality["metrics"][metric] == {"status": "available", "reason": "available"}
-                and quality["received_at"] is not None
-                and statistics_period_complete(quality, result["evidence"]["source_kind"])
+            diagnosis = statistic_diagnosis(
+                result["quality"], result["evidence"]["source_kind"], metric, result["data"][metric]
             )
+            metric_verified = diagnosis["value_state"] in ("verified", "verified_zero")
             if metric_verified:
+                sync_check = "not_needed"
                 break
         elif key == "search_help":
             help_data = result["data"]
@@ -736,6 +833,7 @@ async def _explain_statistics(
             "source_kind": "local_statistics_check",
             "workflow": "statistics-check-v2",
             "outcome": "metric_verified" if metric_verified else "coverage_review",
+            "diagnosis": {**diagnosis, "sync_check": sync_check},
         },
         warnings=warnings,
     ), {
@@ -743,6 +841,7 @@ async def _explain_statistics(
         "resolved_period": period,
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
+        "language": args["language"],
     }
 
 
@@ -851,11 +950,25 @@ async def _response(
     query: dict[str, Any],
     request_id: str,
     now: datetime,
+    selection: RideView | None = None,
 ) -> tuple[dict[str, Any], bool]:
-    if scopes and scopes[0].operation in ("compare_recorded_trips", HOUSEHOLD_TOOL):
-        await async_check_ride_scopes(hass, scopes[0].context, tuple(scopes), track=False)
+    if selection or (
+        scopes and scopes[0].operation in ("compare_recorded_trips", *MULTI_VEHICLE_TOOLS)
+    ):
+        await async_check_ride_scopes(
+            hass,
+            scopes[0].context,
+            (*scopes, *selection.scopes) if selection else tuple(scopes),
+            track=False,
+            precise_ranges=[scope.vehicle_ref for scope in scopes if scope.precise_range],
+            main_batteries=[scope.vehicle_ref for scope in scopes if scope.main_battery],
+        )
     else:
         await _validate_scopes(hass, scopes)
+    if selection:
+        query.update(route_mode=args["route_mode"], selected_rides=len(selection.rides))
+        if "ride_position" in args:
+            query["ride_position"] = args["ride_position"]
     response: dict[str, Any] = {
         "schema_version": 1,
         "request_id": request_id,
@@ -870,11 +983,25 @@ async def _response(
         },
         "warnings": view.warnings,
     }
-    if scopes and scopes[0].operation == HOUSEHOLD_TOOL:
-        summary = household_summary(response, brief=True)
+    summary: str | None = None
+    if selection:
+        response["evidence"]["distance_basis"] = "account_archive"
+    if selection and scopes[0].operation == STATUS_TOOL:
+        summary = status_reading(response)
+    elif query.get("metric") == "charge_progress":
+        summary = charge_progress_summary(response)
+    elif scopes and scopes[0].operation in MULTI_VEHICLE_TOOLS:
+        summary = (
+            range_summary(response)
+            if scopes[0].operation == RANGE_TOOL
+            else household_summary(response, brief=True)
+        )
+    if summary is not None:
         if not summary:
             raise AssistantError("unsupported_capability")
         response["evidence"]["summary"] = summary
+    if scopes and "distance_km" in query and scopes[0].operation in (STATUS_TOOL, RANGE_TOOL):
+        response["departure_ref"] = remember_departure(hass, scopes, args, query["language"])
     period = query.get("resolved_period")
     if args.get("metric") in STATISTIC_METRICS and isinstance(period, str):
         response["query_context"] = {
@@ -896,8 +1023,80 @@ SERVICE_ERRORS = {
     "query_ride": "local_data_missing",
     "statistics_unavailable": "local_data_missing",
     "household_duplicate_vehicle": "invalid_arguments",
+    "household_period": "invalid_arguments",
     "calendar_unavailable": "local_data_missing",
 }
+
+
+async def _range_query(
+    hass: HomeAssistant, context: Context, args: dict[str, Any]
+) -> tuple[list[AssistantScope], AssistantView, dict[str, Any], RideView | None]:
+    """One authorized HA action. Only return the requested readings in selection order."""
+    refs = args["vehicle_refs"]
+    with_target = "target_percent" in args
+    scopes = [
+        replace(
+            await async_authorize(hass, context, ref, operation=RANGE_TOOL),
+            precise_range=True,
+            main_battery=with_target,
+        )
+        for ref in refs
+    ]
+    await async_check_ride_scopes(
+        hass,
+        context,
+        tuple(scopes),
+        track=False,
+        precise_ranges=refs,
+        main_batteries=refs if with_target else (),
+    )
+    selection = await async_resolve_departure(hass, context, RANGE_TOOL, args, None)
+    plan = {"distance_km": args["distance_km"], "reserve_km": args["reserve_km"]}
+    if with_target:
+        plan["target_percent"] = args["target_percent"]
+    report = await hass.services.async_call(
+        DOMAIN,
+        RANGE_TOOL,
+        {"device_id": refs, **plan},
+        blocking=True,
+        return_response=True,
+        context=context,
+    )
+    if not isinstance(report, dict) or any(numeric(report.get(k)) != v for k, v in plan.items()):
+        raise AssistantError("local_data_missing")
+    rows = report.get("vehicles")
+    if not isinstance(rows, list) or len(rows) != len(refs):
+        raise AssistantError("local_data_missing")
+    labels = vehicle_list_view(hass, scopes).data["vehicles"]
+    readings = []
+    fields: tuple[str, ...] = ("state", "precise_range_km", "margin_km", "received_at")
+    if with_target:
+        fields += ("battery_soc_percent", "remaining_to_target_pp", "meets_plan")
+    for ref, row, vehicle in zip(refs, rows, labels, strict=True):
+        if not isinstance(row, dict) or row.get("device_id") != ref:
+            raise AssistantError("local_data_missing")
+        readings.append(
+            {
+                "vehicle_ref": ref,
+                "label": vehicle["label"],
+                **{key: row[key] for key in fields if key in row},
+            }
+        )
+    view = AssistantView(
+        data={
+            "vehicles": readings,
+            "within_count": report.get("within_count"),
+            "any_within_range": report.get("any_within_range"),
+            **(
+                {k: report[k] for k in ("matching_count", "any_meets_plan") if k in report}
+                if with_target
+                else {}
+            ),
+        },
+        quality={"known_count": report.get("known_count")},
+        evidence={"source_kind": report.get("source"), "source_field": report.get("source_field")},
+    )
+    return scopes, view, {**plan, "vehicle_refs": refs, "language": args["language"]}, selection
 
 
 async def _household_query(
@@ -909,12 +1108,15 @@ async def _household_query(
     refs = args["vehicle_refs"]
     scopes = [await async_authorize(hass, context, ref, operation=HOUSEHOLD_TOOL) for ref in refs]
     await async_check_ride_scopes(hass, context, tuple(scopes), track=False)
-    first, last = receipt_window(args["period"], now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date())
+    first, last = household_window(
+        args["period"], now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).date()
+    )
+    monthly = full_month(first, last)
     # Freeze this turn's dates before the native action takes its own observation time.
     response = await hass.services.async_call(
         DOMAIN,
         HOUSEHOLD_TOOL,
-        {"device_id": refs, "period": f"{first}/{last}"},
+        {"device_id": refs, "period": first.strftime("%Y-%m") if monthly else f"{first}/{last}"},
         blocking=True,
         return_response=True,
         context=context,
@@ -934,8 +1136,9 @@ async def _household_query(
         response.get("source") != "local_vehicle_statistics"
         or response.get("time_zone") != BUSINESS_TIMEZONE
         or response.get("units") != units
-        or response.get("ride_date_basis") != "whole_ride_end_business_date"
+        or response.get("ride_date_basis") != ("per_metric" if monthly else ENDED_RIDES)
         or type(response.get("period_closed")) is not bool
+        or (monthly and not response["period_closed"])
         or type(response.get("days_per_vehicle")) is not int
         or response.get("days_per_vehicle") != days
         or len(rows) != len(vehicles)
@@ -975,7 +1178,7 @@ async def _household_query(
     # When a total is unknown, retain each vehicle’s contribution and coverage.
     known_vehicles = {key: count(known.get(key), len(refs)) for key in METRICS}
     incomplete = [key for key in METRICS if known_vehicles[key] != len(refs)]
-    data = {
+    data: dict[str, Any] = {
         "totals": {key: quantity(totals.get(key)) for key in units},
         "known_vehicles": known_vehicles,
         "energy_intensity_coverage": {
@@ -1010,6 +1213,41 @@ async def _household_query(
             for row in rows
         ],
     }
+    if monthly:
+        basis = mapping(response.get("metric_basis"))
+        if set(basis) != set(units) or any(
+            v not in (SERVER_MONTH, ENDED_RIDES) for v in basis.values()
+        ):
+            raise AssistantError("local_data_missing")
+        data["metric_basis"] = basis
+        data["known_subtotals"] = {
+            k: quantity(mapping(response.get("known_subtotals")).get(k)) for k in METRICS
+        }
+        coverage = data["energy_intensity_coverage"]
+        coverage["matched_vehicles"] = count(paired.get("matched_vehicles"), len(refs))
+        matched = paired.get("matched_device_ids")
+        if (
+            not isinstance(matched, list)
+            or len(matched) != coverage["matched_vehicles"]
+            or matched != [ref for ref in refs if ref in matched]
+        ):
+            raise AssistantError("local_data_missing")
+        coverage["matched_vehicle_refs"] = matched
+        coverage["matched_ride_days"] = (
+            count(paired.get("matched_ride_days"), days * len(refs))
+            if basis[RATE] == ENDED_RIDES
+            else None
+        )
+        coverage[RATE] = quantity(paired.get(RATE))
+        for source, target in zip(rows, data["vehicles"], strict=True):
+            readings = mapping(source.get("measurements_by_basis"))
+            target["measurements_by_basis"] = {
+                b: {k: quantity(mapping(readings.get(b)).get(k)) for k in METRICS}
+                for b in (SERVER_MONTH, ENDED_RIDES)
+            }
+            target["end_date_known_days"] = {
+                k: count(mapping(source.get("known_days")).get(k), days) for k in METRICS
+            }
     return (
         scopes,
         AssistantView(
@@ -1020,7 +1258,7 @@ async def _household_query(
             },
             evidence={
                 "source_kind": "local_household_statistics",
-                "ride_date_basis": "whole_ride_end_business_date",
+                "ride_date_basis": response["ride_date_basis"],
             },
         ),
         {
@@ -1041,8 +1279,11 @@ async def _compare_selection(
 ) -> tuple[dict[str, Any], bool]:
     source_ref = args.get("selection_ref")
     exclude = args.get("exclude_position")
+    timing = args.get("include_clock_overlap", False)
+    if timing and "metric" in args:
+        raise AssistantError("invalid_arguments")
     if source_ref is None:
-        if args.keys() - {"include_clock_overlap", "language"} != {"rides"}:
+        if args.keys() - {"include_clock_overlap", "language", "metric"} != {"rides"}:
             raise AssistantError("invalid_arguments")
         rides = args["rides"]
         targets = list(dict.fromkeys(row["vehicle_ref"] for row in rides))
@@ -1066,7 +1307,6 @@ async def _compare_selection(
                 raise AssistantError("invalid_arguments")
             del rides[exclude - 1]
         expires = saved.expires
-    timing = args.get("include_clock_overlap", False)
     if timing and len(rides) < 2:
         raise AssistantError("invalid_arguments")
     roster = vehicle_list_view(hass, scopes).data["vehicles"]
@@ -1085,7 +1325,15 @@ async def _compare_selection(
         scopes,
         args,
         view,
-        {"selected_rides": len(rides), **({"include_clock_overlap": True} if timing else {})},
+        {
+            "selected_rides": len(rides),
+            **({"include_clock_overlap": True} if timing else {}),
+            **(
+                {"metric": args["metric"], "language": args.get("language", "en")}
+                if "metric" in args
+                else {}
+            ),
+        },
         request_id,
         now,
     )
@@ -1176,7 +1424,17 @@ async def async_query(
                     if _selected_vehicle is not None or arguments.keys() != {"choice"}:
                         raise AssistantError("invalid_arguments")
                     arguments = _resume_numbered_read(hass, user_id, arguments["choice"])
+                selection = None
+                if key in (RANGE_TOOL, STATUS_TOOL) and "departure_ref" in arguments:
+                    assert context is not None
+                    arguments = resume_departure(hass, context, key, arguments)
                 args = TOOL_SPECS[key].parameters(arguments)
+                if (
+                    key == STATUS_TOOL
+                    and _selected_vehicle
+                    and args["vehicle_ref"] != _selected_vehicle
+                ):
+                    raise AssistantError("not_authorized")
                 selected_other = args.get("selected_other_vehicle")
                 if selected_other is not None and (
                     "change" in args
@@ -1222,13 +1480,18 @@ async def async_query(
                             evidence={"source_kind": "bundled_public_help"},
                             warnings=["documentation_is_not_vehicle_evidence"],
                         )
-                elif key == HOUSEHOLD_TOOL:
+                elif key in MULTI_VEHICLE_TOOLS:
                     if _selected_vehicle is not None:
                         raise AssistantError("not_authorized")
                     assert context is not None
-                    scopes, view, query = await _household_query(
-                        hass, context, args, _period_now or now
-                    )
+                    if key == RANGE_TOOL:
+                        args.setdefault("reserve_km", 0)
+                        args.setdefault("language", "en")
+                        scopes, view, query, selection = await _range_query(hass, context, args)
+                    else:
+                        scopes, view, query = await _household_query(
+                            hass, context, args, _period_now or now
+                        )
                 elif key == "compare_recorded_trips":
                     assert context is not None
                     return await _compare_selection(
@@ -1236,18 +1499,11 @@ async def async_query(
                     )
                 else:
                     scope = await async_authorize(hass, context, args["vehicle_ref"], operation=key)
-                    if key == "get_vehicle_status" and args.get("metric") in (
-                        None,
-                        "precise_range_km",
-                    ):
-                        with_range = replace(scope, precise_range=True)
-                        try:
-                            await with_range.async_validate(hass)
-                        except AssistantError as err:
-                            if args.get("metric") is not None or err.code != "not_authorized":
-                                raise
-                        else:
-                            scope = with_range
+                    if key == "get_vehicle_status":
+                        scope = await _status_scope(hass, scope, args)
+                        selection = await async_resolve_departure(
+                            hass, scope.context, key, args, _selected_vehicle
+                        )
                     scopes = [scope]
                     if key == "get_statistics" and (selected_other or args.get("other_vehicle")):
                         if _selected_vehicle is not None:
@@ -1266,7 +1522,13 @@ async def async_query(
                                 pending["next_step"] = other_vehicle_step(
                                     hass, choices, scope.vehicle_ref, args, _period_now or now
                                 )
-                                _numbered_read(hass, user_id, request_id, pending["next_step"])
+                                _numbered_read(
+                                    hass,
+                                    user_id,
+                                    request_id,
+                                    pending["next_step"],
+                                    [scope, *choices],
+                                )
                                 checked_result(pending)
                                 return pending, True
                             scopes.append(choices[0])
@@ -1278,6 +1540,6 @@ async def async_query(
                             captured.assert_current(hass)
                         args = {**args, "vehicle_ref": scope.vehicle_ref}
                     view, query = await _vehicle_query(hass, scope, key, args, now, _period_now)
-                return await _response(hass, scopes, args, view, query, request_id, now)
+                return await _response(hass, scopes, args, view, query, request_id, now, selection)
     except TOOL_ERRORS as err:
         return tool_failure(request_id, err, service_errors=SERVICE_ERRORS)

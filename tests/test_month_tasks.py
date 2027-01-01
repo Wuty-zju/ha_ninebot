@@ -120,6 +120,24 @@ async def test_recent_reconciliation_once_per_day_and_finite_failures(tmp_path):
         await archive.async_close()
 
 
+async def test_manual_request_coalesces_with_pending_recent_task(tmp_path):
+    archive = RideArchive(tmp_path / "recent-promotion.sqlite3", OWNER)
+    await archive.async_open()
+    try:
+        await archive.async_schedule_months(
+            "A", ("202609",), NOW, source="recent", guard=lambda: True
+        )
+        [before] = await archive.async_month_tasks("A")
+        await archive.async_schedule_months("A", ("202609",), NOW, guard=lambda: True)
+        [after] = await archive.async_month_tasks("A")
+        assert after.source == "manual" and after.state == "pending"
+        assert after.next_attempt == before.next_attempt and after.attempts == before.attempts
+        claim = await archive.async_claim_month("A", NOW, 30, guard=lambda: True)
+        assert claim.source == "manual"
+    finally:
+        await archive.async_close()
+
+
 async def test_task_capacity_rolls_back_and_retires_metadata_only(tmp_path):
     archive = RideArchive(tmp_path / "capacity.sqlite3", OWNER)
     await archive.async_open()

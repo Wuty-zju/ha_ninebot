@@ -2,14 +2,15 @@
 
 # Ninebot documentation / 文档入口
 
-[English overview](../README.md) · [中文首页](../README_zh.md)
+[English overview](../README.md) · [中文首页](../README_zh.md) · [Latest release / 最新正式版](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
 
-| Release | Where to start |
-|---|---|
-| **Latest stable** | [Download the release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) · [Version history](../CHANGELOG.md) |
-| **2.3 documentation** | [Account and archive upgrades](migration.md#upgrade-from-22-to-23) · [Household totals](guide.md#household-ride-totals) · [家庭用车合计](guide_zh.md#household-ride-totals) |
-
-For an installation on v2.2.0, use the [English handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) or the [Chinese handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/guide_zh.md).
+| Version / 版本 | English | 简体中文 |
+|---|---|---|
+| [2.6 · Stable / 正式版](roadmap.md#stable-26) | [Upgrade](migration.md#upgrade-from-24-to-26) · [Plan a ride](history.md#map-departure) · [Charge reminders](guide.md#charge-ready) | [升级](migration_zh.md#upgrade-from-24-to-26) · [出发检查](history_zh.md#map-departure) · [充电提醒](guide_zh.md#charge-ready) |
+| 2.5 · Preview history / 预览记录 | [Compare vehicle ranges](guide.md#compare-trip-range) · [Preview history](roadmap.md#preview-25) | [比较多车续航](guide_zh.md#compare-trip-range) · [预览版记录](roadmap.md#preview-25) |
+| 2.4 | [2.4 handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/README.md) · [Upgrade from 2.3](migration.md#upgrade-from-23-to-24) | [2.4 手册](https://github.com/Wuty-zju/ha_ninebot/blob/v2.4.0/docs/README.md) · [从 2.3 升级](migration_zh.md#upgrade-from-23-to-24) |
+| [2.3.x](roadmap.md) | [2.3.0 handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/README.md) · [Preview history](roadmap.md) | [2.3.0 使用指南](https://github.com/Wuty-zju/ha_ninebot/blob/v2.3.0/docs/guide_zh.md) · [逐版记录](roadmap.md) |
+| 2.2.0 | [Archived handbook](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) | [历史手册](https://github.com/Wuty-zju/ha_ninebot/blob/v2.2.0/docs/README.md) |
 
 | I want to… | English | 简体中文 |
 |---|---|---|

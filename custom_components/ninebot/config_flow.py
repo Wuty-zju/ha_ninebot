@@ -6,6 +6,7 @@ import re
 import secrets
 import time
 import uuid
+from datetime import datetime
 from typing import Any
 
 from homeassistant import config_entries
@@ -29,6 +30,8 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.translation import async_get_translations
+from homeassistant.util import dt as dt_util
 
 from .account import ACCOUNT_METADATA, AUTOMATIC_TITLE, account_update
 from .account_archive import CONF_RETAIN_ARCHIVE
@@ -65,8 +68,16 @@ from .history_capacity import (
 )
 from .identity import IDENTITY_VERSION
 from .parsing import number
+from .passport import (
+    CONF_RENEWAL_PROFILE,
+    CONF_RENEWAL_REVISION,
+    DEFAULT_RENEWAL_PROFILE,
+    RENEWAL_WINDOWS,
+    renewal_profile,
+)
 from .polling_policy import CONF_POLLING_PROFILE, PRESETS, PollingPolicy
 from .preservation import CONF_PRESERVE
+from .runtime import async_renewal_snapshot
 from .services import resolve_vehicle
 from .session import SMS_LIFETIME, Candidate, SessionManager, SmsChallenge
 
@@ -235,6 +246,7 @@ class NinebotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             CONF_CONTROLS: True,
                             CONF_CONTROL_VEHICLES: list(candidate.vehicles),
                             CONF_POLLING_PROFILE: "balanced",
+                            CONF_RENEWAL_PROFILE: DEFAULT_RENEWAL_PROFILE,
                             CONF_RETAIN_ARCHIVE: True,
                             CONF_PRESERVE: False,
                             CONF_AUTO_HISTORY: False,
@@ -587,6 +599,36 @@ class NinebotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return NinebotOptionsFlow()
 
 
+def _renewal_placeholders(snapshot: dict[str, Any], translations: dict[str, str]) -> dict[str, str]:
+    """Format the account snapshot in the HA time zone, without mutable form fields."""
+
+    def label(key: str) -> str:
+        return translations.get(
+            f"component.{DOMAIN}.selector.renewal_result.options.{key}", key.replace("_", " ")
+        )
+
+    def local(value: str | None) -> str:
+        if value is None:
+            return "—"
+        return dt_util.as_local(datetime.fromisoformat(value)).strftime("%Y-%m-%d %H:%M:%S")
+
+    def attempt(source: str) -> str:
+        row = snapshot[source]
+        if not row:
+            return "—"
+        return f"{local(row['attempted_at'])} · {label(row['result'])}"
+
+    schedule = snapshot["schedule"]
+    return {
+        "credential_expires": local(snapshot["current_expires_at"]),
+        "renewal_next": label(schedule)
+        if schedule in ("next_request", "reauth_required")
+        else local(snapshot["next_eligible_at"]),
+        "renewal_automatic": attempt("automatic"),
+        "renewal_manual": attempt("manual"),
+    }
+
+
 class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
     def __init__(self) -> None:
         self._pending_options: dict[str, Any] = {}
@@ -607,11 +649,22 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
         vehicles = runtime.coordinator.data if runtime else {}
         if user_input is not None:
             self._pending_options = dict(user_input)
+            # Identical options do not fire HA's update listener. Only the change
+            # in revision signals a committed request, never the stored value.
+            if self._pending_options.pop("renew_credentials_once", False):
+                self._pending_options[CONF_RENEWAL_REVISION] = (
+                    self.config_entry.options.get(CONF_RENEWAL_REVISION, 0) + 1
+                )
             manage_archive = self._pending_options.pop("manage_archive", False)
             configure_model = self._pending_options.pop("configure_model", False)
             configure_assistant = self._pending_options.pop("configure_assistant", False)
             options = self._updated_options()
-            if options.get(CONF_CONTROLS) and not options.get(CONF_CONTROL_VEHICLES):
+            if (
+                CONF_RENEWAL_REVISION in self._pending_options
+                and self.config_entry.state is not ConfigEntryState.LOADED
+            ):
+                errors["renew_credentials_once"] = "renewal_unavailable"
+            elif options.get(CONF_CONTROLS) and not options.get(CONF_CONTROL_VEHICLES):
                 errors[CONF_CONTROL_VEHICLES] = "control_vehicles_required"
             else:
                 if manage_archive:
@@ -637,11 +690,24 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
                     SelectOptionDict(value=sn, label=snapshot.profile.name if snapshot else sn)
                 )
         policy = PollingPolicy.from_options(options)
+        renewal = renewal_profile(options)
+        # The form illustrates a 30-day grant. Scheduling uses the actual expiry.
+        lead_days = round(RENEWAL_WINDOWS[renewal] / 86400)
+        language = self.context.get("language")
+        translations = await async_get_translations(
+            self.hass,
+            language if isinstance(language, str) and language else self.hass.config.language,
+            "selector",
+            {DOMAIN},
+        )
+        snapshot = await async_renewal_snapshot(self.hass, self.config_entry)
         return self.async_show_form(
             step_id="init",
             errors=errors,
             description_placeholders={
-                "polling_setting": (f"{policy.status}/{policy.battery}/{policy.travel} s")
+                "polling_setting": f"{policy.status}/{policy.battery}/{policy.travel} s",
+                "renewal_cycle_days": str(30 - lead_days),
+                **_renewal_placeholders(snapshot, translations),
             },
             data_schema=vol.Schema(
                 {
@@ -659,6 +725,13 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
                         SelectSelectorConfig(
                             options=list(PRESETS),
                             translation_key=CONF_POLLING_PROFILE,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Required(CONF_RENEWAL_PROFILE, default=renewal): SelectSelector(
+                        SelectSelectorConfig(
+                            options=list(RENEWAL_WINDOWS),
+                            translation_key=CONF_RENEWAL_PROFILE,
                             mode=SelectSelectorMode.DROPDOWN,
                         )
                     ),
@@ -691,6 +764,7 @@ class NinebotOptionsFlow(AssistantOptionsMixin, ArchiveOptionsMixin):
                         if native_api_supported()
                         else {}
                     ),
+                    vol.Optional("renew_credentials_once", default=False): bool,
                     vol.Optional(CONF_DEBUG, default=options.get(CONF_DEBUG, False)): bool,
                 }
             ),

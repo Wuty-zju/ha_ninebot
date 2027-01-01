@@ -25,11 +25,20 @@ from . import native_history
 from .adapters import profiles
 from .async_utils import async_drain
 from .const import CLI_TIMEOUT, MAX_RESPONSE_BYTES
-from .exceptions import Endpoint, ErrorKind, FailurePhase, NinebotAuthError, NinebotError
+from .exceptions import (
+    Endpoint,
+    EnvelopeCode,
+    ErrorKind,
+    FailurePhase,
+    NinebotAuthError,
+    NinebotError,
+)
 from .http_policy import rate_limit_delay
 from .http_policy import retry_after_seconds as retry_after_seconds
 from .native_control import COMMANDS, MAX_ROUTES, ControlRoute, control_failure, control_route
 from .parsing import JsonScalar
+from .passport import DEFAULT_RENEWAL_PROFILE, SessionRenewal
+from .renewal_history import RenewalHistory
 from .vehicle_cache import (
     BusinessLine,
     cache_business_lines,
@@ -102,11 +111,24 @@ class NinecliClient:
     """One serialized session, bounded requests, and a reaped child process."""
 
     def __init__(
-        self, config_dir: Path, session: aiohttp.ClientSession, *, timeout: float = CLI_TIMEOUT
+        self,
+        config_dir: Path,
+        session: aiohttp.ClientSession,
+        *,
+        timeout: float = CLI_TIMEOUT,
+        expected_uid: str | None = None,
+        renewal_profile: str = DEFAULT_RENEWAL_PROFILE,
+        renewal_history: RenewalHistory | None = None,
     ) -> None:
         self.config_dir = config_dir
         self._session = session
         self._timeout = timeout
+        # Login candidates have no established owner and must never rotate a live session.
+        self._renewal = (
+            SessionRenewal(config_dir, expected_uid, session, renewal_profile, renewal_history)
+            if expected_uid
+            else None
+        )
         self._lock = asyncio.Lock()
         self._process: asyncio.subprocess.Process | None = None
         self._base = ""
@@ -269,8 +291,25 @@ class NinecliClient:
                 # A subprocess creation may have resolved after the first stop.
                 await self._stop()
 
+    def renewal_diagnostics(self) -> dict[str, Any] | None:
+        return self._renewal.diagnostics() if self._renewal and not self._closed else None
+
+    async def async_set_renewal_profile(self, profile: str) -> None:
+        async with self._lock:
+            if self._renewal is not None and not self._closed:
+                self._renewal.set_profile(profile)
+
+    async def async_renew_credentials(self) -> None:
+        """Use the same queue as the vehicles, without sending a vehicle request."""
+        if self._renewal is None:
+            raise NinebotError(ErrorKind.CLOSED)
+        async with self._operation(manual=True, read_only=False):
+            pass
+
     @asynccontextmanager
-    async def _operation(self) -> AsyncIterator[None]:
+    async def _operation(
+        self, *, manual: bool = False, read_only: bool = True
+    ) -> AsyncIterator[None]:
         """One queue/lock/lifecycle for REST requests and native cache refresh."""
         if self._closed:
             raise NinebotError(ErrorKind.CLOSED)
@@ -286,6 +325,10 @@ class NinecliClient:
             acquired = True
             if self._closed:
                 raise NinebotError(ErrorKind.CLOSED)
+            if self._renewal is not None:
+                await self._renewal.ensure(self._stop, manual=manual, read_only=read_only)
+                if self._closed:
+                    raise NinebotError(ErrorKind.CLOSED)
             yield
         except asyncio.CancelledError:
             if acquired:
@@ -361,7 +404,7 @@ class NinecliClient:
         retry: bool = True,
         control: tuple[str, str] | None = None,
     ) -> Any:
-        async with self._operation():
+        async with self._operation(read_only=method == "GET" and control is None):
             loop = asyncio.get_running_loop()
             deadline = loop.time() + self._timeout
             try:
@@ -382,6 +425,15 @@ class NinecliClient:
                         try:
                             return await self._request_locked(method, path, body)
                         except NinebotError as err:
+                            if (
+                                method == "GET"
+                                and retry
+                                and not attempt
+                                and self._renewal is not None
+                                and err.context.envelope_code is EnvelopeCode.TOKEN_EXPIRED
+                            ):
+                                await self._renewal.ensure(self._stop, expired=True)
+                                continue
                             if (
                                 method != "GET"
                                 or not retry
@@ -653,16 +705,12 @@ class NinecliClient:
                         try:
                             result = await query(lease)
                         except NinebotAuthError:
-                            # Only HTTP401 requests a refresh, through the Go owner.
-                            # A changed/foreign file must not trigger token writes.
-                            current = await asyncio.to_thread(
-                                native_history.read_session, self.config_dir, expected_uid
-                            )
-                            if current.fingerprint != lease.fingerprint:
-                                raise NinebotError(ErrorKind.BUSY, retryable=True) from None
-                            if attempt:
+                            # A rejected read may retry once with a new, owner-bound lease.
+                            if attempt or self._renewal is None:
                                 raise
-                            await self._request_locked("POST", "/auth/refresh")
+                            await self._renewal.ensure(self._stop, rejected=lease)
+                            if self._closed:
+                                raise NinebotError(ErrorKind.CLOSED) from None
                             continue
                         current = await asyncio.to_thread(
                             native_history.read_session, self.config_dir, expected_uid
@@ -681,9 +729,10 @@ class NinecliClient:
             "GET", f"/vehicles/{quote(sn, safe='')}/travel?month={quote(month, safe='')}"
         )
 
-    async def async_get_trip_detail(self, sn: str, detail_id: str) -> Any:
+    async def async_get_trip_detail(self, sn: str, detail_id: str, *, retry: bool = True) -> Any:
+        """Let the durable preservation scheduler retry failed background requests."""
         return await self._request(
-            "GET", f"/vehicles/{quote(sn, safe='')}/travel/{quote(detail_id, safe='')}"
+            "GET", f"/vehicles/{quote(sn, safe='')}/travel/{quote(detail_id, safe='')}", retry=retry
         )
 
     async def async_control(self, sn: str, action: str) -> None:

@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serveReplay } from './replay-server.mjs';
+import { checkPortableRides } from './portable-rides.mjs';
 import { checkCommuteComparison } from './commute-comparison.mjs';
 
 const currentA = ['1.2 km', '10 min', '90 Wh', '75.0 Wh/km', '7.2 km/h'];
@@ -265,6 +266,7 @@ export async function checkArchiveReplay(browser, origin, output) {
   }
   console.log('Local archive panel passed: gated local reads, account and permission changes, bounded fleet pagination and background recovery.');
   await checkCommuteComparison(browser, origin, output);
+  await checkPortableRides(browser, origin);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

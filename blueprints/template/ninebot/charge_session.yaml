@@ -1,0 +1,60 @@
+blueprint:
+  name: Ninebot last charging session
+  description: >-
+    Show the last completed charging observation and an optional wall reading.
+    Requires Ninebot 2.3.11 or later. The sensor updates on a new receipt.
+    Give access only to viewers who may see both the vehicle and meter data.
+  domain: template
+  homeassistant:
+    min_version: 2026.1.0
+  input:
+    vehicle_event:
+      name: Vehicle state event
+      description: Choose the vehicle state event, not the ride event.
+      selector:
+        entity:
+          filter:
+            - integration: ninebot
+              domain: event
+    meter_entity_id:
+      name: Cumulative energy meter
+      description: Select the plug's cumulative Wh or kWh sensor.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: energy
+    dedicated:
+      name: This plug serves only this vehicle
+      description: Leave off for a shared plug or unknown loads. Only the vehicle observations will be shown.
+      default: false
+      selector:
+        boolean:
+
+triggers:
+  - trigger: event
+    event_type: ninebot_charge_receipt
+    event_data:
+      entity_id: !input vehicle_event
+actions:
+  - variables:
+      report: {}
+  - action: ninebot.get_charge_report
+    data:
+      device_id: "{{ device_id(trigger.event.data.entity_id) }}"
+      meter_entity_id: !input meter_entity_id
+      dedicated: !input dedicated
+      ended_at: "{{ trigger.event.data.ended_at }}"
+    response_variable: report
+    continue_on_error: true
+  - variables:
+      valid: "{{ report is mapping and report.get('status') == 'observed' }}"
+sensor:
+  name: Ninebot last charging session
+  device_class: timestamp
+  icon: mdi:ev-station
+  availability: "{{ valid }}"
+  state: "{{ report.session.ended_at if valid else none }}"
+  attributes:
+    session: "{{ report.session if valid else {} }}"
+    outlet: "{{ report.outlet if valid else {} }}"

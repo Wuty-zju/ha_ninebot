@@ -6,6 +6,7 @@ from collections.abc import Callable
 from copy import copy
 from datetime import date, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant, callback
@@ -28,6 +29,9 @@ from .raw import RawRecord
 from .ride_archive import DEFAULT_MAX_BYTES, ArchiveError, ArchiveFailure, ArchiveMonth, RideArchive
 from .ride_models import Ride
 from .statistics_store import StoredRide, TravelStatisticsStore
+
+if TYPE_CHECKING:
+    from .preservation import PreservationCommit
 
 
 def archive_path(hass: HomeAssistant, entry_id: str) -> Path:
@@ -228,6 +232,16 @@ class ArchiveStatistics(TravelStatisticsStore):
         """Return verified pagination for the projected receipt, if available."""
         saved = self._month_snapshots.get((sn, month)) if self.archive_ready else None
         return saved[2] if saved is not None else None
+
+    def confirmed_empty_since(self, sn: str, month: str, since: datetime, now: datetime) -> bool:
+        """Use the same evidence that certifies a zero ride count for statistics."""
+        saved = self.month_snapshot(sn, month)
+        return (
+            saved is not None
+            and since <= saved[1] <= now
+            and saved[0].reported_ride_count == 0
+            and self.month_rides(sn, month) == ((), True)
+        )
 
     async def async_month_summary_view(
         self, sn: str, months: tuple[str, ...]
@@ -474,6 +488,8 @@ class ArchiveStatistics(TravelStatisticsStore):
         received: datetime,
         guard: Callable[[], bool],
         raw: RawRecord | None = None,
+        *,
+        checkpoint: "PreservationCommit | None" = None,
     ) -> None:
         if not self.archive_ready:
             return
@@ -484,7 +500,7 @@ class ArchiveStatistics(TravelStatisticsStore):
             try:
                 counts = self.ride_counts(sn)
                 changed = await self.archive.async_record_detail(
-                    sn, ride, received, guard=guard, ordered=True, raw=raw
+                    sn, ride, received, guard=guard, ordered=True, raw=raw, checkpoint=checkpoint
                 )
                 if not guard():
                     return
@@ -493,6 +509,8 @@ class ArchiveStatistics(TravelStatisticsStore):
                 self._archive_success()
             except ArchiveError as err:
                 self.record_error(err)
+                if checkpoint is not None:
+                    raise
         if changed:
             self._notify_change(sn, guard)
 

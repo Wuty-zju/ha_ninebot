@@ -10,6 +10,7 @@ from functools import partial
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
@@ -68,6 +69,7 @@ CONTROL_FOLLOWUP_TIMEOUT = 30
 SEAT_FOLLOWUP_DELAYS = (*range(1, 15), 14.9, 20, 30, 45, 59.9)
 SEAT_FOLLOWUP_TIMEOUT = 60
 SEAT_FEEDBACK_SECONDS = 5
+PREVIOUS_MONTH_SETTLED_DAY = 8
 
 
 def travel_record(record: RawRecord, month: str) -> TravelMonth:
@@ -167,6 +169,7 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
         self._scheduled_intervals: dict[tuple[str, str], int] = {}
         self._stopping = False
         self._authenticated = False
+        self._reauth_pending = False
         self._control_pending = 0
         self._control_followups: dict[str, asyncio.Task[None]] = {}
         self.seat_unlock_feedback: set[str] = set()
@@ -184,7 +187,8 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             return
         self.polling = policy
         self.interval = policy.status
-        self.update_interval = timedelta(seconds=policy.status)
+        if not self._reauth_pending:
+            self.update_interval = timedelta(seconds=policy.status)
         self.activity.clear()
         for sn in self.data:
             for group in ("status", "battery", "travel"):
@@ -448,20 +452,27 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             )
         return False
 
+    def event_receipt_identity(self, sn: str, group: str) -> tuple[int, int, int] | None:
+        """Identify an accepted group read across runtime and vehicle ownership changes."""
+        revision = self._committed.get((sn, group), 0)
+        if revision <= 0:
+            return None
+        return self._generation, self._ownership.get(sn, 0), revision
+
     def status_observation(self, sn: str) -> "StatusObservation | None":
         """Only a committed successful receipt can establish a transition."""
         snapshot = self.data.get(sn)
-        revision = self._committed.get((sn, "status"), 0)
+        identity = self.event_receipt_identity(sn, "status")
         if (
             snapshot is None
             or not self.fresh(sn, "status")
             or snapshot.status_freshness.error is not None
             or snapshot.status_freshness.succeeded_at is None
-            or revision <= 0
+            or identity is None
         ):
             return None
         return StatusObservation(
-            (self._generation, self._ownership.get(sn, 0), revision),
+            identity,
             snapshot.status_freshness.succeeded_at,
             (
                 snapshot.status.powered,
@@ -797,10 +808,20 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
                     return
                 if record is not None:
                     self._retain_raw(record, sn, month)
-                if (include_last_ride and travel.last_ride is None) or (
-                    include_previous_month and now.astimezone(ZoneInfo(BUSINESS_TIMEZONE)).day <= 2
+                local = now.astimezone(ZoneInfo(BUSINESS_TIMEZONE))
+                previous = adapters.previous_month(month)
+                # Keep the late-arrival week before accepting a settled empty month.
+                settled = local.replace(
+                    day=PREVIOUS_MONTH_SETTLED_DAY, hour=0, minute=0, second=0, microsecond=0
+                )
+                if (include_previous_month and local.day <= 2) or (
+                    include_last_ride
+                    and travel.last_ride is None
+                    and (
+                        force
+                        or not self.statistics.confirmed_empty_since(sn, previous, settled, now)
+                    )
                 ):
-                    previous = adapters.previous_month(month)
                     try:
                         fallback_record = self.raw.get(Endpoint.TRAVEL, sn, previous, now=now)
                         if fallback_record and (
@@ -1296,7 +1317,13 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             operation = (
                 partial(self.backend.async_travel_month, sn, month)
                 if endpoint is Endpoint.TRAVEL
-                else partial(self.backend.async_trip_detail, sn, scope, month)
+                else partial(
+                    self.backend.async_trip_detail,
+                    sn,
+                    scope,
+                    month,
+                    retry=priority is not Priority.BACKGROUND,
+                )
             )
 
             async def query() -> BackendResult:
@@ -1550,7 +1577,7 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
         if task:
             self._active.add(task)
         try:
-            if self._stopping:
+            if self._stopping or self._reauth_pending:
                 return self.data
             if (
                 self.realtime.running
@@ -1607,6 +1634,8 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             return dict(self.data)
         except NinebotAuthError as err:
             self._invalidate_auth()
+            self._reauth_pending = True
+            self.update_interval = None
             raise ConfigEntryAuthFailed("auth") from err
         finally:
             if task:
@@ -1670,10 +1699,42 @@ class NinebotCoordinator(DataUpdateCoordinator[dict[str, VehicleSnapshot]]):
             for candidate in ((action,) if action else CONTROL_ACTIONS)
         )
 
+    async def async_renew_credentials(self) -> None:
+        """Report only explicit requests. Automatic renewal stays silent."""
+        if self._reauth_pending or self._stopping or not self.config_entry:
+            return
+        chinese = self.hass.config.language.startswith("zh")
+        try:
+            await self.client.async_renew_credentials()
+        except NinebotAuthError:
+            self._manual_auth_failure()
+            return
+        except NinebotError as err:
+            if self._stopping or err.kind is ErrorKind.CLOSED:
+                return
+            LOGGER.debug("Manual session renewal did not complete (%s)", err.kind.value)
+            message = (
+                "本次未能刷新登录凭据。设置已保存，请稍后再试。"
+                if chinese
+                else "Could not renew the session. Your settings are saved. Try again later."
+            )
+        else:
+            message = "登录凭据已更新。" if chinese else "Your sign-in credentials are up to date."
+        persistent_notification.async_create(
+            self.hass,
+            message,
+            title="Ninebot",
+            notification_id=f"ninebot_renewal_{self.config_entry.entry_id}",
+        )
+
     def _manual_auth_failure(self) -> ConfigEntryAuthFailed:
         """Manual I/O bypasses the coordinator's automatic reauth handler."""
-        self._invalidate_auth()
         error = ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth")
+        if self._reauth_pending:
+            return error
+        self._reauth_pending = True
+        self.update_interval = None
+        self._invalidate_auth()
         self.async_set_update_error(error)
         self._schedule_validity_check()
         if self.config_entry:

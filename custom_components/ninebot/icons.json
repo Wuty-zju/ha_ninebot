@@ -229,6 +229,12 @@
     }
   },
   "services": {
+    "check_trip_range": {
+      "service": "mdi:map-marker-distance"
+    },
+    "compare_trip_range": {
+      "service": "mdi:compare-horizontal"
+    },
     "get_trips": {
       "service": "mdi:map-marker-path"
     },

@@ -107,7 +107,7 @@ jobs:
         run: python scripts/ci.py --run-full
       - name: Keep test and coverage reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ha-${{ matrix.ha }}-reports-attempt-${{ github.run_attempt }}
           path: |
@@ -151,7 +151,7 @@ jobs:
         run: python -m scripts.evaluate_assistant --profile "$NINEBOT_EVAL_PROFILE" --host "$NINEBOT_EVAL_HOST" --candidate "$NINEBOT_EVAL_MODEL" --output model-results.json
       - name: Preserve completed measurements
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: assistant-model-${{ github.run_attempt }}
           path: model-results.json

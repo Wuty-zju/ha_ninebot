@@ -1,7 +1,8 @@
 """Shared strict JSON scalar/month validation without domain-model imports."""
 
 import math
-from datetime import datetime
+from calendar import monthrange
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -9,6 +10,10 @@ from .exceptions import ErrorKind, NinebotError
 
 type JsonObject = dict[str, Any]
 type JsonScalar = str | int | float | bool | None
+
+
+def full_month(first: date, last: date) -> bool:
+    return first.day == 1 and last == first.replace(day=monthrange(first.year, first.month)[1])
 
 
 def numeric_precision(raw: JsonObject, keys: tuple[str, ...]) -> tuple[tuple[str, int], ...]:
@@ -47,6 +52,16 @@ def display_scalar(value: JsonScalar) -> str | int | float | None:
 def integer(value: object, low: int = 0, high: int = 10**9) -> int | None:
     parsed = number(value, low, high)
     return int(parsed) if parsed is not None and parsed.is_integer() else None
+
+
+def numeric(value: object) -> int | float | None:
+    """Require a finite JSON number without coercing strings or booleans."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    try:
+        return value if math.isfinite(value) else None
+    except OverflowError:
+        return None
 
 
 def number(value: object, low: float = -math.inf, high: float = math.inf) -> float | None:

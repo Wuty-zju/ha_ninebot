@@ -33,13 +33,25 @@ if (params.has('native')) {
     fitBounds(bounds) { this.bounds = bounds; }
   }
   // Exercise lazy loading through the same helper the real dashboard supplies.
-  window.loadCardHelpers = async () => ({
+  const loadCardHelpers = async () => ({
     createCardElement({ type }) {
       if (type !== 'map') throw new Error('Unexpected card');
       customElements.define('ha-map', SyntheticMap);
       return document.createElement('hui-map-card');
     },
   });
+  if (params.has('cold-panel')) {
+    window.fixtureDashboardLoads = 0;
+    const resolver = document.createElement('partial-panel-resolver');
+    resolver.routerOptions = { routes: { dashboard: { tag: 'ha-panel-lovelace', async load() {
+      window.fixtureDashboardLoads++;
+      window.loadCardHelpers = loadCardHelpers;
+    } } } };
+    panel.append(resolver);
+    panel = resolver.attachShadow({ mode: 'open' });
+  } else {
+    window.loadCardHelpers = loadCardHelpers;
+  }
 }
 window.fixtureSaved = true;
 window.fixtureFeeds = new Set();

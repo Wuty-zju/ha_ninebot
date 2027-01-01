@@ -5,12 +5,14 @@ import importlib
 import json
 from importlib.metadata import version
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 
-def main() -> None:
+async def main(config_dir: str) -> None:
     """Exercise our native adapters without creating an account or starting a client."""
-    from homeassistant import data_entry_flow
+    from homeassistant import data_entry_flow, loader
+    from homeassistant.core import HomeAssistant
     from homeassistant.helpers.device_registry import DeviceInfo
     from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -61,7 +63,7 @@ def main() -> None:
     }
 
     class OptionsProbe(NinebotOptionsFlow):
-        config_entry = SimpleNamespace(options=saved)
+        config_entry = SimpleNamespace(options=saved, entry_id="synthetic-entry")
 
         @staticmethod
         def async_show_form(**fields):
@@ -72,7 +74,11 @@ def main() -> None:
             return fields
 
     flow = OptionsProbe()
-    form = asyncio.run(flow.async_step_init())
+    flow.hass = HomeAssistant(config_dir)
+    loader.async_setup(flow.hass)
+    form = await flow.async_step_init()
+    assert form["description_placeholders"]["renewal_automatic"] == "—"
+    assert form["description_placeholders"]["renewal_manual"] == "—"
     schema = form["data_schema"]
     fields = [{"name": key.schema} for key in schema.schema]
     data_entry_flow.add_visible_conditions_to_serialized_schema(schema, fields)
@@ -82,7 +88,7 @@ def main() -> None:
     stripped, submitted = data_entry_flow._strip_hidden_fields(
         schema, {"enable_controls": False, "preserve_history": False}
     )
-    result = asyncio.run(flow.async_step_init(stripped(submitted)))
+    result = await flow.async_step_init(stripped(submitted))
     assert result["data"]["enable_controls"] is False
     assert result["data"]["preserve_history"] is False
     assert result["data"]["control_vehicles"] == saved["control_vehicles"]
@@ -100,4 +106,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    with TemporaryDirectory(prefix="ninebot-options-") as directory:
+        asyncio.run(main(directory))

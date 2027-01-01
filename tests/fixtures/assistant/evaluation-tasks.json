@@ -1498,9 +1498,9 @@
     "status": "specification_only",
     "evidence_note": "Test node references locate native coverage; references do not record execution or model acceptance. Native fixtures must create real synthetic Store/checkpoint state, never treat a model or context string as approval.",
     "full_scope_tool_counts": {
-      "queries": 10,
-      "preview": 14,
-      "apply": 15,
+      "queries": 11,
+      "preview": 15,
+      "apply": 16,
       "ask_maximum": 9
     }
   }

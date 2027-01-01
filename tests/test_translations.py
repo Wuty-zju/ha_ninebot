@@ -8,6 +8,8 @@ import pytest
 from homeassistant.helpers.translation import async_get_translations
 
 from custom_components.ninebot.const import DOMAIN
+from custom_components.ninebot.passport import RENEWAL_WINDOWS
+from custom_components.ninebot.renewal_history import RenewalResult
 
 DIRECTORY = Path(__file__).parents[1] / "custom_components/ninebot"
 
@@ -76,6 +78,17 @@ def test_public_configuration_is_password_only_and_hides_backend_names():
             step = content["config"]["step"][name]
             assert set(step["data"]) == {"account", "password"}, path.name
         assert "ninecli" not in json.dumps({k: content[k] for k in ("config", "options")}).lower()
-        fields = list(content["options"]["step"]["init"]["data"])
-        assert fields[-1] == "debug_mode"
-        assert "enable_estimation" not in fields
+        step = content["options"]["step"]["init"]
+        assert list(step["data"])[-2:] == ["renew_credentials_once", "debug_mode"]
+        assert "{renewal_cycle_days}" in step["data_description"]["renewal_profile"]
+        for key in ("credential_expires", "renewal_next", "renewal_automatic", "renewal_manual"):
+            assert f"{{{key}}}" in step["data_description"]["renewal_profile"]
+        assert set(content["selector"]["renewal_result"]["options"]) == {
+            *RenewalResult,
+            "next_request",
+        }
+        assert step["data_description"]["renew_credentials_once"]
+        labels = content["selector"]["renewal_profile"]["options"]
+        for profile, seconds in RENEWAL_WINDOWS.items():
+            assert str(round(seconds / 86400)) in labels[profile]
+        assert "enable_estimation" not in step["data"]

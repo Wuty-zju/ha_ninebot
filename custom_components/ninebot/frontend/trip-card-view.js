@@ -6,10 +6,12 @@ import { ROUTE_COLORS, onRouteTap } from './route-map.js';
 import { MAX_SELECTED_ROUTES, rideInsights } from './history-selection.js';
 import { RideStage, includeRideDay, rideDate, rideReading, stageCopy, stageStyles, yesterdayLabel } from './ride-stage.js';
 import { RideSelectionQuestions } from './ride-selection-questions.js';
+import { RideDeparture } from './ride-departure.js';
 import { observedWindow, recordedButton, recordedRoutes, recordedTimeText, renderRecordedRail } from './recorder-timeline.js';
 import { readRideLedger, ledgerRange } from './ride-ledger.js';
 import { downloadFile } from './download-file.js';
 import { TrackCsvDownload } from './track-csv.js';
+import { RideSelectionExport } from './ride-selection-export.js';
 import { SharedFootprints } from './shared-footprints.js';
 
 function element(tag, className = '', text = '') {
@@ -137,10 +139,13 @@ export class TripCardView {
     const interval = element('p', 'note interval'), metrics = metricsTable();
     const quality = element('p', 'note route-note'), more = element('div');
     this.questions = new RideSelectionQuestions();
+    this.departure = new RideDeparture();
+    this.portable = new RideSelectionExport(() => ({ hass: card.browser.active && !card.pageHidden &&
+      !card.suspended ? card.browser.hass : null, epoch: card.browser.epoch }));
     this.trackExport = new TrackCsvDownload(card.tracks.invoke, ride => this.trackExportScope(ride),
       () => card.labels());
     p.details.append(interval, selection, compare, metrics.node, quality, more,
-      this.trackExport.element, this.questions.element);
+      this.departure.element, this.portable.element, this.trackExport.element, this.questions.element);
 
     this.ui = { title, messages: p.status, activeRoute, picker, pickerTitle, choices, cancel, placeholder: p.placeholder,
       mapTools: p.tools, fit, follow, interval, compare, compareToggle, metrics, selection, selectionLabel, keep,
@@ -520,7 +525,8 @@ export class TripCardView {
 
   updateQuestions(routes = this.card.selection.snapshot().routes) {
     const { card } = this;
-    const hass = card.browser.active && !card.pageHidden ? card.browser.hass : null;
+    const hass = card.browser.active && !card.pageHidden && !card.suspended ? card.browser.hass : null;
+    this.departure.update(routes, hass, card.browser.streams, this.language, this.timeZone);
     this.questions.update(routes, hass, this.language, this.timeZone);
   }
 
@@ -548,13 +554,13 @@ export class TripCardView {
       labels.saved_without_points : ride?.detail_saved === false ? labels.detail_missing :
         card.busy ? labels.loading : labels.map_placeholder;
     nameControl(ui.fit, labels.fit_routes);
-    this.stage.present(ride, statistics.current, routes.length, this.timeZone);
+    const title = ride ? this.routeTitle(primaryKey) : '';
+    this.stage.present(ride, statistics.current, routes.length, title, this.timeZone);
     ui.metrics.node.hidden = !ride;
     ui.interval.textContent = ride ?
       formatRideInterval(ride.start_time, ride.end_time, this.language, this.timeZone) : '';
     this.renderMetrics(labels, statistics, routes.length);
     ui.compare.hidden = routes.length < 2;
-    const title = ride ? this.routeTitle(primaryKey) : '';
     const announcement = title ? `${labels.active_route} · ${title}` : '';
     if (ui.activeRoute.textContent !== announcement) ui.activeRoute.textContent = announcement;
     ui.slider.setAttribute('aria-label', [clock.historyTime, title].filter(Boolean).join(' · '));
@@ -563,6 +569,7 @@ export class TripCardView {
     ui.compare.setAttribute('aria-label', labels.map);
     this.renderRouteChips(labels, routes, primaryKey);
     this.updateQuestions(routes);
+    this.portable.update(routes, primaryKey, this.language);
     const notes = [];
     if (track) {
       notes.push(`${labels.track_points} ${track.valid_read}/${track.total ?? '—'}`);

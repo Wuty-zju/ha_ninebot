@@ -1,16 +1,16 @@
 {
   "schema_version": 2,
-  "corpus_version": "1.3.0",
-  "source_version": "2.2.80",
+  "corpus_version": "1.10.0",
+  "source_version": "2.6.0",
   "entries": [
     {
       "id": "statistics_missing",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -40,21 +40,23 @@
             "今日",
             "昨日",
             "零值",
-            "统计"
+            "统计",
+            "统计未知",
+            "统计为何未知"
           ]
         }
       },
-      "content_sha256": "70f17e2ade4ef00f6733557bcd6017357de769d381d63144e45f79df6f8ea7c8",
+      "content_sha256": "d09ceb581f56d2790288e1aa5f3a4d426745dfa273254b9f8cd9df74ded4e646",
       "procedure_id": "SK05"
     },
     {
       "id": "business_dates",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -91,17 +93,17 @@
           ]
         }
       },
-      "content_sha256": "49d0872f9596d74a10fcf6bf65729345c16167d08513b44f717d69b600e7d088",
+      "content_sha256": "5e924bfe89bfe29381a9f938d70f3f78fd0f335ba2378627c9fabe4f26b846aa",
       "procedure_id": "SK03"
     },
     {
       "id": "sync_budget",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -119,7 +121,9 @@
             "waiting",
             "retry",
             "request",
-            "retry_later"
+            "retry_later",
+            "waiting_budget",
+            "waiting_retry"
           ]
         },
         "zh-Hans": {
@@ -134,17 +138,17 @@
           ]
         }
       },
-      "content_sha256": "f88519475caf260ad068f9548952c608a92ddde85d1419714be188060b090e4c",
+      "content_sha256": "d5bef2008ea7a4f5cffb6a5cda406734a62e24dd74bb5eb85f496b25fae710bb",
       "procedure_id": "SK06"
     },
     {
       "id": "history_coverage",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -178,17 +182,17 @@
           ]
         }
       },
-      "content_sha256": "d785478b44ada840ba397a891c86e85e1a703c5a9445e2a1d3cd49b98e65fdeb",
+      "content_sha256": "4166800445c6260cb909f483cee8b6111e7ea1c3165822c7fb7b5b306d688416",
       "procedure_id": "SK06"
     },
     {
       "id": "history_archive_counts",
       "applicable_versions": {
         "min_inclusive": "2.2.5",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -227,17 +231,17 @@
           ]
         }
       },
-      "content_sha256": "e1bd6988a6728fecdbcbdaf47305fe489f6590ae0499560bc66d0ebc780e7b96",
+      "content_sha256": "7084058306884e87ab6843732bfc7bfc47d40839c0f0415dac30065d52169a82",
       "procedure_id": "SK06"
     },
     {
       "id": "saved_detail",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -273,7 +277,7 @@
           ]
         }
       },
-      "content_sha256": "5cc0f14fe581a0191baaa33a06db3c8dfdb44daeeb7bef28a7f29df740f264b9",
+      "content_sha256": "43e146cff1c9e3677e4e8e7f958b7a5001cb2df8088160648f846bad46c13d5c",
       "procedure_id": "SK04"
     },
     {
@@ -332,10 +336,10 @@
       "id": "status_freshness",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -368,17 +372,17 @@
           ]
         }
       },
-      "content_sha256": "5dd8e31e0bf7e7580f5eea6f458dd91bf5b075d08b18f899ff95613c7f1667fe",
+      "content_sha256": "2c5a7fef4909cfa85badb8845d10fee240cdaa3c74b86cfc66635f392d03357e",
       "procedure_id": "SK02"
     },
     {
       "id": "measurement_units",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -412,17 +416,17 @@
           ]
         }
       },
-      "content_sha256": "ee8670b7847b87a9485f301a675900f32de6efdc6a4c607753d52eb7ead5cad6",
+      "content_sha256": "105c13f0c5a3431b5d6910e506bba3ed1f40d2e7f28ed393034a4d7a44ab89f9",
       "procedure_id": "SK08"
     },
     {
       "id": "sample_units",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -455,17 +459,17 @@
           ]
         }
       },
-      "content_sha256": "ffaba32d2ab1e482a5506ca789a57ee4960d3ac815807ad9e82a3634fed0c02d",
+      "content_sha256": "111d687b75d1b64e5264e8117dcb62804256bc9799d18acebaa3b71310e02444",
       "procedure_id": "SK08"
     },
     {
       "id": "authentication_support",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -499,17 +503,17 @@
           ]
         }
       },
-      "content_sha256": "d269394bd8d2700177d76fba2e903976842886514a6a984f703e10c083a8585a",
+      "content_sha256": "519a53f659e52eede035089aad019ee2481e7ff2a7116d7cac589254eec22540",
       "procedure_id": "SK07"
     },
     {
       "id": "archive_retention",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -543,7 +547,7 @@
           ]
         }
       },
-      "content_sha256": "6a5487fe0008cd1bc9e9a8f1ec73b28235fd3f36ced7a67be3ba60905d2bd737",
+      "content_sha256": "62071b7e6d751e6daad5c00e7369d82977d88e045b326ce7d1ec1878e229777a",
       "procedure_id": null
     },
     {
@@ -593,10 +597,10 @@
       "id": "assistant_vehicle_access",
       "applicable_versions": {
         "min_inclusive": "2.2.9",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -633,17 +637,17 @@
           ]
         }
       },
-      "content_sha256": "aea9767e2827f8363bf42c1995ed985d2c9d2de8581e309180b44b4db9ec2bd7",
+      "content_sha256": "34228f6e654f8fb1ec9f3beab7bf04ec5433f3aafd25170217950fdf9431a582",
       "procedure_id": null
     },
     {
       "id": "vehicle_selection",
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -676,7 +680,7 @@
           ]
         }
       },
-      "content_sha256": "0b4720b7a241c272c9db93e78b3a7395f92e945d23a31a7743b321715fb0dc0b"
+      "content_sha256": "94b744b213c93c9e13cd398ac17812ecd3701e2fbd9fa54e004abf82a6e21638"
     },
     {
       "id": "task_application",
@@ -769,12 +773,12 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.2.9",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
-      "content_sha256": "8dde636d745f03c6c5d0c31c6d564e962e7e0ef00b87d9caa687d36ef0695e1a"
+      "content_sha256": "88c9ebc67e83c550ccc8022c8d1590f823dd1b3be1bafbd76264a499aaa3a47f"
     },
     {
       "id": "task_progress",
@@ -820,12 +824,12 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
-      "content_sha256": "7bbf75162f3ae7d5eefa6e507143294f224701c4e1760ff12c106aff228f24a6"
+      "content_sha256": "38f3b7b60eafb695910b6194616b39f5b1548d73ab0a5c49fb76ad8ed1161ea3"
     },
     {
       "id": "mcp_configuration",
@@ -875,10 +879,10 @@
       "id": "mcp_single_api",
       "applicable_versions": {
         "min_inclusive": "2.2.9",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -918,17 +922,17 @@
           ]
         }
       },
-      "content_sha256": "7a9ad89cd0f7016745b1abeccce6e53db082fd3e7575757e7794b8cd9982fa6d",
+      "content_sha256": "edb7936ad173b44f2beb4711b13d6d9b832fdf9b7e794b0e08f777284d8910eb",
       "procedure_id": null
     },
     {
       "id": "data_availability",
       "applicable_versions": {
         "min_inclusive": "2.1.24",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -967,16 +971,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "4aec5ba3e7ab98766c6b0e0125284064f0a12f4a4870f23551c6c2044b74d2dc"
+      "content_sha256": "b5725caaf23645d4e8a4211679ae9b664314708f9ebf9b80b186c24a562e2eef"
     },
     {
       "id": "control_outcomes",
       "applicable_versions": {
         "min_inclusive": "2.1.24",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -1013,16 +1017,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "c13be818c764ab630f18b3c5a9c5f6a5dd0a4d6d3a09c74bedacaf2716d8fe30"
+      "content_sha256": "1db4c66229ddca706463d1af3fc0108cc3ca6010974a2adc78eaf445cabfbb88"
     },
     {
       "id": "battery_support",
       "applicable_versions": {
         "min_inclusive": "2.1.24",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -1055,16 +1059,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "4a7ded80ea6019c498711c9d0fcf1e5514e03957bb7c4b5691a374f0256dbcf4"
+      "content_sha256": "4cde284713144022e91defab2aed79c7a92b934f8c81ec6b6b23873ee69ff412"
     },
     {
       "id": "control_diagnostics",
       "applicable_versions": {
         "min_inclusive": "2.1.26",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/guide.md",
@@ -1093,7 +1097,7 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "51ec293e0b90443055a1a06a9a7b2af4fe48e12aabc532dbacc5998a077841a1"
+      "content_sha256": "0f8978d769ad16fc63201c6b2b7751225ff5dc2e284b1d523ad6ddb6bb280ca5"
     },
     {
       "id": "map_selection_statistics",
@@ -1141,10 +1145,10 @@
       "id": "metric_check_evidence",
       "applicable_versions": {
         "min_inclusive": "2.2.12",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "procedure_id": "SK05",
       "source": {
@@ -1175,16 +1179,16 @@
           ]
         }
       },
-      "content_sha256": "9a64f557a743150ec63616826fd9d8ddf405dc9f22e4ead4756ccf39cd5a4fcf"
+      "content_sha256": "694a8e5367e40f49f23254428749d5d893b023722e17ef560c1fb8f0f6b89207"
     },
     {
       "id": "daily_query_followups",
       "applicable_versions": {
         "min_inclusive": "2.2.13",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -1214,17 +1218,17 @@
           ]
         }
       },
-      "content_sha256": "54220bebb6d4c0da521fc67184b882757042035a2678a1a410c0f711742300fb",
+      "content_sha256": "f66583ca9448294339c6de15be17ecc0149f53c48e3aa6a304075c4c9ff6c0fa",
       "procedure_id": null
     },
     {
       "id": "monthly_metric_followups",
       "applicable_versions": {
         "min_inclusive": "2.2.14",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -1255,7 +1259,7 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "0505744623c974e20f9c3e190dd66c1f412065e6d9a4fe27edecbbef4b0888c4"
+      "content_sha256": "d36e828d587101f6ef1b474724342d03ea27ca95738620a699bdcc26de316df5"
     },
     {
       "id": "combined_vehicle_statistics",
@@ -1341,10 +1345,10 @@
       "id": "numbered_vehicle_choice",
       "applicable_versions": {
         "min_inclusive": "2.2.17",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [
         "confirmed_vehicle_choice",
         "combined_vehicle_statistics"
@@ -1380,16 +1384,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "392b93b24d5e2298151af6f86e48be14bb8cd9b8ad866575f863110ab905e6c2"
+      "content_sha256": "6321eb5eb6fba679938a781a2639c008b7fae6453b3c43c03402a9c87fbb5502"
     },
     {
       "id": "commute_time_and_consumption",
       "applicable_versions": {
         "min_inclusive": "2.2.22",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "procedure_id": "SK11",
       "source": {
@@ -1429,16 +1433,16 @@
           ]
         }
       },
-      "content_sha256": "41a44e7c05ec93e1906334343ec570b29ed43b561da534786c4cf57ec635ccfc"
+      "content_sha256": "ca0eddd2bc95c4278eba41efd56886ec1c813f531efbfb9ac70d7123cacced3c"
     },
     {
       "id": "first_recorded_departure",
       "applicable_versions": {
         "min_inclusive": "2.2.30",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -1471,16 +1475,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "a0be94a05808ef0396b3049d05a437404b40cd7a7589f79e2e8ad56950610edc"
+      "content_sha256": "24e9af141decad54ed6892d89078f37d28a77f137c473376c49f4879dafcd9bd"
     },
     {
       "id": "battery_equipment_report",
       "applicable_versions": {
         "min_inclusive": "2.2.34",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -1513,16 +1517,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "2578190be0d118a1b4faba18f8fd6ee948145a7ae116d90f17597b06eb62d683"
+      "content_sha256": "b082ca8e2e9e39073099c04c32a75620df98bf27d0333618252eb1113df32aa9"
     },
     {
       "id": "weekly_ride_activity",
       "applicable_versions": {
         "min_inclusive": "2.2.33",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/assistant.md",
@@ -1555,13 +1559,13 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "a3b1eaf80ca7784448e8e193847e78f1df099dc1026342e9fde72f92e8d6c4a4"
+      "content_sha256": "b6a5ab182037fc41d8f13914e247f6713852429494c1ccdca7c715efaafda4c3"
     },
     {
       "id": "weekly_day_map",
       "applicable_versions": {
         "min_inclusive": "2.2.37",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "source": {
         "path": "docs/assistant.md",
@@ -1569,7 +1573,7 @@
         "sha256": "b069e4c67ec1fb9f1f94ca6abcce733b9e5a2d1044ca443b1781b8c73ce9f369",
         "url": "https://github.com/Wuty-zju/ha_ninebot/blob/fa045fa0e675bbb3380346a92a0fec21160c1ac2/docs/assistant.md#day-map"
       },
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "evidence_status": "first_party_contract",
       "supersedes": [],
       "procedure_id": "SK12",
@@ -1596,16 +1600,16 @@
           ]
         }
       },
-      "content_sha256": "66b967d05c0392e91b88fe7cd57c5a3761ff70123bba352c611d98dd7680e593"
+      "content_sha256": "f5fb3c2bf8f6d79170df1c36f4bdc837555d67e38ae37005518e0aa115e429b0"
     },
     {
       "id": "mobile_ride_receipt",
       "applicable_versions": {
         "min_inclusive": "2.2.41",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "source": {
         "path": "docs/history.md",
@@ -1642,16 +1646,16 @@
         }
       },
       "procedure_id": null,
-      "content_sha256": "c1c14020a82b75ba70faa86d91dab97c0fed1346bfcf1c0e2bb9f9f01deba598"
+      "content_sha256": "6db2add089f3cd594b66da53c5700189c24b6780aec719f1a69a2471361ae1ac"
     },
     {
       "id": "recorded_time_map",
       "applicable_versions": {
         "min_inclusive": "2.2.55",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [
         "ride_map_replay"
       ],
@@ -1699,16 +1703,16 @@
           ]
         }
       },
-      "content_sha256": "65a6d740685a19edf869a57bc2a902d8a4b78deae5cb8658d74f5e2a8673188d"
+      "content_sha256": "6ce812a089aa5c33bbbbc5fa45fd26e3bb16623aa76ea92799d0d07457710ed8"
     },
     {
       "id": "recorded_time_comparison",
       "applicable_versions": {
         "min_inclusive": "2.2.55",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [
         "map_selection_statistics"
       ],
@@ -1746,16 +1750,16 @@
           ]
         }
       },
-      "content_sha256": "3a9f0eb436e91ad30d88942948338b95213eca75e738c1b02a11084cd9bd3f96"
+      "content_sha256": "ad5382e018e61e5c02ba86c18ba17253bb32a9fbd9d34c8712bcda5169fe1846"
     },
     {
       "id": "ride_spreadsheet",
       "applicable_versions": {
         "min_inclusive": "2.2.57",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1790,16 +1794,16 @@
           ]
         }
       },
-      "content_sha256": "4396fffbd64f85d80f3b90257f23d196233d26ac1ac7f1bf5aeaedaf61c10f3c"
+      "content_sha256": "f004c28d0e954194a6bbe93574d0973567a1e5fd3f7fd1075875fdf451fdd4d4"
     },
     {
       "id": "departure_charge_check",
       "applicable_versions": {
         "min_inclusive": "2.2.56",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1832,16 +1836,16 @@
           ]
         }
       },
-      "content_sha256": "78839fe3b172006baddc11c49db4837f16af4be3a0b50f030dc0412e609167ab"
+      "content_sha256": "546e50e65d94ae2c43c56383431bd83c245fb875dd9a6d464693fc6fcef602e6"
     },
     {
       "id": "hourly_departures_script",
       "applicable_versions": {
         "min_inclusive": "2.2.63",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1875,16 +1879,16 @@
           ]
         }
       },
-      "content_sha256": "19aefdba6667326433eed6472854c6c48c6f343d93bcc5f2dd16fd829e0b3ffd"
+      "content_sha256": "0e50b154e2ac9f6f93dcd28b8121da8918de84b1a43c049d94a7728010b9ae6f"
     },
     {
       "id": "weekly_summary_automation",
       "applicable_versions": {
         "min_inclusive": "2.2.63",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1917,16 +1921,16 @@
           ]
         }
       },
-      "content_sha256": "9084fa8dc910d3a9949098d575dbfe3531f3b7f013e7882e6f55138d3b796943"
+      "content_sha256": "3ce50612a6115ca8d5a0bf750cd7cad7001ad7c1d9ad7d6035a5e9f1d5a712ce"
     },
     {
       "id": "ride_calendar_download",
       "applicable_versions": {
         "min_inclusive": "2.2.65",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -1964,7 +1968,7 @@
           ]
         }
       },
-      "content_sha256": "05b4b75a2a563ec7195b22e2fe11a94d3e2bafb202fb539d59b00fe757029848"
+      "content_sha256": "629413dea369f0b2ea88391e932e810e0ae598ed4863dc0479eaaeecf8211d50"
     },
     {
       "id": "home_charging_cost",
@@ -2016,10 +2020,10 @@
       "id": "household_energy_basis",
       "applicable_versions": {
         "min_inclusive": "2.2.75",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -2048,20 +2052,20 @@
             "两辆车平均能耗",
             "日图里程",
             "加权平均能耗",
-            "为什么家庭平均能耗和日图里程算出来不一样"
+            "家庭平均能耗和日图里程算出来不一样"
           ]
         }
       },
-      "content_sha256": "662747b05178c46fbbccea59a3602bac6133be028634149a1b7bcd23331ce488"
+      "content_sha256": "bfec2b4849d810b483f591b82836133abecb0feacb0d473643683b81ad4503ac"
     },
     {
       "id": "shared_sampled_areas",
       "applicable_versions": {
         "min_inclusive": "2.2.74",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -2093,7 +2097,7 @@
           ]
         }
       },
-      "content_sha256": "54bd11eee0cee57e3fd270326909c5642e8aadf8b6e033d006fc835221ef5e26"
+      "content_sha256": "2401d70491a993b5cc17076232b733a47c7454c74ad91259cbecfda5dbb69062"
     },
     {
       "id": "track_preservation_window",
@@ -2102,7 +2106,7 @@
         "max_exclusive": "2.4.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-10",
       "supersedes": [],
       "procedure_id": null,
       "source": {
@@ -2141,20 +2145,22 @@
             "轨迹留存",
             "哪些旧行程",
             "服务器简化",
-            "缺详情"
+            "缺详情",
+            "行程快满180天",
+            "哪些行程即将到期"
           ]
         }
       },
-      "content_sha256": "3eab7821ab7618596d0daead5b0b873ec9bf2b026bad046fe820cf5c6275fdb0"
+      "content_sha256": "0a0522c4444e71abdb432f08ee6ca2951a4fb9470ffe79ce55380dd7d2e85da0"
     },
     {
       "id": "recorded_home_charging_cost",
       "applicable_versions": {
         "min_inclusive": "2.2.80",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "first_party_contract",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "supersedes": [
         "home_charging_cost"
       ],
@@ -2199,7 +2205,739 @@
           ]
         }
       },
-      "content_sha256": "b27671bd3bf95c84fa8b061c19404aaf2d358838dfbc52a9bf5d3294c0cbc5b8"
+      "content_sha256": "b2b4834524cf721c5daa11a851e135bc152701029b30b53ae7202d94ec99cc92"
+    },
+    {
+      "id": "household_calendar_month",
+      "applicable_versions": {
+        "min_inclusive": "2.3.5",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "c2973b2be6e1d59a24df8edb941d082a930edf42",
+        "sha256": "066f45d5bb4e79ca53b4e78de6555ce930b64f0a60151e5eba58a2b4b43cc893",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/c2973b2be6e1d59a24df8edb941d082a930edf42/docs/guide.md#household-calendar-month"
+      },
+      "translations": {
+        "en": {
+          "title": "How do I compare two vehicles for last month?",
+          "text": "Select both vehicles in Household ride totals, or ask Assist with Summary statistics access to both. Use last_month or a closed YYYY-MM in Shanghai. The local report shows km, Wh and weighted Wh/km. It compares the archived month report with rides grouped by end date, identifies the source and shows the matched Wh and km. With missing energy, quote the covered subtotal separately.",
+          "keywords": [
+            "household calendar month",
+            "two vehicles last month",
+            "monthly household energy",
+            "monthly ride totals"
+          ]
+        },
+        "zh-Hans": {
+          "title": "怎么查上个月两辆车的总里程、耗电和平均能耗？",
+          "text": "在家庭行程汇总中选两辆车，或为两辆车开放汇总统计后询问助手。填 last_month 或按上海时间已结束的 YYYY-MM。本地月报列出 km、Wh 和加权 Wh/km，比较月结记录与按结束日归集的行程，注明来源和配对的 Wh、km。缺耗电时单列已覆盖车辆的小计。",
+          "keywords": [
+            "家庭自然月",
+            "上个月两辆车",
+            "多车月报",
+            "家庭月度平均能耗"
+          ]
+        }
+      },
+      "content_sha256": "96c9cde7b237dba73f69f12f5cae57b8c7cc1cb4a991526514a278c225692040"
+    },
+    {
+      "id": "home_charging_dashboard",
+      "applicable_versions": {
+        "min_inclusive": "2.3.6",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "4ee5df4f14345c17a278d4f8447af771d1f4c557",
+        "sha256": "2e16f3b7b9e4fe5917b938f2d8bae910298d34db33712b615e1fbbe27462cb2a",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/4ee5df4f14345c17a278d4f8447af771d1f4c557/docs/guide.md#home-charging-comparison"
+      },
+      "translations": {
+        "en": {
+          "title": "Compare ride energy with the plug on a Home Assistant dashboard",
+          "text": "Import the home charging script blueprint and select the vehicles and cumulative plug meter. Use the household charging month template blueprint to create the report sensor, then add the guide’s Markdown card. It shows last month’s ride energy in Wh beside metered kWh, using Shanghai dates. A missing day leaves the monthly plug total empty. A shared plug shows all loads together. Measuring charging losses also requires the energy delivered to the batteries.",
+          "keywords": [
+            "dashboard charging comparison",
+            "compare ride energy and plug electricity",
+            "charging month template",
+            "household charging dashboard",
+            "shared plug readings",
+            "wall meter comparison"
+          ]
+        },
+        "zh-Hans": {
+          "title": "在仪表盘上对照行程耗电和插座用电",
+          "text": "导入家充脚本蓝图，选车辆和插座的累计电能传感器。用家庭家充月报模板蓝图建立月报传感器，再添加指南中的 Markdown 卡片。两侧按上海时间的上个自然月展示行程耗电（Wh）与插座实测用电（kWh）。缺一天完整读数就留空插座全月总量。共用插座展示全部负载。测量充电损耗还需要知道实际充入电池的能量。",
+          "keywords": [
+            "原生仪表盘",
+            "对比行程耗电和插座用电",
+            "实测用电",
+            "家充对照卡片",
+            "共用插座",
+            "家庭家充月报"
+          ]
+        }
+      },
+      "content_sha256": "381db7c9792963870cb4627873c868b92a1d231c1a732d8be4d2262ad942c021"
+    },
+    {
+      "id": "offline_rides_iphone",
+      "applicable_versions": {
+        "min_inclusive": "2.3.8",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "b2f96643026379b48ce9889ad85b3e20504c0a69",
+        "sha256": "9d90fb1c8e8feb21d6e43b1d8d051b293f76cba015de578416e07aeb3c27e004",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/b2f96643026379b48ce9889ad85b3e20504c0a69/docs/history.md#portable-rides"
+      },
+      "translations": {
+        "en": {
+          "title": "Open exported rides offline on an iPhone",
+          "text": "On the ride map choose Offline copy → Export selected rides. Save the HTML in Files → On My iPhone. Open it offline to read each ride’s distance, duration and energy and find the heading marked Selected at export. For the interactive map, load the standalone replay page in Safari while connected, then select Open exported rides. Choose the numbered vehicle and ride at an overlapping marker. Precise tracks are included only when selected at export.",
+          "keywords": [
+            "iPhone offline rides",
+            "open exported rides offline",
+            "portable HTML",
+            "Files on my iPhone",
+            "Safari offline replay",
+            "map export",
+            "selected at export"
+          ]
+        },
+        "zh-Hans": {
+          "title": "在 iPhone 上离线打开导出的行程",
+          "text": "在行程地图的「离线副本」中选「导出所选行程」，把 HTML 存入「文件 → 我的 iPhone」。断网后轻点文件即可逐趟读里程、时长和耗电，标有「导出时选中」的是原来选的车次。需要交互地图时，先在能连到本地服务时用 Safari 加载独立回放页，再选「打开导出的行程」。路线重叠可按车辆和行程编号选择。精确轨迹需要在导出时另行勾选。",
+          "keywords": [
+            "手机离线打开行程",
+            "iPhone 离线",
+            "离线打开导出的行程",
+            "导出所选行程",
+            "离线副本",
+            "文件查看器",
+            "打开导出的行程"
+          ]
+        }
+      },
+      "content_sha256": "804d963afc10e53f14619f40aec9a65a3edfaf05e085eb2baed4f6422d5fc95d"
+    },
+    {
+      "id": "track_window_review",
+      "applicable_versions": {
+        "min_inclusive": "2.3.10",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [
+        "track_preservation_window"
+      ],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/history.md",
+        "commit": "a73965a85a5a018eb4ec4cd279c24dc2ebca1074",
+        "sha256": "2a4c9add22ad609dac8f4eba4af69bc96172e1941a672a336f78e24636ac12fc",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/a73965a85a5a018eb4ec4cd279c24dc2ebca1074/docs/history.md#saved-track-review"
+      },
+      "translations": {
+        "en": {
+          "title": "Which older rides still have a detailed track?",
+          "text": "Run the updated ride archive review script for one vehicle. It checks rides reaching 180 days in the next seven Shanghai dates, including today. In track_summary use missing_details only when complete. A partial review explains which dates or pages are uncertain. Two samples alone do not prove server simplification. The first page lists individual rides. Optional HA reminders cover newly missing details. Assistant checks are local and never send alerts or download details.",
+          "keywords": [
+            "180 days",
+            "approaching 180 days",
+            "older rides",
+            "preserved routes",
+            "track preservation",
+            "two endpoints",
+            "two samples",
+            "saved track",
+            "server simplified",
+            "missing detail",
+            "track summary",
+            "all pages",
+            "track reminders"
+          ]
+        },
+        "zh-Hans": {
+          "title": "哪些旧行程还保留了详细轨迹",
+          "text": "选一辆车运行新版行程轨迹保全检查脚本，默认检查从今天起七个上海日期内满 180 天的行程。先看 track_summary，完整时用 missing_details 查看跨页缺详情总数。部分结果会说明日期或翻页受限的原因。只有两个采样点不能证明服务器已简化。首页仍列出具体车次。HA 脚本可选新增缺口提醒，助手只读本机，不发通知或下载详情。",
+          "keywords": [
+            "180天",
+            "180 天",
+            "起终点",
+            "只剩两个点",
+            "轨迹保全",
+            "保住轨迹",
+            "轨迹留存",
+            "哪些旧行程",
+            "服务器简化",
+            "缺详情",
+            "行程快满180天",
+            "哪些行程即将到期",
+            "跨页复查",
+            "缺口提醒",
+            "所有页"
+          ]
+        }
+      },
+      "content_sha256": "d1b0d00debfd7831f6912e326cdd45ff3c199ac4aade3d362f1ada111e23271e"
+    },
+    {
+      "id": "charging_session_report",
+      "applicable_versions": {
+        "min_inclusive": "2.3.11",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "procedure_id": null,
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "34bc053d3d6c6669762e9ee8d8b7256d857fb8ca",
+        "sha256": "fe2b8657c6bdd849a95ca81ac9c7ddf233228a21d30080107a4e8f6cd3dd9b25",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/34bc053d3d6c6669762e9ee8d8b7256d857fb8ca/docs/guide.md#charge-session"
+      },
+      "translations": {
+        "en": {
+          "title": "How much electricity did one charge use?",
+          "text": "Enable vehicle events. After a complete start and stop, run ninebot.get_charge_report with a dedicated cumulative energy sensor or add the charging session template. SOC change is in percentage points. Plug kWh covers the actual observations inside that session. A shared plug, missing edges, gaps, a reset or a unit change leave kWh empty. A new start clears the last pair from the Action. The monthly dashboard uses hourly totals. Do not infer charging loss from the difference.",
+          "keywords": [
+            "single charge",
+            "get_charge_report",
+            "one charging session",
+            "plug kWh",
+            "SOC change",
+            "charge receipt",
+            "meter reset",
+            "last charge",
+            "charging session report",
+            "shared outlet",
+            "missing plug reading"
+          ]
+        },
+        "zh-Hans": {
+          "title": "这一次充电用了多少电",
+          "text": "开启车辆事件，等 HA 观察到完整的充电开始和停止，再运行 ninebot.get_charge_report，选择专用插座的累计电量传感器，或添加单次充电模板。电量变化用百分点表示。插座 kWh 仅覆盖时段内的实际读数。共用、缺首尾、断报、归零或中途换单位时用电量留空。下一轮开始后动作清空上次记录。月卡使用每小时统计，不能根据差额推算充电损耗。",
+          "keywords": [
+            "单次充电",
+            "本次充电",
+            "上次充电",
+            "充电报告",
+            "充电小票",
+            "这次充电",
+            "充电用了多少电",
+            "电表归零",
+            "共用插座",
+            "插座读数",
+            "充电时长",
+            "单次充电报告",
+            "get_charge_report"
+          ]
+        }
+      },
+      "content_sha256": "2a6e2dea2e139af451d4e9b1f62805ed07d28307837ba06c79fcc5183a7b30a2"
+    },
+    {
+      "id": "observation_timing",
+      "applicable_versions": {
+        "min_inclusive": "2.3.12",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "79d63178979f00d59f085609843fdd2e1926d0c0",
+        "sha256": "2f5c80a4389c7d8a3d410a828868547ec86cf9831acbdae547db31228679d2ee",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/79d63178979f00d59f085609843fdd2e1926d0c0/docs/assistant.md#data-diagnosis"
+      },
+      "translations": {
+        "en": {
+          "title": "Why did my data stop yesterday?",
+          "text": "If a reading seems stuck on yesterday's value, check which group is stale. Main battery level comes from vehicle status. Today's daily ride totals need a local observation today within the last 30 minutes. A previous-day receipt cannot confirm zero today. A local sync wait alone cannot explain missing data.",
+          "keywords": [
+            "stale",
+            "stuck",
+            "last successful update",
+            "observation time",
+            "stopped updating",
+            "outdated",
+            "before_period",
+            "awaiting_close"
+          ]
+        },
+        "zh-Hans": {
+          "title": "为什么数据停在昨天？",
+          "text": "先核对所问指标的最近成功观测时间。主电池电量看车辆状态。今天的日统计需要当天且 30 分钟内的本地观测。昨天的记录无法确认今天骑了零趟。仅凭同步排队也无法确定缺数原因。",
+          "keywords": [
+            "数据停在昨天",
+            "停留在昨天",
+            "数据过期",
+            "电量不更新",
+            "观测过期",
+            "数据陈旧",
+            "上次成功",
+            "最后更新",
+            "停止更新"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "81aefed7f9d97dab7de1ca2a73c6b1b0fc49e0a1288582fad1aa0a483d83c287"
+    },
+    {
+      "id": "session_renewal",
+      "applicable_versions": {
+        "min_inclusive": "2.3.16",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "627812676a603d2cc6d1092ebe6fd493bbb095c2",
+        "sha256": "bbccbbbdf904080d7dfd7ff8f062fe68ec6929110ae5701ebca31d9053f26713",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/627812676a603d2cc6d1092ebe6fd493bbb095c2/docs/guide.md#session-renewal"
+      },
+      "translations": {
+        "en": {
+          "title": "When will my account renew?",
+          "text": "In Ninebot account options, check the expiry and next renewal window in Home Assistant local time. The first normal request in that window triggers automatic renewal. The downloaded diagnostics show separate automatic and manual attempts under session_renewal in UTC. An empty field means no observation yet. Keep credentials and account details private.",
+          "keywords": [
+            "session renewal",
+            "automatic renewal",
+            "manual renewal",
+            "credential expiry",
+            "next renewal",
+            "session_renewal"
+          ]
+        },
+        "zh-Hans": {
+          "title": "如何查看凭据续期记录？",
+          "text": "在 Ninebot 账号配置中查看到期时间和预计下次续期窗口，时间采用 HA 时区。进入窗口后的首次常规请求触发自动续期。下载诊断后，在 session_renewal 中分别查看自动续期和手动刷新的记录，时间为 UTC。空白表示尚无记录。请勿分享凭据和账号信息。",
+          "keywords": [
+            "凭据续期",
+            "手动刷新凭据",
+            "自动续期",
+            "凭据有效期",
+            "下次续期",
+            "续期记录"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "bd79006f999df12c6d72479ef29b185fb58f6b846a5d7975f41dc4e004b437c9"
+    },
+    {
+      "id": "compare_trip_range",
+      "applicable_versions": {
+        "min_inclusive": "2.5.0",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "ac5fb7248d9e0d414f56ccd00ab270c4bc51dc75",
+        "sha256": "2532235879596a9298844887ea672245137cebdd4506f90309384d7c847468cf",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/ac5fb7248d9e0d414f56ccd00ab270c4bc51dc75/docs/guide.md#compare-trip-range"
+      },
+      "translations": {
+        "en": {
+          "title": "Compare vehicle ranges before departure",
+          "text": "Select two to five vehicles in ninebot.compare_trip_range. Enter the full distance including any return leg and your reserve. Each margin uses only the latest usable precise range. Zero meets the reserve exactly. If no reading covers the journey and some readings are missing, the result is unknown. The automation blueprint can handle this separately.",
+          "keywords": [
+            "compare trip range",
+            "compare vehicle ranges",
+            "reserve distance",
+            "round trip",
+            "range margin",
+            "compare_trip_range"
+          ]
+        },
+        "zh-Hans": {
+          "title": "出发前比较多车续航",
+          "text": "在 ninebot.compare_trip_range 中选 2 至 5 辆车，填写全程和预留里程，往返要算上回程。只按每辆车有效的精准续航算余量，余量为零表示刚好满足预留。如果没有一辆确认符合且部分读数缺失，结果待定。出发前续航比较蓝图可以为这种情况单独设置提醒。",
+          "keywords": [
+            "比较多车续航",
+            "哪辆车续航够",
+            "预留里程",
+            "往返里程",
+            "续航余量",
+            "compare_trip_range"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "ef71b836807fe366d4ee540f60e208ecb2f8d087ec2ccdf114a5ec08fa3019c5"
+    },
+    {
+      "id": "charge_progress",
+      "applicable_versions": {
+        "min_inclusive": "2.5.2",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "6fc70683bc9ff434c6e2fda445cfdb011442f557",
+        "sha256": "12684812870d552524a376c8a01b775b534e20758facf29e27008a887dd1e92f",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/6fc70683bc9ff434c6e2fda445cfdb011442f557/docs/guide.md#charge-progress"
+      },
+      "translations": {
+        "en": {
+          "title": "Check an ongoing charge",
+          "text": "Enable vehicle events before plugging in. For ninebot.get_charge_report set current to true and leave the meter and end time unset. The observed duration stops at the last fresh status. Without an observed start, elapsed time and change in percentage points are unknown. Ask for charge_progress to check the selected vehicle.",
+          "keywords": [
+            "ongoing charge",
+            "how long has it been charging",
+            "battery level change",
+            "charge_progress"
+          ]
+        },
+        "zh-Hans": {
+          "title": "查看当前充电进度",
+          "text": "接上充电器前先开启车辆事件。调用 ninebot.get_charge_report，设置 current 为 true，电表和结束时间留空。充电时长只算到最近一次有效上报。没有连续观测到起点时，时长和电量变化未知。助手用 charge_progress 查询所选车辆。",
+          "keywords": [
+            "当前充电进度",
+            "这次充了多久",
+            "电量涨了几个百分点",
+            "充电时长",
+            "charge_progress"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "b240d6e722629c9ede5618fccbc902adb0d3badead6bd28267c0827deb908609"
+    },
+    {
+      "id": "departure_plan",
+      "applicable_versions": {
+        "min_inclusive": "2.5.4",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "da126228c5b0d74e2664b0c20b2cde3f776b5e03",
+        "sha256": "483c2904de719fe3a51fa3fe6eb23874645b4417df5cc5bbbfe503b83ad9b41f",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/da126228c5b0d74e2664b0c20b2cde3f776b5e03/docs/assistant.md#departure-plan"
+      },
+      "translations": {
+        "en": {
+          "title": "Check range and charge together",
+          "text": "Give the whole trip distance, reserve and minimum battery level in one request. Use compare_trip_range with target_percent for the selected vehicles. For one vehicle use get_vehicle_status with precise_range_km. Read meets_plan per vehicle. A shortfall rules it out. If the other reading is missing and no shortfall is known, the result stays open.",
+          "keywords": [
+            "range and charge together",
+            "minimum battery for a trip",
+            "battery and range",
+            "both criteria",
+            "meets_plan"
+          ]
+        },
+        "zh-Hans": {
+          "title": "同时核对续航和电量",
+          "text": "一次说清全程、预留里程和主电池最低电量。多车用 compare_trip_range，单车用 get_vehicle_status 的 precise_range_km，均可传 target_percent。按每辆车的 meets_plan 判断。一项不足就能排除这辆车，只有一项达标且另一项缺报时暂时无法判断。",
+          "keywords": [
+            "续航和电量",
+            "电量和续航",
+            "最低电量",
+            "两项都够",
+            "meets_plan"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "1f0ef0477303a82922ab8752f2ed13fe8eda7815f92892c0c17daf5eb7d60803"
+    },
+    {
+      "id": "charge_ready",
+      "applicable_versions": {
+        "min_inclusive": "2.5.5",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "55425fc2ed658f733934ba9fd596d1e9ee5e7433",
+        "sha256": "3c5f5024396ba52790afe869c7541dfce36611c284c57b70791b12c2c35be6ea",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/55425fc2ed658f733934ba9fd596d1e9ee5e7433/docs/guide.md#charge-ready"
+      },
+      "translations": {
+        "en": {
+          "title": "Get a charge and range alert",
+          "text": "In Automations, add the Ninebot charge and range trigger (ninebot.charge_ready). Select one vehicle, set the full distance including the return, reserve and minimum charge, then choose a notification. During charging it must see a shortfall before both readings meet their targets on one update. For a vehicle already at target, check the range now.",
+          "keywords": [
+            "charge and range alert",
+            "notify when charged",
+            "commute ready",
+            "ninebot.charge_ready",
+            "charge ready trigger"
+          ]
+        },
+        "zh-Hans": {
+          "title": "充电时电量和续航达标提醒",
+          "text": "在自动化中添加 Ninebot 的充电时电量和续航达标触发器（ninebot.charge_ready）。选一辆车，填写往返总里程、预留里程和最低电量，添加通知动作。充电时须先看到未达标，再在同一条上报中看到两项都达标，才提醒一次。已经达标时可直接核对出行条件。",
+          "keywords": [
+            "电量和续航达标提醒",
+            "充够了提醒我",
+            "充到能往返",
+            "充电达标触发器",
+            "ninebot.charge_ready"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "fb1ee27d7796390339ba11cde947ff427b8532577d616924ec883c41ab89b2f5"
+    },
+    {
+      "id": "calendar_departure",
+      "applicable_versions": {
+        "min_inclusive": "2.5.6",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "source": {
+        "path": "docs/guide.md",
+        "commit": "7a6363fb3119bb75b909efa73615f9bf4e974cad",
+        "sha256": "3575d594e72fb8a300ddd0cedbded559a8d7d6fe95daf6c3b94009e90c836a12",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/7a6363fb3119bb75b909efa73615f9bf4e974cad/docs/guide.md#calendar-departure"
+      },
+      "translations": {
+        "en": {
+          "title": "Check before a calendar event",
+          "text": "Import or re-import the departure blueprint. Pick one to five vehicles and set the distance, reserve and optional battery level. Select a calendar start with an early offset, then filter timed rides under Additional conditions. Use ready_device_ids and unknown_device_ids for notifications. A late cancellation can leave a reminder queued.",
+          "keywords": [
+            "calendar departure check",
+            "commute calendar",
+            "before a calendar event",
+            "one vehicle blueprint",
+            "ready_device_ids"
+          ]
+        },
+        "zh-Hans": {
+          "title": "按日历提前检查出发条件",
+          "text": "导入或重新导入出发检查蓝图，选一到五辆车，填全程和预留里程，可选最低电量。按个人日历的事件开始时间提前触发，用附加条件筛选骑行日程。通知可分别读取 ready_device_ids 和 unknown_device_ids。临时取消后仍可能收到已排队的提醒。",
+          "keywords": [
+            "按日历提前检查",
+            "通勤日历",
+            "单车出发蓝图",
+            "日程开始前",
+            "ready_device_ids"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "2360cdfcf61f05e9fa37963b91411d0c067c4ebedc655bab66acde4c722ccba8"
+    },
+    {
+      "id": "selected_distance",
+      "applicable_versions": {
+        "min_inclusive": "2.5.7",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "775811f17ead7dc14b366c02a05c6a50d1ee841c",
+        "sha256": "4ca4cf69e64ab5e1bfba569b2af9bdb05a1c0c81f69df9ad495bd96dfce8fca4",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/775811f17ead7dc14b366c02a05c6a50d1ee841c/docs/assistant.md#selected-distance"
+      },
+      "translations": {
+        "en": {
+          "title": "Total distance of selected rides",
+          "text": "Select two to five rides and choose Ask about these rides. Use combined.distance_km for the total. Missing energy still allows a distance total. Missing distance leaves it unknown. Recorded zeroes count. The energy subtotal uses known_subset.distance_km only for rides with measured energy and positive distance.",
+          "keywords": [
+            "total distance of selected rides",
+            "selected ride distance",
+            "how far did we ride in total",
+            "energy subtotal",
+            "combined.distance_km"
+          ]
+        },
+        "zh-Hans": {
+          "title": "所选行程总里程",
+          "text": "在地图选两到五趟，点「问这几趟」。总里程读 combined.distance_km。缺耗电仍可合计里程，缺里程则总里程未知，0 km 算有记录。能耗小计中的 known_subset.distance_km 只含耗电有记录且里程大于零的行程。",
+          "keywords": [
+            "所选行程总里程",
+            "这几趟一共骑了多远",
+            "能耗小计",
+            "里程覆盖",
+            "combined.distance_km"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "c43cb351e7347cc9235a37c2a90b75b3385f8ae64a05f0cd52aa42236afce9ed"
+    },
+    {
+      "id": "ride_follow_up",
+      "applicable_versions": {
+        "min_inclusive": "2.5.8",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "3e096272ee2dbeb0c7c385c91b97b6eb66b0b638",
+        "sha256": "806377e909d63a0a0dae6c47c6c8ad3f2e537cda4977e815544bd760eb5ea2f6",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/3e096272ee2dbeb0c7c385c91b97b6eb66b0b638/docs/assistant.md#ride-follow-up"
+      },
+      "translations": {
+        "en": {
+          "title": "Remove a ride from a distance comparison",
+          "text": "Ask what the total distance is without the second ride. When calling ninebot.ask, pass the last selection_ref and question as the same user within ten minutes. This reads the local archive without another AI Task. The remaining rides are numbered again. Use the new reference for the next question.",
+          "keywords": [
+            "distance without the second ride",
+            "remove a ride",
+            "ride follow-up",
+            "renumber rides",
+            "selection_ref"
+          ]
+        },
+        "zh-Hans": {
+          "title": "去掉第二趟还剩多少公里",
+          "text": "在地图追问「去掉第二趟还剩多少公里？」。调用 ninebot.ask 时，同一用户在十分钟内传入上次的 selection_ref 和问题，直接读本地档案。回答按剩余行程重新编号，下一次追问使用新引用。编号指行程，换车须另选。",
+          "keywords": [
+            "去掉第二趟还剩多少公里",
+            "排除一趟",
+            "车次重新编号",
+            "行程追问",
+            "selection_ref"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "4ab21e33efc28ad28dc2424ca04ef57a325127fef91019142f3deb4d8961ef86"
+    },
+    {
+      "id": "ride_departure",
+      "applicable_versions": {
+        "min_inclusive": "2.5.9",
+        "max_exclusive": "2.6.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-26",
+      "supersedes": [],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "7559058173a0901d6bc0fdad824182bb63086ba0",
+        "sha256": "c48c79edf3ffc90a6fc5e465af404f1d95f7169e35cb1cb186c70f6620c93b6c",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/7559058173a0901d6bc0fdad824182bb63086ba0/docs/assistant.md#ride-departure"
+      },
+      "translations": {
+        "en": {
+          "title": "Check a departure from saved rides",
+          "text": "Open Departure check in Ride details. All legs adds each ride once. Round trip doubles one reference. Same route uses that reference once. For an Assistant check, use selection_ref and route_mode. To change the reserve or minimum charge, pass the latest departure_ref and the change. The same user can recheck within the original ten minutes. Access and local readings are checked again.",
+          "keywords": [
+            "departure check from the map",
+            "departure from saved rides",
+            "round trip distance",
+            "same route",
+            "combine legs",
+            "change my reserve",
+            "departure_ref"
+          ]
+        },
+        "zh-Hans": {
+          "title": "从地图行程生成出发检查",
+          "text": "打开行程详情里的出发检查。连续骑行每段算一次，往返只把指定一趟翻倍，同路线比较只算参考行程一次。助手用 selection_ref 和 route_mode 检查。只改预留里程或最低电量时，传入最新的 departure_ref 和新条件。原用户可在最初十分钟内追问，每轮重新核对权限和本地上报。",
+          "keywords": [
+            "地图出发检查",
+            "从地图行程生成出发检查",
+            "连续骑行",
+            "往返里程",
+            "同路线比较",
+            "只留5公里",
+            "改预留里程",
+            "departure_ref"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "9c480505fa69ff368490a2482b849e83fb4c5b1a503dc797e5c51f64a5fbcec4"
+    },
+    {
+      "id": "ride_departure_recheck",
+      "applicable_versions": {
+        "min_inclusive": "2.6.0",
+        "max_exclusive": "2.7.0"
+      },
+      "evidence_status": "first_party_contract",
+      "reviewed_at": "2026-12-30",
+      "supersedes": [
+        "ride_departure"
+      ],
+      "source": {
+        "path": "docs/assistant.md",
+        "commit": "f7f9144deb54024dacb8e1bf514e5da2b2ba3b9a",
+        "sha256": "8f39fd94d949f49aeefac76781d87a6bd60cb5f28b8442156de096447914440d",
+        "url": "https://github.com/Wuty-zju/ha_ninebot/blob/f7f9144deb54024dacb8e1bf514e5da2b2ba3b9a/docs/assistant.md#ride-departure"
+      },
+      "translations": {
+        "en": {
+          "title": "Check a departure from saved rides",
+          "text": "Choose All legs to sum the rides, Round trip to double one leg, or Same route to use one reference. Use selection_ref and route_mode for the first Assistant check. For a change, pass the newest departure_ref with the new reserve or minimum charge. Keep each number together. Only the original user can recheck within the original ten minutes. Each check reads local data and verifies access again. After an account or permission change, start a new plan.",
+          "keywords": [
+            "departure check from the map",
+            "departure from saved rides",
+            "round trip distance",
+            "same route",
+            "combine legs",
+            "change my reserve",
+            "departure_ref"
+          ]
+        },
+        "zh-Hans": {
+          "title": "从地图行程生成出发检查",
+          "text": "连续骑行累加各段，往返将参考行程翻倍，同路线只取一趟。首次让助手检查时用 selection_ref 和 route_mode。更改预留里程或最低电量时，传最新的 departure_ref 和新条件。数字中间不要留空格。原用户可在最初十分钟内复核，每轮重新读取本地数据并核对权限。移除账号或更改助手权限后，需重新发起检查。",
+          "keywords": [
+            "地图出发检查",
+            "从地图行程生成出发检查",
+            "连续骑行",
+            "往返里程",
+            "同路线比较",
+            "只留5公里",
+            "改预留里程",
+            "departure_ref"
+          ]
+        }
+      },
+      "procedure_id": null,
+      "content_sha256": "514cf1f0f15e59cad1b1fd29137eb0642f15ed8213e056aba9760d374bf2c34b"
     }
   ],
   "procedures": [
@@ -2213,10 +2951,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "allowed_tools": [
         "get_vehicles"
       ],
@@ -2249,7 +2987,7 @@
           "verify": "查询实测值前得到唯一的已授权车辆。"
         }
       },
-      "content_sha256": "0466f70e2e4593be23bada5749900d9ce235beed837823732a83d3a9688f7ae0"
+      "content_sha256": "86db3f638ccc5d7efde2fd288988caa8314c3741641167f7f072778eb64c0218"
     },
     {
       "id": "SK02",
@@ -2261,10 +2999,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "allowed_tools": [
         "get_vehicle_status",
         "search_help"
@@ -2298,7 +3036,7 @@
           "verify": "null保留未知，query as_of不是实测时间。"
         }
       },
-      "content_sha256": "70c77ea1ab91670abcb9bfea497055ebd5c1fab434279576dd5b72d658003bf3"
+      "content_sha256": "30340375e6862f602a44598b4c49cc2804470399c93eaa4d1d3dcd3c84d689f3"
     },
     {
       "id": "SK03",
@@ -2310,10 +3048,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "allowed_tools": [
         "get_statistics",
         "search_help"
@@ -2349,7 +3087,7 @@
           "verify": "说明车辆、日期范围、来源和覆盖情况。"
         }
       },
-      "content_sha256": "a3403cb542c3c1a49be82f3946ddbb718171eac09c0184e9276c57d2a0669395"
+      "content_sha256": "b447dd7c064bf508cc77ceb3dd9e7c3f36307960acc86aa88c20eb5b7364bd8e"
     },
     {
       "id": "SK04",
@@ -2361,10 +3099,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "allowed_tools": [
         "get_recorded_trips",
         "get_trip_detail"
@@ -2400,7 +3138,7 @@
           "verify": "一页不是周期总量，区分未保存和已有详情。"
         }
       },
-      "content_sha256": "b66b1c308b2e52320657c96085467e5e40df17a4f1bfe9ae7c634f61c25915a0"
+      "content_sha256": "85b6e5e45495a6970bc66c979f55f7b39575debf0af4e6364cb2435a18650976"
     },
     {
       "id": "SK05",
@@ -2412,10 +3150,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "allowed_tools": [
         "get_statistics",
         "get_sync_health",
@@ -2452,7 +3190,7 @@
           "verify": "引用周期、原因、来源和有界下一步。"
         }
       },
-      "content_sha256": "c13b3dfdc097e70aee9ae02254775db7c8a2fe8975965cb881312a15207e5ac1"
+      "content_sha256": "478b25a0546140cd6f32f7f2a72e8fd014837d88f527c62943280e5fd7f99eff"
     },
     {
       "id": "SK06",
@@ -2464,10 +3202,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "allowed_tools": [
         "get_sync_health",
         "get_recorded_trips",
@@ -2506,7 +3244,7 @@
           "verify": "区分发现、保存、映射与校验，说明下次/重试时间。"
         }
       },
-      "content_sha256": "a32c20a3f665ec34825f1e6ac516e66483e3e2ac4abc6f000866061371913dd1"
+      "content_sha256": "bd028daed7ea151d33376df4f55c1e261d08f1a589b30c289bb2f565a0fa65c1"
     },
     {
       "id": "SK07",
@@ -2518,10 +3256,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "allowed_tools": [
         "get_sync_health",
         "search_help"
@@ -2557,7 +3295,7 @@
           "verify": "区分需登录与等待重试，仅索取已审阅的支持信息。"
         }
       },
-      "content_sha256": "39bf04f4f126b7577198fb20f370892d5f2d306825e188b657c09fdf6a00d963"
+      "content_sha256": "583d5e8a2947849bf4db44be2de77e2718d274f10d72da5424153c12f0dfbdc1"
     },
     {
       "id": "SK08",
@@ -2569,10 +3307,10 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.0",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "allowed_tools": [
         "get_vehicle_status",
         "get_recorded_trips",
@@ -2610,7 +3348,7 @@
           "verify": "区分服务端最高速度、距离/时长平均和采样值。"
         }
       },
-      "content_sha256": "ffe0e1f5ba0d85f6de625083a2c54343df2c62f9086cc571bff7383d6fc50a66"
+      "content_sha256": "4548abc6fd5539bf88dc85225260e1b044fe156ec069c27f8dc155d6d6428e6e"
     },
     {
       "id": "SK09",
@@ -2663,11 +3401,11 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
-      "content_sha256": "1def6f1f0249794bea5f0eba1bd03fd6ca52171b3d0a13f4035a2877a0640d32"
+      "reviewed_at": "2026-12-30",
+      "content_sha256": "707fdce42c5284fce64084b330363086646a65e09f998835c3d63415342794f3"
     },
     {
       "id": "SK10",
@@ -2722,11 +3460,11 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.1.2",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "evidence_status": "reviewed_procedure",
-      "reviewed_at": "2026-12-03",
-      "content_sha256": "208e529917f9d38b08114e672feadff74b54e75a7b359233301f3bd8f48cd64c"
+      "reviewed_at": "2026-12-30",
+      "content_sha256": "7f66596ad41bac0e2b96d28ca65557a78f8136fdf9cc1edec5d2bb194cf37b9d"
     },
     {
       "id": "SK11",
@@ -2743,9 +3481,9 @@
       },
       "applicable_versions": {
         "min_inclusive": "2.2.22",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "evidence_status": "reviewed_procedure",
       "translations": {
         "en": {
@@ -2779,13 +3517,13 @@
           "verify": "回答保留原序号和单位，区分实测零和缺耗电。仅在工具返回地图链接时附上。"
         }
       },
-      "content_sha256": "76fdf4158af20cde8e1e39dd4df39c88d2372b4311f8f0de9580573075082f71"
+      "content_sha256": "ace894da03d53a8ee492775d41535b8151fe0e74870a566d0185bb3e0b4b1c72"
     },
     {
       "id": "SK12",
       "applicable_versions": {
         "min_inclusive": "2.2.37",
-        "max_exclusive": "2.4.0"
+        "max_exclusive": "2.7.0"
       },
       "source": {
         "path": "docs/assistant.md",
@@ -2793,7 +3531,7 @@
         "sha256": "b069e4c67ec1fb9f1f94ca6abcce733b9e5a2d1044ca443b1781b8c73ce9f369",
         "url": "https://github.com/Wuty-zju/ha_ninebot/blob/fa045fa0e675bbb3380346a92a0fec21160c1ac2/docs/assistant.md#day-map"
       },
-      "reviewed_at": "2026-12-03",
+      "reviewed_at": "2026-12-30",
       "allowed_tools": [
         "get_recorded_trips",
         "get_trip_detail",
@@ -2829,7 +3567,7 @@
           "verify": "使用当前授权回执中的地图链接。缺少轨迹或链接时如实说明。要确认当天记全，还需查询覆盖依据。"
         }
       },
-      "content_sha256": "96cc0762b4c9df367e69d24f70be2603906a9a82d64de085ef3c666a3ca7caf7"
+      "content_sha256": "c4d0709a6a92aedb18bc6868c543fec961d5efe3c083e326020e879d796d8a3c"
     }
   ]
 }

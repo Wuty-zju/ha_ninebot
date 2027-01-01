@@ -12,6 +12,8 @@ If a credential has been exposed, replace or revoke it with its provider. Review
 |---|---|
 | Login and live queries | The account’s managed backend uses an authenticated loopback connection. Vehicle commands require current ownership and the configured control selection. |
 | Local history and exports | SQLite archives, unencrypted exports and HA backups can contain exact routes. Transfer them privately. |
+| [Offline ride copies](docs/history.md#portable-rides) | The downloaded HTML includes measurements by default. Including precise routes applies once. Revoking access in HA cannot recall a downloaded file. |
+| [Session renewal](docs/guide.md#session-renewal) | Diagnostics show attempt times, results and expiry. For help, share only the relevant redacted fields. Keep account storage and session files private. |
 | History map | The signed-in frontend requires vehicle access and location permission for geometry. The configured external tile service can learn which area was viewed. |
 | Assistant queries | The chosen model host can receive authorized vehicle labels, dates, scalar values and ride references. Each tool checks the caller, vehicle, operation and current grant. Exact GPS, credentials, full logs and raw responses are excluded. |
 | Background sync applications | The requester reviews a bounded range and budget in HA. Approval, queued work and verified saved results are separate stages. |

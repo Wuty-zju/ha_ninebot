@@ -50,6 +50,7 @@ class FailurePhase(StrEnum):
     LOOPBACK_CONNECT = "loopback_connect"
     SESSION_PREPARE = "session_prepare"
     AUTH_LOGIN = "auth_login"
+    AUTH_REFRESH = "auth_refresh"
     ACCOUNT_IDENTITY = "account_identity"
     VEHICLES = "vehicles"
     SESSION_COMMIT = "session_commit"

@@ -1,4 +1,4 @@
-/** Serve the local example and its static frontend dependencies on loopback. */
+/** Serve the local example and its static frontend dependencies. Loopback by default. */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -12,7 +12,7 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
   "connect-src 'none'; base-uri 'none'; form-action 'none'";
 
-export async function serveReplay({ port = 0, fixture = null, archiveFixture = null } = {}) {
+export async function serveReplay({ port = 0, host = '127.0.0.1', fixture = null, archiveFixture = null } = {}) {
   const server = createServer(async (request, response) => {
     try {
       const { pathname } = new URL(request.url, 'http://127.0.0.1');
@@ -44,12 +44,13 @@ export async function serveReplay({ port = 0, fixture = null, archiveFixture = n
   });
   await new Promise((ready, fail) => {
     server.once('error', fail);
-    server.listen(port, '127.0.0.1', ready);
+    server.listen(port, host, ready);
   });
-  return { server, origin: `http://127.0.0.1:${server.address().port}` };
+  const { address, port: boundPort, family } = server.address();
+  return { server, origin: `http://${family === 'IPv6' ? '[' + address + ']' : address}:${boundPort}` };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { origin } = await serveReplay({ port: Number(process.argv[2] ?? 8765) });
+  const { origin } = await serveReplay({ port: Number(process.argv[2] ?? 8765), host: process.argv[3] });
   console.log(`Ninebot ride replay · ${origin}/replay/`);
 }

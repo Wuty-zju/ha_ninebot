@@ -14,10 +14,10 @@ from homeassistant.helpers import llm
 
 from .assistant import API_ID
 from .assistant_catalog import REQUEST_TOOL, SPECS, ToolSpec, parameter_schema
-from .assistant_queries import STATISTIC_MENUS, async_query, async_visible_keys
+from .assistant_queries import async_query, async_visible_keys
+from .assistant_references import discard_references
 from .assistant_task_queries import async_task_query
 from .compat import validation as vol
-from .ride_comparison import SELECTIONS, VIEWS
 
 PROMPT = (
     "Use the Ninebot tools for the vehicles and local data the user has allowed. "
@@ -30,8 +30,15 @@ PROMPT = (
     "Use references exactly as supplied by selection or discovery; never edit or guess them. "
     "An allowed selection does not substitute for a different or hidden target in the question. "
     "Ask for an authorized selection instead of reading another vehicle. "
-    "For a combined day or week across explicitly chosen vehicles, use get_household_statistics "
+    "For a shared day, week or closed month across selected vehicles, use get_household_statistics "
     "with their exact references. Use its weighted energy and coverage. "
+    "When available, use compare_trip_range for selected vehicles with their exact "
+    "references and preserve their order. Include any requested minimum battery as "
+    "target_percent in the same call. Use whole-trip km and separate reserve_km. "
+    "For rides, confirm continuous legs or the reference ride and return leg explicitly. "
+    "For a change to an existing departure, call the SAME tool with exactly two fields: "
+    "departure_ref copied from the newest result and reserve_km or target_percent. "
+    "Omit vehicle refs, distances and unchanged conditions. Use the new receipt. "
     "Ask when names are ambiguous. "
     "For a specified past period, query statistics directly; current status cannot establish "
     "past trips. "
@@ -43,23 +50,30 @@ PROMPT = (
     "limit=6. With zero, report no matching saved rides. For one ride use get_trip_detail "
     "with open_map=true. For two to five use compare_recorded_trips. At six or another page, "
     "ask which rides to map. An exhausted local page establishes only local membership. "
-    "For one current reading pass its metric to get_vehicle_status. "
-    "To investigate a specific unknown statistic, use explain_statistics with the selected "
-    "vehicle, period and metric. A statistics grant also permits this check. Use get_statistics "
-    "for a numerical question. Report the returned coverage and observation time; "
-    "leave the cause unverified. If the requested data is outside the selected vehicle's "
+    "For data stuck on yesterday, clarify which reading or statistic and vehicle. "
+    "Use get_vehicle_status for cached readings. Compare successful group observations, "
+    "not last attempts. Use explain_statistics for a missing or stale statistic with the "
+    "vehicle, business period, metric and user's language. Use evidence.diagnosis and the "
+    "metric reason. Distinguish a running zero from verified_zero. No second sync read. "
+    "For a sync wait alone use get_sync_health. waiting_budget describes local account pacing. "
+    "It cannot explain missing statistics or establish a cloud limit or permission failure. "
+    "Use get_statistics for a numerical question. If the requested data is outside the vehicle's "
     "allowed_reads, explain that limit. Other vehicles and public help cannot supply its value. "
     "An administrator edits vehicle read grants in Settings > Devices & services > Ninebot > "
     "Options > Assistant access. The query Action can select a device but cannot grant access. "
     "To compare specific recorded rides use compare_recorded_trips with the selected rides "
     "in order. If necessary list the relevant dates with get_recorded_trips to identify them. "
-    "For 'without the second ride', reuse the last selection_ref with exclude_position=2. "
     "Use the returned order for the next turn. Report the weighted known_subset separately "
     "when some selected rides lack energy or positive distance. "
+    "For a departure from these rides, use the latest selection_ref and ask how to ride them. "
+    "Never use the energy subtotal as a trip distance. "
+    "If the reference is unavailable, confirm the full plan before checking again. "
     "Distinguish total energy (Wh) and average energy per distance (Wh/km). Report unknown "
     "metrics and coverage. Include the returned map_url verbatim as a clickable Markdown link. "
     "For saved trip totals and sync progress use get_sync_health. For individual "
     "preserved or missing routes use get_recorded_trips with projection=track_availability. "
+    "Use track_summary for window counts. Only complete reviews establish local totals. "
+    "When partial, give the observed subset and reasons. Do not promise cloud recovery. "
     "Distinguish all saved trips from the discovered trips in the synchronization plan. "
     "Capabilities report local cache/archive readiness, not hardware support, measurements "
     "or proof of recorded trips. A false cached_status means no successful local status receipt. "
@@ -172,6 +186,11 @@ class NinebotTool(llm.Tool):
         self.period_now = period_now
         self.name, self.title = f"ninebot__{spec.key}", spec.title
         self.description, self.parameters = spec.description, spec.parameters
+        if spec.key in ("compare_trip_range", "get_vehicle_status") and selected_vehicle is None:
+            # A follow-up supplies a user-scoped reference instead of repeating the targets.
+            self.parameters = vol.Schema(
+                {vol.Optional(str(key)): value for key, value in spec.parameters.schema.items()}
+            )
         if spec.key == "get_statistics" and selected_vehicle is None:
             # The ordinary query still requires vehicle and period. A menu reply needs just choice.
             self.parameters = vol.Schema(
@@ -234,9 +253,7 @@ def async_register(hass: HomeAssistant) -> Callable[[], None]:
         raise
 
     def remove() -> None:
-        hass.data.pop(STATISTIC_MENUS, None)
-        hass.data.pop(VIEWS, None)
-        hass.data.pop(SELECTIONS, None)
+        discard_references(hass)
         remove_ask()
         remove_api()
 

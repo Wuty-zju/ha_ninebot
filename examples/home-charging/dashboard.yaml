@@ -1,0 +1,43 @@
+type: markdown
+title: Home charging
+content: |
+  {% set s = 'sensor.ninebot_home_charging_month' %}
+  {% set month = states(s) %}
+  {% set previous = ((utcnow() + timedelta(hours=8)).date().replace(day=1) - timedelta(days=1)).strftime('%Y-%m') %}
+  {% set r = state_attr(s, 'rides') %}
+  {% set m = state_attr(s, 'outlet') %}
+  {% if month == previous and r is mapping and m is mapping %}
+  **{{ month }} · Shanghai calendar month**
+
+  | Source | Energy | Coverage |
+  | :--- | ---: | ---: |
+  | Archived rides | {{ (r.wh ~ ' Wh') if r.wh is number else 'Incomplete' }} | {{ r.covered }}/{{ r.vehicles }} vehicles |
+  | {{ 'Charging plug' if m.scope == 'selected_vehicles_only' else 'Whole plug' }} | {{ (m.kwh ~ ' kWh') if m.kwh is number else 'Unavailable' }} | {{ m.days }}/{{ state_attr(s, 'days') }} days |
+  {% if r.wh is none and r.known_wh is number %}
+
+  Ride subtotal for covered vehicles **{{ r.known_wh }} Wh**.
+  {% endif %}
+  {% if m.scope != 'selected_vehicles_only' %}
+
+  Other loads may be included in the plug reading.
+  {% endif %}
+  {% if m.status == 'incomplete_hours' %}
+
+  Days with missing hourly totals · {{ m.missing_days | join(', ') }}
+  {% elif m.status == 'missing_baseline' %}
+
+  The opening meter reading is missing.
+  {% elif m.status == 'counter_discontinuity' %}
+
+  Recorder’s cumulative sum decreased during the month. Check the meter history.
+  {% elif m.status != 'complete' %}
+
+  Check the meter’s units and hourly statistics in Home Assistant.
+  {% endif %}
+  {% if m.reading_drops is number and m.reading_drops > 0 %}
+
+  Observed drops in the meter reading · {{ m.reading_drops }}
+  {% endif %}
+  {% else %}
+  Waiting for the {{ previous }} report.
+  {% endif %}

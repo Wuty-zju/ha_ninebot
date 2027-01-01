@@ -2,7 +2,7 @@
 
 # Ninebot for Home Assistant
 
-**Vehicle telemetry, a private ride archive and an optional Home Assistant tool collection.**
+**Live vehicle data, ride history and charging reports in Home Assistant.**
 
 English · [简体中文](README_zh.md)
 
@@ -14,9 +14,21 @@ English · [简体中文](README_zh.md)
 
 </div>
 
-Check your vehicle, keep its rides and use both in Home Assistant. Each Ninebot account has its own vehicles, permissions and local SQLite archive.
+See the latest battery reading, compare a week of commutes or find out how much electricity a charge used. Ninebot keeps each account’s ride archive on your Home Assistant system. Your dashboards can read it even when the vehicle is offline.
 
-Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest) for everyday use. This guide covers the 2.3 feature set, including multi-vehicle replay, ride receipts and native statistics that follow an account when you add it again. [Version history](CHANGELOG.md) · [Map and archive](docs/history.md)
+**2.6.0** · [What’s new](CHANGELOG.md#260) · [Upgrade](docs/migration.md#upgrade-from-24-to-26) · [Latest stable package](https://github.com/Wuty-zju/ha_ninebot/releases/latest)
+
+| Question | Where to look |
+|---|---|
+| Can I repeat yesterday’s trip? | Select a ride in the [history map](docs/history.md#map-departure) and check a one-way or return trip. For several rides, add the legs or compare vehicles on one reference route. |
+| Which vehicle has enough reported range for the round trip? | [Compare up to five vehicles](docs/guide.md#compare-trip-range) against the distance and reserve. Set a minimum battery level when [asking the Assistant](docs/assistant.md#departure-plan) or [building an automation](docs/guide.md#departure-plan). |
+| Can I get a reminder when I have enough charge for my commute? | [Get an alert while charging](docs/guide.md#charge-ready) as soon as one update shows enough range for the round trip plus reserve and the battery meets your target. |
+| Can Home Assistant check before my next commute? | [Import the departure blueprint](docs/guide.md#calendar-departure). Choose one to five vehicles and use a calendar event or a tag scan to check the latest readings. |
+| How far did we ride last month? | Compare [two to five vehicles](docs/guide.md#household-calendar-month) over a complete calendar month. See kilometres, Wh and weighted Wh/km alongside the coverage for each figure. |
+| How far along is this charge? | [Check the current session](docs/guide.md#charge-progress) or [ask the Assistant](docs/assistant.md#charge-progress) for observed time and the change in main battery level. |
+| How much electricity did we draw at home? | Pair [one charge](docs/guide.md#charge-session) with a dedicated plug, or put [monthly ride and outlet readings](docs/guide.md#home-charging-comparison) side by side on a dashboard. |
+| Will I still have the route later? | [Review saved tracks](docs/history.md#saved-track-review) around the 180-day mark. [Export an offline copy](docs/history.md#portable-rides) with measurements alone or explicitly include the route. |
+| Why did a reading stop yesterday? | Check [automatic and manual renewals](docs/guide.md#session-renewal) separately. The optional [Assistant](docs/assistant.md#data-diagnosis) can distinguish stale readings, gaps and measured zeroes. |
 
 ## What you can do
 
@@ -24,7 +36,7 @@ Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/rele
 |---|---|
 | **Device overview** | Battery charge, range, temperature, location and confirmed lock state, according to what the vehicle reports. Use the same entities in dashboards and automations. |
 | **Ride history** | Daily and monthly statistics, an optional ride calendar and a local archive that can outlive the cloud’s detailed track. |
-| **History map** | Compare up to five saved rides across vehicles and dates. Switch to **Recorded time** to see the positions Home Assistant observed for those vehicles. |
+| **History map** | Compare up to five rides across vehicles and dates. [Check total distance and energy coverage](docs/assistant.md#selected-distance). Switch to **Recorded time** to see the positions Home Assistant observed for those vehicles. |
 | **Home automations** | Keep a [ride and charging log](docs/guide.md#ride-activity-log), make a [ride yearbook](docs/history.md#ride-yearbook), or read [last month’s charging cost](docs/guide.md#home-charging-cost) from a dedicated plug. |
 | **Assistant** · opt-in | Ask about a vehicle’s last reading, a saved ride or the user guide. Choose two to five vehicles for [combined energy and distance](docs/guide.md#household-ride-totals). Each vehicle has its own permission. |
 
@@ -37,7 +49,7 @@ Install the [current stable release](https://github.com/Wuty-zju/ha_ninebot/rele
 
 Home Assistant **2026.1.0 or newer**, a supported 64-bit runtime, and an account with vehicles visible in the Ninebot app. Authentication and live data require internet access. Saved rides can be read locally. The optional native Assistant tools require **HA 2026.11 or newer** and a tool-capable host. [Platform and account requirements](docs/guide.md#requirements)
 
-Service-region and platform coverage are listed in the user guide.
+Sign-in has been verified with accounts on the mainland China service. Other service regions remain unverified.
 
 <!-- ha-marketplace:exclude-start -->
 <a id="marketplace--home-assistant-202611"></a>
@@ -64,7 +76,17 @@ In **Settings → Marketplace → ⋮ → Add from link**, connect GitHub if pro
 
 Download `ninebot.zip` from [the latest stable release](https://github.com/Wuty-zju/ha_ninebot/releases/latest). Extract it into `<config>/custom_components/ninebot/` with `manifest.json` directly in that directory. Restart Home Assistant and add Ninebot from **Devices & services**. The release includes `SHA256SUMS`.
 
+**Trying a preview?** Back up Home Assistant first. If your installer does not list the version you want, use `ninebot.zip` from that release and follow the manual steps above. Keep existing accounts in place. After restarting, check the installed version and open a saved ride.
+
 <!-- ha-marketplace:exclude-end -->
+
+### Upgrading from 2.4 or a 2.5 preview
+
+Update in place and restart Home Assistant. Keep your accounts, recorded rides and current permissions. Reload open dashboards. If you use a departure automation, review its distance, reserve and battery threshold. [Upgrade and rollback](docs/migration.md#upgrade-from-24-to-26)
+
+### Upgrading from 2.3
+
+Back up Home Assistant, update Ninebot in place and follow the restart prompt. Keep your account entries. Version 2.4 reads the existing archive directly. Reload open dashboards and check a saved ride. [Upgrade and rollback checklist](docs/migration.md#upgrade-from-23-to-24)
 
 ### Upgrading from 2.2
 
@@ -76,9 +98,9 @@ The 2.0 refactor introduced a new account model and moved some functions to nati
 
 ## Add your accounts
 
-Open **Settings → Devices & services → Add integration → Ninebot** and sign in. Each account gets its own entry. On a new account, **Balanced** controls polling. Vehicle location and eligible controls have separate settings. In **Configure**, choose which vehicles can receive commands.
+Sign in under **Settings → Devices & services → Add integration → Ninebot**. A new account uses **Balanced** polling, shows location and enables controls for eligible vehicles verified at sign-in. In **Configure**, you can turn off location or controls independently and choose which vehicles may receive commands.
 
-For a route library, turn on **automatic history scanning** and **automatic detail synchronization**. The ride calendar and Assistant have their own switches. Leave battery ratings blank until you know the nominal voltage and capacity. [Defaults and options](docs/guide.md#options)
+**Build a route library.** In **Configure**, turn on **Automatically sync trip details**, then **Automatically scan trip history**. Both start off. From HA 2026.11, the second option appears after you enable the first. The ride calendar and Assistant have separate switches. Battery ratings can stay blank. [Defaults and options](docs/guide.md#options)
 
 <a id="your-ride-history-on-a-map"></a>
 
@@ -102,7 +124,9 @@ The device page shows today, yesterday, this month and the latest ride. Open the
 | Current ride and selection | Compare the active ride with the selection of up to five in total. Average speed uses total distance divided by summed ride time. Energy use per kilometre uses total Wh divided by total km. Missing inputs show how many rides contribute. |
 | One ride in focus | Keep the current ride to clear the others while preserving its playback position. An endpoint-only record shows the two known positions. |
 
-The library reads the account archive. The same data is available to automations through `ninebot.get_recorded_trips` and `ninebot.get_trip_detail`. [Set up the map and read coverage](docs/history.md)
+For local-only automations, list rides with `ninebot.get_recorded_trips` and pass `local_only: true` to `ninebot.get_trip_detail`. Without this setting a missing detail can trigger a cloud request. [Set up the map and read coverage](docs/history.md)
+
+**Offline copies** contain the selected rides’ distance, duration and energy. To include saved coordinates, check **Include precise tracks** for that export. Once downloaded, anyone with the file can view those locations. [Export and reopen rides](docs/history.md#portable-rides)
 
 <a id="optional-assistant--21-preview"></a>
 
@@ -119,6 +143,7 @@ Select the data a vehicle may share, then enable **Ninebot** in your Assist host
 |---|---|
 | “How many rides did I take yesterday?” | The selected vehicle’s business date, count, coverage and observation time. Two vehicles with the same name can be distinguished by their HA device reference. |
 | “Why is that count missing?” | The check reads the requested metric. A verified closed period takes one local read. An unresolved value can use cited help and, when allowed for this vehicle, sync health. |
+| “How much energy did both vehicles use last month?” | The [household report](docs/guide.md#household-calendar-month) checks both vehicles and separates complete totals from subtotals. |
 | “Save the missing details for these dates.” | The host may preview local gaps or file a bounded application. The requester reviews the range and request budget in Home Assistant before the scheduler starts. |
 
 Precise routes stay in the map and archive. Review the selected scalar values, dates and labels before exposing them to an external model. [Set up Assistant and its permissions](docs/assistant.md)

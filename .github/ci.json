@@ -3,12 +3,14 @@
     "minimum": {
       "python": "3.13",
       "ha": "2026.1.0",
-      "plugin": "0.13.305"
+      "plugin": "0.13.305",
+      "habluetooth": "6.1.0"
     },
     "current": {
       "python": "3.14",
       "ha": "2026.10.4",
-      "plugin": "0.13.375"
+      "plugin": "0.13.375",
+      "habluetooth": "9.0.0"
     }
   },
   "tools": {
@@ -105,6 +107,9 @@
         "tests/test_account_archive.py",
         "tests/test_archive_options.py",
         "custom_components/ninebot/native_history.py",
+        "custom_components/ninebot/passport.py",
+        "custom_components/ninebot/renewal_history.py",
+        "tests/test_passport.py",
         "custom_components/ninebot/history_crypto.py",
         "custom_components/ninebot/client.py",
         "custom_components/ninebot/native_control.py",
@@ -140,6 +145,7 @@
         "custom_components/ninebot/page_reference_audit.py",
         "custom_components/ninebot/month_enumeration.py",
         "custom_components/ninebot/archive_browse.py",
+        "custom_components/ninebot/ride_selection.py",
         "custom_components/ninebot/bootstrap.py",
         "custom_components/ninebot/coordinator.py",
         "custom_components/ninebot/preservation.py",
@@ -169,6 +175,7 @@
         "tests/test_backend.py",
         "tests/test_bootstrap.py",
         "tests/test_client.py",
+        "tests/test_passport.py",
         "tests/test_config_flow.py",
         "tests/test_control_polling.py",
         "tests/test_coordinator.py",
@@ -217,6 +224,9 @@
         "custom_components/ninebot/membership_recovery.py",
         "custom_components/ninebot/commute_calendar.py",
         "custom_components/ninebot/recorded_actions.py",
+        "custom_components/ninebot/track_review.py",
+        "custom_components/ninebot/track_reminders.py",
+        "blueprints/script/ninebot/track_preservation_window.yaml",
         "custom_components/ninebot/ride_models.py",
         "custom_components/ninebot/detail_codec.py",
         "custom_components/ninebot/preservation.py",
@@ -298,6 +308,9 @@
     "websocket": {
       "paths": [
         "custom_components/ninebot/history_websocket.py",
+        "custom_components/ninebot/ride_departure.py",
+        "custom_components/ninebot/ride_selection.py",
+        "custom_components/ninebot/portable_rides.py",
         "custom_components/ninebot/recorder_positions.py",
         "custom_components/ninebot/__init__.py"
       ],
@@ -314,6 +327,7 @@
       ],
       "tests": [
         "tests/test_services.py",
+        "tests/test_trip_range.py",
         "tests/test_travel.py",
         "tests/test_private_detail_archive.py"
       ]
@@ -360,6 +374,8 @@
         "scripts/tests/test_assistant_evaluation.py",
         "custom_components/ninebot/assistant_knowledge/**",
         "custom_components/ninebot/ride_comparison.py",
+        "custom_components/ninebot/ride_departure.py",
+        "custom_components/ninebot/ride_selection.py",
         "custom_components/ninebot/battery.py"
       ],
       "tests": [
@@ -382,11 +398,19 @@
         "blueprints/automation/ninebot/charge_target.yaml",
         "blueprints/automation/ninebot/charge_receipt.yaml",
         "blueprints/automation/ninebot/departure_charge.yaml",
-        "blueprints/script/ninebot/home_charging_estimate.yaml"
+        "blueprints/automation/ninebot/trip_range.yaml",
+        "blueprints/script/ninebot/home_charging_estimate.yaml",
+        "blueprints/template/ninebot/home_charging_month.yaml",
+        "blueprints/template/ninebot/charge_session.yaml",
+        "custom_components/ninebot/charge_report.py",
+        "custom_components/ninebot/trigger.py",
+        "custom_components/ninebot/triggers.yaml",
+        "examples/home-charging/*.yaml"
       ],
       "tests": [
         "tests/test_battery.py",
         "tests/test_home_charging_blueprint.py",
+        "tests/test_trip_range.py",
         "tests/test_vehicle_events.py",
         "tests/test_debug_and_model_options.py"
       ]
@@ -424,7 +448,7 @@
   ],
   "native_boundary": {
     "python": "3.14",
-    "ha": "2026.11.0",
+    "ha": "2026.12.4",
     "integrations": [
       "mcp_server"
     ]

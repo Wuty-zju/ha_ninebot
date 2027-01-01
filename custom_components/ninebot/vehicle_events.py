@@ -21,6 +21,36 @@ class StatusObservation:
     battery_percent: float | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class ChargeSession:
+    """One pair of observed transitions. Keep the ownership stamp out of public data."""
+
+    start: StatusObservation
+    end: StatusObservation
+
+    def receipt(self) -> dict[str, str | float | None]:
+        return {
+            **charge_interval(self.start, self.end),
+            "ended_at": self.end.received_at.isoformat(),
+            "end_percent": self.end.battery_percent,
+        }
+
+
+def charge_interval(
+    start: StatusObservation, current: StatusObservation
+) -> dict[str, str | float | None]:
+    """Measure only the interval between successful status receipts."""
+    before, after = start.battery_percent, current.battery_percent
+    return {
+        "started_at": start.received_at.isoformat(),
+        "observed_duration_s": int((current.received_at - start.received_at).total_seconds()),
+        "start_percent": before,
+        "change_percentage_points": (
+            round(after - before, 10) if before is not None and after is not None else None
+        ),
+    }
+
+
 @dataclass
 class StatusEventCursor:
     """A runtime-only baseline: reconnection is never a history replay."""
@@ -29,6 +59,12 @@ class StatusEventCursor:
     charge_started: StatusObservation | None = None
     completed_charge: tuple[StatusObservation, StatusObservation] | None = None
 
+    def active_interval(self, sample: StatusObservation) -> dict[str, str | float | None] | None:
+        """Require a continuous edge and the exact receipt the event listener processed."""
+        if self.charge_started is None or self.previous != sample or sample.values[1] is not True:
+            return None
+        return charge_interval(self.charge_started, sample)
+
     def observe(self, sample: StatusObservation | None, *, max_gap_s: int) -> tuple[str, ...]:
         previous = self.previous
         self.completed_charge = None
@@ -36,13 +72,12 @@ class StatusEventCursor:
             self.previous = None
             self.charge_started = None
             return ()
-        if previous is not None and sample.identity == previous.identity:
-            return ()  # Battery/profile updates cannot reuse a status receipt.
+        if previous is not None and sample.identity <= previous.identity:
+            return ()
         self.previous = sample
         if (
             previous is None
             or sample.identity[:2] != previous.identity[:2]
-            or sample.identity[2] <= previous.identity[2]
             or not 0 <= (sample.received_at - previous.received_at).total_seconds() <= max_gap_s
         ):
             self.charge_started = None

@@ -161,6 +161,15 @@ class PreservationTask:
 
 
 @dataclass(frozen=True)
+class PreservationCommit:
+    """Complete a claimed detail in the same transaction as its receipt."""
+
+    task: PreservationTask
+    finished_at: datetime
+    revisit: bool
+
+
+@dataclass(frozen=True)
 class DetailScopeState:
     """Bounded local index evidence; saved identities still need payload verification."""
 
@@ -422,24 +431,16 @@ class HistoryPreservation:
                 return
             if before_request is not None:
                 await before_request()
-            await co.statistics.async_record_detail(sn, ride, record.received_at, owns, raw=record)
+            await co.statistics.async_record_detail(
+                sn,
+                ride,
+                record.received_at,
+                owns,
+                raw=record,
+                checkpoint=PreservationCommit(task, dt_util.utcnow(), mutable_detail(ride, now)),
+            )
             if not co.statistics.writable:
                 raise HomeAssistantError("Archive write paused")
-            stored = await archive.async_private_detail(sn, task.ride.ride_id or "", guard=owns)
-            if stored is None or stored.latest is None:
-                raise HomeAssistantError("Detail not retained")
-            again = (
-                mutable_detail(ride, now)
-                and stored.latest.payload().get("is_show_simple_point") is not True
-            )
-            await archive.async_preservation_finish(
-                sn,
-                task,
-                dt_util.utcnow(),
-                success=True,
-                revisit=again,
-                guard=owns,
-            )
             self.status = "idle"
         except (NinebotError, HomeAssistantError, ArchiveError) as err:
             if owns():

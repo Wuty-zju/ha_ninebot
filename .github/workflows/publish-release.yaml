@@ -92,7 +92,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
               stream.write("package_sha=" + report["package_sha256"] + "\n")
           PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ninebot-${{ inputs.version }}-package
           path: ${{ runner.temp }}/package/
@@ -126,7 +126,7 @@ jobs:
         run: >-
           python -m scripts.publish_release --channel "$CHANNEL" --version "$VERSION"
           --source "$SOURCE" --sha "$CANDIDATE_SHA" --output "$RUNNER_TEMP/package" --publish
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ninebot-${{ inputs.version }}-publication

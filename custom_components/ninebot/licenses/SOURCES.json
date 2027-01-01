@@ -1,4 +1,13 @@
 {
+  "passport": {
+    "source": "https://github.com/kxn/ninebot-recon/blob/d0c481901c501ff26a7e70697e3f51fa81647860/ninebot_api.py",
+    "source_sha256": "1a7204572ab5df34721dd220ae4cb2bb0f6e4f1fc62db3d4db53c09d3672f289",
+    "license": "MIT",
+    "changes": [
+      "Passport refresh signing and request fields only",
+      "Fixed HTTPS origin, typed response validation and account-scoped renewal"
+    ]
+  },
   "history_crypto": {
     "source": "https://github.com/kxn/ninebot-recon/blob/a46124d6290179554e1688c01384a7f4116ac96a/ninebot_crypto.py",
     "source_sha256": "791d0fcce2874cc45c405ad5048e2e93de8497af3812cf4d246860275b68c72a",

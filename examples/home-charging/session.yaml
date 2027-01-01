@@ -1,0 +1,40 @@
+type: markdown
+title: Last charging session
+content: |
+  {% set s = 'sensor.ninebot_last_charging_session' %}
+  {% set c = state_attr(s, 'session') %}
+  {% set m = state_attr(s, 'outlet') %}
+  {% if has_value(s) and c is mapping and m is mapping and c.ended_at is defined %}
+  **{{ as_local(as_datetime(c.started_at)).strftime('%Y-%m-%d %H:%M:%S') }} → {{ as_local(as_datetime(c.ended_at)).strftime('%Y-%m-%d %H:%M:%S') }}**
+
+  | Observation | Value |
+  | :--- | ---: |
+  | Duration | {{ timedelta(seconds=c.observed_duration_s) }} |
+  | Main battery | {{ (c.start_percent ~ '%') if c.start_percent is number else '—' }} → {{ (c.end_percent ~ '%') if c.end_percent is number else '—' }} |
+  | Change | {{ ('%+g' | format(c.change_percentage_points)) ~ ' pp' if c.change_percentage_points is number else '—' }} |
+  | Dedicated plug | {{ (m.kwh ~ ' kWh') if m.kwh is number else '—' }} |
+
+  {% if m.status == 'measured' %}
+  From {{ m.samples }} readings. First {{ m.start_offset_s | round(1) }} s after start, last {{ m.end_offset_s | round(1) }} s before end. Longest gap {{ m.max_gap_s | round(1) }} s.
+  {% elif m.status == 'shared_or_unknown' %}
+  Shared or unconfirmed plug. No energy assigned to this vehicle.
+  {% elif m.status == 'counter_reset' %}
+  The meter reset or decreased during charging.
+  {% elif m.status == 'missing_boundary' %}
+  The first or last reading was too far from the charging transition.
+  {% elif m.status == 'reading_gap' %}
+  Readings were more than five minutes apart.
+  {% elif m.status == 'incompatible_meter' %}
+  Select a cumulative energy sensor with a consistent Wh or kWh unit.
+  {% elif m.status == 'clock_conflict' %}
+  Check the timestamps of the vehicle and the meter.
+  {% elif m.status == 'window_too_long' %}
+  Meter checks cover sessions up to 24 hours.
+  {% elif m.status == 'recorder_unavailable' %}
+  Recorder was unavailable. Retry the report in Actions.
+  {% else %}
+  Not enough valid plug readings.
+  {% endif %}
+  {% else %}
+  Waiting for a complete charging observation.
+  {% endif %}

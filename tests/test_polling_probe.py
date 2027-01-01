@@ -67,7 +67,8 @@ async def test_other_vehicle_resumes_its_own_status_interval(coordinator, histor
     co.realtime.running = True
     started, release = asyncio.Event(), asyncio.Event()
 
-    async def history_timeout(*_args):
+    async def history_timeout(_vehicle, _detail_id, *, retry):
+        assert retry is False
         started.set()
         await release.wait()
         raise NinebotError(ErrorKind.CONNECTION)
