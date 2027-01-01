@@ -33,6 +33,7 @@ from .archive_runtime import ArchiveStatistics
 from .archive_timeline import SELECTION_BASIS, ArchivedRide
 from .battery import current_battery, identified_battery
 from .capabilities import CONTROL_BUTTONS, CONTROL_STATES, control_state
+from .charging_power import ChargingPower, charging_power
 from .compat import unrecorded_attributes
 from .const import BUSINESS_TIMEZONE, CONF_DEBUG, CONF_ESTIMATION
 from .debug_entities import DEBUG_SENSOR_KEYS
@@ -600,8 +601,25 @@ class NinebotSensor(NinebotEntity, SensorEntity):
         )
         return replace(snapshot, travel=TravelMonth(ride.query_month, last_ride=last)), archived
 
+    def _power_reading(self) -> ChargingPower:
+        snapshot = self.snapshot
+        if snapshot is None:
+            return ChargingPower(None, "unknown", "vehicle_missing")
+        nominal = None
+        if self.entry.options.get(CONF_ESTIMATION):
+            nominal = self.entry.runtime_data.models.model(self.sn).nominal
+        return charging_power(
+            snapshot,
+            nominal,
+            battery_fresh=self.coordinator.fresh(self.sn, "battery"),
+            status_fresh=self.coordinator.fresh(self.sn, "status"),
+        )
+
     @property
     def available(self) -> bool:
+        if self.entity_description.key == "charging_power_raw":
+            # A fresh status alone can supply both SOC and time when the BMS is offline.
+            return super().available or self._power_reading().source == "estimated"
         if self._presentation()[1] is not None or self._month_presentation()[1] is not None:
             return self.coordinator.local_vehicle_available(self.sn)
         return super().available
@@ -628,6 +646,8 @@ class NinebotSensor(NinebotEntity, SensorEntity):
 
     @property
     def native_value(self) -> str | float | datetime | None:
+        if self.entity_description.key == "charging_power_raw":
+            return self._power_reading().watts
         if self.entity_description.key == "month_list_coverage":
             snapshot, cached_at = self._month_presentation()
             if snapshot is not None:
@@ -650,6 +670,8 @@ class NinebotSensor(NinebotEntity, SensorEntity):
         # reports a translated unsupported/not-reported state.
         if value in ("unsupported", "not_reported"):
             return None
+        if description.key == "charging_power_raw" and self._power_reading().source == "estimated":
+            return 1
         if description.key in {"month_duration", "last_ride_duration"}:
             return 4
         if description.key in {"endurance", "range_estimated", "range_ai"}:
@@ -678,6 +700,14 @@ class NinebotSensor(NinebotEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.key == "charging_power_raw":
+            power = self._power_reading()
+            attrs: dict[str, str] = {"power_source": power.source}
+            if power.time_source:
+                attrs["time_source"] = power.time_source
+            if power.reason:
+                attrs["power_reason"] = power.reason
+            return attrs
         snapshot, archived = self._presentation()
         if snapshot is None:
             return None

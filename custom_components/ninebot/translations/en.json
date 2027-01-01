@@ -169,7 +169,7 @@
       },
       "model_parameters": {
         "title": "Nominal battery parameters",
-        "description": "Leave voltage or capacity empty until known. Enter rated specifications; rated energy requires both values and is not measured capacity or battery health.",
+        "description": "Enter the rated voltage and capacity of this vehicle. Leave unknown values blank. Both values are needed for rated energy and for estimating average charging power from charge level and time to full when power is missing.",
         "data": {
           "voltage": "Nominal voltage (V)",
           "capacity": "Rated capacity (Ah)"
